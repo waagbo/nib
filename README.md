@@ -24,8 +24,11 @@ Claude Code:
 
 | Skill | Invoked by | What it does |
 | ----- | ---------- | ------------ |
+| [init](skills/init/SKILL.md) | User | Configures a repo for the other skills: issue tracker, triage labels, domain doc layout. Run once per repo. |
 
-_No skills yet._
+## Credits
+
+Some skills start as copies of [Matt Pocock's skills](https://github.com/mattpocock/skills) (MIT). See [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
 
 ## Develop
 
