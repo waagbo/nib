@@ -1,0 +1,16 @@
+{
+  "name": "nib",
+  "owner": {
+    "name": "waagbo",
+    "url": "https://github.com/waagbo"
+  },
+  "description": "The nib marketplace: home of the fine-nib skills plugin.",
+  "plugins": [
+    {
+      "name": "fine-nib",
+      "source": "./",
+      "description": "A small, focused set of development skills.",
+      "category": "engineering"
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "name": "fine-nib",
+  "version": "0.1.0",
+  "description": "A small, focused set of development skills. Matt Pocock's skill flow, cut down to the essentials.",
+  "author": {
+    "name": "waagbo",
+    "url": "https://github.com/waagbo"
+  },
+  "homepage": "https://github.com/waagbo/nib",
+  "repository": "https://github.com/waagbo/nib"
+}
