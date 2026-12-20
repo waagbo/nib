@@ -1,6 +1,6 @@
-# nib
+# Fine Nib
 
-A small, focused set of development skills for coding agents, shipped as the **fine-nib** plugin.
+A small, focused set of development skills for coding agents, shipped as the **nib** plugin.
 
 Built on the ideas in Matt Pocock's skill flow, cut down to the essentials: few skills, each doing one thing, each easy to understand.
 
@@ -10,21 +10,44 @@ Copilot CLI:
 
 ```sh
 copilot plugin marketplace add waagbo/nib
-copilot plugin install fine-nib@nib
+copilot plugin install nib@nib
 ```
 
 Claude Code:
 
 ```text
 /plugin marketplace add waagbo/nib
-/plugin install fine-nib@nib
+/plugin install nib@nib
 ```
 
-## Skills
+## The flow
 
-| Skill | Invoked by | What it does |
-| ----- | ---------- | ------------ |
-| [init](skills/init/SKILL.md) | User | Configures a repo for the other skills: issue tracker, triage labels, domain doc layout. Run once per repo. |
+```text
+/nib:init  ──▶  /nib:frame  ──▶  /nib:outline  ──▶  /nib:write ─┐
+                                                        ▲        │
+                                                        └────────┘
+                                                      once per slice
+```
+
+| Step | Command | What it does |
+| ---- | ------- | ------------ |
+| 0 | [`/nib:init`](skills/init/SKILL.md) | Configures a repo for the other skills: issue tracker, triage labels, domain doc layout. Run once per repo. |
+| 1 | [`/nib:frame`](skills/frame/SKILL.md) | Interviews you until what to build is sharp, writing the glossary and ADRs as it goes. Questions the code will answer faster are parked, not debated. |
+| 2 | [`/nib:outline`](skills/outline/SKILL.md) | Publishes one issue: a short spec plus the vertical slices that build it. Run it in the same session as `frame`. |
+| 3 | [`/nib:write`](skills/write/SKILL.md) | Builds the next slice test-first, reviews it, commits it, then rewrites the rest of the outline to fit what the build taught. Run it once per slice, each in a fresh session. |
+
+The outline is a draft, not a contract: it lives in one issue, and every `write` ends by correcting it.
+
+### Beside the flow
+
+| Command | What it does |
+| ------- | ------------ |
+| [`/nib:triage`](skills/triage/SKILL.md) | Moves incoming issues and external PRs through triage roles until they are ready for `/nib:write`. |
+| [`/nib:retro`](skills/retro/SKILL.md) | Looks back over a session and suggests improvements to the agent's environment: checks, standards, steering files. |
+
+### Under the hood
+
+Those six commands are the whole `/nib:` menu. They lean on internal skills the agent loads by itself: [grilling](skills/grilling/SKILL.md), [domain-modeling](skills/domain-modeling/SKILL.md), [tdd](skills/tdd/SKILL.md), [code-review](skills/code-review/SKILL.md), [codebase-design](skills/codebase-design/SKILL.md), and [writing-for-agents](skills/writing-for-agents/SKILL.md).
 
 ## Credits
 

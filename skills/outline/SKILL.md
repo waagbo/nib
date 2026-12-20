@@ -1,0 +1,84 @@
+---
+name: outline
+description: "Flow step 2: turn the framed conversation into one outline on the issue tracker, a short spec plus the vertical slices that build it."
+disable-model-invocation: true
+---
+
+# Outline
+
+Synthesize the conversation and your understanding of the codebase into one **outline**: a short spec plus the **slices** that build it, published as a single issue. This is synthesis: write from what the conversation already settled, and list whatever it left unsettled under Open questions.
+
+The issue tracker and triage label vocabulary should have been provided to you. If not, tell the user to run `/nib:init`.
+
+## Process
+
+### 1. Explore
+
+Explore the repo to understand the current state of the code, if you haven't already. Use the project's domain glossary vocabulary throughout the outline, and respect any ADRs in the area you're touching.
+
+Look for prefactoring that makes the build easier: "make the change easy, then make the easy change."
+
+### 2. Pick the seams
+
+Sketch the seams at which the feature will be tested. Prefer existing seams to new ones, and the highest seam possible. Where a new seam is needed, propose it at the highest point you can. The fewer seams the better; the ideal number is one.
+
+### 3. Cut the slices
+
+Break the work into **tracer-bullet** slices, in build order:
+
+- Each slice cuts a narrow but COMPLETE path through every layer (schema, API, UI, tests): vertical, never a horizontal cut of one layer.
+- A finished slice is demoable or verifiable on its own.
+- Each slice fits in a single fresh context window.
+- Prefactoring comes first. The slice after it is the thinnest end-to-end path through the feature; every later slice widens that path.
+
+The outline is a draft: `/nib:write` rewrites the remaining slices after each one lands. Give the first slices exact acceptance criteria; a later slice needs only enough to show where the path goes.
+
+A **wide refactor** (one mechanical change, such as renaming a column, whose blast radius fans across the whole codebase) cannot land green as a vertical slice. Sequence it as expand–contract: a slice that adds the new form beside the old, slices that migrate the call sites in batches sized by blast radius, then a slice that deletes the old form.
+
+### 4. Check with the user
+
+Present the seams and the slices (title, what each delivers) as a numbered list. Ask:
+
+- Do the seams match their expectations?
+- Does the granularity feel right: too coarse, too fine, anything to merge or split?
+- Is the first slice the thinnest path worth building?
+
+Iterate until the user approves.
+
+### 5. Publish
+
+Write the outline from the template below and publish it to the issue tracker as one issue titled `Outline: <feature>`. Apply the `ready-for-agent` triage label. Then tell the user that `/nib:write <reference>` builds the first slice.
+
+<outline-template>
+
+## Problem
+
+The problem the user is facing, from the user's perspective.
+
+## Solution
+
+The solution to the problem, from the user's perspective.
+
+## Decisions
+
+The decisions that shape the build: the modules built or changed and their interfaces, architectural choices, schema changes, API contracts, and the seams the tests go through, with prior art in the codebase for tests of that kind.
+
+Leave out file paths and code snippets: they go stale fast. The exception is a snippet that encodes a decision more precisely than prose can (a schema, a state machine, a type shape), trimmed to the decision-rich part.
+
+## Out of scope
+
+What this outline deliberately leaves out.
+
+## Open questions
+
+Each question still open, with the slice expected to answer it. Omit the section when there are none.
+
+## Slices
+
+- [ ] **1. <Slice title>**: the end-to-end behaviour this slice makes work, from the user's perspective.
+  - Acceptance criterion 1
+  - Acceptance criterion 2
+- [ ] **2. <Slice title>**: the end-to-end behaviour this slice makes work.
+  - Acceptance criterion 1
+
+</outline-template>

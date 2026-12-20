@@ -1,7 +1,7 @@
 // Enforces the repo's invariants so they never need restating in prose:
 // every skill lives at skills/<name>/SKILL.md, its frontmatter parses with
 // `yaml` (the parser skill installers use), its `name` matches its folder,
-// and README.md links it.
+// it is either a command or an internal skill, and README.md links it.
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join, relative } from "node:path";
 import { parseDocument } from "yaml";
@@ -46,6 +46,15 @@ function checkSkill(file) {
   }
   if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(folder)) {
     failures.push(`${where}: folder must be lowercase-kebab-case`);
+  }
+  // A command is typed by the user; an internal skill is reached only by other
+  // skills. Exactly one, so the `/nib:` menu shows the flow and nothing else.
+  const command = data["disable-model-invocation"] === true;
+  const internal = data["user-invocable"] === false;
+  if (command === internal) {
+    failures.push(
+      `${where}: set exactly one of \`disable-model-invocation: true\` (command) or \`user-invocable: false\` (internal)`,
+    );
   }
   if (!readme.includes(`(skills/${folder}/SKILL.md)`)) {
     failures.push(`${where}: not linked from README.md as (skills/${folder}/SKILL.md)`);

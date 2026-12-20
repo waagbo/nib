@@ -4,7 +4,7 @@
 
 Source: https://github.com/mattpocock/skills
 
-Used in: `skills/init` (from `setup-matt-pocock-skills`).
+Used in: every skill under `skills/`. Each started as a copy of the upstream skill of the same name, except `init` (from `setup-matt-pocock-skills`), `frame` (from `grill-with-docs`), `outline` (from `to-spec` and `to-tickets`), and `write` (from `implement`).
 
 ```text
 MIT License

@@ -1,0 +1,5 @@
+interface:
+  display_name: "Frame"
+  short_description: "Frame what to build by interview"
+policy:
+  allow_implicit_invocation: false

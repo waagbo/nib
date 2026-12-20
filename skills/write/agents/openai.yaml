@@ -1,0 +1,5 @@
+interface:
+  display_name: "Write"
+  short_description: "Build the next slice of an outline"
+policy:
+  allow_implicit_invocation: false
