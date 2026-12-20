@@ -8,7 +8,9 @@ Interview the user relentlessly until you reach a shared understanding. Map this
 
 Work the tree in **rounds**. The **frontier** is every decision whose prerequisites are already settled: the questions you can ask _now_ without guessing at answers you haven't heard yet. Ask the whole frontier in one round: number each question and give your recommended answer. Then wait for the user's answers before the next round.
 
-Format a round like so:
+When the harness has a question dialog (`AskUserQuestion` in Claude Code), ask the round through it: one dialog question per decision, your recommended answer as the first option, and everything the user needs to decide written into the question itself. A frontier larger than one dialog holds continues in the next dialog, still the same round.
+
+Without a question dialog, format a round like so:
 
 ```
 ❓ **Q1** - **<question title>**: <question body, might be multiple paragraphs, including multiple choices>

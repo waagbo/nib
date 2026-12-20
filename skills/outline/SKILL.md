@@ -1,6 +1,6 @@
 ---
 name: outline
-description: "Flow step 2: turn the framed conversation into one outline on the issue tracker, a short spec plus the vertical slices that build it."
+description: "Flow step 2: turn the sketch into one outline on the issue tracker, a short spec plus the vertical slices that build it."
 disable-model-invocation: true
 ---
 

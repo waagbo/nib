@@ -23,7 +23,7 @@ Claude Code:
 ## The flow
 
 ```text
-/nib:init  ──▶  /nib:frame  ──▶  /nib:outline  ──▶  /nib:write ─┐
+/nib:init  ──▶  /nib:sketch  ──▶  /nib:outline  ──▶  /nib:write ─┐
                                                         ▲        │
                                                         └────────┘
                                                       once per slice
@@ -32,8 +32,8 @@ Claude Code:
 | Step | Command | What it does |
 | ---- | ------- | ------------ |
 | 0 | [`/nib:init`](skills/init/SKILL.md) | Configures a repo for the other skills: issue tracker, triage labels, domain doc layout. Run once per repo. |
-| 1 | [`/nib:frame`](skills/frame/SKILL.md) | Interviews you until what to build is sharp, writing the glossary and ADRs as it goes. Questions the code will answer faster are parked, not debated. |
-| 2 | [`/nib:outline`](skills/outline/SKILL.md) | Publishes one issue: a short spec plus the vertical slices that build it. Run it in the same session as `frame`. |
+| 1 | [`/nib:sketch`](skills/sketch/SKILL.md) | Interviews you until what to build is sharp, writing the glossary and ADRs as it goes. Questions the code will answer faster are parked, not debated. |
+| 2 | [`/nib:outline`](skills/outline/SKILL.md) | Publishes one issue: a short spec plus the vertical slices that build it. Run it in the same session as `sketch`. |
 | 3 | [`/nib:write`](skills/write/SKILL.md) | Builds the next slice test-first, reviews it, commits it, then rewrites the rest of the outline to fit what the build taught. Run it once per slice, each in a fresh session. |
 
 The outline is a draft, not a contract: it lives in one issue, and every `write` ends by correcting it.

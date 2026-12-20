@@ -12,4 +12,4 @@ When writing skill prose, load the `writing-for-agents` skill if it is available
 
 ## Releasing
 
-Bump `version` in `.claude-plugin/plugin.json`. Its `name` is the command prefix (`/nib:frame`); keep it identical to the plugin's entry name in `marketplace.json`. Run `claude plugin validate .` after touching either file in `.claude-plugin/`. Its warning about the root `CLAUDE.md` is expected: that file is for contributors, not plugin users.
+Bump `version` in `.claude-plugin/plugin.json`. Its `name` is the command prefix (`/nib:sketch`); keep it identical to the plugin's entry name in `marketplace.json`. Run `claude plugin validate .` after touching either file in `.claude-plugin/`. Its warning about the root `CLAUDE.md` is expected: that file is for contributors, not plugin users.
