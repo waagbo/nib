@@ -1,11 +1,15 @@
 # Fine Nib
+<img width="145" alt="fine-nib" align="left" src="https://github.com/user-attachments/assets/d37f6191-d651-43cf-ab26-4fe4914f2305" />
 
-A small, focused set of development skills for coding agents, shipped as the **nib** plugin.
+A small and elegant set of development skills for coding agents, shipped as the *nib* plugin.
 
-Built on the ideas in Matt Pocock's skill flow, cut down to the essentials: few skills, each doing one thing, each easy to understand.
+Inspired by the craftsmanship of classical writing instruments, nib aims to be a tool that helps you express yourself,
+rather than a ceremony to be performed. It is made for engineers who value results over rituals.
 
-## Install
+It builds on Matt Pocock's skill flow, cut down to the essentials: fewer skills, each with a clear purpose.
+This favors short, agile iterations over long, waterfall-like sessions.<br><br>
 
+## Installation
 Copilot CLI:
 
 ```sh
@@ -20,13 +24,13 @@ Claude Code:
 /plugin install nib@nib
 ```
 
-## The flow
+## Getting Started
 
 <img src="docs/flow.drawio.svg" alt="The flow: /nib:setup once per repository, then /nib:sketch and /nib:outline in one session, then /nib:write in a fresh session per run until no slice remains. Beside it, /nib:doodle takes a question from the sketch that talking can't settle and returns a verdict.">
 
 | Step | Command | What it does |
 | ---- | ------- | ------------ |
-| Initial | [`/nib:setup`](skills/setup/SKILL.md) | Configures a repository for the other skills: issue tracker, triage labels, domain doc layout, related repositories. Offers to grill you on the tech stack and record it as an ADR. Run once per repository. |
+| Setup | [`/nib:setup`](skills/setup/SKILL.md) | Configures a repository for the other skills: issue tracker, triage labels, domain doc layout, related repositories. Offers to grill you on the tech stack and record it as an ADR. Run once per repository. |
 | 1 | [`/nib:sketch`](skills/sketch/SKILL.md) | Interviews you until what to build is sharp, writing the glossary and ADRs as it goes. Questions the code will answer faster are parked, not debated. |
 | 2 | [`/nib:outline`](skills/outline/SKILL.md) | Publishes one issue: a short specification plus the vertical slices that build it. Run it in the same session as `sketch`. |
 | 3 | [`/nib:write`](skills/write/SKILL.md) | Builds the next slice test-first, reviews it, commits it, then rewrites the rest of the outline to fit what the build taught. Run it once per slice, each in a fresh session. Slices the outline marks parallel are built together, one subagent each. |
