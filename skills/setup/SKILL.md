@@ -31,7 +31,7 @@ Look at the current repository to understand its starting state. Read whatever e
 - `docs/adr/` and any `src/*/docs/adr/` directories
 - `docs/agents/`: does this skill's prior output already exist?
 - On a GitHub repository, `gh label list`: does the tracker already have labels that play the triage roles?
-- `.scratch/`: a sign that a local-markdown issue tracker convention is already in use
+- `journal/`, or the older `.scratch/`: a sign that a local-markdown issue tracker convention is already in use
 - Monorepo signals: a `pnpm-workspace.yaml`, a `workspaces` field in `package.json`, or a populated `packages/*` with its own `src/`. These are present only in a genuinely large multi-package repository; their absence means single-context, which is almost every repository.
 - Related repository candidates: `.gitmodules`, path or git dependencies in the manifests, and sibling directories whose `git remote` has the same owner as this repository.
 
@@ -49,13 +49,13 @@ One or two sentences are enough: what it does and who uses it. When the code sug
 
 **Section A: Issue tracker.**
 
-> Explainer: The "issue tracker" is where issues live for this repository. Skills like `outline`, `write`, and `triage` read from and write to it. They need to know whether to call `gh issue create`, write a markdown file under `.scratch/`, or follow some other workflow you describe. Pick the place you actually track work for this repository.
+> Explainer: The "issue tracker" is where issues live for this repository. Skills like `outline`, `write`, and `triage` read from and write to it. They need to know whether to call `gh issue create`, write a markdown file under `journal/`, or follow some other workflow you describe. Pick the place you actually track work for this repository.
 
 Default posture: these skills were designed for GitHub. If a `git remote` points at GitHub, propose that.
 Otherwise (or if the user prefers), offer:
 
 - **GitHub**: issues live in the repository's GitHub Issues (uses the `gh` CLI)
-- **Local markdown**: issues live as files under `.scratch/<feature>/` in this repository (good for solo projects or repositories without a remote)
+- **Local markdown**: issues live as files under `journal/<feature>/` in this repository (good for solo projects or repositories without a remote). A repository that already keeps them in `.scratch/` keeps that folder: write its name in place of `journal/`.
 - **Other** (Jira, Linear, etc.): ask the user to describe the workflow in one paragraph; the skill will record it as freeform prose
 
 Record the choice in `docs/agents/issue-tracker.md`. The GitHub template carries a "PRs as a request surface" flag, defaulted **off**. Leave it off and don't raise it: a user who wants external PRs in the triage queue can flip the flag in the file later.
