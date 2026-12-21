@@ -3,8 +3,8 @@
 
     /nib:write #42          ->  Write: #42 <issue title>
     /nib:write path/to.md   ->  Write: <the file's first heading>
-    /nib:sketch dark mode   ->  Sketch: dark mode
-    /nib:outline, after it  ->  Outline: dark mode
+    /nib:sketch dark mode   ->  Sketch: Dark mode
+    /nib:outline, after it  ->  Outline: Dark mode
 
 A title this hook set is replaced by the next nib command in the session; a
 command given no subject keeps the previous one. A title the user chose is
@@ -22,8 +22,7 @@ import sys
 import tempfile
 import time
 
-# retro is left out: it looks back over a session that is about something else.
-COMMANDS = {"setup", "sketch", "doodle", "outline", "write", "triage"}
+COMMANDS = {"setup", "sketch", "doodle", "outline", "write", "triage", "retro"}
 OWN_TITLE = re.compile(r"(?:%s)(?:: (.+))?$" % "|".join(sorted(c.capitalize() for c in COMMANDS)))
 MAX_LENGTH = 70
 LOG = os.path.join(tempfile.gettempdir(), "nib-session-title.log")
@@ -80,7 +79,9 @@ def subject(args, cwd):
     words = args.split()
     if words and os.path.isfile(os.path.join(cwd, words[0])):
         return first_heading(os.path.join(cwd, words[0])) or words[0]
-    return " ".join(words)
+    about = " ".join(words)
+    # "a cool cat" reads as a title once capitalised; "iOS widget" already does.
+    return about[:1].upper() + about[1:] if words and words[0].islower() else about
 
 
 def command_in(prompt):
@@ -106,8 +107,8 @@ def main():
     own = OWN_TITLE.match(event.get("session_title") or "")
     if event.get("session_title") and not own:
         return log(event, "kept the user's title")
-    # An outline's name already says "Outline:"; the command name replaces it.
-    about = re.sub(r"(?i)^(#\d+ )?outline:\s*", r"\1", subject(args, event.get("cwd") or "."))
+    # An outline's name already says "Feature:" (once "Outline:"); the command name replaces it.
+    about = re.sub(r"(?i)^(#\d+ )?(?:feature|outline):\s*", r"\1", subject(args, event.get("cwd") or "."))
     if not about and own:
         about = own.group(1) or ""
     title = f"{command.capitalize()}: {about}" if about else command.capitalize()

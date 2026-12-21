@@ -50,7 +50,7 @@ Iterate until the user approves.
 
 ### 5. Publish
 
-Write the outline from the template below and publish it to the issue tracker as one issue titled `Outline: <feature>`. Apply the `ready-for-agent` triage label. Then tell the user that `/nib:write <reference>` builds the first slice.
+Write the outline from the template below and publish it to the issue tracker as one issue titled `Feature: <feature>`. Apply the `ready-for-agent` triage label. Then tell the user that `/nib:write <reference>` builds the first slice.
 
 <outline-template>
 
