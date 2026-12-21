@@ -4,17 +4,25 @@ description: "Step 3: build the next slice, then revise the outline."
 disable-model-invocation: true
 ---
 
-Build one **slice** per run, or one **batch** of parallel slices.
+Build one **slice** per run, or one **batch** of parallel slices, in the issue's own **worktree**.
 
 The issue tracker should have been provided to you. If not, tell the user to run `/nib:setup`.
 
-## 1. Pick the slice
+## 1. Enter the worktree
 
-Fetch the issue the user references from the issue tracker; if the reference is ambiguous, ask. An outline's slice is its first unticked one. When that slice is marked `(parallel)`, the run takes the whole **batch**: it and every unticked parallel slice directly after it. Any other issue, such as a triaged one carrying an agent brief, is itself the slice.
+Each issue is built in its own worktree, on its own branch, so the main checkout stays free for other work. Name both after the issue the user references: `42-dark-mode`, or the feature folder of a local outline. If the reference is ambiguous, ask.
+
+When `git worktree list` shows that worktree, use it. Otherwise create it at `../<repository>.worktrees/<name>`, cut from the current `HEAD`. A new worktree holds only what git tracks: install the dependencies, and copy the ignored files the tests need from the main checkout.
+
+Switch the session into the worktree: with the harness's worktree tool when it has one (in Claude Code, `EnterWorktree` with the worktree's path), otherwise with `cd`. Done when `git rev-parse --show-toplevel` prints the worktree's path. Everything that follows happens there.
+
+## 2. Pick the slice
+
+Fetch the issue from the issue tracker. Read a local outline from the worktree, where earlier runs revised it. An outline's slice is its first unticked one. When that slice is marked `(parallel)`, the run takes the whole **batch**: it and every unticked parallel slice directly after it. Any other issue, such as a triaged one carrying an agent brief, is itself the slice.
 
 State the title of each slice picked, and note the current `HEAD` commit before the first edit.
 
-## 2. Build
+## 3. Build
 
 Call the Skill tool with "nib:tdd" where possible, at the seams the outline agreed.
 
@@ -24,13 +32,13 @@ When the build contradicts one of the outline's decisions, stop and put the cont
 
 Commit your work to the current branch.
 
-A **batch** builds in subagents, one per slice, dispatched together. Start each with a fresh context window, in its own worktree on its own branch cut from the commit noted in step 1. Brief it with the outline, its slice, and the four rules above; where a rule says stop, the subagent returns the contradiction to you, and you put it to the user. When every subagent has returned, merge each branch into the current branch and run the full test suite on the result. A merge conflict means the slices were not parallel: resolve a mechanical one, and put any other to the user.
+A **batch** builds in subagents, one per slice, dispatched together. Start each with a fresh context window, in its own worktree on its own branch cut from the commit noted in step 2. Brief it with the outline, its slice, and the four rules above; where a rule says stop, the subagent returns the contradiction to you, and you put it to the user. When every subagent has returned, merge each branch into the current branch and run the full test suite on the result. Once the suite passes, remove each subagent's worktree and delete its branch with `git branch -d`. A merge conflict means the slices were not parallel: resolve a mechanical one, and put any other to the user.
 
-## 3. Review
+## 4. Review
 
-Call the Skill tool with "nib:code-review", giving it the commit noted in step 1 as the fixed point and the slice, or every slice of the batch, as the specification. Fix what it finds and commit again.
+Call the Skill tool with "nib:code-review", giving it the commit noted in step 2 as the fixed point and the slice, or every slice of the batch, as the specification. Fix what it finds and commit again.
 
-## 4. Revise the outline
+## 5. Revise the outline
 
 An outline is a draft that each slice corrects. Edit it on the issue tracker:
 
@@ -40,4 +48,4 @@ An outline is a draft that each slice corrects. Edit it on the issue tracker:
 
 An issue that was itself the slice leaves nothing to revise.
 
-Report what was built, every change made to the outline, and the next slice or batch, which the user starts with `/nib:write` in a fresh session. When no slice remains, say the outline is complete.
+Report what was built, the branch it is on, every change made to the outline, and the next slice or batch, which the user starts with `/nib:write` in a fresh session. When no slice remains, say the outline is complete and ask how to land the branch: a pull request, written with the Skill tool's "nib:pr", or a merge into the branch it was cut from.

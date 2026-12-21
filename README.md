@@ -33,7 +33,7 @@ Claude Code:
 | Setup | [`/nib:setup`](skills/setup/SKILL.md) | Configures a repository for the other skills: issue tracker, triage labels, domain doc layout, related repositories. Offers to grill you on the tech stack and record it as an ADR. Run once per repository. |
 | 1 | [`/nib:sketch`](skills/sketch/SKILL.md) | Interviews you until what to build is sharp, writing the glossary and ADRs as it goes. Questions the code will answer faster are parked, not debated. |
 | 2 | [`/nib:outline`](skills/outline/SKILL.md) | Publishes one issue: a short specification plus the vertical slices that build it. Run it in the same session as `sketch`. |
-| 3 | [`/nib:write`](skills/write/SKILL.md) | Builds the next slice test-first, reviews it, commits it, then rewrites the rest of the outline to fit what the build taught. Run it once per slice, each in a fresh session. Slices the outline marks parallel are built together, one subagent each. |
+| 3 | [`/nib:write`](skills/write/SKILL.md) | Builds the next slice test-first, reviews it, commits it, then rewrites the rest of the outline to fit what the build taught. Each feature is built in its own git worktree and branch, so your main checkout stays free for other work. Run it once per slice, each in a fresh session. Slices the outline marks parallel are built together, one subagent each. |
 
 The outline is a draft, not a contract: it lives in one issue, and every `write` ends by revising it.
 
