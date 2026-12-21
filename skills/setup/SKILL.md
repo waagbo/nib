@@ -1,17 +1,18 @@
 ---
 name: setup
-description: "Configure this repo for the engineering skills: set up its issue tracker, triage label vocabulary, domain doc layout, and related repos. Run once before first use of the other engineering skills."
+description: "Initial Step: configure the repository for the other commands."
 disable-model-invocation: true
 ---
 
 # Setup
 
-Scaffold the per-repo configuration that the engineering skills assume:
+Scaffold the per-repository configuration that the engineering skills assume:
 
+- **Purpose**: what the repository is for, asked only when nothing in the repository states it
 - **Issue tracker**: where issues live (GitHub by default; local markdown is also supported out of the box)
 - **Triage labels**: the strings used for the five canonical triage roles
 - **Domain docs**: where `GLOSSARY.md` and ADRs live, and the consumer rules for reading them
-- **Related repos**: the other repos an agent should read for context, when there are any
+- **Related repositories**: the other repositories an agent should read for context, when there are any
 
 It closes by offering to grill the user on the tech stack and record the choices as an ADR.
 
@@ -21,16 +22,18 @@ This is a prompt-driven skill, not a deterministic script. Explore, present what
 
 ### 1. Explore
 
-Look at the current repo to understand its starting state. Read whatever exists; don't assume:
+Look at the current repository to understand its starting state. Read whatever exists; don't assume:
 
-- `git remote -v` and `.git/config`: is this a GitHub repo? Which one?
-- `AGENTS.md` and `CLAUDE.md` at the repo root: does either exist? Is there already an `## Agent skills` section in either?
-- `GLOSSARY.md` and `GLOSSARY-MAP.md` at the repo root, and the legacy `CONTEXT.md` / `CONTEXT-MAP.md`. If a legacy file exists, offer to `git mv` it to its `GLOSSARY` name and rewrite those names in `docs/agents/domain.md`.
+- `git remote -v` and `.git/config`: is this a GitHub repository? Which one?
+- The repository's purpose: what it is for, as stated in the `README`, the manifest's description, or the opening of `AGENTS.md` / `CLAUDE.md`.
+- `AGENTS.md` and `CLAUDE.md` at the repository root: does either exist? Is there already an `## Agent skills` section in either?
+- `GLOSSARY.md` and `GLOSSARY-MAP.md` at the repository root, and the legacy `CONTEXT.md` / `CONTEXT-MAP.md`. If a legacy file exists, offer to `git mv` it to its `GLOSSARY` name and rewrite those names in `docs/agents/domain.md`.
 - `docs/adr/` and any `src/*/docs/adr/` directories
 - `docs/agents/`: does this skill's prior output already exist?
+- On a GitHub repository, `gh label list`: does the tracker already have labels that play the triage roles?
 - `.scratch/`: a sign that a local-markdown issue tracker convention is already in use
-- Monorepo signals: a `pnpm-workspace.yaml`, a `workspaces` field in `package.json`, or a populated `packages/*` with its own `src/`. These are present only in a genuinely large multi-package repo; their absence means single-context, which is almost every repo.
-- Related repo candidates: `.gitmodules`, path or git dependencies in the manifests, and sibling directories whose `git remote` has the same owner as this repo.
+- Monorepo signals: a `pnpm-workspace.yaml`, a `workspaces` field in `package.json`, or a populated `packages/*` with its own `src/`. These are present only in a genuinely large multi-package repository; their absence means single-context, which is almost every repository.
+- Related repository candidates: `.gitmodules`, path or git dependencies in the manifests, and sibling directories whose `git remote` has the same owner as this repository.
 
 ### 2. Present findings and ask
 
@@ -38,45 +41,50 @@ Summarise what's present and what's missing. Then take the sections in order. On
 
 Lead each section with the recommended answer so the user can accept it in a word. Give a one-line explainer only when the choice genuinely branches; skip the section entirely when exploration already settled it (Section C when there's no monorepo).
 
+**Purpose comes first.** A purpose that exploration found is settled: state it in the summary and move on. When exploration found none, ask before Section A:
+
+> What is this repository for?
+
+One or two sentences are enough: what it does and who uses it. When the code suggests an answer, offer it as the recommended one.
+
 **Section A: Issue tracker.**
 
-> Explainer: The "issue tracker" is where issues live for this repo. Skills like `outline`, `write`, and `triage` read from and write to it. They need to know whether to call `gh issue create`, write a markdown file under `.scratch/`, or follow some other workflow you describe. Pick the place you actually track work for this repo.
+> Explainer: The "issue tracker" is where issues live for this repository. Skills like `outline`, `write`, and `triage` read from and write to it. They need to know whether to call `gh issue create`, write a markdown file under `.scratch/`, or follow some other workflow you describe. Pick the place you actually track work for this repository.
 
 Default posture: these skills were designed for GitHub. If a `git remote` points at GitHub, propose that.
 Otherwise (or if the user prefers), offer:
 
-- **GitHub**: issues live in the repo's GitHub Issues (uses the `gh` CLI)
-- **Local markdown**: issues live as files under `.scratch/<feature>/` in this repo (good for solo projects or repos without a remote)
+- **GitHub**: issues live in the repository's GitHub Issues (uses the `gh` CLI)
+- **Local markdown**: issues live as files under `.scratch/<feature>/` in this repository (good for solo projects or repositories without a remote)
 - **Other** (Jira, Linear, etc.): ask the user to describe the workflow in one paragraph; the skill will record it as freeform prose
 
 Record the choice in `docs/agents/issue-tracker.md`. The GitHub template carries a "PRs as a request surface" flag, defaulted **off**. Leave it off and don't raise it: a user who wants external PRs in the triage queue can flip the flag in the file later.
 
-A GitHub tracker needs a reachable repo. When the user picks it and no `git remote` points at GitHub, get the repo URL from them and wire it up (`git init` if needed, `git remote add origin <url>`) before going further. Done when `gh repo view` prints the project from inside this directory; if it can't, stop and tell the user what's missing.
+A GitHub tracker needs a reachable repository. When the user picks it and no `git remote` points at GitHub, get the repository URL from them and wire it up (`git init` if needed, `git remote add origin <url>`) before going further. Done when `gh repo view` prints the project from inside this directory; if it can't, stop and tell the user what's missing.
 
-**Section B: Triage label vocabulary.** Ask exactly one question:
+**Section B: Triage label vocabulary.** Default to the five canonical roles, each label string equal to its name: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`. Write them without asking.
 
-> Do you want to keep the default triage labels? (recommended: **yes**)
+A vocabulary that is already set up stays: keep an existing `docs/agents/triage-labels.md` as it is. When the tracker already has labels playing these roles under other names (e.g. `bug:triage` for `needs-triage`), propose mapping the roles to them and confirm, so `triage` applies existing labels instead of creating duplicates.
 
-The defaults are the five canonical roles, each label string equal to its name: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`. On **yes**, write them as-is. Only if the user says no, usually because their tracker already uses other names (e.g. `bug:triage` for `needs-triage`), collect the overrides so `triage` applies existing labels instead of creating duplicates.
-
-**Section C: Domain docs.** Default to **single-context** (one `GLOSSARY.md` + `docs/adr/` at the repo root). This fits almost every repo; write it without asking.
+**Section C: Domain docs.** Default to **single-context** (one `GLOSSARY.md` + `docs/adr/` at the repository root). This fits almost every repository; write it without asking.
 
 Offer **multi-context** (a root `GLOSSARY-MAP.md` pointing to per-context `GLOSSARY.md` files) only when exploration found monorepo signals. Then confirm which layout they want.
 
-**Section D: Related repos.** Ask exactly one question, recommending the candidates exploration found, or **none** when it found none:
+**Section D: Related repositories.** Ask exactly one question, recommending the candidates exploration found, or **none** when it found none:
 
-> Which other repos should an agent read for context?
+> Which other repositories should an agent read for context?
 
-> Explainer: A related repo is one this repo's work depends on knowing: the API it calls, a library it shares, the app that consumes it. The skills read it for facts they would otherwise ask you for, and change it only through an issue in its own tracker.
+> Explainer: A related repository is one this repository's work depends on knowing: the API it calls, a library it shares, the app that consumes it. The skills read it for facts they would otherwise ask you for, and change it only through an issue in its own tracker.
 
-For each repo the user names, record what it is and when to read it, its remote, and its local path (default: the sibling directory `../<name>`). On **none**, this section writes nothing.
+For each repository the user names, record what it is and when to read it, its remote, and its local path (default: the sibling directory `../<name>`). On **none**, this section writes nothing.
 
 ### 3. Confirm and edit
 
 Show the user a draft of:
 
+- The purpose lines, when step 2 collected a purpose
 - The `## Agent skills` block to add to whichever of `CLAUDE.md` / `AGENTS.md` is being edited (see step 4 for selection rules)
-- The contents of `docs/agents/issue-tracker.md`, `docs/agents/domain.md`, and `docs/agents/triage-labels.md`, plus `docs/agents/related-repos.md` when Section D named a repo
+- The contents of `docs/agents/issue-tracker.md`, `docs/agents/domain.md`, and `docs/agents/triage-labels.md`, plus `docs/agents/related-repositories.md` when Section D named a repository
 
 Let them edit before writing.
 
@@ -89,6 +97,8 @@ Let them edit before writing.
 - If neither exists, ask the user which one to create; don't pick for them.
 
 Never create `AGENTS.md` when `CLAUDE.md` already exists (or vice versa); always edit the one that's already there.
+
+A purpose collected in step 2 goes at the top of the chosen file, directly under its title. A new file gets the project's name as its title: the name the user gave it, or the repository name when they gave none.
 
 If an `## Agent skills` block already exists in the chosen file, update its contents in-place rather than appending a duplicate. Don't overwrite user edits to the surrounding sections.
 
@@ -109,12 +119,12 @@ The block:
 
 [one-line summary of layout: "single-context" or "multi-context"]. See `docs/agents/domain.md`.
 
-### Related repos
+### Related repositories
 
-[one line naming each repo and what it is]. See `docs/agents/related-repos.md`.
+[one line naming each repository and what it is]. See `docs/agents/related-repositories.md`.
 ```
 
-The `### Related repos` entry belongs in the block only when Section D named a repo.
+The `### Related repositories` entry belongs in the block only when Section D named a repository.
 
 On GitHub, create each configured label the tracker lacks (`gh label create`).
 
@@ -124,7 +134,7 @@ Then write the docs files using the seed templates in this skill folder as a sta
 - [issue-tracker-local.md](./issue-tracker-local.md): local-markdown issue tracker
 - [triage-labels.md](./triage-labels.md): label mapping
 - [domain.md](./domain.md): domain doc consumer rules + layout
-- [related-repos.md](./related-repos.md): related repo pointers + rules for reading them
+- [related-repositories.md](./related-repositories.md): related repository pointers + rules for reading them
 
 For "other" issue trackers, write `docs/agents/issue-tracker.md` from scratch using the user's description.
 
@@ -134,7 +144,7 @@ Skip this step when `docs/adr/` already holds an ADR on the tech stack. Otherwis
 
 > Do you want to be grilled about the tech stack? (recommended: **yes**)
 
-On **yes**, call the Skill tool twice, for "nib:grilling" and "nib:domain-modeling", and grill the technology choices that carry lock-in: language and runtime, framework, data store, hosting, and whatever else would be costly to swap. Read the manifests and config first: what the repo already uses is a fact to look up, so the questions are why it was chosen and what is still open.
+On **yes**, call the Skill tool twice, for "nib:grilling" and "nib:domain-modeling", and grill the technology choices that carry lock-in: language and runtime, framework, data store, hosting, and whatever else would be costly to swap. Read the manifests and config first: what the repository already uses is a fact to look up, so the questions are why it was chosen and what is still open.
 
 Done when the user confirms the choices and one ADR in the root `docs/adr/` records each of them with its reason.
 

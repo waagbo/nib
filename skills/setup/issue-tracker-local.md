@@ -1,11 +1,11 @@
 # Issue tracker: Local Markdown
 
-Issues and specs for this repo live as markdown files in `.scratch/`.
+Issues and specifications for this repository live as markdown files in `.scratch/`.
 
 ## Conventions
 
 - One feature per directory: `.scratch/<feature-slug>/`
-- The outline is `.scratch/<feature-slug>/outline.md`: the spec and its slices in one file, edited in place as slices land
+- The outline is `.scratch/<feature-slug>/outline.md`: the specification and its slices in one file, edited in place as slices land
 - Any other issue is its own file in that directory
 - Triage state is recorded as a `Status:` line near the top of each issue file (see `triage-labels.md` for the role strings)
 - Comments and conversation history append to the bottom of the file under a `## Comments` heading

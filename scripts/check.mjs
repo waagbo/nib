@@ -1,4 +1,4 @@
-// Enforces the repo's invariants so they never need restating in prose:
+// Enforces the repository's invariants so they never need restating in prose:
 // every skill lives at skills/<name>/SKILL.md, its frontmatter parses with
 // `yaml` (the parser skill installers use), its `name` matches its folder,
 // it is either a command or an internal skill, and README.md links it.

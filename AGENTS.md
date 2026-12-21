@@ -1,4 +1,4 @@
-This repo is the `nib` marketplace shipping one plugin, also named `nib`: a deliberately small set of development skills. Simplicity is the product. A new skill, file, or section earns its place only by making the flow easier to understand or use.
+This repository is the `nib` marketplace shipping one plugin, also named `nib`: a deliberately small set of development skills. Simplicity is the product. A new skill, file, or section earns its place only by making the flow easier to understand or use.
 
 ## Adding or changing a skill
 
@@ -9,6 +9,15 @@ This repo is the `nib` marketplace shipping one plugin, also named `nib`: a deli
 5. Run `npm run check` until it passes. It enforces the layout, frontmatter, invocation kind, and README link.
 
 When writing skill prose, load the `writing-for-agents` skill if it is available.
+
+## Voice
+
+A fine nib draws thin, exact lines. The text people read follows suit: the README, command descriptions, the flow diagram, and the questions a skill puts to the user.
+
+- Short sentences, plain words, one idea each.
+- Pen words name commands (`sketch`, `outline`, `write`, `doodle`). Familiar words explain them: grill, prototype, revise.
+- Words in full: "repository" and "specification", where the clipped forms would be "repo" and "spec".
+- A command's description is one line that opens with `Initial Step:`, `Step <n>:`, or `Optional:`.
 
 ## Releasing
 

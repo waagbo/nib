@@ -1,6 +1,6 @@
 ---
 name: write
-description: "Flow step 3: build the next slice of an outline (or its next batch of parallel slices, or one triaged issue) test-first, review it, commit it, and fold what it taught back into the outline."
+description: "Step 3: build the next slice, then revise the outline."
 disable-model-invocation: true
 ---
 
@@ -28,9 +28,9 @@ A **batch** builds in subagents, one per slice, dispatched together. Start each 
 
 ## 3. Review
 
-Call the Skill tool with "nib:code-review", giving it the commit noted in step 1 as the fixed point and the slice, or every slice of the batch, as the spec. Fix what it finds and commit again.
+Call the Skill tool with "nib:code-review", giving it the commit noted in step 1 as the fixed point and the slice, or every slice of the batch, as the specification. Fix what it finds and commit again.
 
-## 4. Fold back
+## 4. Revise the outline
 
 An outline is a draft that each slice corrects. Edit it on the issue tracker:
 
@@ -38,6 +38,6 @@ An outline is a draft that each slice corrects. Edit it on the issue tracker:
 - Move each open question the build answered into Decisions, with its answer.
 - Rewrite the remaining slices to fit what the build taught (reorder, split, merge, drop, add, re-mark as parallel), and give the next slice or batch exact acceptance criteria.
 
-An issue that was itself the slice has nothing to fold back.
+An issue that was itself the slice leaves nothing to revise.
 
 Report what was built, every change made to the outline, and the next slice or batch, which the user starts with `/nib:write` in a fresh session. When no slice remains, say the outline is complete.

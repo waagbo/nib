@@ -2,7 +2,7 @@
 set -euo pipefail
 
 # Dev loop: symlinks every skill into the personal skill directories, so edits
-# in this repo are live in the next agent session. Personal skills win over
+# in this repository are live in the next agent session. Personal skills win over
 # plugin skills with the same name, so this shadows an installed nib plugin.
 #   ~/.agents/skills: Copilot CLI, Codex, other Agent Skills harnesses
 #   ~/.claude/skills: Claude Code
@@ -14,7 +14,7 @@ DESTS=("$HOME/.agents/skills" "$HOME/.claude/skills")
 for DEST in "${DESTS[@]}"; do
   mkdir -p "$DEST"
 
-  # Drop links to skills that no longer exist in this repo.
+  # Drop links to skills that no longer exist in this repository.
   for link in "$DEST"/*; do
     [ -L "$link" ] || continue
     case "$(readlink "$link")" in

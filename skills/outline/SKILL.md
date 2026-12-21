@@ -1,12 +1,12 @@
 ---
 name: outline
-description: "Flow step 2: turn the sketch into one outline on the issue tracker, a short spec plus the vertical slices that build it."
+description: "Step 2: publish the specification and its slices as one issue."
 disable-model-invocation: true
 ---
 
 # Outline
 
-Synthesize the conversation and your understanding of the codebase into one **outline**: a short spec plus the **slices** that build it, published as a single issue. This is synthesis: write from what the conversation already settled, and list whatever it left unsettled under Open questions.
+Synthesize the conversation and your understanding of the codebase into one **outline**: a short specification plus the **slices** that build it, published as a single issue. This is synthesis: write from what the conversation already settled, and list whatever it left unsettled under Open questions.
 
 The issue tracker and triage label vocabulary should have been provided to you. If not, tell the user to run `/nib:setup`.
 
@@ -14,7 +14,7 @@ The issue tracker and triage label vocabulary should have been provided to you. 
 
 ### 1. Explore
 
-Explore the repo to understand the current state of the code, if you haven't already. Use the project's domain glossary vocabulary throughout the outline, and respect any ADRs in the area you're touching.
+Explore the repository to understand the current state of the code, if you haven't already. Use the project's domain glossary vocabulary throughout the outline, and respect any ADRs in the area you're touching.
 
 Look for prefactoring that makes the build easier: "make the change easy, then make the easy change."
 

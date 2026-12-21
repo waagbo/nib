@@ -1,0 +1,16 @@
+{
+  "description": "Titles a session after the nib command that starts it, e.g. \"Write: #42 <issue title>\".",
+  "hooks": {
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/session_title.py\" 2>/dev/null || true",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}
