@@ -1,9 +1,9 @@
 # Fine Nib
 <img width="145" alt="fine-nib" align="left" src="https://github.com/user-attachments/assets/d37f6191-d651-43cf-ab26-4fe4914f2305" />
 
-A small and elegant set of development skills for coding agents, shipped as the *nib* plugin.
+A small and elegant set of coding skills for AI agents, shipped as the *nib* plugin.
 
-Inspired by the craftsmanship of classical writing instruments, nib aims to be a tool that helps you express yourself,
+Inspired by the craftsmanship of classical writing instruments, *nib* aims to be a tool that helps you express yourself,
 rather than a ceremony to be performed. It is made for engineers who value results over rituals.
 
 It builds on Matt Pocock's skill flow, cut down to the essentials: fewer skills, each with a clear purpose.
