@@ -1,5 +1,5 @@
 interface:
-  display_name: "Doodle"
+  display_name: "Experiment"
   short_description: "Prototype to answer one design question"
 policy:
   allow_implicit_invocation: false

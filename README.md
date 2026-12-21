@@ -26,7 +26,7 @@ Claude Code:
 
 ## Getting Started
 
-<img src="docs/flow.drawio.svg" alt="The flow: /nib:setup once per repository, then /nib:sketch and /nib:outline in one session, then /nib:write in a fresh session per run until no slice remains. Beside it, /nib:doodle takes a question from the sketch that talking can't settle and returns a verdict.">
+<img src="docs/flow.drawio.svg" alt="The flow: /nib:setup once per repository, then /nib:sketch and /nib:outline in one session, then /nib:write in a fresh session per run until no slice remains. Beside it, /nib:experiment takes a question from the sketch that talking can't settle and returns a verdict.">
 
 | Step | Command | What it does |
 | ---- | ------- | ------------ |
@@ -41,7 +41,7 @@ The outline is a draft, not a contract: it lives in one issue, and every `write`
 
 | Command | What it does |
 | ------- | ------------ |
-| [`/nib:doodle`](skills/doodle/SKILL.md) | Builds a throwaway prototype that answers one design question, such as whether a state model holds or what a page should look like. Run it in its own session and bring the verdict back to `sketch`. |
+| [`/nib:experiment`](skills/experiment/SKILL.md) | Builds a throwaway prototype that answers one design question, such as whether a state model holds or what a page should look like. Run it in its own session and bring the verdict back to `sketch`. |
 | [`/nib:triage`](skills/triage/SKILL.md) | Moves incoming issues and external PRs through triage roles until they are ready for `/nib:write`. |
 | [`/nib:retro`](skills/retro/SKILL.md) | Looks back over a session and suggests improvements to the agent's environment: checks, standards, steering files. |
 

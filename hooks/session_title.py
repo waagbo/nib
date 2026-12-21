@@ -22,7 +22,7 @@ import sys
 import tempfile
 import time
 
-COMMANDS = {"setup", "sketch", "doodle", "outline", "write", "triage", "retro"}
+COMMANDS = {"setup", "sketch", "experiment", "outline", "write", "triage", "retro"}
 OWN_TITLE = re.compile(r"(?:%s)(?:: (.+))?$" % "|".join(sorted(c.capitalize() for c in COMMANDS)))
 MAX_LENGTH = 70
 LOG = os.path.join(tempfile.gettempdir(), "nib-session-title.log")
