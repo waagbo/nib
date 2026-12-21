@@ -8,7 +8,7 @@ disable-model-invocation: true
 
 Synthesize the conversation and your understanding of the codebase into one **outline**: a short spec plus the **slices** that build it, published as a single issue. This is synthesis: write from what the conversation already settled, and list whatever it left unsettled under Open questions.
 
-The issue tracker and triage label vocabulary should have been provided to you. If not, tell the user to run `/nib:init`.
+The issue tracker and triage label vocabulary should have been provided to you. If not, tell the user to run `/nib:setup`.
 
 ## Process
 
@@ -31,16 +31,19 @@ Break the work into **tracer-bullet** slices, in build order:
 - Each slice fits in a single fresh context window.
 - Prefactoring comes first. The slice after it is the thinnest end-to-end path through the feature; every later slice widens that path.
 
+Mark a slice `(parallel)` when it builds on none of the slices beside it and changes different modules from them. Consecutive parallel slices form a **batch**, which `/nib:write` builds in one run, one subagent per slice.
+
 The outline is a draft: `/nib:write` rewrites the remaining slices after each one lands. Give the first slices exact acceptance criteria; a later slice needs only enough to show where the path goes.
 
 A **wide refactor** (one mechanical change, such as renaming a column, whose blast radius fans across the whole codebase) cannot land green as a vertical slice. Sequence it as expand–contract: a slice that adds the new form beside the old, slices that migrate the call sites in batches sized by blast radius, then a slice that deletes the old form.
 
 ### 4. Check with the user
 
-Present the seams and the slices (title, what each delivers) as a numbered list. Ask:
+Present the seams and the slices (title, what each delivers, parallel or not) as a numbered list. Ask:
 
 - Do the seams match their expectations?
 - Does the granularity feel right: too coarse, too fine, anything to merge or split?
+- Are the slices marked parallel truly independent of each other?
 - Is the first slice the thinnest path worth building?
 
 Iterate until the user approves.
@@ -78,7 +81,9 @@ Each question still open, with the slice expected to answer it. Omit the section
 - [ ] **1. <Slice title>**: the end-to-end behaviour this slice makes work, from the user's perspective.
   - Acceptance criterion 1
   - Acceptance criterion 2
-- [ ] **2. <Slice title>**: the end-to-end behaviour this slice makes work.
+- [ ] **2. <Slice title>** (parallel): the end-to-end behaviour this slice makes work.
+  - Acceptance criterion 1
+- [ ] **3. <Slice title>** (parallel): the end-to-end behaviour this slice makes work.
   - Acceptance criterion 1
 
 </outline-template>

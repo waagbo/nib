@@ -22,19 +22,14 @@ Claude Code:
 
 ## The flow
 
-```text
-/nib:init  ──▶  /nib:sketch  ──▶  /nib:outline  ──▶  /nib:write ─┐
-                                                        ▲        │
-                                                        └────────┘
-                                                      once per slice
-```
+![The flow: /nib:setup once per repo, then /nib:sketch and /nib:outline in one session, then /nib:write in a fresh session per run until no slice remains.](docs/flow.drawio.svg)
 
 | Step | Command | What it does |
 | ---- | ------- | ------------ |
-| 0 | [`/nib:init`](skills/init/SKILL.md) | Configures a repo for the other skills: issue tracker, triage labels, domain doc layout. Run once per repo. |
+| 0 | [`/nib:setup`](skills/setup/SKILL.md) | Configures a repo for the other skills: issue tracker, triage labels, domain doc layout, related repos. Offers to grill you on the tech stack and record it as an ADR. Run once per repo. |
 | 1 | [`/nib:sketch`](skills/sketch/SKILL.md) | Interviews you until what to build is sharp, writing the glossary and ADRs as it goes. Questions the code will answer faster are parked, not debated. |
 | 2 | [`/nib:outline`](skills/outline/SKILL.md) | Publishes one issue: a short spec plus the vertical slices that build it. Run it in the same session as `sketch`. |
-| 3 | [`/nib:write`](skills/write/SKILL.md) | Builds the next slice test-first, reviews it, commits it, then rewrites the rest of the outline to fit what the build taught. Run it once per slice, each in a fresh session. |
+| 3 | [`/nib:write`](skills/write/SKILL.md) | Builds the next slice test-first, reviews it, commits it, then rewrites the rest of the outline to fit what the build taught. Run it once per slice, each in a fresh session. Slices the outline marks parallel are built together, one subagent each. |
 
 The outline is a draft, not a contract: it lives in one issue, and every `write` ends by correcting it.
 
