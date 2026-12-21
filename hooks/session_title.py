@@ -1,12 +1,17 @@
 #!/usr/bin/env python3
-"""UserPromptSubmit hook: title a session after the nib command that starts it.
+"""UserPromptSubmit hook: title a session after the nib command it is running.
 
     /nib:write #42          ->  Write: #42 <issue title>
     /nib:write path/to.md   ->  Write: <the file's first heading>
     /nib:sketch dark mode   ->  Sketch: dark mode
+    /nib:outline, after it  ->  Outline: dark mode
 
-A session that already has a custom title keeps it. Any failure leaves the
-title alone: this hook never blocks a prompt.
+A title this hook set is replaced by the next nib command in the session; a
+command given no subject keeps the previous one. A title the user chose is
+kept. Any failure leaves the title alone: this hook never blocks a prompt.
+
+Each nib command it sees is appended to nib-session-title.log in the system
+temp directory, with the title it set or the reason it set none.
 """
 
 import json
@@ -14,10 +19,29 @@ import os
 import re
 import subprocess
 import sys
+import tempfile
+import time
 
 # retro is left out: it looks back over a session that is about something else.
 COMMANDS = {"setup", "sketch", "doodle", "outline", "write", "triage"}
+OWN_TITLE = re.compile(r"(?:%s)(?:: (.+))?$" % "|".join(sorted(c.capitalize() for c in COMMANDS)))
 MAX_LENGTH = 70
+LOG = os.path.join(tempfile.gettempdir(), "nib-session-title.log")
+
+
+def log(event, outcome):
+    try:
+        mode = "w" if os.path.exists(LOG) and os.path.getsize(LOG) > 200_000 else "a"
+        with open(LOG, mode, encoding="utf-8") as file:
+            entry = {
+                "time": time.strftime("%Y-%m-%d %H:%M:%S"),
+                "outcome": outcome,
+                "prompt": event.get("prompt", "")[:160],
+                "had_title": event.get("session_title"),
+            }
+            file.write(json.dumps(entry, ensure_ascii=False) + "\n")
+    except OSError:
+        pass
 
 
 def issue_title(reference, cwd):
@@ -59,19 +83,37 @@ def subject(args, cwd):
     return " ".join(words)
 
 
+def command_in(prompt):
+    """The nib command a prompt runs, as typed or as an expanded command block."""
+    typed = re.search(r"(?m)^[ \t]*/nib:([a-z-]+)[ \t]*([^\n]*)", prompt)
+    if typed:
+        return typed.group(1), typed.group(2).strip()
+    block = re.search(r"<command-name>/?nib:([a-z-]+)</command-name>", prompt)
+    if block:
+        args = re.search(r"(?s)<command-args>(.*?)</command-args>", prompt)
+        return block.group(1), args.group(1).strip() if args else ""
+    return None, ""
+
+
 def main():
     event = json.load(sys.stdin)
-    if event.get("session_title"):
+    prompt = event.get("prompt", "")
+    if "nib:" not in prompt:
         return
-    match = re.match(r"\s*/nib:([a-z-]+)[ \t]*([^\n]*)", event.get("prompt", ""))
-    if not match or match.group(1) not in COMMANDS:
-        return
-    command, args = match.group(1), match.group(2).strip()
+    command, args = command_in(prompt)
+    if command not in COMMANDS:
+        return log(event, "no nib command to title")
+    own = OWN_TITLE.match(event.get("session_title") or "")
+    if event.get("session_title") and not own:
+        return log(event, "kept the user's title")
     # An outline's name already says "Outline:"; the command name replaces it.
     about = re.sub(r"(?i)^(#\d+ )?outline:\s*", r"\1", subject(args, event.get("cwd") or "."))
+    if not about and own:
+        about = own.group(1) or ""
     title = f"{command.capitalize()}: {about}" if about else command.capitalize()
     if len(title) > MAX_LENGTH:
         title = title[: MAX_LENGTH - 1].rstrip() + "…"
+    log(event, title)
     json.dump({"hookSpecificOutput": {"hookEventName": "UserPromptSubmit", "sessionTitle": title}}, sys.stdout)
 
 

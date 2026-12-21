@@ -1,5 +1,5 @@
 {
-  "description": "Titles a session after the nib command that starts it, e.g. \"Write: #42 <issue title>\".",
+  "description": "Titles a session after the nib command it is running, e.g. \"Write: #42 <issue title>\".",
   "hooks": {
     "UserPromptSubmit": [
       {
