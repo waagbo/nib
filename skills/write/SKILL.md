@@ -12,7 +12,9 @@ The issue tracker should have been provided to you. If not, tell the user to run
 
 Each issue is built in its own worktree, on its own branch, so the main checkout stays free for other work. Name the worktree after the issue the user references: `42-dark-mode`, or the feature folder of a local outline. If the reference is ambiguous, ask.
 
-When `git worktree list` shows that worktree, use it. Otherwise note the main checkout's current `HEAD` commit, then create the worktree with the harness's own worktree tool, leaving the location, the branch name and everything else to its defaults. In a harness without such a tool, run `git worktree add -b <name> ../<repository>.worktrees/<name>`. The harness may cut the branch from another commit: when the new branch lacks the noted commit, merge it in. A new worktree holds only what git tracks: install the dependencies, and copy the ignored files the tests need from the main checkout.
+First remove the worktrees that have landed, the way step 6 says. Match each worktree's name to an issue on the issue tracker: a worktree without one is the user's own, so leave it alone. One with an issue has landed when its pull request is merged and holds every commit on its branch.
+
+When `git worktree list` shows the issue's worktree, use it. Otherwise note the main checkout's current `HEAD` commit, then create the worktree with the harness's own worktree tool, leaving the location, the branch name and everything else to its defaults. In a harness without such a tool, run `git worktree add -b <name> ../<repository>.worktrees/<name>`. The harness may cut the branch from another commit: when the new branch lacks the noted commit, merge it in. A new worktree holds only what git tracks: install the dependencies, and copy the ignored files the tests need from the main checkout.
 
 Switch the session into the worktree with that same tool, otherwise with `cd`. Done when `git rev-parse --show-toplevel` prints the worktree's path. Everything that follows happens there.
 
@@ -58,4 +60,13 @@ An outline is a draft that each slice corrects. Edit it on the issue tracker:
 
 An issue that was itself the slice leaves nothing to revise.
 
-When every slice the run took is built, report what was built, the branch it is on, every change made to the outline, and the next slice or batch, which the user starts with `/nib:write` in a fresh session. When no slice remains, say the outline is complete and ask how to land the branch: a pull request, written with the Skill tool's "nib:pr", or a merge into the branch it was cut from.
+When every slice the run took is built, report what was built, the branch it is on, every change made to the outline, and the next slice or batch, which the user starts with `/nib:write` in a fresh session.
+
+## 6. Land the branch
+
+When no slice remains, say the outline is complete and ask how to land the branch:
+
+- **Pull request**, written with the Skill tool's "nib:pr". Keep the worktree, because review fixes happen there. The first `/nib:write` after the merge removes it.
+- **Merge** into the branch it was cut from. Then switch the session back to the main checkout and remove the worktree.
+
+To remove a worktree, run `git worktree remove <path>`, then delete its branch: `git branch -d` after a merge, `git branch -D` after a merged pull request, whose squashed commits `-d` does not recognise. Leave a worktree in place, and tell the user, when git refuses because it holds uncommitted work or when a running session has it locked. A lock whose session has ended is stale: clear it with `git worktree unlock`.
