@@ -10,11 +10,11 @@ The issue tracker should have been provided to you. If not, tell the user to run
 
 ## 1. Enter the worktree
 
-Each issue is built in its own worktree, on its own branch, so the main checkout stays free for other work. Name both after the issue the user references: `42-dark-mode`, or the feature folder of a local outline. If the reference is ambiguous, ask.
+Each issue is built in its own worktree, on its own branch, so the main checkout stays free for other work. Name the worktree after the issue the user references: `42-dark-mode`, or the feature folder of a local outline. If the reference is ambiguous, ask.
 
-When `git worktree list` shows that worktree, use it. Otherwise create it at `../<repository>.worktrees/<name>`, cut from the current `HEAD`. A new worktree holds only what git tracks: install the dependencies, and copy the ignored files the tests need from the main checkout.
+When `git worktree list` shows that worktree, use it. Otherwise note the main checkout's current `HEAD` commit, then create the worktree with the harness's own worktree tool, leaving the location, the branch name and everything else to its defaults. In a harness without such a tool, run `git worktree add -b <name> ../<repository>.worktrees/<name>`. The harness may cut the branch from another commit: when the new branch lacks the noted commit, merge it in. A new worktree holds only what git tracks: install the dependencies, and copy the ignored files the tests need from the main checkout.
 
-Switch the session into the worktree: with the harness's worktree tool when it has one (in Claude Code, `EnterWorktree` with the worktree's path), otherwise with `cd`. Done when `git rev-parse --show-toplevel` prints the worktree's path. Everything that follows happens there.
+Switch the session into the worktree with that same tool, otherwise with `cd`. Done when `git rev-parse --show-toplevel` prints the worktree's path. Everything that follows happens there.
 
 ## 2. Pick the slice
 
@@ -42,7 +42,7 @@ Commit your work to the current branch.
 A **batch** builds in subagents, one per slice, while you orchestrate. Start each with a fresh context window, and brief it with the outline, its slice, and the four rules above; where a rule says stop, the subagent returns the contradiction to you, and you put it to the user.
 
 - **In order**: dispatch one subagent at a time, in the issue's worktree. Take its slice through steps 4 and 5, then note the new `HEAD` and brief the next subagent from the revised outline. When the revision changes what a picked slice delivers, put the change to the user before building it.
-- **In parallel**: dispatch the subagents together, each in its own worktree on its own branch cut from the commit noted last. When every one has returned, merge each branch into the current branch and run the full test suite on the result. Once the suite passes, remove each subagent's worktree and delete its branch with `git branch -d`. A merge conflict means the slices overlapped: resolve a mechanical one, and put any other to the user. The merged slices then take steps 4 and 5 together, as one turn in the order.
+- **In parallel**: dispatch the subagents together, each in its own worktree, made the way step 1 makes one, on a branch that contains the commit noted last. When every one has returned, merge each branch into the current branch and run the full test suite on the result. Once the suite passes, remove each subagent's worktree and delete its branch with `git branch -d`. A merge conflict means the slices overlapped: resolve a mechanical one, and put any other to the user. The merged slices then take steps 4 and 5 together, as one turn in the order.
 
 ## 4. Review
 
