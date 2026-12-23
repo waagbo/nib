@@ -31,7 +31,7 @@ Break the work into **tracer-bullet** slices, in build order:
 - Each slice fits in a single fresh context window.
 - Prefactoring comes first. The slice after it is the thinnest end-to-end path through the feature; every later slice widens that path.
 
-Mark a slice `(parallel)` when it builds on none of the slices beside it and changes different modules from them. Consecutive parallel slices form a **batch**, which `/nib:write` builds in one run, one subagent per slice.
+Mark a slice `(parallel)` when it builds on none of the slices beside it and changes different modules from them. Consecutive parallel slices form a **batch**, which `/nib:write` offers to build in one run, one subagent per slice.
 
 The outline is a draft: `/nib:write` rewrites the remaining slices after each one lands. Give the first slices exact acceptance criteria; a later slice needs only enough to show where the path goes.
 

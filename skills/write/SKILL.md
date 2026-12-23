@@ -4,7 +4,7 @@ description: "Step 3: build the next slice, then revise the outline."
 disable-model-invocation: true
 ---
 
-Build one **slice** per run, or one **batch** of parallel slices, in the issue's own **worktree**.
+Build one **slice** per run, or one **batch** of parallel slices when the user agrees to it, in the issue's own **worktree**.
 
 The issue tracker should have been provided to you. If not, tell the user to run `/nib:setup`.
 
@@ -18,7 +18,9 @@ Switch the session into the worktree: with the harness's worktree tool when it h
 
 ## 2. Pick the slice
 
-Fetch the issue from the issue tracker. Read a local outline from the worktree, where earlier runs revised it. An outline's slice is its first unticked one. When that slice is marked `(parallel)`, the run takes the whole **batch**: it and every unticked parallel slice directly after it. Any other issue, such as a triaged one carrying an agent brief, is itself the slice.
+Fetch the issue from the issue tracker. Read a local outline from the worktree, where earlier runs revised it. An outline's slice is its first unticked one. Any other issue, such as a triaged one carrying an agent brief, is itself the slice.
+
+When that slice and the unticked one after it are both marked `(parallel)`, they start a **batch**, which runs on through every unticked parallel slice directly after them. Ask the user before taking it, through the harness's question dialog when it has one (`AskUserQuestion` in Claude Code). Name each slice, and recommend the batch: "Slices 2, 3 and 4 can be built together, each by its own subagent. Build all three now, or only slice 2?" The run takes the slices the user picks. A single slice is built in this session, and the others wait for a later run.
 
 State the title of each slice picked, and note the current `HEAD` commit before the first edit.
 
