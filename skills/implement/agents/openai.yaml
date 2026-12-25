@@ -1,5 +1,5 @@
 interface:
-  display_name: "Write"
+  display_name: "Implement"
   short_description: "Build the next slice of an outline"
 policy:
   allow_implicit_invocation: false

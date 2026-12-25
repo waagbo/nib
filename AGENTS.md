@@ -15,7 +15,7 @@ When writing skill prose, load the `writing-for-agents` skill if it is available
 A fine nib draws thin, exact lines. The text people read follows suit: the README, command descriptions, the flow diagram, and the questions a skill puts to the user.
 
 - Short sentences, plain words, one idea each.
-- Pen words name the three steps: `sketch`, `outline`, `write`. Familiar words name the other commands and explain the steps: grill, prototype, revise.
+- Plain verbs name the three steps: `sketch`, `outline`, `implement`. Familiar words name the other commands and explain the steps: grill, prototype, revise.
 - Words in full: "repository" and "specification", where the clipped forms would be "repo" and "spec".
 - A command's description is one line that opens with `Initial Step:`, `Step <n>:`, or `Optional:`.
 

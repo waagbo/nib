@@ -31,9 +31,9 @@ Break the work into **tracer-bullet** slices, in build order:
 - Each slice fits in a single fresh context window.
 - Prefactoring comes first. The slice after it is the thinnest end-to-end path through the feature; every later slice widens that path.
 
-Mark a slice `(parallel)` when it builds on none of the slices beside it and shares no module and no part of the domain with them. `/nib:write` offers to build several slices in one run, one subagent each: parallel slices together, the rest in order.
+Mark a slice `(parallel)` when it builds on none of the slices beside it and shares no module and no part of the domain with them. `/nib:implement` offers to build several slices in one run, one subagent each: parallel slices together, the rest in order.
 
-The outline is a draft: `/nib:write` rewrites the remaining slices after each one lands. Give the first slices exact acceptance criteria; a later slice needs only enough to show where the path goes.
+The outline is a draft: `/nib:implement` rewrites the remaining slices after each one lands. Give the first slices exact acceptance criteria; a later slice needs only enough to show where the path goes.
 
 A **wide refactor** (one mechanical change, such as renaming a column, whose blast radius fans across the whole codebase) cannot land green as a vertical slice. Sequence it as expand–contract: a slice that adds the new form beside the old, slices that migrate the call sites in batches sized by blast radius, then a slice that deletes the old form.
 
@@ -52,7 +52,7 @@ Iterate until the user approves.
 
 Write the outline from the template below and publish it to the issue tracker as one issue titled `Feature: <feature>`. Apply the `ready-for-agent` triage label.
 
-Then commit the documents this session wrote (glossary, ADRs, a local outline) and nothing else: `/nib:write` builds in a worktree, which holds only what is committed. Tell the user to push that commit before the feature's pull request merges, and that `/nib:write <reference>` builds the first slice.
+Then commit the documents this session wrote (glossary, ADRs, a local outline) and nothing else: `/nib:implement` builds in a worktree, which holds only what is committed. Tell the user to push that commit before the feature's pull request merges, and that `/nib:implement <reference>` builds the first slice.
 
 <outline-template>
 

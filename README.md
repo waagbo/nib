@@ -26,30 +26,30 @@ Claude Code:
 
 ## Getting Started
 
-<img src="docs/flow.drawio.svg" alt="The flow: /nib:setup once per repository, then /nib:sketch and /nib:outline in one session, then /nib:write in a fresh session per run until no slice remains. Beside it, /nib:experiment takes a question from the sketch that talking can't settle and returns a verdict.">
+<img src="docs/flow.drawio.svg" alt="The flow: /nib:setup once per repository, then /nib:sketch and /nib:outline in one session, then /nib:implement in a fresh session per run until no slice remains. Beside it, /nib:experiment takes a question from the sketch that talking can't settle and returns a verdict.">
 
 | Step | Command | What it does |
 | ---- | ------- | ------------ |
 | Setup | [`/nib:setup`](skills/setup/SKILL.md) | Configures a repository for the other skills: issue tracker, triage labels, domain doc layout, related repositories. Offers to grill you on the tech stack and record it as an ADR. Run once per repository. |
 | 1 | [`/nib:sketch`](skills/sketch/SKILL.md) | Interviews you until what to build is sharp, writing the glossary and ADRs as it goes. Questions the code will answer faster are parked, not debated. |
 | 2 | [`/nib:outline`](skills/outline/SKILL.md) | Publishes one issue: a short specification plus the vertical slices that build it. Run it in the same session as `sketch`. |
-| 3 | [`/nib:write`](skills/write/SKILL.md) | Builds the next slice test-first, reviews it, commits it, then rewrites the rest of the outline to fit what the build taught. Each feature is built in its own git worktree and branch, so your main checkout stays free for other work. Once the feature is merged, its worktree is removed and its issue closed. Run it once per slice, each in a fresh session. When several slices are ready, it asks whether to build them in one run. Each gets its own subagent: in parallel when the slices are independent, in order when they might overlap. |
+| 3 | [`/nib:implement`](skills/implement/SKILL.md) | Builds the next slice test-first, reviews it, commits it, then rewrites the rest of the outline to fit what the build taught. Each feature is built in its own git worktree and branch, so your main checkout stays free for other work. Once the feature is merged, its worktree is removed and its issue closed. Run it once per slice, each in a fresh session. When several slices are ready, it asks whether to build them in one run. Each gets its own subagent: in parallel when the slices are independent, in order when they might overlap. |
 
-The outline is a draft, not a contract: it lives in one issue, and every `write` ends by revising it.
+The outline is a draft, not a contract: it lives in one issue, and every `implement` ends by revising it.
 
 ### Optional
 
 | Command | What it does |
 | ------- | ------------ |
 | [`/nib:experiment`](skills/experiment/SKILL.md) | Builds a throwaway prototype that answers one design question, such as whether a state model holds or what a page should look like. Run it in its own session and bring the verdict back to `sketch`. |
-| [`/nib:triage`](skills/triage/SKILL.md) | Moves incoming issues and external PRs through triage roles until they are ready for `/nib:write`. |
+| [`/nib:triage`](skills/triage/SKILL.md) | Moves incoming issues and external PRs through triage roles until they are ready for `/nib:implement`. |
 | [`/nib:retro`](skills/retro/SKILL.md) | Looks back over a session and suggests improvements to the agent's environment: checks, standards, steering files. |
 
 ### Under the hood
 
 Those seven commands are the whole `/nib:` menu. They lean on internal skills the agent loads by itself: [grilling](skills/grilling/SKILL.md), [domain-modeling](skills/domain-modeling/SKILL.md), [tdd](skills/tdd/SKILL.md), [code-review](skills/code-review/SKILL.md), [codebase-design](skills/codebase-design/SKILL.md), [pr](skills/pr/SKILL.md), [prototype](skills/prototype/SKILL.md), and [writing-for-agents](skills/writing-for-agents/SKILL.md).
 
-In Claude Code, a [hook](hooks/session_title.py) titles each session after the command it is running, such as `Write: #42 <issue title>`, so sessions are easy to find again. A title you set yourself is kept. It needs `python3`, and `gh` to look up issue titles.
+In Claude Code, a [hook](hooks/session_title.py) titles each session after the command it is running, such as `Implement: #42 <issue title>`, so sessions are easy to find again. A title you set yourself is kept. It needs `python3`, and `gh` to look up issue titles.
 
 ## Credits
 

@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """UserPromptSubmit hook: title a session after the nib command it is running.
 
-    /nib:write #42          ->  Write: #42 <issue title>
-    /nib:write path/to.md   ->  Write: <the file's first heading>
-    /nib:sketch dark mode   ->  Sketch: Dark mode
-    /nib:outline, after it  ->  Outline: Dark mode
+    /nib:implement #42          ->  Implement: #42 <issue title>
+    /nib:implement path/to.md   ->  Implement: <the file's first heading>
+    /nib:sketch dark mode       ->  Sketch: Dark mode
+    /nib:outline, after it      ->  Outline: Dark mode
 
 A title this hook set is replaced by the next nib command in the session; a
 command given no subject keeps the previous one. A title the user chose is
@@ -22,7 +22,7 @@ import sys
 import tempfile
 import time
 
-COMMANDS = {"setup", "sketch", "experiment", "outline", "write", "triage", "retro"}
+COMMANDS = {"setup", "sketch", "experiment", "outline", "implement", "triage", "retro"}
 OWN_TITLE = re.compile(r"(?:%s)(?:: (.+))?$" % "|".join(sorted(c.capitalize() for c in COMMANDS)))
 MAX_LENGTH = 70
 LOG = os.path.join(tempfile.gettempdir(), "nib-session-title.log")

@@ -1,5 +1,5 @@
 ---
-name: write
+name: implement
 description: "Step 3: build the next slice, then revise the outline."
 disable-model-invocation: true
 ---
@@ -60,13 +60,13 @@ An outline is a draft that each slice corrects. Edit it on the issue tracker:
 
 Commit the revision of a local outline, which is a file in the worktree. An issue that was itself the slice leaves nothing to revise.
 
-When every slice the run took is built, report what was built, the branch it is on, every change made to the outline, and the next slice or batch, which the user starts with `/nib:write` in a fresh session.
+When every slice the run took is built, report what was built, the branch it is on, every change made to the outline, and the next slice or batch, which the user starts with `/nib:implement` in a fresh session.
 
 ## 6. Land the branch
 
 When no slice remains, say the outline is complete and ask how to land the branch. The issue closes when its work lands: close a local one in a commit on this branch, any other as below.
 
-- **Pull request**, written with the Skill tool's "nib:pr". Keep the worktree, because review fixes happen there. The first `/nib:write` after the merge removes it, and closes the issue if it is still open and no slice remains.
+- **Pull request**, written with the Skill tool's "nib:pr". Keep the worktree, because review fixes happen there. The first `/nib:implement` after the merge removes it, and closes the issue if it is still open and no slice remains.
 - **Merge** into the branch it was cut from. Then close the issue, switch the session back to the main checkout and remove the worktree.
 
 To remove a worktree, run `git worktree remove <path>`, then delete its branch: `git branch -d` after a merge, `git branch -D` after a merged pull request, whose squashed commits `-d` does not recognise. Leave a worktree in place, and tell the user, when git refuses because it holds uncommitted work or when a running session has it locked. A lock whose session has ended is stale: clear it with `git worktree unlock`.

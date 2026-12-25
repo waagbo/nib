@@ -49,7 +49,7 @@ One or two sentences are enough: what it does and who uses it. When the code sug
 
 **Section A: Issue tracker.**
 
-> Explainer: The "issue tracker" is where issues live for this repository. Skills like `outline`, `write`, and `triage` read from and write to it. They need to know whether to call `gh issue create`, write a markdown file under `journal/`, or follow some other workflow you describe. Pick the place you actually track work for this repository.
+> Explainer: The "issue tracker" is where issues live for this repository. Skills like `outline`, `implement`, and `triage` read from and write to it. They need to know whether to call `gh issue create`, write a markdown file under `journal/`, or follow some other workflow you describe. Pick the place you actually track work for this repository.
 
 Default posture: these skills were designed for GitHub. If a `git remote` points at GitHub, propose that.
 Otherwise (or if the user prefers), offer:
@@ -150,6 +150,6 @@ Done when the user confirms the choices and one ADR in the root `docs/adr/` reco
 
 ### 6. Done
 
-Commit the files this run wrote and nothing else: `/nib:write` builds in a worktree, which holds only what is committed. Tell the user to push that commit.
+Commit the files this run wrote and nothing else: `/nib:implement` builds in a worktree, which holds only what is committed. Tell the user to push that commit.
 
 Then tell the user the setup is complete and which engineering skills will now read from these files. Mention they can edit `docs/agents/*.md` directly later; re-running this skill is only necessary if they want to switch issue trackers or restart from scratch.
