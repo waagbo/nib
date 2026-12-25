@@ -47,7 +47,7 @@ The outline is a draft, not a contract: it lives in one issue, and every `implem
 
 ### Architecture diagram
 
-`docs/architecture.drawio.svg` shows the parts of your system, in the style of the diagram above. `docs/architecture.md` says the same in words. Parts that are planned but not built are dashed. You can edit the diagram in draw.io: the agent keeps your layout. Drawing it needs `python3`.
+`docs/architecture/architecture.drawio.svg` shows the parts of your system, in the style of the diagram above. `docs/architecture.md` says the same in words. Parts that are planned but not built are dashed. You can edit the diagram in draw.io: the agent keeps your layout. Drawing it needs `python3`.
 
 ### Under the hood
 

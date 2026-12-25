@@ -8,7 +8,7 @@ user-invocable: false
 
 Two files describe the structure of the system, one pair per repository:
 
-- The **diagram**, `docs/architecture.drawio.svg`: the modules, the outside systems they talk to, and what passes between them. GitHub shows it, and the user can edit it in draw.io.
+- The **diagram**, `docs/architecture/architecture.drawio.svg`: the modules, the outside systems they talk to, and what passes between them. GitHub shows it, and the user can edit it in draw.io.
 - The **summary**, `docs/architecture.md`: the same structure in words, on one screen.
 
 Update both in the same pass, so they always agree. Done when every box has its line in the summary, under the same name, and both are ready to commit together.
@@ -26,7 +26,7 @@ Use this template, and stay under 40 lines. When the repository already has an a
 
 <Two or three sentences: what the system does, and how its parts work together.>
 
-![Architecture](architecture.drawio.svg)
+![Architecture](architecture/architecture.drawio.svg)
 
 ## Parts
 
@@ -54,9 +54,9 @@ Omit a section that has nothing to say. Reasons belong in the ADRs, so link to t
 
 The file holds two copies of the diagram: the draw.io source and the picture. Edit the source, and let `draw.py` in this skill's folder draw the picture from it. It needs only `python3`.
 
-1. Get the source into a temporary file outside the repository: `python3 <skill folder>/draw.py source docs/architecture.drawio.svg > <temporary file>`. For a new diagram, start from the example below.
+1. Get the source into a temporary file outside the repository: `python3 <skill folder>/draw.py source docs/architecture/architecture.drawio.svg > <temporary file>`. For a new diagram, start from the example below.
 2. Edit the source. Leave boxes where they are, because the user may have arranged them in draw.io.
-3. Run `python3 <skill folder>/draw.py draw <temporary file> docs/architecture.drawio.svg`. It refuses a layout that is hard to read, and names each cell to fix. Done when it prints `Drew`.
+3. Run `python3 <skill folder>/draw.py draw <temporary file> docs/architecture/architecture.drawio.svg`. It refuses a layout that is hard to read, and names each cell to fix. Done when it prints `Drew`.
 
 When it refuses a shape the user added in draw.io, leave the file as it is and tell the user. When the file has a merge conflict, take one side whole, make the other side's change in its source, and draw it again.
 

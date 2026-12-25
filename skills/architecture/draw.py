@@ -14,6 +14,7 @@ them. It refuses anything else, and any layout that is hard to read, and names
 the cell to fix.
 """
 
+import os
 import re
 import sys
 import xml.etree.ElementTree as ET
@@ -392,6 +393,7 @@ def main(args):
         print(source_of(load(args[1])))
     elif len(args) == 3 and args[0] == "draw":
         svg = render(load(args[1]))
+        os.makedirs(os.path.dirname(os.path.abspath(args[2])), exist_ok=True)
         with open(args[2], "w", encoding="utf-8") as file:
             file.write(svg)
         print(f"Drew {args[2]}")
