@@ -22,7 +22,11 @@ Look for prefactoring that makes the build easier: "make the change easy, then m
 
 Sketch the seams at which the feature will be tested. Prefer existing seams to new ones, and the highest seam possible. Where a new seam is needed, propose it at the highest point you can. The fewer seams the better; the ideal number is one.
 
-### 3. Cut the slices
+### 3. Draw the architecture
+
+When the feature adds, removes or reconnects a module or an outside system, call the Skill tool with "nib:architecture" and add the change to the diagram and the summary as **planned**. A feature that fits the structure as it stands changes neither.
+
+### 4. Cut the slices
 
 Break the work into **tracer-bullet** slices, in build order:
 
@@ -37,22 +41,23 @@ The outline is a draft: `/nib:implement` rewrites the remaining slices after eac
 
 A **wide refactor** (one mechanical change, such as renaming a column, whose blast radius fans across the whole codebase) cannot land green as a vertical slice. Sequence it as expand–contract: a slice that adds the new form beside the old, slices that migrate the call sites in batches sized by blast radius, then a slice that deletes the old form.
 
-### 4. Check with the user
+### 5. Check with the user
 
-Present the seams and the slices (title, what each delivers, parallel or not) as a numbered list. Ask:
+Present the seams and the slices (title, what each delivers, parallel or not) as a numbered list. When step 3 changed the architecture, show the diagram, or give its path where the harness can't show it. Ask:
 
 - Do the seams match their expectations?
+- Does the diagram show the structure they expect?
 - Does the granularity feel right: too coarse, too fine, anything to merge or split?
 - Are the slices marked parallel truly independent of each other?
 - Is the first slice the thinnest path worth building?
 
 Iterate until the user approves.
 
-### 5. Publish
+### 6. Publish
 
 Write the outline from the template below and publish it to the issue tracker as one issue titled `Feature: <feature>`. Apply the `ready-for-agent` triage label.
 
-Then commit the documents this session wrote (glossary, ADRs, a local outline) and nothing else: `/nib:implement` builds in a worktree, which holds only what is committed. Tell the user to push that commit before the feature's pull request merges, and that `/nib:implement <reference>` builds the first slice.
+Then commit the documents this session wrote (glossary, ADRs, the architecture diagram and summary, a local outline) and nothing else: `/nib:implement` builds in a worktree, which holds only what is committed. Tell the user to push that commit before the feature's pull request merges, and that `/nib:implement <reference>` builds the first slice.
 
 <outline-template>
 
@@ -66,7 +71,7 @@ The solution to the problem, from the user's perspective.
 
 ## Decisions
 
-The decisions that shape the build: the modules built or changed and their interfaces, architectural choices, schema changes, API contracts, and the seams the tests go through, with prior art in the codebase for tests of that kind.
+The decisions that shape the build: the modules built or changed and their interfaces, architectural choices, schema changes, API contracts, and the seams the tests go through, with prior art in the codebase for tests of that kind. Point to `docs/architecture.md` when step 3 changed it.
 
 Leave out file paths and code snippets: they go stale fast. The exception is a snippet that encodes a decision more precisely than prose can (a schema, a state machine, a type shape), trimmed to the decision-rich part.
 

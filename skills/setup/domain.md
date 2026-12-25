@@ -6,9 +6,10 @@ How the engineering skills should consume this repository's domain documentation
 
 - **`GLOSSARY.md`** at the repository root, or
 - **`GLOSSARY-MAP.md`** at the repository root if it exists: it points at one `GLOSSARY.md` per context. Read each one relevant to the topic.
+- **`docs/architecture.md`**: the parts of the system and how they fit together.
 - **`docs/adr/`**: read ADRs that touch the area you're about to work in. In multi-context repositories, also check `src/<context>/docs/adr/` for context-scoped decisions.
 
-If any of these files don't exist, **proceed silently**. Don't flag their absence; don't suggest creating them upfront. The `domain-modeling` skill (reached via `/nib:design`) creates them lazily when terms or decisions actually get resolved.
+If any of these files don't exist, **proceed silently**. Don't flag their absence; don't suggest creating them upfront. The `domain-modeling` skill (reached via `/nib:design`) creates the glossary and ADRs lazily when terms or decisions actually get resolved, and `/nib:outline` creates the architecture files when a feature changes the structure.
 
 ## File structure
 

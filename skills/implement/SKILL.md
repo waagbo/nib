@@ -58,7 +58,9 @@ An outline is a draft that each slice corrects. Edit it on the issue tracker:
 - Move each open question the build answered into Decisions, with its answer.
 - Rewrite the remaining slices to fit what the build taught (reorder, split, merge, drop, add, re-mark as parallel), and give the next slice or batch exact acceptance criteria.
 
-Commit the revision of a local outline, which is a file in the worktree. An issue that was itself the slice leaves nothing to revise.
+When the repository has an architecture diagram and the run built a planned part of it, or changed the structure in any other way, call the Skill tool with "nib:architecture". Bring the diagram and the summary up to date, and commit them.
+
+Commit the revision of a local outline, which is a file in the worktree. An issue that was itself the slice leaves no outline to revise.
 
 When every slice the run took is built, report what was built, the branch it is on, every change made to the outline, and the next slice or batch, which the user starts with `/nib:implement` in a fresh session.
 
