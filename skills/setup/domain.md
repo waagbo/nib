@@ -8,9 +8,10 @@ How the engineering skills should consume this repository's domain documentation
 - **`GLOSSARY-MAP.md`** at the repository root if it exists: it points at one `GLOSSARY.md` per context. Read each one relevant to the topic.
 - **`docs/architecture.md`**: the parts of the system and how they fit together.
 - **`docs/testing.md`**: the test types, how to run them, what they cover and what they leave out.
+- **`docs/user-stories.md`**: what users can do, what is built, and which tests cover it. Work on `US-3` starts from that story.
 - **`docs/adr/`**: read ADRs that touch the area you're about to work in. In multi-context repositories, also check `src/<context>/docs/adr/` for context-scoped decisions.
 
-If any of these files don't exist, **proceed silently**. Don't flag their absence; don't suggest creating them upfront. The `domain-modeling` skill (reached via `/nib:sketch`) creates the glossary and ADRs lazily when terms or decisions actually get resolved, `/nib:outline` creates the architecture files when a feature changes the structure, and `/nib:implement` creates the testing file with the first test.
+If any of these files don't exist, **proceed silently**. Don't flag their absence; don't suggest creating them upfront. The `domain-modeling` skill (reached via `/nib:sketch`) creates the glossary and ADRs lazily when terms or decisions actually get resolved, `/nib:outline` creates the architecture files when a feature changes the structure, `/nib:implement` creates the testing file with the first test, and `/nib:user-story` creates the user stories.
 
 ## File structure
 

@@ -22,8 +22,14 @@ import sys
 import tempfile
 import time
 
-COMMANDS = {"setup", "sketch", "experiment", "outline", "implement", "triage", "retro"}
-OWN_TITLE = re.compile(r"(?:%s)(?:: (.+))?$" % "|".join(sorted(c.capitalize() for c in COMMANDS)))
+COMMANDS = {"setup", "sketch", "experiment", "outline", "implement", "triage", "retro", "report-bug", "user-story"}
+
+
+def label(command):
+    return command.replace("-", " ").capitalize()
+
+
+OWN_TITLE = re.compile(r"(?:%s)(?:: (.+))?$" % "|".join(sorted(map(label, COMMANDS))))
 MAX_LENGTH = 70
 LOG = os.path.join(tempfile.gettempdir(), "nib-session-title.log")
 
@@ -111,7 +117,7 @@ def main():
     about = re.sub(r"(?i)^(#\d+ )?(?:feature|outline):\s*", r"\1", subject(args, event.get("cwd") or "."))
     if not about and own:
         about = own.group(1) or ""
-    title = f"{command.capitalize()}: {about}" if about else command.capitalize()
+    title = f"{label(command)}: {about}" if about else label(command)
     if len(title) > MAX_LENGTH:
         title = title[: MAX_LENGTH - 1].rstrip() + "…"
     log(event, title)

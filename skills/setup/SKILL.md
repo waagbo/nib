@@ -10,7 +10,7 @@ Scaffold the per-repository configuration that the engineering skills assume:
 
 - **Purpose**: what the repository is for, asked only when nothing in the repository states it
 - **Issue tracker**: where issues live (GitHub by default; local markdown is also supported out of the box)
-- **Triage labels**: the strings used for the five canonical triage roles
+- **Triage labels**: the strings used for the canonical triage roles
 - **Domain docs**: where `GLOSSARY.md` and ADRs live, and the consumer rules for reading them
 - **Related repositories**: the other repositories an agent should read for context, when there are any
 
@@ -50,7 +50,7 @@ One or two sentences are enough: what it does and who uses it. When the code sug
 
 **Section A: Issue tracker.**
 
-> Explainer: The "issue tracker" is where issues live for this repository. Skills like `outline`, `implement`, and `triage` read from and write to it. They need to know whether to call `gh issue create`, write a markdown file under `journal/`, or follow some other workflow you describe. Pick the place you actually track work for this repository.
+> Explainer: The "issue tracker" is where issues live for this repository. Skills like `outline`, `implement`, `report-bug` and `triage` read from and write to it. They need to know whether to call `gh issue create`, write a markdown file under `journal/`, or follow some other workflow you describe. Pick the place you actually track work for this repository.
 
 Default posture: these skills were designed for GitHub. If a `git remote` points at GitHub, propose that.
 Otherwise (or if the user prefers), offer:
@@ -63,7 +63,7 @@ Record the choice in `docs/agents/issue-tracker.md`. The GitHub template carries
 
 A GitHub tracker needs a reachable repository. When the user picks it and no `git remote` points at GitHub, get the repository URL from them and wire it up (`git init` if needed, `git remote add origin <url>`) before going further. Done when `gh repo view` prints the project from inside this directory; if it can't, stop and tell the user what's missing.
 
-**Section B: Triage label vocabulary.** Default to the five canonical roles, each label string equal to its name: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`. Write them without asking.
+**Section B: Triage label vocabulary.** Default to the canonical roles, each label string equal to its name: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human` and `wontfix` for the state, `bug` and `enhancement` for the kind. Write them without asking.
 
 A vocabulary that is already set up stays: keep an existing `docs/agents/triage-labels.md` as it is. When the tracker already has labels playing these roles under other names (e.g. `bug:triage` for `needs-triage`), propose mapping the roles to them and confirm, so `triage` applies existing labels instead of creating duplicates.
 
@@ -154,6 +154,6 @@ Done when the user confirms the choices and one ADR in the root `docs/adr/` reco
 
 ### 6. Done
 
-Commit the files this run wrote and nothing else: `/nib:implement` builds in a worktree, which holds only what is committed. Tell the user to push that commit.
+Commit the files this run wrote and nothing else, on the current branch: `/nib:implement` builds in a worktree, which holds only what is committed. Tell the user to push that commit.
 
 Then tell the user the setup is complete and which engineering skills will now read from these files. When exploration found no test command, or no CI job that runs it, say so and recommend adding it first: `/nib:implement` relies on it. Mention they can edit `docs/agents/*.md` directly later; re-running this skill is only necessary if they want to switch issue trackers or restart from scratch.

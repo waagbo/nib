@@ -4,7 +4,7 @@
 
 Source: https://github.com/mattpocock/skills
 
-Used in: every skill under `skills/`. Each started as a copy of the upstream skill of the same name, except `setup` (from `setup-matt-pocock-skills`), `sketch` (from `grill-with-docs`), and `outline` (from `to-spec` and `to-tickets`). `architecture`, `diagram`, `experiment` and `testing` are new here; `experiment` wraps the copied `prototype`.
+Used in: every skill under `skills/`. Each started as a copy of the upstream skill of the same name, except `setup` (from `setup-matt-pocock-skills`), `sketch` (from `grill-with-docs`), and `outline` (from `to-spec` and `to-tickets`). `architecture`, `diagram`, `experiment`, `report-bug`, `stories`, `testing` and `user-story` are new here; `experiment` wraps the copied `prototype`.
 
 ```text
 MIT License

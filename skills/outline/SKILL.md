@@ -24,9 +24,10 @@ Sketch the seams at which the feature will be tested. Prefer existing seams to n
 
 Give each seam its **test type**, from `docs/testing.md` when the repository has it. A test type the repository lacks is a decision of its own: propose it with what it catches that the others miss.
 
-### 3. Draw the architecture
+### 3. Add the plan to the documents
 
-When the feature adds, removes or reconnects a module or an outside system, call the Skill tool with "nib:architecture" and add the change to the diagram and the summary as **planned**. A feature that fits the structure as it stands changes neither.
+- **Architecture**, when the feature adds, removes or reconnects a module or an outside system: call the Skill tool with "nib:architecture" and add the change to the diagram and the summary as **planned**. A feature that fits the structure as it stands changes neither.
+- **User stories**, when the repository has `docs/user-stories.md` and the feature changes what a user can do: call the Skill tool with "nib:stories" and add the stories it delivers, or change the ones it touches. Their new criteria are not built yet.
 
 ### 4. Cut the slices
 
@@ -45,10 +46,11 @@ A **wide refactor** (one mechanical change, such as renaming a column, whose bla
 
 ### 5. Check with the user
 
-Present the seams with their test types, and the slices (title, what each delivers, parallel or not) as a numbered list. When step 3 changed the architecture, show the diagram, or give its path where the harness can't show it. Ask:
+Present the seams with their test types, and the slices (title, what each delivers, parallel or not) as a numbered list. When step 3 changed the architecture, show the diagram, or give its path where the harness can't show it. When step 3 added or changed user stories, show those too. Ask:
 
 - Do the seams match their expectations?
 - Does the diagram show the structure they expect?
+- Do the user stories say what the user will get?
 - Does the granularity feel right: too coarse, too fine, anything to merge or split?
 - Are the slices marked parallel truly independent of each other?
 - Is the first slice the thinnest path worth building?
@@ -59,7 +61,7 @@ Iterate until the user approves.
 
 Write the outline from the template below and publish it to the issue tracker as one issue titled `Feature: <feature>`. Apply the `ready-for-agent` triage label.
 
-Then commit the documents this session wrote (glossary, ADRs, the architecture diagram and summary, a local outline) and nothing else: `/nib:implement` builds in a worktree, which holds only what is committed. Tell the user to push that commit before the feature's pull request merges, and that `/nib:implement <reference>` builds the first slice.
+Then commit the documents this session wrote (glossary, ADRs, the architecture diagram and summary, user stories, a local outline) and nothing else, on the current branch: `/nib:implement` builds in a worktree, which holds only what is committed. Tell the user to push that commit before the feature's pull request merges, and that `/nib:implement <reference>` builds the first slice.
 
 <outline-template>
 
@@ -69,7 +71,7 @@ The problem the user is facing, from the user's perspective.
 
 ## Solution
 
-The solution to the problem, from the user's perspective.
+The solution to the problem, from the user's perspective. Name the user stories it delivers, such as US-3, when the repository keeps them.
 
 ## Decisions
 

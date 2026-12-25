@@ -42,23 +42,26 @@ The outline is a draft, not a contract: it lives in one issue, and every `implem
 | Command | What it does |
 | ------- | ------------ |
 | [`/nib:experiment`](skills/experiment/SKILL.md) | Builds a throwaway prototype that answers one design question, such as whether a state model holds or what a page should look like. Run it in its own session and bring the verdict back to `sketch`. |
+| [`/nib:user-story`](skills/user-story/SKILL.md) | Adds, changes or deletes a user story in `docs/user-stories.md`. Without a story to work on, it checks the whole file against the code. |
+| [`/nib:report-bug`](skills/report-bug/SKILL.md) | Asks what is missing from your report, finds the cause, and files the bug as an issue. It offers to fix a small bug right away. A bigger one is left ready for `/nib:implement`. |
 | [`/nib:triage`](skills/triage/SKILL.md) | Moves incoming issues and external PRs through triage roles until they are ready for `/nib:implement`. |
 | [`/nib:retro`](skills/retro/SKILL.md) | Looks back over a session and suggests improvements to the agent's environment: checks, standards, steering files. |
 
 ### Documents it keeps
 
-The steps keep two documents in your repository true as you build:
+The steps keep these documents in your repository true as you build:
 
 | Document | What it tells you |
 | -------- | ----------------- |
 | `docs/architecture.md` | The parts of the system and how they fit together. Its diagram shows planned parts dashed until they are built. |
 | `docs/testing.md` | The test types and how to run them, what each part's tests cover, what is checked by hand, and what is not covered. It gets a diagram once there are three test types. |
+| `docs/user-stories.md` | What users can do, whether it is implemented, and which tests cover it. `/nib:user-story` creates it. From then on, `outline` and `implement` keep it true. |
 
-The diagrams are in the style of the one above, in `docs/architecture/` and `docs/testing/`. You can edit them in draw.io: the agent keeps your layout. Drawing them needs `python3`.
+The two diagrams are in the style of the one above, in `docs/architecture/` and `docs/testing/`. You can edit them in draw.io: the agent keeps your layout. Drawing them needs `python3`.
 
 ### Under the hood
 
-The seven commands above are the whole `/nib:` menu. They lean on internal skills the agent loads by itself: [grilling](skills/grilling/SKILL.md), [domain-modeling](skills/domain-modeling/SKILL.md), [tdd](skills/tdd/SKILL.md), [code-review](skills/code-review/SKILL.md), [codebase-design](skills/codebase-design/SKILL.md), [architecture](skills/architecture/SKILL.md), [testing](skills/testing/SKILL.md), [diagram](skills/diagram/SKILL.md), [pr](skills/pr/SKILL.md), [prototype](skills/prototype/SKILL.md), and [writing-for-agents](skills/writing-for-agents/SKILL.md).
+The nine commands above are the whole `/nib:` menu. They lean on internal skills the agent loads by itself: [grilling](skills/grilling/SKILL.md), [domain-modeling](skills/domain-modeling/SKILL.md), [tdd](skills/tdd/SKILL.md), [code-review](skills/code-review/SKILL.md), [codebase-design](skills/codebase-design/SKILL.md), [architecture](skills/architecture/SKILL.md), [testing](skills/testing/SKILL.md), [stories](skills/stories/SKILL.md), [diagram](skills/diagram/SKILL.md), [pr](skills/pr/SKILL.md), [prototype](skills/prototype/SKILL.md), and [writing-for-agents](skills/writing-for-agents/SKILL.md).
 
 In Claude Code, a [hook](hooks/session_title.py) titles each session after the command it is running, such as `Implement: #42 <issue title>`, so sessions are easy to find again. A title you set yourself is kept. It needs `python3`, and `gh` to look up issue titles.
 

@@ -6,14 +6,16 @@ Issues and specifications for this repository live as markdown files in `journal
 
 - One feature per directory: `journal/<feature-slug>/`
 - The outline is `journal/<feature-slug>/outline.md`: the specification and its slices in one file, edited in place as slices land
-- Any other issue is its own file in that directory
+- A bug is `journal/<bug-slug>/bug.md`
+- Any other issue is its own file in the directory of its feature
 - Triage state is recorded as a `Status:` line near the top of each issue file (see `triage-labels.md` for the role strings)
+- The kind of issue, `bug` or `enhancement`, is a `Category:` line below it
 - Close an issue by setting its `Status:` line to `done`; the file stays
 - Comments and conversation history append to the bottom of the file under a `## Comments` heading
 
 ## When a skill says "publish to the issue tracker"
 
-Create a new file under `journal/<feature-slug>/` (creating the directory if needed).
+Create a new file in the directory the conventions above give it (creating the directory if needed).
 
 ## When a skill says "fetch the relevant ticket"
 

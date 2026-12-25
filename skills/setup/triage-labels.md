@@ -10,6 +10,13 @@ The skills speak in terms of five canonical triage roles. This file maps those r
 | `ready-for-human`          | `ready-for-human`    | Requires human implementation            |
 | `wontfix`                  | `wontfix`            | Will not be actioned                     |
 
-When a skill mentions a role (e.g. "apply the AFK-ready triage label"), use the corresponding label string from this table.
+Two more roles say what kind of issue it is:
+
+| Role                       | Label in our tracker | Meaning                                  |
+| -------------------------- | -------------------- | ---------------------------------------- |
+| `bug`                      | `bug`                | Something is broken                      |
+| `enhancement`              | `enhancement`        | New feature or improvement               |
+
+When a skill mentions a role (e.g. "apply the AFK-ready triage label"), use the corresponding label string from these tables.
 
 Edit the "Label in our tracker" column to match whatever vocabulary you actually use.

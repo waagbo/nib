@@ -10,7 +10,7 @@ The issue tracker should have been provided to you. If not, tell the user to run
 
 ## 1. Enter the worktree
 
-Each issue is built in its own worktree, on its own branch, so the main checkout stays free for other work. Name the worktree after the issue the user references: `42-dark-mode`, or the feature folder of a local outline. If the reference is ambiguous, ask.
+Each issue is built in its own worktree, on its own branch, so the main checkout stays free for other work. Name the worktree after the issue the user references: `42-dark-mode`, or the folder of a local issue. If the reference is ambiguous, ask.
 
 First remove the worktrees that have landed, the way step 6 says. Match each worktree's name to an issue on the issue tracker: a worktree without one is the user's own, so leave it alone. One with an issue has landed when its pull request is merged and holds every commit on its branch.
 
@@ -20,7 +20,7 @@ Switch the session into the worktree with that same tool, otherwise with `cd`. D
 
 ## 2. Pick the slice
 
-Fetch the issue from the issue tracker. Read a local outline from the worktree, where earlier runs revised it. An outline's slice is its first unticked one. Any other issue, such as a triaged one carrying an agent brief, is itself the slice.
+Fetch the issue from the issue tracker. Read a local outline from the worktree, where earlier runs revised it. In an issue with a list of slices, the slice is the first unticked one. Any other issue, such as a bug or a triaged one carrying an agent brief, is itself the slice.
 
 The unticked slices directly after it join it in a **batch** when they are settled: their behaviour is clear and no open question hangs on them. Plan how the batch builds:
 
@@ -64,8 +64,9 @@ Then bring the documents up to date, and commit them:
 
 - **Testing**, after every run: call the Skill tool with "nib:testing" for the tests and manual checks this run added or changed, and the gaps it leaves. When `docs/testing.md` is missing, write it.
 - **Architecture**, when the repository has the diagram and the run built a planned part of it, or changed the structure in any other way: call the Skill tool with "nib:architecture".
+- **User stories**, when the repository has `docs/user-stories.md` and the run built, changed or tested something a story describes: call the Skill tool with "nib:stories".
 
-Commit the revision of a local outline, which is a file in the worktree. An issue that was itself the slice leaves no outline to revise.
+Commit the revision of a local outline, which is a file in the worktree. An issue that was itself the slice has no outline to revise: tick the acceptance criteria in its body instead.
 
 When every slice the run took is built, report what was built, the branch it is on, every change made to the outline, and the next slice or batch, which the user starts with `/nib:implement` in a fresh session.
 
