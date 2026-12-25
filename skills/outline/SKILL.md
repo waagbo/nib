@@ -50,7 +50,9 @@ Iterate until the user approves.
 
 ### 5. Publish
 
-Write the outline from the template below and publish it to the issue tracker as one issue titled `Feature: <feature>`. Apply the `ready-for-agent` triage label. Then tell the user that `/nib:write <reference>` builds the first slice.
+Write the outline from the template below and publish it to the issue tracker as one issue titled `Feature: <feature>`. Apply the `ready-for-agent` triage label.
+
+Then commit the documents this session wrote (glossary, ADRs, a local outline) and nothing else: `/nib:write` builds in a worktree, which holds only what is committed. Tell the user to push that commit before the feature's pull request merges, and that `/nib:write <reference>` builds the first slice.
 
 <outline-template>
 

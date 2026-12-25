@@ -8,6 +8,7 @@ Issues and specifications for this repository live as markdown files in `journal
 - The outline is `journal/<feature-slug>/outline.md`: the specification and its slices in one file, edited in place as slices land
 - Any other issue is its own file in that directory
 - Triage state is recorded as a `Status:` line near the top of each issue file (see `triage-labels.md` for the role strings)
+- Close an issue by setting its `Status:` line to `done`; the file stays
 - Comments and conversation history append to the bottom of the file under a `## Comments` heading
 
 ## When a skill says "publish to the issue tracker"

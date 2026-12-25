@@ -33,7 +33,7 @@ Claude Code:
 | Setup | [`/nib:setup`](skills/setup/SKILL.md) | Configures a repository for the other skills: issue tracker, triage labels, domain doc layout, related repositories. Offers to grill you on the tech stack and record it as an ADR. Run once per repository. |
 | 1 | [`/nib:sketch`](skills/sketch/SKILL.md) | Interviews you until what to build is sharp, writing the glossary and ADRs as it goes. Questions the code will answer faster are parked, not debated. |
 | 2 | [`/nib:outline`](skills/outline/SKILL.md) | Publishes one issue: a short specification plus the vertical slices that build it. Run it in the same session as `sketch`. |
-| 3 | [`/nib:write`](skills/write/SKILL.md) | Builds the next slice test-first, reviews it, commits it, then rewrites the rest of the outline to fit what the build taught. Each feature is built in its own git worktree and branch, so your main checkout stays free for other work. Once the feature is merged, its worktree is removed. Run it once per slice, each in a fresh session. When several slices are ready, it asks whether to build them in one run. Each gets its own subagent: in parallel when the slices are independent, in order when they might overlap. |
+| 3 | [`/nib:write`](skills/write/SKILL.md) | Builds the next slice test-first, reviews it, commits it, then rewrites the rest of the outline to fit what the build taught. Each feature is built in its own git worktree and branch, so your main checkout stays free for other work. Once the feature is merged, its worktree is removed and its issue closed. Run it once per slice, each in a fresh session. When several slices are ready, it asks whether to build them in one run. Each gets its own subagent: in parallel when the slices are independent, in order when they might overlap. |
 
 The outline is a draft, not a contract: it lives in one issue, and every `write` ends by revising it.
 
@@ -60,7 +60,8 @@ Some skills start as copies of [Matt Pocock's skills](https://github.com/mattpoc
 ```sh
 npm install
 npm run check            # validates every skill; CI runs the same
-scripts/link-skills.sh   # symlinks skills into ~/.agents/skills and ~/.claude/skills
+claude --plugin-dir .    # Claude Code: runs this checkout in place of the installed plugin
+scripts/link-skills.sh   # Copilot CLI: links this checkout's skills over the installed plugin
 ```
 
 A skill is one folder: `skills/<name>/SKILL.md`. Both Copilot CLI and Claude Code discover it from there, so there is no manifest list to update. See [AGENTS.md](AGENTS.md) for the conventions.
