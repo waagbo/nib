@@ -1,5 +1,0 @@
-interface:
-  display_name: "Sketch"
-  short_description: "Sketch what to build by interview"
-policy:
-  allow_implicit_invocation: false
