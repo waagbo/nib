@@ -1,25 +1,28 @@
 ---
 name: architecture
-description: "Keep docs/architecture.md and its diagram true to the system. Use when a change adds, removes or reconnects a module or an outside system."
+description: "Keep docs/architecture.md and its architecture and security diagrams true to the system. Use when a change adds, removes or reconnects a module or an outside system, or changes who may do what, how they prove who they are, or where sensitive data or secrets are kept."
 user-invocable: false
 ---
 
 # Architecture
 
-Two files describe the structure of the system, one pair per repository:
+Three files describe the system, one set per repository:
 
-- The **diagram**, `docs/architecture/architecture.drawio.svg`: the modules, the outside systems they talk to, and what passes between them. GitHub shows it, and the user can edit it in draw.io.
-- The **summary**, `docs/architecture.md`: the same structure in words, on one screen.
+- The **architecture diagram**, `docs/architecture/architecture.drawio.svg`: the modules, the outside systems they talk to, and what passes between them.
+- The **security diagram**, `docs/architecture/security.drawio.svg`: who gets in, how they prove who they are, and what that protects.
+- The **summary**, `docs/architecture.md`: both in words, on one screen.
 
-Update both in the same pass, so they always agree. Done when every box has its line in the summary, under the same name, and both are ready to commit together.
+GitHub shows the diagrams, and the user can edit them in draw.io.
 
-A **planned** part is agreed but not built. Mark it "(planned)" in both files, so neither claims something that does not exist. In the diagram its border or line is also dashed, and a box has a white fill. Once it is built, remove the mark and give it the look of its built neighbours.
+Update every file the change touches in the same pass, so they always agree. Done when every box in the architecture diagram has its line in the summary, under the same name, everything the summary and the security diagram say about security is enforced by code you read or marked planned, and the files are ready to commit together.
 
-Take every name from `GLOSSARY.md`. A new pair shows the structure that exists, read from the code, before anything planned.
+A **planned** part is agreed but not built. Mark it "(planned)" in every file that shows it, so none claims something that does not exist. In a diagram its border or line is also dashed, and a box has a white fill. Once it is built, remove the mark and give it the look of its built neighbours. When it replaces something, keep both until then.
+
+Take every name from `GLOSSARY.md`. A new file shows what exists, read from the code, before anything planned.
 
 ## Write the summary
 
-Use this template, and stay under 40 lines. When the repository already has an architecture document, update that one and keep its form.
+Use this template, and stay under 45 lines. When the repository already has an architecture document, update that one and keep its form.
 
 ```markdown
 # Architecture
@@ -39,15 +42,39 @@ Use this template, and stay under 40 lines. When the repository already has an a
 ## Rules
 
 - <A constraint that keeps the structure intact, such as "only Checkout writes orders">. See [ADR 0003](adr/0003-<slug>.md).
+
+## Security
+
+![Security](architecture/security.drawio.svg)
+
+- **Access**: <each role, and what it alone may do>.
+- **Identity**: <how a person or a system proves who it is, and the part that checks it>.
+- **Sensitive data**: <what it is, the parts that hold it, and how it is protected>.
+- **Secrets**: <where passwords and keys are kept, and how they reach the parts that use them>.
 ```
 
-Omit a section that has nothing to say. Reasons belong in the ADRs, so link to them.
+Omit a section, a line or a picture that has nothing to show. Reasons belong in the ADRs, so link to them.
 
-## Draw the diagram
+When the code leaves a security hole, tell the user and keep it out of these files, because others may read them.
 
-Call the Skill tool with "nib:diagram" for how to draw. The diagram shows:
+## Draw the diagrams
+
+Call the Skill tool with "nib:diagram" for how to draw.
+
+### Architecture
 
 - **A box** for each module or outside system a newcomer needs to find their way, with its name and one short line on what it does. Twelve boxes at most: past that, draw one level higher.
 - **A cylinder** for each data store.
 - **A group** around what runs or ships together.
 - **An arrow** for each dependency, from the caller, labelled with what it does or carries in three words or fewer.
+
+### Security
+
+Draw it once the system checks who someone is, or keeps sensitive data or secrets. From left to right, from the least trusted to the most:
+
+- **A group** for each trust zone, named after what it takes to get in: "Anyone", "Signed in", "Internal network".
+- **A box** for each role or outside system that comes in, each part that checks them, and each part a check guards. Its short line says what it may do, checks or protects. Twelve boxes at most: past that, draw the parts behind the same check as one box. A check stands between the zones it separates.
+- **A cylinder** for each store of sensitive data or secrets, with what it holds and how that is protected: "Addresses, encrypted".
+- **An arrow** for each step of an auth flow, labelled with its number and what it carries: "1 password", "2 session cookie". With more than one flow, each gets a letter: "A1", "B1".
+- **An arrow** for each other way in from a less trusted zone, labelled with its proof: "API key", or "no login" where anyone may send input.
+- **An arrow** between each store and the parts that use it, labelled with what it carries: "saves order", "signing key".
