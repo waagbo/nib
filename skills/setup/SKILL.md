@@ -33,6 +33,7 @@ Look at the current repository to understand its starting state. Read whatever e
 - On a GitHub repository, `gh label list`: does the tracker already have labels that play the triage roles?
 - `journal/`, or the older `.scratch/`: a sign that a local-markdown issue tracker convention is already in use
 - Monorepo signals: a `pnpm-workspace.yaml`, a `workspaces` field in `package.json`, or a populated `packages/*` with its own `src/`. These are present only in a genuinely large multi-package repository; their absence means single-context, which is almost every repository.
+- Tests: the test files, the test, typecheck and lint commands in the manifests, and the CI job that runs them.
 - Related repository candidates: `.gitmodules`, path or git dependencies in the manifests, and sibling directories whose `git remote` has the same owner as this repository.
 
 ### 2. Present findings and ask
@@ -85,6 +86,7 @@ Show the user a draft of:
 - The purpose lines, when step 2 collected a purpose
 - The `## Agent skills` block to add to whichever of `CLAUDE.md` / `AGENTS.md` is being edited (see step 4 for selection rules)
 - The contents of `docs/agents/issue-tracker.md`, `docs/agents/domain.md`, and `docs/agents/triage-labels.md`, plus `docs/agents/related-repositories.md` when Section D named a repository
+- What `docs/testing.md` will hold: the test types and commands exploration found
 
 Let them edit before writing.
 
@@ -138,6 +140,8 @@ Then write the docs files using the seed templates in this skill folder as a sta
 
 For "other" issue trackers, write `docs/agents/issue-tracker.md` from scratch using the user's description.
 
+When the repository has tests, call the Skill tool with "nib:testing" to write `docs/testing.md` from them. Without tests there is nothing to write yet: `/nib:implement` writes the file with the first test.
+
 ### 5. Offer a tech stack grilling
 
 Skip this step when `docs/adr/` already holds an ADR on the tech stack. Otherwise ask exactly one question:
@@ -152,4 +156,4 @@ Done when the user confirms the choices and one ADR in the root `docs/adr/` reco
 
 Commit the files this run wrote and nothing else: `/nib:implement` builds in a worktree, which holds only what is committed. Tell the user to push that commit.
 
-Then tell the user the setup is complete and which engineering skills will now read from these files. Mention they can edit `docs/agents/*.md` directly later; re-running this skill is only necessary if they want to switch issue trackers or restart from scratch.
+Then tell the user the setup is complete and which engineering skills will now read from these files. When exploration found no test command, or no CI job that runs it, say so and recommend adding it first: `/nib:implement` relies on it. Mention they can edit `docs/agents/*.md` directly later; re-running this skill is only necessary if they want to switch issue trackers or restart from scratch.

@@ -22,6 +22,8 @@ Look for prefactoring that makes the build easier: "make the change easy, then m
 
 Sketch the seams at which the feature will be tested. Prefer existing seams to new ones, and the highest seam possible. Where a new seam is needed, propose it at the highest point you can. The fewer seams the better; the ideal number is one.
 
+Give each seam its **test type**, from `docs/testing.md` when the repository has it. A test type the repository lacks is a decision of its own: propose it with what it catches that the others miss.
+
 ### 3. Draw the architecture
 
 When the feature adds, removes or reconnects a module or an outside system, call the Skill tool with "nib:architecture" and add the change to the diagram and the summary as **planned**. A feature that fits the structure as it stands changes neither.
@@ -37,13 +39,13 @@ Break the work into **tracer-bullet** slices, in build order:
 
 Mark a slice `(parallel)` when it builds on none of the slices beside it and shares no module and no part of the domain with them. `/nib:implement` offers to build several slices in one run, one subagent each: parallel slices together, the rest in order.
 
-The outline is a draft: `/nib:implement` rewrites the remaining slices after each one lands. Give the first slices exact acceptance criteria; a later slice needs only enough to show where the path goes.
+The outline is a draft: `/nib:implement` rewrites the remaining slices after each one lands. Give the first slices exact acceptance criteria; a later slice needs only enough to show where the path goes. End a criterion that only a person can check with `(by hand)`.
 
 A **wide refactor** (one mechanical change, such as renaming a column, whose blast radius fans across the whole codebase) cannot land green as a vertical slice. Sequence it as expand–contract: a slice that adds the new form beside the old, slices that migrate the call sites in batches sized by blast radius, then a slice that deletes the old form.
 
 ### 5. Check with the user
 
-Present the seams and the slices (title, what each delivers, parallel or not) as a numbered list. When step 3 changed the architecture, show the diagram, or give its path where the harness can't show it. Ask:
+Present the seams with their test types, and the slices (title, what each delivers, parallel or not) as a numbered list. When step 3 changed the architecture, show the diagram, or give its path where the harness can't show it. Ask:
 
 - Do the seams match their expectations?
 - Does the diagram show the structure they expect?
@@ -71,7 +73,7 @@ The solution to the problem, from the user's perspective.
 
 ## Decisions
 
-The decisions that shape the build: the modules built or changed and their interfaces, architectural choices, schema changes, API contracts, and the seams the tests go through, with prior art in the codebase for tests of that kind. Point to `docs/architecture.md` when step 3 changed it.
+The decisions that shape the build: the modules built or changed and their interfaces, architectural choices, schema changes, API contracts, and the seams the tests go through, each with its test type and prior art in the codebase for tests of that kind. Point to `docs/architecture.md` when step 3 changed it.
 
 Leave out file paths and code snippets: they go stale fast. The exception is a snippet that encodes a decision more precisely than prose can (a schema, a state machine, a type shape), trimmed to the decision-rich part.
 

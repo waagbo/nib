@@ -30,10 +30,10 @@ Claude Code:
 
 | Step | Command | What it does |
 | ---- | ------- | ------------ |
-| Setup | [`/nib:setup`](skills/setup/SKILL.md) | Configures a repository for the other skills: issue tracker, triage labels, domain doc layout, related repositories. Offers to grill you on the tech stack and record it as an ADR. Run once per repository. |
+| Setup | [`/nib:setup`](skills/setup/SKILL.md) | Configures a repository for the other skills: issue tracker, triage labels, domain doc layout, related repositories. Writes down how the repository is tested. Offers to grill you on the tech stack and record it as an ADR. Run once per repository. |
 | 1 | [`/nib:sketch`](skills/sketch/SKILL.md) | Interviews you until what to build is sharp, writing the glossary and ADRs as it goes. Questions the code will answer faster are parked, not debated. |
 | 2 | [`/nib:outline`](skills/outline/SKILL.md) | Publishes one issue: a short specification plus the vertical slices that build it. When the feature changes the structure of the system, it adds the change to the architecture diagram and summary in `docs/`. Run it in the same session as `sketch`. |
-| 3 | [`/nib:implement`](skills/implement/SKILL.md) | Builds the next slice test-first, reviews it, commits it, then rewrites the rest of the outline to fit what the build taught, and keeps the architecture diagram and summary true. Each feature is built in its own git worktree and branch, so your main checkout stays free for other work. Once the feature is merged, its worktree is removed and its issue closed. Run it once per slice, each in a fresh session. When several slices are ready, it asks whether to build them in one run. Each gets its own subagent: in parallel when the slices are independent, in order when they might overlap. |
+| 3 | [`/nib:implement`](skills/implement/SKILL.md) | Builds the next slice test-first, reviews it, commits it, then rewrites the rest of the outline to fit what the build taught. A slice counts as built once every acceptance criterion is proven by a test or a check. It keeps the testing and architecture documents true. Each feature is built in its own git worktree and branch, so your main checkout stays free for other work. Once the feature is merged, its worktree is removed and its issue closed. Run it once per slice, each in a fresh session. When several slices are ready, it asks whether to build them in one run. Each gets its own subagent: in parallel when the slices are independent, in order when they might overlap. |
 
 The outline is a draft, not a contract: it lives in one issue, and every `implement` ends by revising it.
 
@@ -45,13 +45,20 @@ The outline is a draft, not a contract: it lives in one issue, and every `implem
 | [`/nib:triage`](skills/triage/SKILL.md) | Moves incoming issues and external PRs through triage roles until they are ready for `/nib:implement`. |
 | [`/nib:retro`](skills/retro/SKILL.md) | Looks back over a session and suggests improvements to the agent's environment: checks, standards, steering files. |
 
-### Architecture diagram
+### Documents it keeps
 
-`docs/architecture/architecture.drawio.svg` shows the parts of your system, in the style of the diagram above. `docs/architecture.md` says the same in words. Parts that are planned but not built are dashed. You can edit the diagram in draw.io: the agent keeps your layout. Drawing it needs `python3`.
+The steps keep two documents in your repository true as you build:
+
+| Document | What it tells you |
+| -------- | ----------------- |
+| `docs/architecture.md` | The parts of the system and how they fit together. Its diagram shows planned parts dashed until they are built. |
+| `docs/testing.md` | The test types and how to run them, what each part's tests cover, what is checked by hand, and what is not covered. It gets a diagram once there are three test types. |
+
+The diagrams are in the style of the one above, in `docs/architecture/` and `docs/testing/`. You can edit them in draw.io: the agent keeps your layout. Drawing them needs `python3`.
 
 ### Under the hood
 
-The seven commands above are the whole `/nib:` menu. They lean on internal skills the agent loads by itself: [grilling](skills/grilling/SKILL.md), [domain-modeling](skills/domain-modeling/SKILL.md), [tdd](skills/tdd/SKILL.md), [code-review](skills/code-review/SKILL.md), [codebase-design](skills/codebase-design/SKILL.md), [architecture](skills/architecture/SKILL.md), [pr](skills/pr/SKILL.md), [prototype](skills/prototype/SKILL.md), and [writing-for-agents](skills/writing-for-agents/SKILL.md).
+The seven commands above are the whole `/nib:` menu. They lean on internal skills the agent loads by itself: [grilling](skills/grilling/SKILL.md), [domain-modeling](skills/domain-modeling/SKILL.md), [tdd](skills/tdd/SKILL.md), [code-review](skills/code-review/SKILL.md), [codebase-design](skills/codebase-design/SKILL.md), [architecture](skills/architecture/SKILL.md), [testing](skills/testing/SKILL.md), [diagram](skills/diagram/SKILL.md), [pr](skills/pr/SKILL.md), [prototype](skills/prototype/SKILL.md), and [writing-for-agents](skills/writing-for-agents/SKILL.md).
 
 In Claude Code, a [hook](hooks/session_title.py) titles each session after the command it is running, such as `Implement: #42 <issue title>`, so sessions are easy to find again. A title you set yourself is kept. It needs `python3`, and `gh` to look up issue titles.
 

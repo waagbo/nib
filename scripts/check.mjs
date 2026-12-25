@@ -66,7 +66,7 @@ function checkSkill(file) {
 const files = existsSync(skillsDir) ? [...skillFiles(skillsDir)] : [];
 files.forEach(checkSkill);
 
-const drawing = spawnSync("python3", ["skills/architecture/draw.py", "check", "docs/flow.drawio.svg"], { cwd: root, encoding: "utf8" });
+const drawing = spawnSync("python3", ["skills/diagram/draw.py", "check", "docs/flow.drawio.svg"], { cwd: root, encoding: "utf8" });
 if (drawing.status !== 0) failures.push((drawing.stderr || String(drawing.error)).trim());
 
 if (failures.length > 0) {

@@ -35,7 +35,7 @@ State the title of each slice picked, and note the current `HEAD` commit before 
 
 Call the Skill tool with "nib:tdd" where possible, at the seams the outline agreed.
 
-Run typechecking regularly, single test files regularly, and the full test suite once at the end.
+Run typechecking regularly, single test files regularly, and the full test suite once at the end. `docs/testing.md` has the commands, when the repository has it.
 
 When the build contradicts one of the outline's decisions, stop and put the contradiction to the user before building around it.
 
@@ -52,13 +52,18 @@ Call the Skill tool with "nib:code-review", giving it the commit noted last as t
 
 ## 5. Revise the outline
 
+First prove every acceptance criterion of the slice: by a test that passes, or by a check you run yourself on the running system. For a criterion marked `(by hand)`, give the user the steps and ask whether it passed. A slice with an unproven criterion stays unticked, and you tell the user which one.
+
 An outline is a draft that each slice corrects. Edit it on the issue tracker:
 
-- Tick each slice built.
+- Tick each slice proven.
 - Move each open question the build answered into Decisions, with its answer.
 - Rewrite the remaining slices to fit what the build taught (reorder, split, merge, drop, add, re-mark as parallel), and give the next slice or batch exact acceptance criteria.
 
-When the repository has an architecture diagram and the run built a planned part of it, or changed the structure in any other way, call the Skill tool with "nib:architecture". Bring the diagram and the summary up to date, and commit them.
+Then bring the documents up to date, and commit them:
+
+- **Testing**, after every run: call the Skill tool with "nib:testing" for the tests and manual checks this run added or changed, and the gaps it leaves. When `docs/testing.md` is missing, write it.
+- **Architecture**, when the repository has the diagram and the run built a planned part of it, or changed the structure in any other way: call the Skill tool with "nib:architecture".
 
 Commit the revision of a local outline, which is a file in the worktree. An issue that was itself the slice leaves no outline to revise.
 

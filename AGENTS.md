@@ -8,7 +8,7 @@ This repository is the `nib` marketplace shipping one plugin, also named `nib`: 
 4. Link it from `README.md` as `skills/<name>/SKILL.md`: a command in the flow tables, an internal skill in the **Under the hood** list.
 5. Run `npm run check` until it passes. It enforces the layout, frontmatter, invocation kind, and README link.
 
-The flow diagram, `docs/flow.drawio.svg`, is drawn from the draw.io source inside it. After editing it, run `python3 skills/architecture/draw.py draw docs/flow.drawio.svg docs/flow.drawio.svg`: `npm run check` fails when picture and source differ.
+The flow diagram, `docs/flow.drawio.svg`, is drawn from the draw.io source inside it. After editing it, run `python3 skills/diagram/draw.py draw docs/flow.drawio.svg docs/flow.drawio.svg`: `npm run check` fails when picture and source differ.
 
 When writing skill prose, load the `writing-for-agents` skill if it is available.
 

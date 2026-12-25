@@ -72,7 +72,7 @@ Issue both sub-agent calls together, in the foreground, and aggregate the report
 
 - The diff command and commit list.
 - The path or fetched contents of the spec and, for an outline, the slices under review.
-- The brief: "Report: (a) requirements the spec asked for that are missing or partial; (b) behaviour in the diff that wasn't asked for (scope creep); (c) requirements that look implemented but where the implementation looks wrong. Quote the spec line for each finding. Under 400 words."
+- The brief: "Report: (a) requirements the spec asked for that are missing or partial; (b) behaviour in the diff that wasn't asked for (scope creep); (c) requirements that look implemented but where the implementation looks wrong; (d) behaviour in the diff that no test exercises, unless `docs/testing.md` lists it as checked by hand or not covered. Quote the spec line for each finding that has one. Under 400 words."
 
 If the spec is missing, skip the Spec sub-agent and note this in the final report.
 
