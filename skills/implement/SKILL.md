@@ -14,9 +14,17 @@ Each issue is built in its own worktree, on its own branch, so the main checkout
 
 First remove the worktrees that have landed, the way step 6 says. Match each worktree's name to an issue on the issue tracker: a worktree without one is the user's own, so leave it alone. One with an issue has landed when its pull request is merged and holds every commit on its branch.
 
-When `git worktree list` shows the issue's worktree, use it. Otherwise note the main checkout's current `HEAD` commit, then create the worktree with the harness's own worktree tool, leaving the location, the branch name and everything else to its defaults. In a harness without such a tool, run `git worktree add -b <name> ../<repository>.worktrees/<name>`. The harness may cut the branch from another commit: when the new branch lacks the noted commit, merge it in. A new worktree holds only what git tracks: install the dependencies, and copy the ignored files the tests need from the main checkout.
+Then find the issue's **branch**. `/nib:outline` or an earlier run may have made it, here or on another machine, so run `git fetch` first when the repository has a remote. It is the branch on the issue's `Branch:` line, otherwise the one named after the issue, with or without a prefix such as `worktree-`. Note the main checkout's current `HEAD` commit, and take the first case that fits:
+
+- **The worktree exists** in `git worktree list`: use it. Fast-forward it when the remote is ahead.
+- **Only the branch exists**, here or on the remote: run `git worktree add <path> <branch>`, with a path in the folder where the harness keeps its worktrees (`.claude/worktrees/` in Claude Code).
+- **Neither exists**: create the worktree with the harness's own worktree tool, leaving the location, the branch name and everything else to its defaults. In a harness without such a tool, run `git worktree add -b <name> ../<repository>.worktrees/<name>`.
+
+A worktree you just made can lack the noted commit: merge it in. It also holds only what git tracks: install the dependencies, and copy the ignored files the tests need from the main checkout.
 
 Switch the session into the worktree with that same tool, otherwise with `cd`. Done when `git rev-parse --show-toplevel` prints the worktree's path. Everything that follows happens there.
+
+A cloud session may be told to push only the branch it started on. Its checkout is its own already, so build there, without a worktree: merge the issue's branch into the session's branch, which is the issue's branch from then on.
 
 ## 2. Pick the slice
 
@@ -48,7 +56,9 @@ A **batch** builds in subagents, one per slice, while you orchestrate. Start eac
 
 ## 4. Review
 
-Call the Skill tool with "nib:code-review", giving it the commit noted last as the fixed point and the slice, or every slice just merged, as the specification. Fix what it finds, run typechecking and the full test suite again, and commit once both pass.
+Judge the size of the run by its diff since the commit noted last. It is **small** when it changes fewer than 100 lines outside tests and documents, and touches no access check, no secret and no data migration.
+
+Call the Skill tool with "nib:code-review", giving it the commit noted last as the fixed point and the slice, or every slice just merged, as the specification. Say so when the run is small: one reviewer then covers both axes. Fix what it finds. When a fix changed the code, run typechecking and the full test suite again, and commit once both pass.
 
 ## 5. Revise the outline
 
@@ -62,11 +72,13 @@ An outline is a draft that each slice corrects. Edit it on the issue tracker:
 
 Then bring the documents up to date, and commit them:
 
-- **Testing**, after every run: call the Skill tool with "nib:testing" for the tests and manual checks this run added or changed, and the gaps it leaves. When `docs/testing.md` is missing, write it.
+- **Testing**, after every run: call the Skill tool with "nib:testing" for the tests and manual checks this run added or changed, and the gaps it leaves. When `docs/testing.md` is missing, write it. After a small run, correct the lines of an existing file yourself, without the skill.
 - **Architecture**, when the repository has the diagram and the run built a planned part of it, or changed the structure in any other way: call the Skill tool with "nib:architecture".
 - **User stories**, when the repository has `docs/user-stories.md` and the run built, changed or tested something a story describes: call the Skill tool with "nib:stories".
 
 Commit the revision of a local outline, which is a file in the worktree. An issue that was itself the slice has no outline to revise: tick the acceptance criteria in its body instead.
+
+**Push** the branch with `git push -u origin <branch>` when the repository has a remote, also when a run stops early: the next session may be on another machine, and finds only what was pushed. Name the branch on a `Branch:` line at the top of the issue, unless the issue is a file on that branch. When the push is refused, tell the user that the work exists only here.
 
 When every slice the run took is built, report what was built, the branch it is on, every change made to the outline, and the next slice or batch, which the user starts with `/nib:implement` in a fresh session.
 
@@ -77,4 +89,4 @@ When no slice remains, say the outline is complete and ask how to land the branc
 - **Pull request**, written with the Skill tool's "nib:pr". Keep the worktree, because review fixes happen there. The first `/nib:implement` after the merge removes it, and closes the issue if it is still open and no slice remains.
 - **Merge** into the branch it was cut from. Then close the issue, switch the session back to the main checkout and remove the worktree.
 
-To remove a worktree, run `git worktree remove <path>`, then delete its branch: `git branch -d` after a merge, `git branch -D` after a merged pull request, whose squashed commits `-d` does not recognise. Leave a worktree in place, and tell the user, when git refuses because it holds uncommitted work or when a running session has it locked. A lock whose session has ended is stale: clear it with `git worktree unlock`.
+To remove a worktree, run `git worktree remove <path>`, then delete its branch: `git branch -d` after a merge, `git branch -D` after a merged pull request, whose squashed commits `-d` does not recognise. Delete the branch on the remote too, once the remote holds the merge. Leave a worktree in place, and tell the user, when git refuses because it holds uncommitted work or when a running session has it locked. A lock whose session has ended is stale: clear it with `git worktree unlock`.
