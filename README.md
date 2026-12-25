@@ -32,7 +32,7 @@ Claude Code:
 | ---- | ------- | ------------ |
 | Setup | [`/nib:setup`](skills/setup/SKILL.md) | Configures a repository for the other skills: issue tracker, triage labels, domain doc layout, related repositories. Writes down how the repository is tested. Offers to grill you on the tech stack and record it as an ADR. Run once per repository. |
 | 1 | [`/nib:sketch`](skills/sketch/SKILL.md) | Interviews you until what to build is sharp, writing the glossary and ADRs as it goes. Questions the code will answer faster are parked, not debated. |
-| 2 | [`/nib:outline`](skills/outline/SKILL.md) | Publishes one issue: a short specification plus the vertical slices that build it. When the feature changes the structure of the system, it adds the change to the architecture diagram and summary in `docs/`. Its documents go on the feature's own branch, so your current branch stays as it was. Run it in the same session as `sketch`. |
+| 2 | [`/nib:outline`](skills/outline/SKILL.md) | Publishes one issue: a short specification plus the vertical slices that build it. When the feature changes the structure of the system or its security, it adds the change to the architecture and security diagrams and their summary in `docs/`. Its documents go on the feature's own branch, so your current branch stays as it was. Run it in the same session as `sketch`. |
 | 3 | [`/nib:implement`](skills/implement/SKILL.md) | Builds the next slice test-first, reviews it, commits it, then rewrites the rest of the outline to fit what the build taught. A slice counts as built once every acceptance criterion is proven by a test or a check. A small slice gets a lighter review. It keeps the testing and architecture documents true. Each feature is built in its own git worktree and branch, so your main checkout stays free for other work. The branch is pushed after every run, so the next session can continue on another machine. Once the feature is merged, its worktree is removed and its issue closed. Run it once per slice, each in a fresh session. When several slices are ready, it asks whether to build them in one run. Each gets its own subagent: in parallel when the slices are independent, in order when they might overlap. |
 
 The outline is a draft, not a contract: it lives in one issue, and every `implement` ends by revising it.
@@ -53,11 +53,11 @@ The steps keep these documents in your repository true as you build:
 
 | Document | What it tells you |
 | -------- | ----------------- |
-| `docs/architecture.md` | The parts of the system and how they fit together. Its diagram shows planned parts dashed until they are built. |
+| `docs/architecture.md` | The parts of the system and how they fit together. A second diagram shows the security: who gets in, how they log in, and where sensitive data and secrets are kept. Planned parts are dashed until they are built. |
 | `docs/testing.md` | The test types and how to run them, what each part's tests cover, what is checked by hand, and what is not covered. From three test types on, a diagram shows what starts each type, which tool runs it, and what it runs against. |
 | `docs/user-stories.md` | What users can do, whether it is implemented, and which tests cover it. `/nib:user-story` creates it. From then on, `outline` and `implement` keep it true. |
 
-The two diagrams are in the style of the one above, in `docs/architecture/` and `docs/testing/`. You can edit them in draw.io: the agent keeps your layout. Drawing them needs `python3`.
+The three diagrams are in the style of the one above, in `docs/architecture/` and `docs/testing/`. You can edit them in draw.io: the agent keeps your layout. Drawing them needs `python3`.
 
 ### Under the hood
 
