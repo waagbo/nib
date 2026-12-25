@@ -26,13 +26,13 @@ Claude Code:
 
 ## Getting Started
 
-<img src="docs/flow.drawio.svg" alt="The flow: /nib:setup once per repository, then /nib:design and /nib:outline in one session, then /nib:implement in a fresh session per run until no slice remains. Beside it, /nib:experiment takes a question from the design that talking can't settle and returns a verdict.">
+<img src="docs/flow.drawio.svg" alt="The flow: /nib:setup once per repository, then /nib:sketch and /nib:outline in one session, then /nib:implement in a fresh session per run until no slice remains. Beside it, /nib:experiment takes a question from the sketch that talking can't settle and returns a verdict.">
 
 | Step | Command | What it does |
 | ---- | ------- | ------------ |
 | Setup | [`/nib:setup`](skills/setup/SKILL.md) | Configures a repository for the other skills: issue tracker, triage labels, domain doc layout, related repositories. Offers to grill you on the tech stack and record it as an ADR. Run once per repository. |
-| 1 | [`/nib:design`](skills/design/SKILL.md) | Interviews you until what to build is sharp, writing the glossary and ADRs as it goes. Questions the code will answer faster are parked, not debated. |
-| 2 | [`/nib:outline`](skills/outline/SKILL.md) | Publishes one issue: a short specification plus the vertical slices that build it. When the feature changes the structure of the system, it adds the change to the architecture diagram and summary in `docs/`. Run it in the same session as `design`. |
+| 1 | [`/nib:sketch`](skills/sketch/SKILL.md) | Interviews you until what to build is sharp, writing the glossary and ADRs as it goes. Questions the code will answer faster are parked, not debated. |
+| 2 | [`/nib:outline`](skills/outline/SKILL.md) | Publishes one issue: a short specification plus the vertical slices that build it. When the feature changes the structure of the system, it adds the change to the architecture diagram and summary in `docs/`. Run it in the same session as `sketch`. |
 | 3 | [`/nib:implement`](skills/implement/SKILL.md) | Builds the next slice test-first, reviews it, commits it, then rewrites the rest of the outline to fit what the build taught, and keeps the architecture diagram and summary true. Each feature is built in its own git worktree and branch, so your main checkout stays free for other work. Once the feature is merged, its worktree is removed and its issue closed. Run it once per slice, each in a fresh session. When several slices are ready, it asks whether to build them in one run. Each gets its own subagent: in parallel when the slices are independent, in order when they might overlap. |
 
 The outline is a draft, not a contract: it lives in one issue, and every `implement` ends by revising it.
@@ -41,7 +41,7 @@ The outline is a draft, not a contract: it lives in one issue, and every `implem
 
 | Command | What it does |
 | ------- | ------------ |
-| [`/nib:experiment`](skills/experiment/SKILL.md) | Builds a throwaway prototype that answers one design question, such as whether a state model holds or what a page should look like. Run it in its own session and bring the verdict back to `design`. |
+| [`/nib:experiment`](skills/experiment/SKILL.md) | Builds a throwaway prototype that answers one design question, such as whether a state model holds or what a page should look like. Run it in its own session and bring the verdict back to `sketch`. |
 | [`/nib:triage`](skills/triage/SKILL.md) | Moves incoming issues and external PRs through triage roles until they are ready for `/nib:implement`. |
 | [`/nib:retro`](skills/retro/SKILL.md) | Looks back over a session and suggests improvements to the agent's environment: checks, standards, steering files. |
 

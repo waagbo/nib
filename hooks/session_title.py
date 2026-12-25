@@ -3,7 +3,7 @@
 
     /nib:implement #42          ->  Implement: #42 <issue title>
     /nib:implement path/to.md   ->  Implement: <the file's first heading>
-    /nib:design dark mode       ->  Design: Dark mode
+    /nib:sketch dark mode       ->  Sketch: Dark mode
     /nib:outline, after it      ->  Outline: Dark mode
 
 A title this hook set is replaced by the next nib command in the session; a
@@ -22,7 +22,7 @@ import sys
 import tempfile
 import time
 
-COMMANDS = {"setup", "design", "experiment", "outline", "implement", "triage", "retro"}
+COMMANDS = {"setup", "sketch", "experiment", "outline", "implement", "triage", "retro"}
 OWN_TITLE = re.compile(r"(?:%s)(?:: (.+))?$" % "|".join(sorted(c.capitalize() for c in COMMANDS)))
 MAX_LENGTH = 70
 LOG = os.path.join(tempfile.gettempdir(), "nib-session-title.log")
