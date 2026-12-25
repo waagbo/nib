@@ -1,5 +1,5 @@
 ---
-name: write
+name: implement
 description: "Step 3: build the next slice, then revise the outline."
 disable-model-invocation: true
 ---
@@ -10,7 +10,7 @@ The issue tracker should have been provided to you. If not, tell the user to run
 
 ## 1. Enter the worktree
 
-Each issue is built in its own worktree, on its own branch, so the main checkout stays free for other work. Name the worktree after the issue the user references: `42-dark-mode`, or the feature folder of a local outline. If the reference is ambiguous, ask.
+Each issue is built in its own worktree, on its own branch, so the main checkout stays free for other work. Name the worktree after the issue the user references: `42-dark-mode`, or the folder of a local issue. If the reference is ambiguous, ask.
 
 First remove the worktrees that have landed, the way step 6 says. Match each worktree's name to an issue on the issue tracker: a worktree without one is the user's own, so leave it alone. One with an issue has landed when its pull request is merged and holds every commit on its branch.
 
@@ -20,7 +20,7 @@ Switch the session into the worktree with that same tool, otherwise with `cd`. D
 
 ## 2. Pick the slice
 
-Fetch the issue from the issue tracker. Read a local outline from the worktree, where earlier runs revised it. An outline's slice is its first unticked one. Any other issue, such as a triaged one carrying an agent brief, is itself the slice.
+Fetch the issue from the issue tracker. Read a local outline from the worktree, where earlier runs revised it. In an issue with a list of slices, the slice is the first unticked one. Any other issue, such as a bug or a triaged one carrying an agent brief, is itself the slice.
 
 The unticked slices directly after it join it in a **batch** when they are settled: their behaviour is clear and no open question hangs on them. Plan how the batch builds:
 
@@ -35,7 +35,7 @@ State the title of each slice picked, and note the current `HEAD` commit before 
 
 Call the Skill tool with "nib:tdd" where possible, at the seams the outline agreed.
 
-Run typechecking regularly, single test files regularly, and the full test suite once at the end.
+Run typechecking regularly, single test files regularly, and the full test suite once at the end. `docs/testing.md` has the commands, when the repository has it.
 
 When the build contradicts one of the outline's decisions, stop and put the contradiction to the user before building around it.
 
@@ -48,25 +48,33 @@ A **batch** builds in subagents, one per slice, while you orchestrate. Start eac
 
 ## 4. Review
 
-Call the Skill tool with "nib:code-review", giving it the commit noted last as the fixed point and the slice, or every slice just merged, as the specification. Fix what it finds and commit again.
+Call the Skill tool with "nib:code-review", giving it the commit noted last as the fixed point and the slice, or every slice just merged, as the specification. Fix what it finds, run typechecking and the full test suite again, and commit once both pass.
 
 ## 5. Revise the outline
 
+First prove every acceptance criterion of the slice: by a test that passes, or by a check you run yourself on the running system. For a criterion marked `(by hand)`, give the user the steps and ask whether it passed. A slice with an unproven criterion stays unticked, and you tell the user which one.
+
 An outline is a draft that each slice corrects. Edit it on the issue tracker:
 
-- Tick each slice built.
+- Tick each slice proven.
 - Move each open question the build answered into Decisions, with its answer.
 - Rewrite the remaining slices to fit what the build taught (reorder, split, merge, drop, add, re-mark as parallel), and give the next slice or batch exact acceptance criteria.
 
-An issue that was itself the slice leaves nothing to revise.
+Then bring the documents up to date, and commit them:
 
-When every slice the run took is built, report what was built, the branch it is on, every change made to the outline, and the next slice or batch, which the user starts with `/nib:write` in a fresh session.
+- **Testing**, after every run: call the Skill tool with "nib:testing" for the tests and manual checks this run added or changed, and the gaps it leaves. When `docs/testing.md` is missing, write it.
+- **Architecture**, when the repository has the diagram and the run built a planned part of it, or changed the structure in any other way: call the Skill tool with "nib:architecture".
+- **User stories**, when the repository has `docs/user-stories.md` and the run built, changed or tested something a story describes: call the Skill tool with "nib:stories".
+
+Commit the revision of a local outline, which is a file in the worktree. An issue that was itself the slice has no outline to revise: tick the acceptance criteria in its body instead.
+
+When every slice the run took is built, report what was built, the branch it is on, every change made to the outline, and the next slice or batch, which the user starts with `/nib:implement` in a fresh session.
 
 ## 6. Land the branch
 
-When no slice remains, say the outline is complete and ask how to land the branch:
+When no slice remains, say the outline is complete and ask how to land the branch. The issue closes when its work lands: close a local one in a commit on this branch, any other as below.
 
-- **Pull request**, written with the Skill tool's "nib:pr". Keep the worktree, because review fixes happen there. The first `/nib:write` after the merge removes it.
-- **Merge** into the branch it was cut from. Then switch the session back to the main checkout and remove the worktree.
+- **Pull request**, written with the Skill tool's "nib:pr". Keep the worktree, because review fixes happen there. The first `/nib:implement` after the merge removes it, and closes the issue if it is still open and no slice remains.
+- **Merge** into the branch it was cut from. Then close the issue, switch the session back to the main checkout and remove the worktree.
 
 To remove a worktree, run `git worktree remove <path>`, then delete its branch: `git branch -d` after a merge, `git branch -D` after a merged pull request, whose squashed commits `-d` does not recognise. Leave a worktree in place, and tell the user, when git refuses because it holds uncommitted work or when a running session has it locked. A lock whose session has ended is stale: clear it with `git worktree unlock`.

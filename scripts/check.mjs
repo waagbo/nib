@@ -2,6 +2,8 @@
 // every skill lives at skills/<name>/SKILL.md, its frontmatter parses with
 // `yaml` (the parser skill installers use), its `name` matches its folder,
 // it is either a command or an internal skill, and README.md links it.
+// The flow diagram's picture must be the one its draw.io source draws.
+import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join, relative } from "node:path";
 import { parseDocument } from "yaml";
@@ -63,6 +65,9 @@ function checkSkill(file) {
 
 const files = existsSync(skillsDir) ? [...skillFiles(skillsDir)] : [];
 files.forEach(checkSkill);
+
+const drawing = spawnSync("python3", ["skills/diagram/draw.py", "check", "docs/flow.drawio.svg"], { cwd: root, encoding: "utf8" });
+if (drawing.status !== 0) failures.push((drawing.stderr || String(drawing.error)).trim());
 
 if (failures.length > 0) {
   console.error(failures.join("\n"));

@@ -10,7 +10,7 @@ Scaffold the per-repository configuration that the engineering skills assume:
 
 - **Purpose**: what the repository is for, asked only when nothing in the repository states it
 - **Issue tracker**: where issues live (GitHub by default; local markdown is also supported out of the box)
-- **Triage labels**: the strings used for the five canonical triage roles
+- **Triage labels**: the strings used for the canonical triage roles
 - **Domain docs**: where `GLOSSARY.md` and ADRs live, and the consumer rules for reading them
 - **Related repositories**: the other repositories an agent should read for context, when there are any
 
@@ -33,6 +33,7 @@ Look at the current repository to understand its starting state. Read whatever e
 - On a GitHub repository, `gh label list`: does the tracker already have labels that play the triage roles?
 - `journal/`, or the older `.scratch/`: a sign that a local-markdown issue tracker convention is already in use
 - Monorepo signals: a `pnpm-workspace.yaml`, a `workspaces` field in `package.json`, or a populated `packages/*` with its own `src/`. These are present only in a genuinely large multi-package repository; their absence means single-context, which is almost every repository.
+- Tests: the test files, the test, typecheck and lint commands in the manifests, and the CI job that runs them.
 - Related repository candidates: `.gitmodules`, path or git dependencies in the manifests, and sibling directories whose `git remote` has the same owner as this repository.
 
 ### 2. Present findings and ask
@@ -49,7 +50,7 @@ One or two sentences are enough: what it does and who uses it. When the code sug
 
 **Section A: Issue tracker.**
 
-> Explainer: The "issue tracker" is where issues live for this repository. Skills like `outline`, `write`, and `triage` read from and write to it. They need to know whether to call `gh issue create`, write a markdown file under `journal/`, or follow some other workflow you describe. Pick the place you actually track work for this repository.
+> Explainer: The "issue tracker" is where issues live for this repository. Skills like `outline`, `implement`, `report-bug` and `triage` read from and write to it. They need to know whether to call `gh issue create`, write a markdown file under `journal/`, or follow some other workflow you describe. Pick the place you actually track work for this repository.
 
 Default posture: these skills were designed for GitHub. If a `git remote` points at GitHub, propose that.
 Otherwise (or if the user prefers), offer:
@@ -62,7 +63,7 @@ Record the choice in `docs/agents/issue-tracker.md`. The GitHub template carries
 
 A GitHub tracker needs a reachable repository. When the user picks it and no `git remote` points at GitHub, get the repository URL from them and wire it up (`git init` if needed, `git remote add origin <url>`) before going further. Done when `gh repo view` prints the project from inside this directory; if it can't, stop and tell the user what's missing.
 
-**Section B: Triage label vocabulary.** Default to the five canonical roles, each label string equal to its name: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`. Write them without asking.
+**Section B: Triage label vocabulary.** Default to the canonical roles, each label string equal to its name: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human` and `wontfix` for the state, `bug` and `enhancement` for the kind. Write them without asking.
 
 A vocabulary that is already set up stays: keep an existing `docs/agents/triage-labels.md` as it is. When the tracker already has labels playing these roles under other names (e.g. `bug:triage` for `needs-triage`), propose mapping the roles to them and confirm, so `triage` applies existing labels instead of creating duplicates.
 
@@ -85,6 +86,7 @@ Show the user a draft of:
 - The purpose lines, when step 2 collected a purpose
 - The `## Agent skills` block to add to whichever of `CLAUDE.md` / `AGENTS.md` is being edited (see step 4 for selection rules)
 - The contents of `docs/agents/issue-tracker.md`, `docs/agents/domain.md`, and `docs/agents/triage-labels.md`, plus `docs/agents/related-repositories.md` when Section D named a repository
+- What `docs/testing.md` will hold: the test types and commands exploration found
 
 Let them edit before writing.
 
@@ -138,6 +140,8 @@ Then write the docs files using the seed templates in this skill folder as a sta
 
 For "other" issue trackers, write `docs/agents/issue-tracker.md` from scratch using the user's description.
 
+When the repository has tests, call the Skill tool with "nib:testing" to write `docs/testing.md` from them. Without tests there is nothing to write yet: `/nib:implement` writes the file with the first test.
+
 ### 5. Offer a tech stack grilling
 
 Skip this step when `docs/adr/` already holds an ADR on the tech stack. Otherwise ask exactly one question:
@@ -150,4 +154,6 @@ Done when the user confirms the choices and one ADR in the root `docs/adr/` reco
 
 ### 6. Done
 
-Tell the user the setup is complete and which engineering skills will now read from these files. Mention they can edit `docs/agents/*.md` directly later; re-running this skill is only necessary if they want to switch issue trackers or restart from scratch.
+Commit the files this run wrote and nothing else, on the current branch: `/nib:implement` builds in a worktree, which holds only what is committed. Tell the user to push that commit.
+
+Then tell the user the setup is complete and which engineering skills will now read from these files. When exploration found no test command, or no CI job that runs it, say so and recommend adding it first: `/nib:implement` relies on it. Mention they can edit `docs/agents/*.md` directly later; re-running this skill is only necessary if they want to switch issue trackers or restart from scratch.

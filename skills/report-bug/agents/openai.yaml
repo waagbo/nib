@@ -1,0 +1,5 @@
+interface:
+  display_name: "Report bug"
+  short_description: "Track down a bug and file it"
+policy:
+  allow_implicit_invocation: false

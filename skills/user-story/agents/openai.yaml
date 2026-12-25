@@ -1,0 +1,5 @@
+interface:
+  display_name: "User story"
+  short_description: "Add, change or delete a user story"
+policy:
+  allow_implicit_invocation: false

@@ -22,7 +22,14 @@ Look for prefactoring that makes the build easier: "make the change easy, then m
 
 Sketch the seams at which the feature will be tested. Prefer existing seams to new ones, and the highest seam possible. Where a new seam is needed, propose it at the highest point you can. The fewer seams the better; the ideal number is one.
 
-### 3. Cut the slices
+Give each seam its **test type**, from `docs/testing.md` when the repository has it. A test type the repository lacks is a decision of its own: propose it with what it catches that the others miss.
+
+### 3. Add the plan to the documents
+
+- **Architecture**, when the feature adds, removes or reconnects a module or an outside system: call the Skill tool with "nib:architecture" and add the change to the diagram and the summary as **planned**. A feature that fits the structure as it stands changes neither.
+- **User stories**, when the repository has `docs/user-stories.md` and the feature changes what a user can do: call the Skill tool with "nib:stories" and add the stories it delivers, or change the ones it touches. Their new criteria are not built yet.
+
+### 4. Cut the slices
 
 Break the work into **tracer-bullet** slices, in build order:
 
@@ -31,26 +38,30 @@ Break the work into **tracer-bullet** slices, in build order:
 - Each slice fits in a single fresh context window.
 - Prefactoring comes first. The slice after it is the thinnest end-to-end path through the feature; every later slice widens that path.
 
-Mark a slice `(parallel)` when it builds on none of the slices beside it and shares no module and no part of the domain with them. `/nib:write` offers to build several slices in one run, one subagent each: parallel slices together, the rest in order.
+Mark a slice `(parallel)` when it builds on none of the slices beside it and shares no module and no part of the domain with them. `/nib:implement` offers to build several slices in one run, one subagent each: parallel slices together, the rest in order.
 
-The outline is a draft: `/nib:write` rewrites the remaining slices after each one lands. Give the first slices exact acceptance criteria; a later slice needs only enough to show where the path goes.
+The outline is a draft: `/nib:implement` rewrites the remaining slices after each one lands. Give the first slices exact acceptance criteria; a later slice needs only enough to show where the path goes. End a criterion that only a person can check with `(by hand)`.
 
 A **wide refactor** (one mechanical change, such as renaming a column, whose blast radius fans across the whole codebase) cannot land green as a vertical slice. Sequence it as expand–contract: a slice that adds the new form beside the old, slices that migrate the call sites in batches sized by blast radius, then a slice that deletes the old form.
 
-### 4. Check with the user
+### 5. Check with the user
 
-Present the seams and the slices (title, what each delivers, parallel or not) as a numbered list. Ask:
+Present the seams with their test types, and the slices (title, what each delivers, parallel or not) as a numbered list. When step 3 changed the architecture, show the diagram, or give its path where the harness can't show it. When step 3 added or changed user stories, show those too. Ask:
 
 - Do the seams match their expectations?
+- Does the diagram show the structure they expect?
+- Do the user stories say what the user will get?
 - Does the granularity feel right: too coarse, too fine, anything to merge or split?
 - Are the slices marked parallel truly independent of each other?
 - Is the first slice the thinnest path worth building?
 
 Iterate until the user approves.
 
-### 5. Publish
+### 6. Publish
 
-Write the outline from the template below and publish it to the issue tracker as one issue titled `Feature: <feature>`. Apply the `ready-for-agent` triage label. Then tell the user that `/nib:write <reference>` builds the first slice.
+Write the outline from the template below and publish it to the issue tracker as one issue titled `Feature: <feature>`. Apply the `ready-for-agent` triage label.
+
+Then commit the documents this session wrote (glossary, ADRs, the architecture diagram and summary, user stories, a local outline) and nothing else, on the current branch: `/nib:implement` builds in a worktree, which holds only what is committed. Tell the user to push that commit before the feature's pull request merges, and that `/nib:implement <reference>` builds the first slice.
 
 <outline-template>
 
@@ -60,11 +71,11 @@ The problem the user is facing, from the user's perspective.
 
 ## Solution
 
-The solution to the problem, from the user's perspective.
+The solution to the problem, from the user's perspective. Name the user stories it delivers, such as US-3, when the repository keeps them.
 
 ## Decisions
 
-The decisions that shape the build: the modules built or changed and their interfaces, architectural choices, schema changes, API contracts, and the seams the tests go through, with prior art in the codebase for tests of that kind.
+The decisions that shape the build: the modules built or changed and their interfaces, architectural choices, schema changes, API contracts, and the seams the tests go through, each with its test type and prior art in the codebase for tests of that kind. Point to `docs/architecture.md` when step 3 changed it.
 
 Leave out file paths and code snippets: they go stale fast. The exception is a snippet that encodes a decision more precisely than prose can (a schema, a state machine, a type shape), trimmed to the decision-rich part.
 
