@@ -38,6 +38,9 @@ export interface BoardDetails extends Board {
   lists: ListWithCards[];
 }
 
+/** The error for an invite to an email nobody has signed up with. It does not mean the board is gone. */
+export const noSuchUser = 'no user with that email';
+
 export interface ApiError {
   error: string;
 }

@@ -9,6 +9,8 @@ import type {
   MoveCardBody,
   User,
 } from '../../shared/api';
+import { noSuchUser } from '../../shared/api';
+import { byName } from '../../shared/members';
 import { api, message, RequestError } from '../api';
 
 /**
@@ -18,6 +20,8 @@ import { api, message, RequestError } from '../api';
 export function useBoard(boardId: string) {
   const [board, setBoard] = useState<BoardDetails>();
   const [error, setError] = useState('');
+  /** Why the board could not be read. Whatever was on screen before stays there. */
+  const [loadError, setLoadError] = useState('');
   /**
    * Every request waits for the ones before it, so the server gets changes in the order they
    * were made, and a reload never reads the board from before a change still to be sent.
@@ -49,10 +53,14 @@ export function useBoard(boardId: string) {
       // Moved again while this was on its way.
       if (movesWaiting.current > 0) return;
       stale.current = false;
+      setLoadError('');
       setBoard(fresh);
     } catch (failure) {
-      setBoard(undefined);
-      setError(message(failure));
+      if (failure instanceof RequestError && failure.status === 404) {
+        setBoard(undefined);
+        setLoadError('');
+        setError(message(failure));
+      } else setLoadError(message(failure));
     }
   }, [boardId]);
 
@@ -65,7 +73,8 @@ export function useBoard(boardId: string) {
         setBoard((current) => current && apply(current, answer));
       } catch (failure) {
         // Gone meanwhile: show the board as it is now.
-        if (failure instanceof RequestError && failure.status === 404) await reload();
+        const gone = failure instanceof RequestError && failure.status === 404 && failure.message !== noSuchUser;
+        if (gone) await reload();
         throw failure;
       }
     });
@@ -74,6 +83,8 @@ export function useBoard(boardId: string) {
   return {
     board,
     error,
+    loadError,
+    retry: () => void enqueue(reload),
 
     addList: (name: string) =>
       change(
@@ -95,7 +106,7 @@ export function useBoard(boardId: string) {
         () => api<User>('POST', `/api/boards/${boardId}/members`, { email } satisfies InviteMemberBody),
         (current, user) => ({
           ...current,
-          members: [...current.members, user].sort((a, b) => a.name.localeCompare(b.name)),
+          members: [...current.members, user].sort(byName),
         }),
       ),
 

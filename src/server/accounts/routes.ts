@@ -8,6 +8,7 @@ import { bodySchema, text } from '../schema.js';
 import { createLoginLimiter } from './loginLimiter.js';
 import { hashPassword, verifyPassword } from './passwords.js';
 import type { Sessions } from './sessions.js';
+import { findCredentials } from './users.js';
 
 const signupBody = bodySchema<SignupBody>({
   name: text(100),
@@ -43,16 +44,12 @@ export async function accountsRoutes(
 
   app.post<{ Body: LoginBody }>('/api/login', loginBody, async (request, reply) => {
     const { email, password } = request.body;
-    // Folded by the database, as the lookup below is: JavaScript lower-cases some letters differently.
+    // Folded by the database, as the lookup below is, so that every spelling of an email shares one count.
     const { rows } = await sql<{ folded: string }>`select lower(${email.trim()}) as folded`.execute(db);
     const folded = rows[0]!.folded;
     const attempt = limiter.attempt(folded, request.ip);
     if (!attempt) throw new HttpError(429, 'too many failed logins, try again later');
-    const found = await db
-      .selectFrom('users')
-      .select(['id', 'name', 'email', 'password_hash'])
-      .where((eb) => eb(eb.fn('lower', ['email']), '=', folded))
-      .executeTakeFirst();
+    const found = await findCredentials(db, email);
     const matches = await verifyPassword(password, found?.password_hash ?? (await noUsersHash));
     if (!found || !matches) throw new HttpError(401, 'wrong email or password');
     attempt.succeeded();

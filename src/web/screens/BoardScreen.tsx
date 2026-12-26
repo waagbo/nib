@@ -16,7 +16,7 @@ const orderOf = (board: BoardDetails): Order =>
   Object.fromEntries(board.lists.map((list) => [list.id, list.cards.map((card) => card.id)]));
 
 export function BoardScreen({ boardId, userId }: { boardId: string; userId: string }) {
-  const { board, error, addList, addCard, moveCard, invite, removeMember } = useBoard(boardId);
+  const { board, error, loadError, retry, addList, addCard, moveCard, invite, removeMember } = useBoard(boardId);
   /** The order while a card is being dragged; the board's own order otherwise. */
   const [dragged, setDragged] = useState<Order | null>(null);
   const draggedRef = useRef<Order | null>(null);
@@ -26,7 +26,10 @@ export function BoardScreen({ boardId, userId }: { boardId: string; userId: stri
     setDragged(order);
   }
 
-  if (!board) return error ? <p role="alert">{error}</p> : null;
+  if (!board) {
+    if (error) return <p role="alert">{error}</p>;
+    return loadError ? <LoadError text={loadError} onRetry={retry} /> : null;
+  }
 
   async function leave() {
     await removeMember(userId);
@@ -41,6 +44,7 @@ export function BoardScreen({ boardId, userId }: { boardId: string; userId: stri
     <div className={styles.screen}>
       <h1 className={styles.name}>{board.name}</h1>
       {error && <p role="alert">{error}</p>}
+      {loadError && <LoadError text={`Could not load the board: ${loadError}`} onRetry={retry} />}
       <Members
         members={board.members}
         ownerId={board.ownerId}
@@ -83,6 +87,15 @@ export function BoardScreen({ boardId, userId }: { boardId: string; userId: stri
           </div>
         </div>
       </DragDropProvider>
+    </div>
+  );
+}
+
+function LoadError({ text, onRetry }: { text: string; onRetry: () => void }) {
+  return (
+    <div className={styles.loadError}>
+      <p role="alert">{text}</p>
+      <button onClick={onRetry}>Try again</button>
     </div>
   );
 }

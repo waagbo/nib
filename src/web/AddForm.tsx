@@ -2,7 +2,6 @@ import { useState, type FormEvent } from 'react';
 import { message } from './api';
 import styles from './AddForm.module.css';
 
-/** One field and a button, for adding a board, list or card. Stays ready for the next one. */
 interface Props {
   label: string;
   button: string;
@@ -11,6 +10,7 @@ interface Props {
   inputMode?: 'email';
 }
 
+/** One field and a button, for adding a board, list or card, or for an invite. Stays ready for the next one. */
 export function AddForm({ label, button, onAdd, inputMode }: Props) {
   const [value, setValue] = useState('');
   const [error, setError] = useState('');

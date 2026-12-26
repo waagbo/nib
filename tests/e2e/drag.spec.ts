@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { addCard, addList, card, centre, createBoard, drag, dragWithoutWaiting, list, signUp, titles, touch } from '../support/board.js';
+import { addCard, addList, card, centre, createBoard, drag, dragWithoutWaiting, failure, list, signUp, titles, touch } from '../support/board.js';
 
 async function boardWithCards(page: Page) {
   await signUp(page);
@@ -55,7 +55,7 @@ test('a card dragged to another list keeps its place after a reload', async ({ p
 
 test('a failed move says so and shows the board as the server has it', async ({ page, hasTouch }) => {
   await boardWithCards(page);
-  await page.route('**/move', (route) => route.fulfill({ status: 500, json: { error: 'something went wrong' } }));
+  await page.route('**/move', (route) => route.fulfill(failure));
 
   const from = await centre(card(page, 'Charlie'));
   const to = await centre(card(page, 'Alpha'));

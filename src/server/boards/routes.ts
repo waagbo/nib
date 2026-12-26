@@ -10,6 +10,7 @@ import type {
   MoveCardBody,
   User,
 } from '../../shared/api.js';
+import { byName } from '../../shared/members.js';
 import type { Sessions } from '../accounts/sessions.js';
 import type { Database } from '../db/database.js';
 import { bodySchema, text } from '../schema.js';
@@ -26,7 +27,6 @@ async function boardDetails(tx: Tx, board: Board): Promise<BoardDetails> {
     .innerJoin('users', 'users.id', 'board_members.user_id')
     .select(['users.id', 'users.name', 'users.email'])
     .where('board_members.board_id', '=', board.id)
-    .orderBy('users.name')
     .execute();
   const lists = await tx.selectFrom('lists').select(listColumns).where('board_id', '=', board.id).orderBy('position').execute();
   const cards = await tx
@@ -38,7 +38,7 @@ async function boardDetails(tx: Tx, board: Board): Promise<BoardDetails> {
     .execute();
   return {
     ...board,
-    members,
+    members: members.sort(byName),
     lists: lists.map((list) => ({ ...list, cards: cards.filter((card) => card.listId === list.id) })),
   };
 }

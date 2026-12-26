@@ -1,7 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { addCard, addList, card, centre, createBoard, dragWithoutWaiting, signUp, titles } from '../support/board.js';
-
-const failure = { status: 500, json: { error: 'something went wrong' } };
+import { addCard, addList, card, centre, createBoard, dragWithoutWaiting, failure, signUp, titles } from '../support/board.js';
 
 async function boardWithCards(page: Page) {
   await signUp(page);
@@ -96,6 +94,13 @@ test('a board that fails to load says so, with the way back still there', async 
   await page.route('**/api/boards/*', (route) => route.fulfill(failure));
   await page.reload();
   await expect(page.getByRole('alert')).toHaveText('something went wrong');
+  await page.unroute('**/api/boards/*');
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await expect(page.getByRole('heading', { name: 'Moves' })).toBeVisible();
+  await expect(page.getByRole('alert')).toHaveCount(0);
+
+  await page.route('**/api/boards/*', (route) => route.fulfill(failure));
+  await page.reload();
   await page.getByRole('link', { name: 'My boards' }).click();
   await expect(page.getByRole('link', { name: 'Moves' })).toBeVisible();
 });
@@ -112,4 +117,21 @@ test('a failed add says so and keeps what was typed, to try again', async ({ pag
   await page.getByRole('button', { name: 'Create board' }).click();
   await expect(page.getByRole('heading', { name: 'Launch' })).toBeVisible();
   await expect(page.getByRole('alert')).toHaveCount(0);
+});
+
+test('a reload that fails keeps the board on screen, and can be tried again', async ({ page }) => {
+  await boardWithCards(page);
+  const boardId = page.url().split('/').pop()!;
+  await page.request.post(`/api/boards/${boardId}/lists`, { data: { name: 'Added elsewhere' } });
+  await page.route('**/cards', (route) => route.fulfill({ status: 404, json: { error: 'list not found' } }), { times: 1 });
+  await page.route('**/api/boards/*', (route) => route.fulfill(failure), { times: 1 });
+
+  await page.getByRole('region', { name: 'To do' }).getByLabel('New card title').fill('Delta');
+  await page.getByRole('region', { name: 'To do' }).getByRole('button', { name: 'Add card' }).click();
+
+  await expect(page.getByText('Could not load the board: something went wrong')).toBeVisible();
+  await expect(titles(page, 'To do')).toHaveText(['Alpha', 'Bravo', 'Charlie']);
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await expect(page.getByRole('region', { name: 'Added elsewhere' })).toBeVisible();
+  await expect(page.getByText('Could not load the board')).toHaveCount(0);
 });

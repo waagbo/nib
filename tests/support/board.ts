@@ -95,3 +95,6 @@ export async function drag(page: Page, hasTouch: boolean, from: Point, to: Point
   await dragWithoutWaiting(page, hasTouch, from, to);
   await saved;
 }
+
+/** What a faked server failure answers. */
+export const failure = { status: 500, json: { error: 'something went wrong' } };

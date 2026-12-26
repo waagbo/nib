@@ -222,6 +222,26 @@ test('removing someone who is not a member gets 404', async () => {
   }
 });
 
+test("a board's members come in alphabetical order, whatever their case or accents", async () => {
+  const board = await newBoard();
+  for (const name of ['zed', 'Émile', 'bo', 'Cy']) await board.invite((await newUser(name)).user.email);
+
+  const { body } = await board.owner.request('GET', `/api/boards/${board.id}`);
+
+  expect(body.members.map((member: { name: string }) => member.name)).toEqual(['bo', 'Cy', 'Émile', 'Olga', 'zed']);
+});
+
+test('an email of 254 characters, the longest there is, can be invited', async () => {
+  const board = await newBoard();
+  const longest = await signedUp(testApp, `${'a'.repeat(242)}@example.com`, 'Long');
+  expect(longest.user.email).toHaveLength(254);
+
+  const answer = await board.invite(longest.user.email);
+
+  expect(answer.status).toBe(201);
+  expect(answer.body).toEqual(longest.user);
+});
+
 /** Cards can't be assigned through the API yet, so this goes to the database. */
 async function database<T>(use: (db: pg.Client) => Promise<T>) {
   const db = new pg.Client({ connectionString: testApp.databaseUrl });

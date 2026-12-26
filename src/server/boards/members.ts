@@ -1,16 +1,12 @@
-import type { Board, User } from '../../shared/api.js';
+import { noSuchUser, type Board, type User } from '../../shared/api.js';
+import { findUser } from '../accounts/users.js';
 import { HttpError } from '../errors.js';
 import { isId, requireOwner, type Tx } from './access.js';
 
 /** Adds the user with this email to the board. */
 export async function invite(tx: Tx, boardId: string, email: string): Promise<User> {
-  // Both sides folded by the database, as for login.
-  const user = await tx
-    .selectFrom('users')
-    .select(['id', 'name', 'email'])
-    .where((eb) => eb(eb.fn('lower', ['email']), '=', eb.fn<string>('lower', [eb.val(email.trim())])))
-    .executeTakeFirst();
-  if (!user) throw new HttpError(404, 'no user with that email');
+  const user = await findUser(tx, email);
+  if (!user) throw new HttpError(404, noSuchUser);
   const added = await tx
     .insertInto('board_members')
     .values({ board_id: boardId, user_id: user.id })

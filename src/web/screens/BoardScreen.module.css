@@ -55,3 +55,10 @@
 .card[data-dragging] {
   box-shadow: 0 8px 16px rgb(9 30 66 / 30%);
 }
+.loadError {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 0.75rem;
+  padding: 0 1rem;
+}

@@ -1,7 +1,5 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
-import { addCard, addList, card, createBoard, signUp, titles } from '../support/board.js';
-
-const failure = { status: 500, json: { error: 'something went wrong' } };
+import { addCard, addList, card, createBoard, failure, signUp, titles } from '../support/board.js';
 
 const members = (page: Page) => page.getByRole('region', { name: 'Members' });
 const member = (page: Page, name: string) => members(page).getByRole('listitem').filter({ hasText: name });
@@ -94,8 +92,14 @@ test('a refused or failed invite says why, keeps the email and can be tried agai
   const field = members(page).getByLabel('Invite by email');
   const alert = members(page).getByRole('alert');
 
+  // A mistyped email is no reason to read the board again.
+  let reloads = 0;
+  page.on('request', (request) => {
+    if (request.method() === 'GET' && request.url().includes('/api/boards/')) reloads++;
+  });
   await invite(page, 'nobody@example.com');
   await expect(alert).toHaveText('no user with that email');
+  expect(reloads).toBe(0);
   await expect(field).toHaveValue('nobody@example.com');
   await expect(page.getByRole('heading', { name: 'Shared' })).toBeVisible();
 
@@ -196,4 +200,82 @@ test('many members leave room for the lists on screen', async ({ page }) => {
   await expect(members(page).getByRole('listitem')).toHaveCount(13);
   await expect(card(page, 'Still here')).toBeInViewport();
   await expect(page.getByLabel('New list name')).toBeInViewport({ ratio: 0.1 });
+});
+
+test('an invite answered "board not found" shows that the board is gone', async ({ page }) => {
+  await signUp(page);
+  await createBoard(page, 'Gone');
+  const gone = { status: 404, json: { error: 'board not found' } };
+  await page.route('**/api/boards/**', (route) => route.fulfill(gone));
+
+  await invite(page, 'bo@example.com');
+
+  await expect(page.getByRole('alert')).toHaveText('board not found');
+  await expect(members(page)).toHaveCount(0);
+});
+
+test('members are in the same order right after an invite as after a reload', async ({ page, browser }) => {
+  await signUp(page);
+  await createBoard(page, 'Ordered');
+  // Names that code point order and alphabetical order place differently.
+  for (const name of ['zed', 'Émile', 'bo', 'Cy']) {
+    const other = await browser.newPage();
+    const account = await signUp(other, name);
+    await other.close();
+    await invite(page, account.email);
+    await expect(member(page, name)).toBeVisible();
+  }
+  const names = members(page).getByRole('listitem').locator('span:first-child');
+  const inOrder = ['Ada', 'bo', 'Cy', 'Émile', 'zed'];
+
+  await expect(names).toHaveText(inOrder);
+  await page.reload();
+  await expect(names).toHaveText(inOrder);
+});
+
+test('the leave button is disabled while leaving is on its way', async ({ page, browser }) => {
+  const { other } = await sharedBoard(page, browser);
+  let answer = () => {};
+  const held = new Promise<void>((resolve) => (answer = resolve));
+  await other.route('**/members/*', async (route) => {
+    await held;
+    await route.continue();
+  });
+  const leave = other.getByRole('button', { name: 'Leave board' });
+
+  await leave.click();
+  await expect(leave).toBeDisabled();
+  answer();
+
+  await expect(other.getByRole('heading', { name: 'My boards' })).toBeVisible();
+  await other.close();
+});
+
+test('leaving does not pull someone back who has gone elsewhere meanwhile', async ({ page, browser }) => {
+  const { other } = await sharedBoard(page, browser);
+  await other.getByRole('link', { name: 'My boards' }).click();
+  await createBoard(other, 'Elsewhere');
+  const elsewhere = other.url();
+  await other.getByRole('link', { name: 'My boards' }).click();
+  await other.getByRole('link', { name: 'Shared' }).click();
+  let answer = () => {};
+  const held = new Promise<void>((resolve) => (answer = resolve));
+  await other.route('**/members/*', async (route) => {
+    await held;
+    await route.continue();
+  });
+
+  await other.getByRole('button', { name: 'Leave board' }).click();
+  await other.getByRole('link', { name: 'My boards' }).click();
+  await other.getByRole('link', { name: 'Elsewhere' }).click();
+  await expect(other.getByRole('heading', { name: 'Elsewhere' })).toBeVisible();
+  const left = other.waitForResponse((response) => response.url().includes('/members/'));
+  answer();
+  await (await left).finished();
+  // Time for the page to act on the answer.
+  await other.waitForTimeout(500);
+
+  expect(other.url()).toBe(elsewhere);
+  await expect(other.getByRole('heading', { name: 'Elsewhere' })).toBeVisible();
+  await other.close();
 });
