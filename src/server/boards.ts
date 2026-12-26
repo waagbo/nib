@@ -20,6 +20,9 @@ const MAX_LISTS = 50;
 const MAX_CARDS = 1000;
 const MAX_MEMBERS = 50;
 
+/** A number as the messages write it, such as 1,000. */
+const written = (count: number) => count.toLocaleString('en-US');
+
 const BOARD = 'b.id, b.name, b.owner_id AS "ownerId"';
 const CARD = `c.id, c.list_id AS "listId", c.title, c.description, to_char(c.due_date, 'YYYY-MM-DD') AS "dueDate",
   c.assignee_id AS "assigneeId", c.position`;
@@ -49,8 +52,12 @@ export class Boards {
     return this.db.transaction(budget, async (sql) => {
       // One creation of a user at a time, or all of those sent at once would find room.
       await sql(`SELECT pg_advisory_xact_lock(hashtext('taskboard:create-board'), $1)`, [user.id]);
-      await requireRoom(sql, 'SELECT count(*)::int AS count FROM boards WHERE owner_id = $1', user.id, MAX_BOARDS_OWNED,
-        'You can own at most 50 boards.',
+      await requireRoom(
+        sql,
+        'SELECT count(*)::int AS count FROM boards WHERE owner_id = $1',
+        user.id,
+        MAX_BOARDS_OWNED,
+        `You can own at most ${written(MAX_BOARDS_OWNED)} boards.`,
       );
       const [board] = await sql<Board>(`INSERT INTO boards AS b (name, owner_id) VALUES ($1, $2) RETURNING ${BOARD}`, [
         name,
@@ -114,15 +121,16 @@ export class Boards {
       await requireOwner(sql, boardId, actor.user.id, 'Only the owner can add members');
       const user = await this.accounts.userByEmail(sql, email);
       if (!user) throw notFound('Nobody has signed up with that email');
-      const added = await sql(
-        'INSERT INTO members (board_id, user_id) VALUES ($1, $2) ON CONFLICT DO NOTHING RETURNING user_id',
-        [boardId, user.id],
+      // Said also when the board is full.
+      if (await isMember(sql, boardId, user.id)) throw conflict('That user is already a member');
+      await requireRoom(
+        sql,
+        'SELECT count(*)::int AS count FROM members WHERE board_id = $1',
+        boardId,
+        MAX_MEMBERS,
+        `A board can have at most ${written(MAX_MEMBERS)} members.`,
       );
-      if (added.length === 0) throw conflict('That user is already a member');
-      // Counted with the new one, which is rolled back when it is one too many.
-      await requireRoom(sql, 'SELECT count(*)::int AS count FROM members WHERE board_id = $1', boardId, MAX_MEMBERS + 1,
-        'A board can have at most 50 members.',
-      );
+      await sql('INSERT INTO members (board_id, user_id) VALUES ($1, $2)', [boardId, user.id]);
       return user;
     });
   }
@@ -150,8 +158,12 @@ export class Boards {
   /** Adds a list at the end of the board. */
   addList(actor: Actor, boardId: number, name: string): Promise<List> {
     return this.change(actor, boardId, async (sql) => {
-      await requireRoom(sql, 'SELECT count(*)::int AS count FROM lists WHERE board_id = $1', boardId, MAX_LISTS,
-        'A board can have at most 50 lists.',
+      await requireRoom(
+        sql,
+        'SELECT count(*)::int AS count FROM lists WHERE board_id = $1',
+        boardId,
+        MAX_LISTS,
+        `A board can have at most ${written(MAX_LISTS)} lists.`,
       );
       const [list] = await sql<List>(
         `INSERT INTO lists (board_id, name, position)
@@ -217,7 +229,7 @@ export class Boards {
         'SELECT count(*)::int AS count FROM cards c JOIN lists l ON l.id = c.list_id WHERE l.board_id = $1',
         boardId,
         MAX_CARDS,
-        'A board can have at most 1,000 cards.',
+        `A board can have at most ${written(MAX_CARDS)} cards.`,
       );
       const [card] = await sql<Card>(
         `INSERT INTO cards AS c (list_id, title, description, due_date, assignee_id, position)

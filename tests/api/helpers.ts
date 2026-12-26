@@ -50,6 +50,12 @@ export function visitor(url: string, address = newAddress()) {
 
 export type Visitor = ReturnType<typeof visitor>;
 
+export const times = <T>(count: number, work: (index: number) => T) => Array.from({ length: count }, (_, index) => work(index));
+
+/** The status of each answer, in order of size, for requests that are sent at once. */
+export const statuses = async (answers: Promise<{ status: number }>[]) =>
+  (await Promise.all(answers)).map((answer) => answer.status).sort();
+
 export const newEmail = () => `${randomUUID()}@example.test`;
 
 export async function signedUp(url: string, name = 'Ada', address?: string) {

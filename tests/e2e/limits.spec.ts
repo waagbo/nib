@@ -107,23 +107,49 @@ test.describe('a full cap is said clearly, and the typed text stays', () => {
   });
 });
 
-test('drag and drop works under the Content Security Policy, which nothing on the page breaks', async ({ page }) => {
+/** Notes what the page is stopped from doing by its Content Security Policy, and returns a way to ask. */
+async function watchPolicy(page: Page) {
   await page.addInitScript(() => {
     const broken: string[] = [];
     Object.assign(window, { broken });
     document.addEventListener('securitypolicyviolation', (event) => broken.push(event.violatedDirective));
   });
+  return () => page.evaluate(() => (window as unknown as { broken: string[] }).broken);
+}
+
+/** Set by the `<style>` element that drag and drop adds, so it holds only when that element is let in. */
+const expectDragStyles = (page: Page) => expect(page.locator('[data-dnd-dragging]')).toHaveCSS('pointer-events', 'none');
+
+test('drag and drop works under the Content Security Policy, which nothing on the page breaks', async ({ page }) => {
+  const brokenRules = await watchPolicy(page);
   await openBoard(page, { 'To do': ['alpha', 'bravo'], Done: [] });
   const from = (await card(page, 'alpha').boundingBox())!;
   const to = (await list(page, 'Done').boundingBox())!;
   await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
   await page.mouse.down();
   await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 20 });
-  // This comes from the `<style>` element that drag and drop adds; blocked, the card would not follow the pointer.
-  await expect(page.locator('[data-dnd-dragging]')).toHaveCSS('pointer-events', 'none');
+  await expectDragStyles(page);
   const saved = page.waitForResponse((response) => response.url().endsWith('/move'));
   await page.mouse.up();
   expect((await saved).status()).toBe(200);
   await expect(cardsIn(page, 'Done')).toHaveText(['alpha']);
-  expect(await page.evaluate(() => (window as unknown as { broken: string[] }).broken)).toEqual([]);
+  expect(await brokenRules()).toEqual([]);
+});
+
+test('a card is dragged by keyboard under the Content Security Policy', async ({ page }) => {
+  const brokenRules = await watchPolicy(page);
+  await openBoard(page, { 'To do': ['alpha', 'bravo'], Done: ['charlie'] });
+  await card(page, 'alpha').getByRole('button').focus();
+  await page.keyboard.press('Space');
+  await expectDragStyles(page);
+  await page.keyboard.press('ArrowRight');
+  await expect(cardsIn(page, 'Done').filter({ hasText: 'alpha' })).toHaveCount(1);
+  const saved = page.waitForResponse((response) => response.url().endsWith('/move'));
+  await page.keyboard.press('Space');
+  expect((await saved).status()).toBe(200);
+
+  await page.reload();
+  await expect(cardsIn(page, 'To do')).toHaveText(['bravo']);
+  await expect(cardsIn(page, 'Done').filter({ hasText: 'alpha' })).toHaveCount(1);
+  expect(await brokenRules()).toEqual([]);
 });

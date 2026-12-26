@@ -34,7 +34,7 @@ export class Accounts {
   }
 
   /**
-   * One name for all spellings of an email that are the same account. The database says which those are:
+   * One name for all spellings of an email that are the same user. The database says which those are:
    * its `lower` and JavaScript's do not agree on every letter.
    */
   async emailKey(budget: TimeBudget, email: string): Promise<string> {

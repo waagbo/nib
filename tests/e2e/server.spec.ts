@@ -49,12 +49,16 @@ test('the session cookie is Secure over HTTPS as a trusted proxy tells it, and o
   // The shared server is started with TRUST_PROXY=1.
   expect(await signUp(test.info().project.use.baseURL!, headers)).toContain('; Secure');
 
-  const server = npmStart({ DATABASE_URL: testDatabaseUrl, PORT: '3188' });
-  try {
-    await expect.poll(server.output).toContain('is listening');
-    expect(await signUp('http://127.0.0.1:3188', headers)).not.toContain('Secure');
-  } finally {
-    await stop(server.child);
+  // Without the variable, and with the value that says there is no proxy.
+  const withoutProxy: Record<string, string>[] = [{}, { TRUST_PROXY: '0' }];
+  for (const env of withoutProxy) {
+    const server = npmStart({ ...env, DATABASE_URL: testDatabaseUrl, PORT: '3188' });
+    try {
+      await expect.poll(server.output).toContain('is listening');
+      expect(await signUp('http://127.0.0.1:3188', headers)).not.toContain('Secure');
+    } finally {
+      await stop(server.child);
+    }
   }
 });
 

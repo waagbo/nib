@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { query, testDatabaseUrl } from '../database.js';
-import { boardWith, newAddress, signedUp, startApp, titlesOn } from './helpers.js';
+import { boardWith, newAddress, signedUp, startApp, statuses, times, titlesOn } from './helpers.js';
 
 let app: Awaited<ReturnType<typeof startApp>>;
 beforeAll(async () => {
@@ -8,8 +8,6 @@ beforeAll(async () => {
 });
 afterAll(() => app.close());
 
-const times = <T>(count: number, work: (index: number) => T) => Array.from({ length: count }, (_, index) => work(index));
-const statuses = async (answers: Promise<{ status: number }>[]) => (await Promise.all(answers)).map((a) => a.status).sort();
 const full = (error: string) => ({ status: 409, body: { error } });
 
 describe('the cap on boards', () => {

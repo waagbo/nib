@@ -29,7 +29,9 @@ export class RateLimit {
     const key = createHash('sha256').update(JSON.stringify(parts)).digest('base64');
     // A clock that does not jump when the system time is set.
     const now = performance.now();
-    const times = (this.counted.get(key) ?? []).filter((time) => time > now - this.windowMs);
+    // One array for as long as the key is kept, as the functions returned earlier take back from it.
+    const times = this.counted.get(key) ?? [];
+    while (times.length && times[0]! <= now - this.windowMs) times.shift();
     this.counted.delete(key);
     this.counted.set(key, times);
     this.forget(now);

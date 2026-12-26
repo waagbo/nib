@@ -90,13 +90,13 @@ export const api: FastifyPluginAsync<{ accounts: Accounts; boards: Boards }> = a
       const address = addressOf(request);
       limits.loginAttempts.take(address);
       // Counted as a failure until it is seen not to be, or guesses sent at once would all get through.
-      const notFailed = limits.failedLogins.take(address, await accounts.emailKey(request.budget, email));
+      const takeBackFailure = limits.failedLogins.take(address, await accounts.emailKey(request.budget, email));
       try {
         const signedIn = await accounts.logIn(request.budget, email, request.body.password);
-        notFailed();
+        takeBackFailure();
         return signIn(request, reply, signedIn);
       } catch (error) {
-        if (!(error instanceof AppError && error.status === 401)) notFailed();
+        if (!(error instanceof AppError && error.status === 401)) takeBackFailure();
         throw error;
       }
     },

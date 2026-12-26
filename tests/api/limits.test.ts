@@ -1,5 +1,7 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { newAddress, newEmail, signedUp, startApp, visitor, type Visitor } from './helpers.js';
+import { testDatabaseUrl } from '../database.js';
+import { newAddress, newEmail, signedUp, startApp, statuses, times, visitor, type Visitor } from './helpers.js';
+import { databaseProxy } from './proxy.js';
 
 let app: Awaited<ReturnType<typeof startApp>>;
 let direct: Awaited<ReturnType<typeof startApp>>;
@@ -18,8 +20,6 @@ const signUp = (who: Visitor, email = newEmail(), extra?: Record<string, string>
   who.send('POST', '/api/signup', { name: 'Ada', email, password: PASSWORD }, extra);
 const logIn = (who: Visitor, email: string, password = 'wrong one', extra?: Record<string, string>) =>
   who.send('POST', '/api/login', { email, password }, extra);
-const statuses = async (answers: Promise<{ status: number }>[]) => (await Promise.all(answers)).map((a) => a.status).sort();
-const times = <T>(count: number, work: (index: number) => T) => Array.from({ length: count }, (_, index) => work(index));
 const count = (list: number[], status: number) => list.filter((each) => each === status).length;
 
 const MINUTE = 60_000;
@@ -45,13 +45,13 @@ describe('behind the proxy (TRUST_PROXY)', () => {
 });
 
 describe('the limit on failed logins', () => {
-  const account = async () => (await signedUp(app.url)).email;
+  const signedUpEmail = async () => (await signedUp(app.url)).email;
   const fail = async (who: Visitor, email: string, howOften: number) => {
     for (let i = 0; i < howOften; i++) expect((await logIn(who, email)).status).toBe(401);
   };
 
   it('allows 10 in 15 minutes, then refuses even the right password, and says when to come back', async () => {
-    const email = await account();
+    const email = await signedUpEmail();
     const who = visitor(app.url);
     stopClock();
     await fail(who, email, 10);
@@ -67,7 +67,7 @@ describe('the limit on failed logins', () => {
   });
 
   it('counts the failures of any 15 minutes, not of fixed quarters', async () => {
-    const email = await account();
+    const email = await signedUpEmail();
     const who = visitor(app.url);
     stopClock();
     await fail(who, email, 1);
@@ -86,7 +86,7 @@ describe('the limit on failed logins', () => {
   });
 
   it('counts each email and each address apart, and no login that succeeds', async () => {
-    const [email, other] = [await account(), await account()];
+    const [email, other] = [await signedUpEmail(), await signedUpEmail()];
     const who = visitor(app.url);
     for (let i = 0; i < 12; i++) expect((await logIn(who, email, PASSWORD)).status).toBe(200);
     await fail(who, email, 10);
@@ -99,7 +99,7 @@ describe('the limit on failed logins', () => {
     const local = `ida-${newAddress().replaceAll('.', '-')}-${Date.now()}`;
     const email = `${local}@example.test`;
     expect((await signUp(visitor(app.url), email)).status).toBe(201);
-    // The database takes both of these for the same account; `toLowerCase` does not, for the second.
+    // The database takes both of these for the same user; `toLowerCase` does not, for the second.
     const spellings = [email.toUpperCase(), email.replace('i', 'İ'), `  ${email} `];
     for (const spelling of spellings) expect((await logIn(visitor(app.url), spelling, PASSWORD)).status).toBe(200);
     const who = visitor(app.url);
@@ -107,8 +107,38 @@ describe('the limit on failed logins', () => {
     for (const spelling of [email, ...spellings]) expect((await logIn(who, spelling, PASSWORD)).status).toBe(429);
   });
 
+  it('takes back every login that succeeds, also while others are under way', async () => {
+    const email = await signedUpEmail();
+    const who = visitor(app.url);
+    expect(await statuses(times(10, () => logIn(who, email, PASSWORD)))).toEqual(times(10, () => 200));
+    await fail(who, email, 10);
+    expect((await logIn(who, email)).status).toBe(429);
+  });
+
+  it('takes back a login that the database did not answer', async () => {
+    const email = await signedUpEmail();
+    const proxy = await databaseProxy(testDatabaseUrl);
+    const behindProxy = await startApp(proxy.url);
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      const who = visitor(behindProxy.url);
+      for (let i = 0; i < 12; i++) {
+        // Lost after the login has been counted, when the user is looked up.
+        proxy.cutBefore('password_hash FROM users');
+        expect((await logIn(who, email)).status).toBe(503);
+        expect(proxy.waitingToCut).toBe(false);
+      }
+      await fail(who, email, 10);
+      expect((await logIn(who, email)).status).toBe(429);
+    } finally {
+      log.mockRestore();
+      await behindProxy.close();
+      await proxy.close();
+    }
+  });
+
   it('holds when the guesses arrive at once', async () => {
-    const email = await account();
+    const email = await signedUpEmail();
     const who = visitor(app.url);
     const answers = await statuses(times(40, () => logIn(who, email)));
     expect(count(answers, 401)).toBe(10);

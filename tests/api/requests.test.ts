@@ -59,7 +59,8 @@ describe('the body limit', () => {
   it('holds a card with every field at its longest and escaped as badly as JSON.stringify does', async () => {
     const ada = await signedUp(app.url);
     const board = await boardWith(ada, { 'To do': [] });
-    // A control character is written as six bytes, such as \u0001, which is the most for one character.
+    // JSON.stringify writes a control character as six bytes, such as \u0001, its most for one character. Other
+    // clients may write more: an emoji as two such escapes, which is twelve.
     const fields = {
       title: '\u0001'.repeat(200),
       description: '\u0001'.repeat(10_000),
