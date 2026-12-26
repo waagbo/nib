@@ -1,6 +1,6 @@
 # Feature: Taskboard
 
-Status: ready-for-agent
+Status: done
 Category: enhancement
 
 ## Problem
@@ -124,7 +124,7 @@ The planned structure and its security are in `docs/architecture.md`. ADR-0001 g
   - A new Card or a moved Card for a List that was deleted at the same time gets 404, not 500.
   - A new name obeys the same limits as at creation.
   - A User who is not a Member gets 404 for these requests. A request without a session gets 401.
-- [ ] **5. Phone and finish**: the app is tidy, and it operates well on a phone.
+- [x] **5. Phone and finish**: the app is tidy, and it operates well on a phone.
   - At a width of 375 pixels, no screen scrolls sideways, but the Lists of a Board do.
   - At that width, a User can read the Board, and drag a Card with a long press. A swipe scrolls and does not drag.
   - At that width, a tap opens a Card, and the open Card fits on the screen.
@@ -133,4 +133,8 @@ The planned structure and its security are in `docs/architecture.md`. ADR-0001 g
   - After "←" or "→", the keyboard focus stays on the controls of that List.
   - The screen asks for confirmation before it deletes a Card, removes a Member or leaves a Board. "Cancel" changes nothing.
   - The README tells how to run the app.
-  - Drag and drop operates correctly on a real phone (by hand).
+  - Drag and drop operates correctly on a real phone (by hand). **Skipped:** see Comments.
+
+## Comments
+
+- Slice 5: nobody did the check on a real phone. The browser tests with touch emulation passed. The user accepted this for now.

@@ -41,6 +41,8 @@ When: a change to `package.json`, the build or the start of the server.
 
 ### Drag and drop on a real phone
 
+Nobody did this check yet. It was skipped for slice 5, and only the tests with touch emulation passed.
+
 When: a change to drag and drop, to the touch styles or to the layout of the Board.
 
 1. Start the app on a computer, as the README tells you.
