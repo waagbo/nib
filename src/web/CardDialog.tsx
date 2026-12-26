@@ -91,7 +91,9 @@ export function CardDialog(props: {
         </label>
         {error && <p role="alert">{error}</p>}
         <div className="actions">
-          <button type="button" className="link danger" disabled={busy} onClick={() => void run(props.onDelete)}>
+          <button type="button" className="link danger" disabled={busy} onClick={() => {
+              if (confirm(`Delete the card "${card.title}"?`)) void run(props.onDelete);
+            }}>
             Delete card
           </button>
           <button type="button" className="link" disabled={busy} onClick={close}>Cancel</button>

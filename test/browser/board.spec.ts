@@ -238,7 +238,19 @@ test('Cancel and Escape close a Card without a change, and a User deletes a Card
   expect(changes).toBe(0);
 
   await card(page, 'Card A').click();
+  await dialog(page).getByLabel('Title').fill('Not saved');
+  const refused = answerConfirm(page, false);
   await dialog(page).getByRole('button', { name: 'Delete card' }).click();
+  expect(await refused).toBe('Delete the card "Card A"?');
+  // The Card stays open, with the text of the User.
+  await expect(dialog(page).getByLabel('Title')).toHaveValue('Not saved');
+  await page.reload();
+  await expect(cardsIn(page, 'To do')).toHaveText(['Card A', 'Card B']);
+
+  await card(page, 'Card A').click();
+  const accepted = answerConfirm(page, true);
+  await dialog(page).getByRole('button', { name: 'Delete card' }).click();
+  await accepted;
   await expect(dialog(page)).toHaveCount(0);
   await expect(cardsIn(page, 'To do')).toHaveText(['Card B']);
   await page.reload();
@@ -256,6 +268,7 @@ test('a failed save shows the error in the Card and keeps the text', async ({ pa
   await dialog(page).getByLabel('Title').fill('Card C');
   await page.route('**/api/cards/*', (route) => route.fulfill({ status: 500, json: { error: 'something went wrong' } }));
   for (const button of ['Save', 'Delete card']) {
+    if (button === 'Delete card') void answerConfirm(page, true);
     await dialog(page).getByRole('button', { name: button }).click();
     await expect(dialog(page).getByRole('alert')).toHaveText('something went wrong');
     await expect(dialog(page).getByLabel('Title')).toHaveValue('Card C');
@@ -387,7 +400,14 @@ test('the Owner invites a User and assigns a Card, and a removal clears the Assi
   await dialog(page).getByLabel('Assignee').selectOption({ label: 'Mia' });
   await dialog(page).getByRole('button', { name: 'Save' }).click();
   await expect(card(page, 'Card A Assigned to Mia')).toBeVisible();
+  const refused = answerConfirm(page, false);
   await members(page).getByRole('button', { name: 'Remove Mia' }).click();
+  expect(await refused).toBe('Remove Mia from the board? Their cards will have no assignee.');
+  await page.reload();
+  await expect(members(page).getByRole('listitem')).toHaveCount(2);
+  const accepted = answerConfirm(page, true);
+  await members(page).getByRole('button', { name: 'Remove Mia' }).click();
+  await accepted;
   await expect(members(page).getByRole('listitem')).toHaveCount(1);
   await expect(card(page, 'Card A')).toBeVisible();
   await close();
@@ -404,7 +424,14 @@ test('a Member sees no Owner controls, leaves the Board and sees "My boards"', a
   await expect(members(other).getByRole('listitem')).toHaveCount(2);
   await expect(members(other).getByLabel('Invite by email')).toHaveCount(0);
   await expect(members(other).getByRole('button', { name: /^Remove/ })).toHaveCount(0);
+  const refused = answerConfirm(other, false);
   await members(other).getByRole('button', { name: 'Leave board' }).click();
+  expect(await refused).toBe('Leave the board "B"? Your cards on it will have no assignee.');
+  await other.reload();
+  await expect(members(other).getByRole('listitem')).toHaveCount(2);
+  const accepted = answerConfirm(other, true);
+  await members(other).getByRole('button', { name: 'Leave board' }).click();
+  await accepted;
   await expect(other.getByRole('heading', { name: 'My boards' })).toBeVisible();
   await expect(other.getByRole('link', { name: 'B', exact: true })).toHaveCount(0);
   await close();
@@ -461,6 +488,7 @@ test('a failed removal shows the error, and an ended session shows the login scr
     await held;
     await route.fulfill({ status: 500, json: { error: 'something went wrong' } });
   });
+  page.on('dialog', (confirmation) => void confirmation.accept());
   await remove.click();
   await expect(remove).toBeDisabled();
   answer();

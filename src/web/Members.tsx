@@ -28,6 +28,10 @@ export function Members(props: {
   }
   /** For a button, where the error on the screen is the whole answer. */
   function remove(member: User) {
+    const question = member.id === user.id
+      ? `Leave the board "${board.name}"? Your cards on it will have no assignee.`
+      : `Remove ${memberName(member, board.members)} from the board? Their cards will have no assignee.`;
+    if (!confirm(question)) return;
     setRemoving(true);
     void run(() => props.onRemove(member)).catch(() => {}).finally(() => setRemoving(false));
   }
