@@ -2,7 +2,7 @@ import { notAMember, type Card, type CreateCardBody, type UpdateCardBody } from 
 import { HttpError } from '../errors.js';
 import type { Tx } from './access.js';
 import { isId } from './access.js';
-import { nextPosition } from './positions.js';
+import { closeGap, nextPosition, openGap } from './positions.js';
 
 export const cardColumns = [
   'cards.id',
@@ -53,12 +53,7 @@ export async function editCard(tx: Tx, boardId: string, cardId: string, changes:
 /** Removes a card, and closes the gap it leaves. */
 export async function deleteCard(tx: Tx, cardId: string): Promise<void> {
   const card = await tx.deleteFrom('cards').where('id', '=', cardId).returning(['list_id', 'position']).executeTakeFirstOrThrow();
-  await tx
-    .updateTable('cards')
-    .set((eb) => ({ position: eb('position', '-', 1) }))
-    .where('list_id', '=', card.list_id)
-    .where('position', '>', card.position)
-    .execute();
+  await closeGap(tx, { kind: 'list', id: card.list_id }, card.position);
 }
 
 /** Puts a card at a position in a list of the same board, and closes and opens the gaps. */
@@ -70,24 +65,13 @@ export async function moveCard(tx: Tx, boardId: string, cardId: string, listId: 
     (await tx.selectFrom('lists').select('id').where('id', '=', listId).where('board_id', '=', boardId).executeTakeFirst());
   if (!list) throw new HttpError(404, 'list not found');
 
-  await tx
-    .updateTable('cards')
-    .set((eb) => ({ position: eb('position', '-', 1) }))
-    .where('list_id', '=', card.list_id)
-    .where('position', '>', card.position)
-    .execute();
+  await closeGap(tx, { kind: 'list', id: card.list_id }, card.position);
 
   // The card itself still counts in its own list, though it is not one of the others there.
   const others = (await nextPosition(tx, { kind: 'list', id: listId })) - (card.list_id === listId ? 1 : 0);
   const target = Math.min(position, others);
 
-  await tx
-    .updateTable('cards')
-    .set((eb) => ({ position: eb('position', '+', 1) }))
-    .where('list_id', '=', listId)
-    .where('position', '>=', target)
-    .where('id', '!=', cardId)
-    .execute();
+  await openGap(tx, { kind: 'list', id: listId }, target, cardId);
 
   return tx
     .updateTable('cards')

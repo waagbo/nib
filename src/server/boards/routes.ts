@@ -8,20 +8,21 @@ import type {
   InviteMemberBody,
   List,
   MoveCardBody,
+  UpdateBoardBody,
   UpdateCardBody,
+  UpdateListBody,
   User,
 } from '../../shared/api.js';
-import { maxCardDescription, maxCardTitle } from '../../shared/api.js';
+import { maxCardDescription, maxCardTitle, maxName } from '../../shared/api.js';
 import { byName } from '../../shared/members.js';
 import type { Sessions } from '../accounts/sessions.js';
 import type { Database } from '../db/database.js';
 import { bodySchema, dateOrNull, optionalBodySchema, text } from '../schema.js';
 import { boardColumns, changeBoard, readBoard, requireOwner, type Tx } from './access.js';
 import { addCard, cardColumns, deleteCard, editCard, moveCard } from './cards.js';
+import { deleteList, editList, listColumns } from './lists.js';
 import { invite, removeMember } from './members.js';
 import { nextPosition } from './positions.js';
-
-const listColumns = ['id', 'name', 'position'] as const;
 
 const cardFields = {
   title: text(maxCardTitle),
@@ -65,7 +66,7 @@ export async function boardsRoutes(app: FastifyInstance, { db, sessions }: { db:
       .execute(),
   );
 
-  app.post<{ Body: CreateBoardBody }>('/api/boards', bodySchema<CreateBoardBody>({ name: text(100) }), async (request, reply) => {
+  app.post<{ Body: CreateBoardBody }>('/api/boards', bodySchema<CreateBoardBody>({ name: text(maxName) }), async (request, reply) => {
     const board: Board = await db.transaction().execute(async (tx) => {
       const created = await tx
         .insertInto('boards')
@@ -81,6 +82,30 @@ export async function boardsRoutes(app: FastifyInstance, { db, sessions }: { db:
   app.get<{ Params: { id: string } }>('/api/boards/:id', async (request) =>
     readBoard(db, request.user.id, { kind: 'board', id: request.params.id }, boardDetails),
   );
+
+  app.patch<{ Params: { id: string }; Body: UpdateBoardBody }>(
+    '/api/boards/:id',
+    bodySchema<UpdateBoardBody>({ name: text(maxName) }),
+    async (request): Promise<Board> =>
+      changeBoard(db, request.user.id, { kind: 'board', id: request.params.id }, (tx, board) => {
+        requireOwner(request.user.id, board);
+        return tx
+          .updateTable('boards')
+          .set({ name: request.body.name.trim() })
+          .where('id', '=', board.id)
+          .returning(boardColumns)
+          .executeTakeFirstOrThrow();
+      }),
+  );
+
+  app.delete<{ Params: { id: string } }>('/api/boards/:id', async (request, reply) => {
+    await changeBoard(db, request.user.id, { kind: 'board', id: request.params.id }, async (tx, board) => {
+      requireOwner(request.user.id, board);
+      // The database's cascade takes the members, lists and cards with it.
+      await tx.deleteFrom('boards').where('id', '=', board.id).execute();
+    });
+    return reply.code(204).send();
+  });
 
   app.post<{ Params: { id: string }; Body: InviteMemberBody }>(
     '/api/boards/:id/members',
@@ -104,7 +129,7 @@ export async function boardsRoutes(app: FastifyInstance, { db, sessions }: { db:
 
   app.post<{ Params: { id: string }; Body: CreateListBody }>(
     '/api/boards/:id/lists',
-    bodySchema<CreateListBody>({ name: text(100) }),
+    bodySchema<CreateListBody>({ name: text(maxName) }),
     async (request, reply) => {
       const list: List = await changeBoard(db, request.user.id, { kind: 'board', id: request.params.id }, async (tx, board) => {
         const position = await nextPosition(tx, { kind: 'board', id: board.id });
@@ -117,6 +142,23 @@ export async function boardsRoutes(app: FastifyInstance, { db, sessions }: { db:
       return reply.code(201).send(list);
     },
   );
+
+  app.patch<{ Params: { id: string }; Body: UpdateListBody }>(
+    '/api/lists/:id',
+    optionalBodySchema<UpdateListBody>({ name: text(maxName), position: { type: 'integer', minimum: 0 } }, { minProperties: 1 }),
+    async (request) => {
+      const listId = request.params.id;
+      return changeBoard(db, request.user.id, { kind: 'list', id: listId }, (tx, board) =>
+        editList(tx, board.id, listId, request.body),
+      );
+    },
+  );
+
+  app.delete<{ Params: { id: string } }>('/api/lists/:id', async (request, reply) => {
+    const listId = request.params.id;
+    await changeBoard(db, request.user.id, { kind: 'list', id: listId }, (tx, board) => deleteList(tx, board.id, listId));
+    return reply.code(204).send();
+  });
 
   app.post<{ Params: { id: string }; Body: CreateCardBody }>(
     '/api/lists/:id/cards',

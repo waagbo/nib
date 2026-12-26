@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type {
+  Board,
   BoardDetails,
   Card,
   CreateCardBody,
@@ -8,7 +9,9 @@ import type {
   List,
   ListWithCards,
   MoveCardBody,
+  UpdateBoardBody,
   UpdateCardBody,
+  UpdateListBody,
   User,
 } from '../../shared/api';
 import { noSuchUser, notAMember } from '../../shared/api';
@@ -45,7 +48,8 @@ export function useBoard(boardId: string) {
 
   /**
    * Shows the board as the server has it. With moves still to be sent, that would take them off
-   * the screen, so it is left to the last of them.
+   * the screen, so it is left to the last of them. Answers with what it read, or `gone`
+   * if the board turned out to be.
    */
   const reload = useCallback(async () => {
     stale.current = true;
@@ -57,11 +61,13 @@ export function useBoard(boardId: string) {
       stale.current = false;
       setLoadError('');
       setBoard(fresh);
+      return fresh;
     } catch (failure) {
       if (failure instanceof RequestError && failure.status === 404) {
         setBoard(undefined);
         setLoadError('');
         setError(message(failure));
+        return 'gone';
       } else setLoadError(message(failure));
     }
   }, [boardId]);
@@ -76,7 +82,15 @@ export function useBoard(boardId: string) {
     if (unknownAssignee) void enqueue(reload);
   }, [unknownAssignee, enqueue, reload]);
 
-  function change<T>(request: () => Promise<T>, apply: (board: BoardDetails, answer: T) => BoardDetails) {
+  /**
+   * `list` is the list acted on, if any, and what to say when it turns out to have been deleted. It
+   * goes from the screen, with whatever was typed in it, so this is said by the board.
+   */
+  function change<T>(
+    request: () => Promise<T>,
+    apply: (board: BoardDetails, answer: T) => BoardDetails,
+    list?: { id: string; lost: string },
+  ) {
     return enqueue(async () => {
       try {
         const answer = await request();
@@ -86,7 +100,11 @@ export function useBoard(boardId: string) {
         const gone =
           failure instanceof RequestError &&
           ((failure.status === 404 && failure.message !== noSuchUser) || failure.message === notAMember);
-        if (gone) await reload();
+        if (gone) {
+          const fresh = await reload();
+          const listGone = fresh !== 'gone' && !fresh?.lists.some((other) => other.id === list?.id);
+          if (list && listGone && failure.message === 'list not found') setError(list.lost);
+        }
         throw failure;
       }
     });
@@ -98,6 +116,46 @@ export function useBoard(boardId: string) {
     loadError,
     retry: () => void enqueue(reload),
 
+    renameBoard: (name: string) =>
+      change(
+        () => api<Board>('PATCH', `/api/boards/${boardId}`, { name } satisfies UpdateBoardBody),
+        (current, renamed) => ({ ...current, name: renamed.name }),
+      ),
+
+    deleteBoard: () =>
+      change(
+        () => api<void>('DELETE', `/api/boards/${boardId}`),
+        (current) => current,
+      ),
+
+    renameList: (listId: string, name: string) =>
+      change(
+        () => api<List>('PATCH', `/api/lists/${listId}`, { name } satisfies UpdateListBody),
+        (current, list) => ({
+          ...current,
+          lists: current.lists.map((other) => (other.id === listId ? { ...other, name: list.name } : other)),
+        }),
+        { id: listId, lost: `The list was not renamed, because it has been deleted. The name typed was: ${name}` },
+      ),
+
+    moveList(listId: string, position: number) {
+      setError('');
+      return change(
+        () => api<List>('PATCH', `/api/lists/${listId}`, { position } satisfies UpdateListBody),
+        (current, list) => withListAt(current, listId, list.position),
+        { id: listId, lost: 'The list was not moved, because it has been deleted.' },
+      );
+    },
+
+    deleteList(listId: string) {
+      setError('');
+      return change(
+        () => api<void>('DELETE', `/api/lists/${listId}`),
+        (current) => ({ ...current, lists: numbered(current.lists.filter((list) => list.id !== listId)) }),
+        { id: listId, lost: 'That list had already been deleted.' },
+      );
+    },
+
     addList: (name: string) =>
       change(
         () => api<List>('POST', `/api/boards/${boardId}/lists`, { name } satisfies CreateListBody),
@@ -108,6 +166,7 @@ export function useBoard(boardId: string) {
       change(
         () => api<Card>('POST', `/api/lists/${listId}/cards`, { title } satisfies CreateCardBody),
         (current, card) => mapCards(current, (cards, list) => (list.id === listId ? [...cards, card] : cards)),
+        { id: listId, lost: `The card was not added, because its list has been deleted. Its title was: ${title}` },
       ),
 
     editCard: (cardId: string, changes: UpdateCardBody) =>
@@ -161,7 +220,15 @@ function mapCards(board: BoardDetails, map: (cards: Card[], list: ListWithCards)
   return { ...board, lists: board.lists.map((list) => ({ ...list, cards: map(list.cards, list) })) };
 }
 
-const numbered = (cards: Card[]) => cards.map((card, position) => ({ ...card, position }));
+const numbered = <T extends { position: number }>(items: T[]) => items.map((item, position) => ({ ...item, position }));
+
+function withListAt(board: BoardDetails, listId: string, position: number): BoardDetails {
+  const list = board.lists.find((other) => other.id === listId);
+  if (!list) return board;
+  const others = board.lists.filter((other) => other !== list);
+  others.splice(position, 0, list);
+  return { ...board, lists: numbered(others) };
+}
 
 /**
  * Takes over what an edit can change, and leaves the card where it is on screen: a move made since

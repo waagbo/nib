@@ -44,6 +44,9 @@ export const noSuchUser = 'no user with that email';
 /** The error for giving a card to someone who is not, or is no longer, on the board. */
 export const notAMember = 'the assignee must be a member of the board';
 
+/** The longest the name of a board or a list may be, in characters. */
+export const maxName = 100;
+
 /** The longest a card's texts may be, in characters (code points, not UTF-16 units). */
 export const maxCardTitle = 500;
 export const maxCardDescription = 10_000;
@@ -69,6 +72,10 @@ export interface CreateBoardBody {
   name: string;
 }
 
+export interface UpdateBoardBody {
+  name: string;
+}
+
 export interface InviteMemberBody {
   email: string;
 }
@@ -76,6 +83,9 @@ export interface InviteMemberBody {
 export interface CreateListBody {
   name: string;
 }
+
+/** The fields to change; at least one. */
+export type UpdateListBody = Partial<{ name: string; position: number }>;
 
 export interface CreateCardBody {
   title: string;

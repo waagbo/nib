@@ -77,12 +77,14 @@ export async function withDatabase<T>(testApp: TestApp, use: (db: pg.Client) => 
   }
 }
 
-/** Waits until one request is waiting for a lock. */
-export async function lockAwaited(db: pg.Client) {
+/** Waits until this many requests are waiting for a lock. */
+export async function lockAwaited(db: pg.Client, requests = 1) {
   await expect
     .poll(async () => {
+      // Within a transaction, the activity is otherwise seen as it was at the first look.
+      await db.query('select pg_stat_clear_snapshot()');
       const waiting = await db.query("select 1 from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock'");
       return waiting.rowCount;
     })
-    .toBe(1);
+    .toBe(requests);
 }

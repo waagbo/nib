@@ -7,6 +7,7 @@ import { AddForm } from '../AddForm';
 import { navigate } from '../router';
 import { useToday } from '../useToday';
 import { BoardList } from './BoardList';
+import { BoardTitle } from './BoardTitle';
 import { CardDialog } from './CardDialog';
 import { Members } from './Members';
 import styles from './BoardScreen.module.css';
@@ -36,8 +37,24 @@ const orderOf = (board: BoardDetails): Order =>
   Object.fromEntries(board.lists.map((list) => [list.id, list.cards.map((card) => card.id)]));
 
 export function BoardScreen({ boardId, userId }: { boardId: string; userId: string }) {
-  const { board, error, loadError, retry, addList, addCard, editCard, deleteCard, moveCard, invite, removeMember } =
-    useBoard(boardId);
+  const {
+    board,
+    error,
+    loadError,
+    retry,
+    addList,
+    addCard,
+    editCard,
+    deleteCard,
+    moveCard,
+    invite,
+    removeMember,
+    renameBoard,
+    deleteBoard,
+    renameList,
+    moveList,
+    deleteList,
+  } = useBoard(boardId);
   const today = useToday();
   /** The card opened, as it was then. It stays open if the board changes under it. */
   const [opened, setOpened] = useState<Card | null>(null);
@@ -72,9 +89,9 @@ export function BoardScreen({ boardId, userId }: { boardId: string; userId: stri
     );
   }
 
-  async function leave() {
-    await removeMember(userId);
-    // Unless they have gone elsewhere meanwhile.
+  /** Leaves the screen of a board that is no longer the user's, unless they have gone elsewhere meanwhile. */
+  async function thenGoHome(change: Promise<void>) {
+    await change;
     if (window.location.pathname === `/boards/${boardId}`) navigate('/');
   }
 
@@ -84,7 +101,12 @@ export function BoardScreen({ boardId, userId }: { boardId: string; userId: stri
   return (
     <>
       <div className={styles.screen}>
-        <h1 className={styles.name}>{board.name}</h1>
+        <BoardTitle
+          name={board.name}
+          owns={board.ownerId === userId}
+          onRename={renameBoard}
+          onDelete={() => thenGoHome(deleteBoard())}
+        />
         {error && <p role="alert">{error}</p>}
         {loadError && <LoadError text={`Could not load the board: ${loadError}`} onRetry={retry} />}
         <Members
@@ -93,7 +115,7 @@ export function BoardScreen({ boardId, userId }: { boardId: string; userId: stri
           userId={userId}
           onInvite={invite}
           onRemove={removeMember}
-          onLeave={leave}
+          onLeave={() => thenGoHome(removeMember(userId))}
         />
         <DragDropProvider
           sensors={sensors}
@@ -117,10 +139,15 @@ export function BoardScreen({ boardId, userId }: { boardId: string; userId: stri
           }}
         >
           <div className={styles.lists} data-testid="lists">
-            {board.lists.map((list) => (
+            {board.lists.map((list, index) => (
               <BoardList
                 key={list.id}
                 list={list}
+                index={index}
+                count={board.lists.length}
+                onRename={(name) => renameList(list.id, name)}
+                onMove={(position) => moveList(list.id, position)}
+                onDelete={() => deleteList(list.id)}
                 cards={(order[list.id] ?? []).flatMap((id) => cards.get(id) ?? [])}
                 members={board.members}
                 today={today}
