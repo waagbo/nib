@@ -29,6 +29,7 @@ export async function testServer(options: Partial<ServerOptions> = {}) {
   return {
     client: () => new Client(server.url),
     url: server.url,
+    databaseUrl: database.url,
     close: async () => {
       await server.close();
       await database.drop();

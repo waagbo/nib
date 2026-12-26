@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
 import { api, ApiError, type User } from "./api.js";
 import { AuthScreen } from "./AuthScreen.js";
+import { BoardScreen } from "./BoardScreen.js";
+import { MyBoards } from "./MyBoards.js";
+import { MY_BOARDS, useBoardId } from "./useBoardId.js";
 
 type State =
   | { screen: "loading" }
@@ -17,6 +20,8 @@ const REMEMBER = "taskboard:logged-in";
 export function App() {
   const [state, setState] = useState<State>({ screen: "loading" });
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const boardId = useBoardId();
 
   const showBoards = useCallback((user: User) => {
     localStorage.setItem(REMEMBER, "yes");
@@ -41,6 +46,25 @@ export function App() {
   }, [showBoards, showAuth]);
 
   useEffect(() => void load(), [load]);
+
+  // A notice about a Board that went away is over once another one is opened.
+  useEffect(() => {
+    if (boardId) setNotice("");
+  }, [boardId]);
+
+  const onFailure = useCallback(
+    ({ status, message }: ApiError) => {
+      if (status === 401) return void showAuth(true);
+      // Only a request about one Board can get 404: it was deleted, or we lost access to it.
+      if (status === 404) {
+        setNotice(message);
+        window.location.replace(MY_BOARDS);
+        return;
+      }
+      return message;
+    },
+    [showAuth],
+  );
 
   // The session may have ended while the tab was in the background.
   const loggedIn = state.screen === "boards";
@@ -75,6 +99,8 @@ export function App() {
       const { status, message } = failure as ApiError;
       if (status !== 401) return setError(message);
     }
+    setNotice("");
+    window.location.replace(MY_BOARDS);
     showAuth(false);
   }
 
@@ -94,20 +120,24 @@ export function App() {
       return (
         <>
           <header className="topbar">
-            <strong>Taskboard</strong>
+            <a className="brand" href={MY_BOARDS}>
+              Taskboard
+            </a>
             <span className="who">{state.user.name}</span>
             <button className="quiet" onClick={logOut}>
               Log out
             </button>
           </header>
-          <main className="page">
-            {error && (
-              <p className="error" role="alert">
-                {error}
-              </p>
-            )}
-            <h1>My boards</h1>
-          </main>
+          {error && (
+            <p className="error page" role="alert">
+              {error}
+            </p>
+          )}
+          {boardId ? (
+            <BoardScreen key={boardId} id={boardId} userId={state.user.id} onFailure={onFailure} />
+          ) : (
+            <MyBoards notice={notice} onFailure={onFailure} />
+          )}
         </>
       );
   }

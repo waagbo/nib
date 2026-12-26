@@ -5,6 +5,7 @@ import fastifyStatic from "@fastify/static";
 import Fastify, { type FastifyError, type FastifyReply } from "fastify";
 import pg from "pg";
 import { authRoutes } from "./auth.js";
+import { boardRoutes } from "./boards.js";
 import { migrate } from "./migrate.js";
 import { sessions } from "./sessions.js";
 
@@ -43,7 +44,9 @@ export async function startServer({ databaseUrl, port, now = () => new Date() }:
       return reply.code(500).send({ error: "Something went wrong on the server" });
     });
     app.setNotFoundHandler((_request, reply) => reply.code(404).send({ error: "Not found" }));
-    authRoutes(app, pool, sessions(pool, now));
+    const sessionStore = sessions(pool, now);
+    authRoutes(app, pool, sessionStore);
+    boardRoutes(app, pool, sessionStore);
     // The built user interface. Absent when only the API has been built, as in tests.
     if (existsSync(webRoot)) await app.register(fastifyStatic, { root: webRoot });
     await app.listen({ port, host: "0.0.0.0" });

@@ -141,3 +141,58 @@ small {
   padding: 3rem 1rem;
   text-align: center;
 }
+
+button.danger {
+  background: var(--surface);
+  border-color: var(--danger);
+  color: var(--danger);
+}
+
+a {
+  color: var(--accent);
+}
+
+.brand {
+  color: inherit;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.inline,
+.heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-block: 1rem;
+}
+
+.inline input {
+  flex: 1 1 12rem;
+  width: auto;
+}
+
+.heading h1 {
+  margin: 0 auto 0 0;
+  min-width: 0;
+}
+
+.boards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(14rem, 100%), 1fr));
+  gap: 0.75rem;
+  padding: 0;
+  list-style: none;
+}
+
+.boards a {
+  display: block;
+  height: 100%;
+  min-height: 5rem;
+  padding: 1rem;
+  font-weight: 600;
+  text-decoration: none;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}

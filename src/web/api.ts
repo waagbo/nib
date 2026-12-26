@@ -40,3 +40,9 @@ export async function api<T>(method: string, path: string, body?: unknown): Prom
   }
   return data as T;
 }
+
+export interface Board {
+  id: number;
+  name: string;
+  ownerId: number;
+}
