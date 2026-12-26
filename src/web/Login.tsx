@@ -2,7 +2,8 @@ import { useState, type FormEvent } from 'react';
 import type { User } from '../shared/types';
 import { api, message } from './api';
 
-export function Login({ onUser }: { onUser: (user: User) => void }) {
+/** `again` is for someone whose login ended: they can only log in. */
+export function Login({ onUser, again }: { onUser: (user: User) => void; again?: boolean }) {
   const [signingUp, setSigningUp] = useState(false);
   const [fields, setFields] = useState({ name: '', email: '', password: '' });
   const [error, setError] = useState('');
@@ -31,6 +32,7 @@ export function Login({ onUser }: { onUser: (user: User) => void }) {
   return (
     <main className="login">
       <h1>{signingUp ? 'Sign up' : 'Log in'}</h1>
+      {again && <p>Your login has ended. Log in to go on. What you typed is still here.</p>}
       <form onSubmit={submit} noValidate>
         {signingUp && field('name', 'Name', 'text', 'name')}
         {field('email', 'Email', 'email', 'email')}
@@ -38,9 +40,11 @@ export function Login({ onUser }: { onUser: (user: User) => void }) {
         {error && <p role="alert">{error}</p>}
         <button className="primary" disabled={busy}>{signingUp ? 'Sign up' : 'Log in'}</button>
       </form>
-      <button type="button" className="link" onClick={() => (setSigningUp(!signingUp), setError(''))}>
-        {signingUp ? 'Log in instead' : 'Sign up instead'}
-      </button>
+      {!again && (
+        <button type="button" className="link" onClick={() => (setSigningUp(!signingUp), setError(''))}>
+          {signingUp ? 'Log in instead' : 'Sign up instead'}
+        </button>
+      )}
     </main>
   );
 }

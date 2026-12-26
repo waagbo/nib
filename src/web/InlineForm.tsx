@@ -1,13 +1,27 @@
 import { useRef, useState, type FormEvent } from 'react';
 import { message } from './api';
+import { useUnsaved } from './unsaved';
+
+type Props = {
+  label: string;
+  button: string;
+  onSubmit: (value: string) => Promise<unknown>;
+  type?: string;
+  initial?: string;
+  /** Groups the unsaved text, so it can be found again when its place on the screen goes. */
+  scope?: string;
+  onCancel?: () => void;
+};
 
 /** One text field and its button. What was typed stays until it has been saved. */
-export function InlineForm(props: { label: string; button: string; type?: string; onSubmit: (value: string) => Promise<unknown> }) {
-  const [value, setValue] = useState('');
+export function InlineForm({ label, button, onSubmit, type = 'text', initial = '', scope, onCancel }: Props) {
+  const [value, setValue] = useState(initial);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const latest = useRef(value);
   latest.current = value;
+  const dirty = value !== initial;
+  useUnsaved(dirty ? value : null, scope);
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -16,9 +30,12 @@ export function InlineForm(props: { label: string; button: string; type?: string
     setBusy(true);
     setError('');
     try {
-      await props.onSubmit(sent);
+      await onSubmit(sent);
       // Text typed while saving is the next entry: leave it.
-      if (latest.current === sent) setValue('');
+      if (latest.current === sent) {
+        setValue(initial);
+        onCancel?.();
+      }
     } catch (failure) {
       setError(message(failure));
     } finally {
@@ -26,10 +43,25 @@ export function InlineForm(props: { label: string; button: string; type?: string
     }
   }
 
+  const cancel = () => (!dirty || window.confirm('Discard what you typed?')) && onCancel!();
+
   return (
     <form className="inline" onSubmit={submit} noValidate>
-      <input aria-label={props.label} placeholder={props.label} type={props.type ?? 'text'} value={value} onChange={(e) => setValue(e.target.value)} />
-      <button disabled={busy}>{props.button}</button>
+      <input
+        aria-label={label}
+        placeholder={label}
+        type={type}
+        value={value}
+        autoFocus={onCancel !== undefined}
+        onChange={(event) => setValue(event.target.value)}
+        onKeyDown={(event) => event.key === 'Escape' && onCancel && cancel()}
+      />
+      <button disabled={busy}>{button}</button>
+      {onCancel && (
+        <button type="button" className="quiet" onClick={cancel}>
+          Cancel
+        </button>
+      )}
       {error && <p role="alert">{error}</p>}
     </form>
   );

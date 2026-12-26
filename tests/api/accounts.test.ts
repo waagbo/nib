@@ -131,7 +131,7 @@ describe('what every answer carries', () => {
     expect((await visitor.get('/api/me')).headers.get('cache-control')).toBe('no-store');
   });
 
-  it.each([
+  it.each<Record<string, string>>([
     { 'sec-fetch-site': 'cross-site' },
     { 'sec-fetch-site': 'same-site' },
     { origin: 'http://evil.example' },

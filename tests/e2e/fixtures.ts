@@ -29,6 +29,7 @@ export async function signUp(page: Page, name = 'Ada') {
 
 /** A board made through the API, with lists and their cards, and opened. */
 export async function openBoard(page: Page, lists: Record<string, string[]> = {}) {
+  if (!(await page.request.get('/api/me')).ok()) await signUp(page);
   const post = async (path: string, data: object) => (await page.request.post(path, { data })).json();
   const board = await post('/api/boards', { name: 'Release' });
   const cards: Record<string, number> = {};

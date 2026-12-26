@@ -35,3 +35,31 @@ form.inline [role='alert'] { flex-basis: 100%; }
   .lists { scroll-snap-type: x proximity; }
   .list { flex-basis: 82vw; scroll-snap-align: center; }
 }
+
+.top { display: flex; align-items: center; gap: 1rem; padding: 0.5rem 1rem; background: #fff; border-bottom: 1px solid var(--line); }
+.top .who { margin-left: auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
+.top button { white-space: nowrap; }
+.notice { display: flex; gap: 1rem; align-items: center; justify-content: space-between; margin: 0.75rem 1rem; padding: 0.5rem 1rem; background: #fff6d6; border: 1px solid #e5cf7a; border-radius: 8px; overflow-wrap: anywhere; }
+.notice p { margin: 0; min-width: 0; }
+.heading { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+.heading h1 { margin-right: auto; min-width: 0; }
+.heading form { flex: 1 1 100%; }
+.members { max-width: 34rem; margin-block: 0.75rem; padding: 0.75rem; background: #fff; border: 1px solid var(--line); border-radius: 8px; }
+.members ul { list-style: none; margin: 0 0 0.75rem; padding: 0; }
+.members li { display: flex; gap: 0.5rem; align-items: center; justify-content: space-between; padding-block: 0.25rem; overflow-wrap: anywhere; }
+.list h2, .list input { min-width: 0; }
+.tools { display: flex; gap: 0.25rem; }
+.tools button { min-width: 2.25rem; }
+.card .meta { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.25rem 0.5rem; margin-top: 0.4rem; font-size: 0.8rem; color: var(--muted); }
+.due.passed { color: #fff; background: var(--danger); border-radius: 4px; padding: 0 0.35rem; }
+.assignee { margin-left: auto; }
+.lists.dragging-card { scroll-snap-type: none; }
+.hidden { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+dialog { width: min(34rem, calc(100vw - 1.5rem)); max-height: calc(100dvh - 1.5rem); padding: 1.25rem; border: 1px solid var(--line); border-radius: 10px; }
+dialog::backdrop { background: #1d243399; }
+dialog .login { margin: 0; padding: 0; border: 0; }
+.card-form, .card-form label { display: flex; flex-direction: column; gap: 0.3rem; }
+.card-form { gap: 0.8rem; }
+.card-form .buttons { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.card-form .buttons .danger { margin-left: auto; }
+form.inline button.quiet { background: #fff; border-color: var(--line); color: var(--ink); }
