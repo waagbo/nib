@@ -34,7 +34,7 @@ describe('Boards', () => {
     const first = await ada.request('POST', `/api/lists/${todo.body.id}/cards`, { title: 'Write' });
     expect(first.status).toBe(201);
     expect(first.body).toEqual({
-      id: expect.any(Number), listId: todo.body.id, title: 'Write', description: '', dueDate: null, position: 0,
+      id: expect.any(Number), listId: todo.body.id, title: 'Write', description: '', dueDate: null, assigneeId: null, position: 0,
     });
     const second = (await ada.request('POST', `/api/lists/${todo.body.id}/cards`, { title: 'Send' })).body;
     expect(second.position).toBe(1);
@@ -269,7 +269,7 @@ describe('a change of a Card', () => {
   test('changes only the fields that the request contains', async () => {
     const { ada, board, todo, cards } = await boardWithCards();
     const url = `/api/cards/${cards.B.id}`;
-    const card = { id: cards.B.id, listId: todo.id, title: 'B', description: '', dueDate: null, position: 1 };
+    const card = { id: cards.B.id, listId: todo.id, title: 'B', description: '', dueDate: null, assigneeId: null, position: 1 };
 
     expect(await ada.request('PATCH', url, { description: ' Text ' }))
       .toMatchObject({ status: 200, body: { ...card, description: ' Text ' } });

@@ -12,6 +12,8 @@ export interface Database {
   cards: {
     id: Generated<number>; list_id: number; title: string; position: number;
     description: Generated<string>;
+    /** A Member of the Board, or null. */
+    assignee_id: ColumnType<number | null, number | null | undefined, number | null>;
     /** Read it with to_char: the driver makes a `date` into a time of the local zone. */
     due_date: ColumnType<string | null, string | null | undefined, string | null>;
   };

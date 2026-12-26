@@ -2,20 +2,19 @@ import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { sql, type Transaction } from 'kysely';
 import type { User } from './accounts.js';
 import type { Database, Db } from './db.js';
-import { body, description, dueDate, HttpError, text } from './http.js';
+import { assigneeId, body, description, dueDate, email, HttpError, MAX_ID, text } from './http.js';
 
 type Tx = Transaction<Database>;
 type Params = { Params: { id: string } };
-type CardDetails = { title: string; description?: string; dueDate?: string | null };
+type MemberParams = { Params: { id: string; userId: string } };
+type CardDetails = { title: string; description?: string; dueDate?: string | null; assigneeId?: number | null };
 
 const notFound = () => new HttpError(404, 'not found');
 
-const MAX_ID = 2147483647;
-
 /** An identifier from a URL. A value that cannot be an identifier is not found. */
-function idOf(request: FastifyRequest<Params>) {
-  const id = Number(request.params.id);
-  if (!/^[1-9]\d*$/.test(request.params.id) || id > MAX_ID) throw notFound();
+function idOf(value: string) {
+  const id = Number(value);
+  if (!/^[1-9]\d*$/.test(value) || id > MAX_ID) throw notFound();
   return id;
 }
 
@@ -36,6 +35,12 @@ async function requireMember(db: Db | Tx, boardId: number | undefined, user: Use
   return board;
 }
 
+/** The access check for an action that only the Owner can do. */
+async function requireOwner(db: Db | Tx, boardId: number, user: User) {
+  const board = await requireMember(db, boardId, user);
+  if (board.ownerId !== user.id) throw new HttpError(403, 'only the owner can do this');
+}
+
 const boardOfList = async (db: Db | Tx, listId: number) =>
   (await db.selectFrom('lists').select('board_id').where('id', '=', listId).executeTakeFirst())?.board_id;
 
@@ -46,8 +51,16 @@ const boardOfCard = async (db: Db | Tx, cardId: number) =>
 const cardColumns = [
   'cards.id', 'cards.list_id as listId', 'cards.title', 'cards.description',
   sql<string | null>`to_char(cards.due_date, 'YYYY-MM-DD')`.as('dueDate'),
-  'cards.position',
+  'cards.assignee_id as assigneeId', 'cards.position',
 ] as const;
+
+/** Refuses an Assignee who is not a Member. Call it only while the Board row is locked. */
+async function requireAssignable(trx: Tx, boardId: number, userId: number | null | undefined) {
+  if (userId === null || userId === undefined) return;
+  const member = await trx.selectFrom('members').select('user_id')
+    .where('board_id', '=', boardId).where('user_id', '=', userId).executeTakeFirst();
+  if (!member) throw new HttpError(400, 'the assignee must be a member of the board');
+}
 
 /** Moves up the Cards that are below the position that a Card left. */
 async function closeGap(trx: Tx, left: { list_id: number; position: number }) {
@@ -62,10 +75,11 @@ export function boards(app: FastifyInstance, db: Db, session: {
   const { requireUser, loggedIn } = session;
 
   /**
-   * Runs a change of the order of one Board. The lock on the Board row lets only one
-   * such change operate at a time. The access check is after the lock.
+   * Runs a change of one Board that must not overlap a different one: of the order, of
+   * the Members or of a Card. The lock on the Board row lets only one such change operate
+   * at a time. The access check is after the lock.
    */
-  function changeOrder<T>(boardId: number | undefined, user: User, change: (trx: Tx) => Promise<T>) {
+  function changeBoard<T>(boardId: number | undefined, user: User, change: (trx: Tx) => Promise<T>) {
     return db.transaction().execute(async (trx) => {
       if (boardId !== undefined) {
         await trx.selectFrom('boards').select('id').where('id', '=', boardId).forUpdate().execute();
@@ -101,7 +115,7 @@ export function boards(app: FastifyInstance, db: Db, session: {
     const user = await requireUser(request);
     // One snapshot, so that a move at the same time cannot show a Card two times.
     return db.transaction().setIsolationLevel('repeatable read').execute(async (trx) => {
-      const board = await requireMember(trx, idOf(request), user);
+      const board = await requireMember(trx, idOf(request.params.id), user);
       const members = await trx.selectFrom('members')
         .innerJoin('users', 'users.id', 'members.user_id')
         .select(['users.id', 'users.name', 'users.email'])
@@ -127,13 +141,56 @@ export function boards(app: FastifyInstance, db: Db, session: {
     });
   });
 
+  app.post<Params & { Body: { email: string } }>(
+    '/api/boards/:id/members',
+    { ...loggedIn, schema: body({ email }) },
+    async (request, reply) => {
+      const user = await requireUser(request);
+      const boardId = idOf(request.params.id);
+      const invited = await changeBoard(boardId, user, async (trx) => {
+        await requireOwner(trx, boardId, user);
+        const found = await trx.selectFrom('users').select(['id', 'name', 'email'])
+          .where('email', '=', request.body.email.toLowerCase()).executeTakeFirst();
+        if (!found) throw new HttpError(404, 'no user with this email');
+        const added = await trx.insertInto('members').values({ board_id: boardId, user_id: found.id })
+          .onConflict((conflict) => conflict.doNothing())
+          .returning('user_id').executeTakeFirst();
+        if (!added) throw new HttpError(409, 'this user is a member of the board');
+        return found;
+      });
+      return reply.code(201).send(invited);
+    },
+  );
+
+  app.delete<MemberParams>('/api/boards/:id/members/:userId', { ...loggedIn }, async (request, reply) => {
+    const user = await requireUser(request);
+    const boardId = idOf(request.params.id);
+    const userId = idOf(request.params.userId);
+    await changeBoard(boardId, user, async (trx) => {
+      // Each Member can leave. Only the Owner removes a different Member.
+      if (userId !== user.id) await requireOwner(trx, boardId, user);
+      else if ((await requireMember(trx, boardId, user)).ownerId === userId) {
+        throw new HttpError(400, 'the owner cannot leave the board');
+      }
+      const removed = await trx.deleteFrom('members')
+        .where('board_id', '=', boardId).where('user_id', '=', userId)
+        .returning('user_id').executeTakeFirst();
+      if (!removed) throw notFound();
+      await trx.updateTable('cards').set({ assignee_id: null })
+        .where('assignee_id', '=', userId)
+        .where('list_id', 'in', (eb) => eb.selectFrom('lists').select('id').where('board_id', '=', boardId))
+        .execute();
+    });
+    return reply.code(204).send();
+  });
+
   app.post<Params & { Body: { name: string } }>(
     '/api/boards/:id/lists',
     { ...loggedIn, schema: body({ name: text(100) }) },
     async (request, reply) => {
       const user = await requireUser(request);
-      const boardId = idOf(request);
-      const list = await changeOrder(boardId, user, (trx) => trx.insertInto('lists')
+      const boardId = idOf(request.params.id);
+      const list = await changeBoard(boardId, user, (trx) => trx.insertInto('lists')
         .values({
           board_id: boardId,
           name: request.body.name.trim(),
@@ -147,48 +204,58 @@ export function boards(app: FastifyInstance, db: Db, session: {
 
   app.post<Params & { Body: CardDetails }>(
     '/api/lists/:id/cards',
-    { ...loggedIn, schema: body({ title: text(200) }, { description, dueDate }) },
+    { ...loggedIn, schema: body({ title: text(200) }, { description, dueDate, assigneeId }) },
     async (request, reply) => {
       const user = await requireUser(request);
-      const listId = idOf(request);
-      const card = await changeOrder(await boardOfList(db, listId), user, (trx) => trx.insertInto('cards')
-        .values({
-          list_id: listId,
-          title: request.body.title.trim(),
-          description: request.body.description,
-          due_date: request.body.dueDate,
-          position: sql<number>`(SELECT count(*) FROM cards WHERE list_id = ${listId})`,
-        })
-        .returning(cardColumns)
-        .executeTakeFirstOrThrow());
+      const listId = idOf(request.params.id);
+      const boardId = await boardOfList(db, listId);
+      const card = await changeBoard(boardId, user, async (trx) => {
+        await requireAssignable(trx, boardId!, request.body.assigneeId);
+        return trx.insertInto('cards')
+          .values({
+            list_id: listId,
+            title: request.body.title.trim(),
+            description: request.body.description,
+            due_date: request.body.dueDate,
+            assignee_id: request.body.assigneeId,
+            position: sql<number>`(SELECT count(*) FROM cards WHERE list_id = ${listId})`,
+          })
+          .returning(cardColumns)
+          .executeTakeFirstOrThrow();
+      });
       return reply.code(201).send(card);
     },
   );
 
   app.patch<Params & { Body: Partial<CardDetails> }>(
     '/api/cards/:id',
-    { ...loggedIn, schema: body({}, { title: text(200), description, dueDate }) },
+    { ...loggedIn, schema: body({}, { title: text(200), description, dueDate, assigneeId }) },
     async (request) => {
       const user = await requireUser(request);
-      const cardId = idOf(request);
-      await requireMember(db, await boardOfCard(db, cardId), user);
-      const { title, description: newDescription, dueDate: newDueDate } = request.body;
+      const cardId = idOf(request.params.id);
+      const boardId = await boardOfCard(db, cardId);
+      const { title, description: newDescription, dueDate: newDueDate, assigneeId: newAssigneeId } = request.body;
       // Kysely leaves out a field that is undefined. Thus only the fields of the request change.
-      const changes = { title: title?.trim(), description: newDescription, due_date: newDueDate };
-      // An UPDATE must set one field or more.
-      const card = Object.values(changes).every((value) => value === undefined)
-        ? await db.selectFrom('cards').select(cardColumns).where('id', '=', cardId).executeTakeFirst()
-        : await db.updateTable('cards').set(changes).where('id', '=', cardId).returning(cardColumns).executeTakeFirst();
-      // A deletion at the same time can remove the Card after the access check.
-      if (!card) throw notFound();
-      return card;
+      const changes = {
+        title: title?.trim(), description: newDescription, due_date: newDueDate, assignee_id: newAssigneeId,
+      };
+      return changeBoard(boardId, user, async (trx) => {
+        await requireAssignable(trx, boardId!, newAssigneeId);
+        // An UPDATE must set one field or more.
+        const card = Object.values(changes).every((value) => value === undefined)
+          ? await trx.selectFrom('cards').select(cardColumns).where('id', '=', cardId).executeTakeFirst()
+          : await trx.updateTable('cards').set(changes).where('id', '=', cardId).returning(cardColumns).executeTakeFirst();
+        // An earlier deletion can have removed the Card.
+        if (!card) throw notFound();
+        return card;
+      });
     },
   );
 
   app.delete<Params>('/api/cards/:id', { ...loggedIn }, async (request, reply) => {
     const user = await requireUser(request);
-    const cardId = idOf(request);
-    await changeOrder(await boardOfCard(db, cardId), user, async (trx) => {
+    const cardId = idOf(request.params.id);
+    await changeBoard(await boardOfCard(db, cardId), user, async (trx) => {
       const card = await trx.deleteFrom('cards').where('id', '=', cardId)
         .returning(['list_id', 'position']).executeTakeFirst();
       if (!card) throw notFound();
@@ -202,11 +269,11 @@ export function boards(app: FastifyInstance, db: Db, session: {
     { ...loggedIn, schema: body({ listId: { type: 'integer', minimum: 1, maximum: MAX_ID }, position: { type: 'integer', minimum: 0 } }) },
     async (request) => {
       const user = await requireUser(request);
-      const cardId = idOf(request);
+      const cardId = idOf(request.params.id);
       const { listId } = request.body;
       const boardId = await boardOfCard(db, cardId);
 
-      return changeOrder(boardId, user, async (trx) => {
+      return changeBoard(boardId, user, async (trx) => {
         const targetBoardId = await boardOfList(trx, listId);
         if (targetBoardId !== boardId) {
           await requireMember(trx, targetBoardId, user);

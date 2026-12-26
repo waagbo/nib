@@ -2,7 +2,7 @@ import { createHash, randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { Db } from './db.js';
-import { body, HttpError, text } from './http.js';
+import { body, email as emailSchema, HttpError, text } from './http.js';
 
 const scryptAsync = promisify(scrypt) as (password: string, salt: Buffer, length: number) => Promise<Buffer>;
 
@@ -83,8 +83,6 @@ export function accounts(app: FastifyInstance, db: Db, now: () => Date) {
     if (!user) throw new HttpError(401, 'log in first');
     return user;
   }
-
-  const emailSchema = { type: 'string', maxLength: 254, pattern: '^[^\\s@\\u0000]+@[^\\s@\\u0000]+$' };
 
   // Without a session, the answer is 401 also when the body is incorrect.
   const loggedIn = { preValidation: async (request: FastifyRequest) => { await requireUser(request); } };

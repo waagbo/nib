@@ -57,4 +57,11 @@ export const migrations: Record<string, Migration> = {
         .execute();
     },
   },
+  '004_assignee': {
+    async up(db: Kysely<any>) {
+      await db.schema.alterTable('cards')
+        .addColumn('assignee_id', 'integer', (c) => c.references('users.id').onDelete('set null'))
+        .execute();
+    },
+  },
 };

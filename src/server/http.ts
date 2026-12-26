@@ -14,6 +14,14 @@ export function text(maxLength: number) {
   return { type: 'string', maxLength, pattern: '^[^\\u0000]*[^\\s\\u0000][^\\u0000]*$' };
 }
 
+export const email = { type: 'string', maxLength: 254, pattern: '^[^\\s@\\u0000]+@[^\\s@\\u0000]+$' };
+
+/** The largest identifier that the database can hold. */
+export const MAX_ID = 2147483647;
+
+/** The Assignee of a Card: the identifier of a User, or null. */
+export const assigneeId = { type: 'integer', nullable: true, minimum: 1, maximum: MAX_ID };
+
 /** A description of a Card. It can be empty. */
 export const description = { type: 'string', maxLength: 10000, pattern: '^[^\\u0000]*$' };
 
