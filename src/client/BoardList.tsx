@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState, type SubmitEvent } from "react";
-import type { Card, List } from "./api";
+import type { Card, List, User } from "./api";
 import { Cards } from "./Cards";
 
 interface Props {
   list: List;
+  members: User[];
   /** Whether it is the leftmost List. */
   first: boolean;
   /** Whether it is the rightmost List. */
@@ -21,7 +22,7 @@ interface Props {
   onCardsChange: () => Promise<void>;
 }
 
-export function BoardList({ list, first, last, busy, onRename, onMove, onDelete, onCancel, onOpenCard, onCardsChange }: Props) {
+export function BoardList({ list, members, first, last, busy, onRename, onMove, onDelete, onCancel, onOpenCard, onCardsChange }: Props) {
   // The name being typed, or undefined when not renaming
   const [newName, setNewName] = useState<string>();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -118,7 +119,7 @@ export function BoardList({ list, first, last, busy, onRename, onMove, onDelete,
           </button>
         </div>
       )}
-      <Cards list={list} onOpen={onOpenCard} onChange={onCardsChange} />
+      <Cards list={list} members={members} onOpen={onOpenCard} onChange={onCardsChange} />
     </li>
   );
 }

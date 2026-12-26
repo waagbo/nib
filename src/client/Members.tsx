@@ -6,7 +6,7 @@ import { useAttempt } from "./useAttempt";
 interface Props {
   board: OpenBoard;
   user: User;
-  /** Loads the Board again after its Members have changed. */
+  /** Loads the Board again after its Members have changed, which can also unassign Cards. */
   onChange: () => Promise<void>;
 }
 

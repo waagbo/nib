@@ -2,7 +2,7 @@ import { Router } from "express";
 import type pg from "pg";
 import { cardAccess, cardNotFound, listAccess, listNotFound, withBoardLocked } from "./access.js";
 import { ApiError } from "./errors.js";
-import { textField } from "./input.js";
+import { isId, textField } from "./input.js";
 
 interface Card {
   id: number;
@@ -16,9 +16,8 @@ interface Card {
 }
 
 // The Due date leaves the database as text: as a JavaScript Date it could shift by a day.
-// No Card has an Assignee yet.
 const cardColumns = `cards.id, cards.list_id as "listId", cards.title, cards.description,
-  to_char(cards.due_date, 'YYYY-MM-DD') as "dueDate", null::integer as "assigneeId", cards.position`;
+  to_char(cards.due_date, 'YYYY-MM-DD') as "dueDate", cards.assignee_id as "assigneeId", cards.position`;
 
 /** The Cards of all of a Board's Lists, each List's in order. */
 export async function cardsOn(pool: pg.Pool, boardId: number) {
@@ -30,6 +29,15 @@ export async function cardsOn(pool: pg.Pool, boardId: number) {
   return rows;
 }
 
+/** Takes a User off all of a Board's Cards. To be done with the Board locked, as they stop being a Member. */
+export async function unassign(client: pg.PoolClient, boardId: number, userId: number) {
+  await client.query(
+    `update cards set assignee_id = null from lists
+      where lists.id = cards.list_id and lists.board_id = $1 and cards.assignee_id = $2`,
+    [boardId, userId],
+  );
+}
+
 export function cardRoutes(pool: pg.Pool) {
   const router = Router();
   const requireList = listAccess(pool);
@@ -37,17 +45,18 @@ export function cardRoutes(pool: pg.Pool) {
 
   router.post("/lists/:id/cards", async (req, res) => {
     const { list, user } = await requireList(req);
-    const { title, description = "", dueDate = null } = cardFields(req.body);
+    const { title, description = "", dueDate = null, assigneeId = null } = cardFields(req.body);
     if (title === undefined) throw blankTitle();
     const card = await withBoardLocked(pool, list.boardId, user.id, listNotFound, async (client) => {
       // Deleted since it was looked up.
       const { rowCount } = await client.query("select 1 from lists where id = $1", [list.id]);
       if (!rowCount) throw listNotFound();
+      await requireAssignable(client, list.boardId, assigneeId);
       const { rows } = await client.query<Card>(
-        `insert into cards (list_id, title, description, due_date, position)
-         select $1, $2, $3, $4, count(*) from cards where list_id = $1
+        `insert into cards (list_id, title, description, due_date, assignee_id, position)
+         select $1, $2, $3, $4, $5, count(*) from cards where list_id = $1
          returning ${cardColumns}`,
-        [list.id, title, description, dueDate],
+        [list.id, title, description, dueDate, assigneeId],
       );
       return rows[0]!;
     });
@@ -59,20 +68,22 @@ export function cardRoutes(pool: pg.Pool) {
       card: { id, boardId },
       user,
     } = await requireCard(req);
-    const { title, description, dueDate } = cardFields(req.body);
-    if (title === undefined && description === undefined && dueDate === undefined) {
+    const { title, description, dueDate, assigneeId } = cardFields(req.body);
+    if ([title, description, dueDate, assigneeId].every((field) => field === undefined)) {
       throw new ApiError(400, "Give something to change");
     }
     const changed = await withBoardLocked(pool, boardId, user.id, cardNotFound, async (client) => {
+      await requireAssignable(client, boardId, assigneeId ?? null);
       const { rows } = await client.query<Card>(
-        // Null is a Due date of its own, so whether to change that one is said separately.
+        // Null is a Due date or Assignee of its own, so whether to change those is said separately.
         `update cards
             set title = coalesce($2, title),
                 description = coalesce($3, description),
-                due_date = case when $4 then $5::date else due_date end
+                due_date = case when $4 then $5::date else due_date end,
+                assignee_id = case when $6 then $7::integer else assignee_id end
           where id = $1
          returning ${cardColumns}`,
-        [id, title, description, dueDate !== undefined, dueDate],
+        [id, title, description, dueDate !== undefined, dueDate, assigneeId !== undefined, assigneeId],
       );
       // Deleted since it was looked up.
       if (!rows[0]) throw cardNotFound();
@@ -106,13 +117,26 @@ export function cardRoutes(pool: pg.Pool) {
 
 const blankTitle = () => new ApiError(400, "Enter a title for the card");
 
+const badAssignee = () => new ApiError(400, "The assignee must be a member of the board, or null");
+
+/** Refuses an Assignee who is not a Member. To be asked with the Board locked, so that they stay one. */
+async function requireAssignable(client: pg.PoolClient, boardId: number, assigneeId: number | null) {
+  if (assigneeId === null) return;
+  const { rowCount } = await client.query("select 1 from board_members where board_id = $1 and user_id = $2", [
+    boardId,
+    assigneeId,
+  ]);
+  if (!rowCount) throw badAssignee();
+}
+
 /** The fields of a Card that a request gives, checked. What it leaves out is undefined. */
 function cardFields(body: unknown) {
-  const { title, description, dueDate } = (body ?? {}) as Record<string, unknown>;
+  const { title, description, dueDate, assigneeId } = (body ?? {}) as Record<string, unknown>;
   return {
     title: title === undefined ? undefined : cardTitle(body),
     description: description === undefined ? undefined : cardDescription(body),
     dueDate: dueDate === undefined ? undefined : cardDueDate(dueDate),
+    assigneeId: assigneeId === undefined ? undefined : cardAssigneeId(assigneeId),
   };
 }
 
@@ -134,6 +158,11 @@ function cardDescription(body: unknown) {
 function cardDueDate(value: unknown) {
   if (value === null || isDate(value)) return value;
   throw new ApiError(400, "The due date must be a date such as 2027-03-01, or null");
+}
+
+function cardAssigneeId(value: unknown) {
+  if (value === null || isId(value)) return value;
+  throw badAssignee();
 }
 
 /** Whether `value` is a day of the calendar written as `YYYY-MM-DD`. */

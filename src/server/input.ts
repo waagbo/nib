@@ -19,6 +19,10 @@ export function passwordField(body: unknown): string {
  */
 export function idParam(value: unknown): number | null {
   const id = typeof value === "string" && /^\d+$/.test(value) ? Number(value) : null;
-  // The largest value an integer column holds.
-  return id !== null && id <= 2147483647 ? id : null;
+  return isId(id) ? id : null;
+}
+
+/** Whether `value` is a number that an integer column can hold as an id. */
+export function isId(value: unknown): value is number {
+  return Number.isInteger(value) && (value as number) >= 0 && (value as number) <= 2147483647;
 }

@@ -46,6 +46,8 @@ const schema = `
     position integer not null,
     unique (list_id, position) deferrable initially deferred
   );
+  -- Added separately, so that a database made before there were Assignees gets it too.
+  alter table cards add column if not exists assignee_id integer references users (id) on delete set null;
 `;
 
 /** Runs `work` on one connection, keeping all of its changes or none of them. */

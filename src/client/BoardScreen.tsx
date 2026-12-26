@@ -35,16 +35,17 @@ export function BoardScreen({ id, user, onMissing }: Props) {
     };
   }, [id, onMissing, setError]);
 
-  // How many times each part has been asked for again.
-  const reloads = useRef({ members: 0, lists: 0 });
+  // How many times the Board has been asked for again.
+  const reloads = useRef(0);
 
-  // Only the part that changed is taken, so that a slow answer cannot bring back an old name.
-  async function reload(part: "members" | "lists") {
-    const asked = ++reloads.current[part];
-    const loaded = await api<OpenBoard>("GET", `/boards/${id}`);
+  // The Members and Lists come together, since Cards name their Assignees from among the Members.
+  // The Board's name is left alone, so that a slow answer cannot bring back an old one.
+  async function reload() {
+    const asked = ++reloads.current;
+    const { members, lists } = await api<OpenBoard>("GET", `/boards/${id}`);
     // A later request has a newer answer on the way.
-    if (asked !== reloads.current[part]) return;
-    setBoard((current) => current && { ...current, [part]: loaded[part] });
+    if (asked !== reloads.current) return;
+    setBoard((current) => current && { ...current, members, lists });
   }
 
   function replaceCard(card: Card) {
@@ -120,8 +121,8 @@ export function BoardScreen({ id, user, onMissing }: Props) {
               </button>
             </form>
           )}
-          <Lists board={board} onChange={() => reload("lists")} onCardSaved={replaceCard} />
-          <Members board={board} user={user} onChange={() => reload("members")} />
+          <Lists board={board} onChange={reload} onCardSaved={replaceCard} />
+          <Members board={board} user={user} onChange={reload} />
         </>
       )}
     </main>

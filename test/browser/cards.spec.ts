@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { addList, createBoard, overflow, signUp } from "../support/browser.js";
+import { addList, addMember, createBoard, members, overflow, signUp } from "../support/browser.js";
 import { startTestServer, type TestServer } from "../support/server.js";
 
 let server: TestServer;
@@ -17,6 +17,7 @@ const dialog = (page: Page) => page.getByRole("dialog");
 const title = (page: Page) => dialog(page).getByLabel("Title");
 const description = (page: Page) => dialog(page).getByLabel("Description");
 const due = (page: Page) => dialog(page).getByLabel("Due date", { exact: true });
+const assignee = (page: Page) => dialog(page).getByLabel("Assignee");
 const close = (page: Page) => dialog(page).getByRole("button", { name: "Close" }).click();
 
 async function addCard(page: Page, list: string, name: string) {
@@ -280,4 +281,108 @@ test("an edit is saved when the User goes Back while still typing", async ({ pag
   await page.goto(board);
   await card(page, "Stay").click();
   await expect(description(page)).toHaveValue("Half a thought");
+});
+
+/** Signs up a second User, then makes them a Member of the Board the first one is on. */
+async function addSecondMember(page: Page, email: string, name: string) {
+  const other = await page.context().browser()!.newPage();
+  await signUp(other, server.url, email, name);
+  await expect(other.getByRole("button", { name: "Log out" })).toBeVisible();
+  await other.close();
+  await addMember(page, email);
+  await expect(members(page)).toContainText(name);
+}
+
+test("a Member picks a Card's Assignee, which saves at once and shows on the Board", async ({ page }) => {
+  await boardWithList(page, "katherine@example.com");
+  await addSecondMember(page, "mary@example.com", "Mary Jackson");
+  await addCard(page, "To do", "Trajectory");
+
+  await card(page, "Trajectory").click();
+  await expect(assignee(page).locator("option")).toHaveText(["Nobody", "Ada Lovelace", "Mary Jackson"]);
+  await expect(assignee(page)).toHaveValue("");
+  let done = saved(page);
+  await assignee(page).selectOption("Mary Jackson");
+  // Without leaving the field or closing the Card.
+  await done;
+  await page.reload();
+  await expect(card(page, "Trajectory")).toContainText("Mary Jackson");
+
+  await card(page, "Trajectory").click();
+  await expect(assignee(page).locator("option:checked")).toHaveText("Mary Jackson");
+  done = saved(page);
+  await assignee(page).selectOption("Nobody");
+  await done;
+  await close(page);
+  await expect(card(page, "Trajectory")).toHaveText("Trajectory");
+
+  await card(page, "Trajectory").click();
+  done = saved(page);
+  await assignee(page).selectOption("Mary Jackson");
+  await done;
+  await close(page);
+  await expect(card(page, "Trajectory")).toContainText("Mary Jackson");
+
+  // Removing them frees the Card, on screen too.
+  page.once("dialog", (confirm) => confirm.accept());
+  await page.getByRole("button", { name: "Remove Mary Jackson" }).click();
+  await expect(card(page, "Trajectory")).toHaveText("Trajectory");
+  await card(page, "Trajectory").click();
+  await expect(assignee(page).locator("option")).toHaveText(["Nobody", "Ada Lovelace"]);
+  await expect(assignee(page)).toHaveValue("");
+});
+
+test("Members who share a name are told apart when picking an Assignee", async ({ page }) => {
+  await boardWithList(page, "jean@example.com");
+  await addSecondMember(page, "other.ada@example.com", "Ada Lovelace");
+  await addCard(page, "To do", "Whose");
+
+  await card(page, "Whose").click();
+
+  await expect(assignee(page).locator("option")).toHaveText([
+    "Nobody",
+    "Ada Lovelace (jean@example.com)",
+    "Ada Lovelace (other.ada@example.com)",
+  ]);
+});
+
+test("picking someone who has been removed meanwhile is reported as not saved", async ({ page }) => {
+  await boardWithList(page, "hedy@example.com");
+  await addSecondMember(page, "gone@example.com", "Gone Already");
+  await addCard(page, "To do", "Orphan");
+  await card(page, "Orphan").click();
+  // Someone else removes them while the Card is open.
+  const board = `${server.url}/api/boards/${new URL(page.url()).pathname.split("/").pop()}`;
+  const { members: all } = await (await page.request.get(board)).json();
+  const gone = all.find((member: { name: string }) => member.name === "Gone Already");
+  await page.request.delete(`${board}/members/${gone.id}`);
+
+  await assignee(page).selectOption("Gone Already");
+
+  await expect(dialog(page).getByRole("alert")).toHaveText(
+    "Assignee not saved: The assignee must be a member of the board, or null",
+  );
+});
+
+test("an Assignee can be picked and seen on a phone", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 480 });
+  await boardWithList(page, "radia@example.com");
+  const long = "Averyveryveryveryveryveryveryveryveryveryverylongname";
+  await addSecondMember(page, "long@example.com", long);
+  await addCard(page, "To do", "Short");
+
+  await card(page, "Short").click();
+  const box = (await assignee(page).boundingBox())!;
+  expect(box.height).toBeGreaterThanOrEqual(44);
+  expect(box.x + box.width).toBeLessThanOrEqual(320);
+  const done = saved(page);
+  await assignee(page).selectOption(long);
+  await done;
+  await close(page);
+
+  await expect(card(page, "Short")).toContainText(long);
+  const outer = (await card(page, "Short").boundingBox())!;
+  const inner = (await card(page, "Short").getByText(long).boundingBox())!;
+  expect(inner.x + inner.width).toBeLessThanOrEqual(outer.x + outer.width);
+  expect(await overflow(page)).toBeLessThanOrEqual(0);
 });

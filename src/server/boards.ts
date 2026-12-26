@@ -1,6 +1,7 @@
 import { Router } from "express";
 import type pg from "pg";
-import { boardAccess, boardColumns, boardNotFound, memberBoards, type Board } from "./access.js";
+import { boardAccess, boardColumns, boardNotFound, memberBoards, withBoardLocked, type Board } from "./access.js";
+import { unassign } from "./cards.js";
 import { ApiError } from "./errors.js";
 import { idParam, textField } from "./input.js";
 import { listsOn } from "./lists.js";
@@ -84,11 +85,17 @@ export function boardRoutes(pool: pg.Pool) {
     if (userId !== user.id && board.ownerId !== user.id) {
       throw new ApiError(403, "Only the owner can remove other members");
     }
-    const { rowCount } = await pool.query("delete from board_members where board_id = $1 and user_id = $2", [
-      board.id,
-      userId,
-    ]);
-    if (!rowCount) throw new ApiError(404, "That user is not a member");
+    const notAMember = () => new ApiError(404, "That user is not a member");
+    if (userId === null) throw notAMember();
+    // With the Board locked, so that no Card can be given to them while they are being removed.
+    await withBoardLocked(pool, board.id, user.id, boardNotFound, async (client) => {
+      const { rowCount } = await client.query("delete from board_members where board_id = $1 and user_id = $2", [
+        board.id,
+        userId,
+      ]);
+      if (!rowCount) throw notAMember();
+      await unassign(client, board.id, userId);
+    });
     res.status(204).end();
   });
 

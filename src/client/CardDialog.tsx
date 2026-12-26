@@ -1,20 +1,34 @@
 import { useLayoutEffect, useRef, useState, type SyntheticEvent } from "react";
-import { api, type Card } from "./api";
+import { api, type Card, type User } from "./api";
 
-type Field = "title" | "description" | "dueDate";
+type Field = "title" | "description" | "dueDate" | "assigneeId";
 
-const labels: Record<Field, string> = { title: "Title", description: "Description", dueDate: "Due date" };
+const labels: Record<Field, string> = { title: "Title", description: "Description", dueDate: "Due date", assigneeId: "Assignee" };
 
 const fields = Object.keys(labels) as Field[];
 
 /** Stands for the value of a date that is only partly typed, which has none. */
 const partialDate = "partial";
 
-/** The fields as they are typed, where an empty Due date is none. */
-const typed = (card: Card) => ({ title: card.title, description: card.description, dueDate: card.dueDate ?? "" });
+/** The fields as they are typed, where an empty Due date or Assignee is none. */
+const typed = (card: Card) => ({
+  title: card.title,
+  description: card.description,
+  dueDate: card.dueDate ?? "",
+  assigneeId: String(card.assigneeId ?? ""),
+});
+
+/** A field as typed, turned into what the server takes. */
+function sent(field: Field, value: string) {
+  if (field === "title" || field === "description") return value;
+  if (!value) return null;
+  return field === "assigneeId" ? Number(value) : value;
+}
 
 interface Props {
   card: Card;
+  /** The Board's Members, any of whom can be the Assignee. */
+  members: User[];
   /** Called with the Card each time a change to it has been saved. */
   onSaved: (card: Card) => void;
   /** Loads the Board again once the Card has been deleted. It reports its own failure. */
@@ -23,7 +37,7 @@ interface Props {
 }
 
 /** The open Card, on top of the Board. Each field saves when the User finishes editing it. */
-export function CardDialog({ card, onSaved, onDeleted, onClose }: Props) {
+export function CardDialog({ card, members, onSaved, onDeleted, onClose }: Props) {
   const [draft, setDraft] = useState(() => typed(card));
   // Why each field that is not saved was refused.
   const [errors, setErrors] = useState<Partial<Record<Field, string>>>({});
@@ -82,7 +96,7 @@ export function CardDialog({ card, onSaved, onDeleted, onClose }: Props) {
       if (value === saved.current[field]) return accept(field);
       try {
         const changed = await api<Card>("PATCH", `/cards/${card.id}`, {
-          [field]: field === "dueDate" ? value || null : value,
+          [field]: sent(field, value),
         });
         const kept = typed(changed)[field];
         saved.current[field] = kept;
@@ -184,6 +198,27 @@ export function CardDialog({ card, onSaved, onDeleted, onClose }: Props) {
       <label>
         Description
         <textarea rows={6} {...field("description")} />
+      </label>
+      <label>
+        Assignee
+        <select
+          value={draft.assigneeId}
+          // Picking someone finishes the edit.
+          onChange={(e) => {
+            const { value } = e.target;
+            setDraft((current) => ({ ...current, assigneeId: value }));
+            void save("assigneeId", value);
+          }}
+        >
+          <option value="">Nobody</option>
+          {members.map((member) => (
+            <option key={member.id} value={member.id}>
+              {members.some((other) => other.id !== member.id && other.name === member.name)
+                ? `${member.name} (${member.email})`
+                : member.name}
+            </option>
+          ))}
+        </select>
       </label>
       <label>
         Due date

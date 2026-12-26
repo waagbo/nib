@@ -1,17 +1,19 @@
 import { useState, type SubmitEvent } from "react";
-import { api, type Card, type List } from "./api";
+import { api, type Card, type List, type User } from "./api";
 import { formatDueDate, useToday } from "./dueDate";
 import { useAttempt } from "./useAttempt";
 
 interface Props {
   list: List;
+  /** The Board's Members, to name each Card's Assignee. */
+  members: User[];
   onOpen: (card: Card) => void;
   /** Loads the Board again after its Cards have changed. */
   onChange: () => Promise<void>;
 }
 
 /** A List's Cards, followed by the way to add one. */
-export function Cards({ list, onOpen, onChange }: Props) {
+export function Cards({ list, members, onOpen, onChange }: Props) {
   const [title, setTitle] = useState("");
   const { error, busy, attempt } = useAttempt();
   const today = useToday();
@@ -32,6 +34,7 @@ export function Cards({ list, onOpen, onChange }: Props) {
         <ul className="cards" aria-label={`Cards in ${list.name}`}>
           {list.cards.map((card) => {
             const overdue = card.dueDate !== null && card.dueDate < today;
+            const assignee = members.find((member) => member.id === card.assigneeId);
             return (
               <li key={card.id}>
                 <button type="button" className={overdue ? "card overdue" : "card"} onClick={() => onOpen(card)}>
@@ -42,6 +45,7 @@ export function Cards({ list, onOpen, onChange }: Props) {
                       {formatDueDate(card.dueDate)}
                     </span>
                   )}
+                  {assignee && <span className="assignee">{assignee.name}</span>}
                 </button>
               </li>
             );

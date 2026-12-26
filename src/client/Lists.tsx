@@ -54,6 +54,7 @@ export function Lists({ board, onChange, onCardSaved }: Props) {
               <BoardList
                 key={list.id}
                 list={list}
+                members={board.members}
                 first={index === 0}
                 last={index === board.lists.length - 1}
                 busy={busy}
@@ -82,6 +83,7 @@ export function Lists({ board, onChange, onCardSaved }: Props) {
         <CardDialog
           key={open.id}
           card={open}
+          members={board.members}
           onSaved={(card) => {
             onCardSaved(card);
             // The change is saved whether or not the Board can be loaded again.

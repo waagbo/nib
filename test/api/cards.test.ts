@@ -293,3 +293,117 @@ test("a restart keeps Cards as they were", async () => {
 
   expect((await cardsOn(setup))[0]).toEqual([setup.card]);
 });
+
+describe("assigning a Card", () => {
+  test.each(["owner", "member"] as const)("to the %s, then to nobody, is kept", async (who) => {
+    const setup = await oneCard();
+    const assigneeId = setup[who].user.id;
+
+    const assigned = await setup.member.patch(setup.cardPath, { assigneeId });
+
+    expect(assigned.status).toBe(200);
+    expect(assigned.body).toEqual({ ...setup.card, assigneeId });
+    expect((await cardsOn(setup))[0]).toEqual([assigned.body]);
+
+    const freed = await setup.owner.patch(setup.cardPath, { assigneeId: null });
+
+    expect(freed.body).toEqual(setup.card);
+    expect((await cardsOn(setup))[0]).toEqual([setup.card]);
+  });
+
+  test("can be done as the Card is added", async () => {
+    const setup = await boardWithLists("To do");
+
+    const added = await setup.owner.post(`/api/lists/${setup.lists[0]}/cards`, {
+      title: "Plan",
+      assigneeId: setup.member.user.id,
+    });
+
+    expect(added.status).toBe(201);
+    expect(added.body.assigneeId).toBe(setup.member.user.id);
+    expect((await cardsOn(setup))[0]).toEqual([added.body]);
+  });
+
+  const notMembers: [string, (setup: Setup) => unknown][] = [
+    ["a User who is not a Member", ({ outsider }) => outsider.user.id],
+    ["no User", () => 999999],
+    ["a number too large to be anyone", () => 1e20],
+    ["a fraction", ({ member }) => member.user.id + 0.5],
+    ["an id written as text", ({ member }) => String(member.user.id)],
+  ];
+
+  test.each(notMembers)("to %s answers 400, adding and changing nothing", async (_case, pick) => {
+    const setup = await oneCard();
+    const body = { title: "Other", assigneeId: pick(setup) };
+
+    const answers = [
+      await setup.owner.post(`/api/lists/${setup.lists[0]}/cards`, body),
+      await setup.owner.patch(setup.cardPath, body),
+    ];
+
+    for (const answer of answers) {
+      expect(answer.status).toBe(400);
+      expect(answer.body).toEqual({ error: "The assignee must be a member of the board, or null" });
+    }
+    expect((await cardsOn(setup))[0]).toEqual([setup.card]);
+  });
+});
+
+describe("a Member who goes", () => {
+  /** A Board where the Member and the Owner each have a Card, in different Lists, and the Member has one on another Board. */
+  async function assigned() {
+    const setup = await boardWithLists("To do", "Doing");
+    const { owner, member, path } = setup;
+    const other = (await owner.post("/api/boards", { name: "Compiler" })).body;
+    const otherPath = `/api/boards/${other.id}`;
+    await owner.post(`${otherPath}/members`, { email: member.user.email });
+    const otherList = (await owner.post(`${otherPath}/lists`, { name: "A" })).body;
+    const add = (listId: number, assigneeId: number) =>
+      owner.post(`/api/lists/${listId}/cards`, { title: "A", assigneeId });
+    await add(setup.lists[0]!, member.user.id);
+    await add(setup.lists[0]!, owner.user.id);
+    await add(setup.lists[1]!, member.user.id);
+    await add(otherList.id, member.user.id);
+    const assignees = async (board: string): Promise<(number | null)[]> =>
+      (await owner.get(board)).body.lists.flatMap((list: { cards: { assigneeId: number | null }[] }) =>
+        list.cards.map((card) => card.assigneeId),
+      );
+    return { ...setup, assignees, path, otherPath };
+  }
+
+  test.each(["owner", "member"] as const)(
+    "removed by the %s has their Cards on that Board only unassigned, even if added again",
+    async (by) => {
+      const setup = await assigned();
+      const { owner, member, path, otherPath, assignees } = setup;
+
+      expect((await setup[by].delete(`${path}/members/${member.user.id}`)).status).toBe(204);
+
+      expect(await assignees(path)).toEqual([null, owner.user.id, null]);
+      expect(await assignees(otherPath)).toEqual([member.user.id]);
+
+      await owner.post(`${path}/members`, { email: member.user.email });
+
+      expect(await assignees(path)).toEqual([null, owner.user.id, null]);
+    },
+  );
+
+  test("while being assigned a Card does not keep it", async () => {
+    const setup = await boardWithLists("To do");
+    const { owner, member, path } = setup;
+    const [card] = await addCards(setup, setup.lists[0]!, "A");
+
+    for (let round = 0; round < 20; round++) {
+      await owner.post(`${path}/members`, { email: member.user.email });
+
+      const [assignment, removal] = await Promise.all([
+        owner.patch(`/api/cards/${card!.id}`, { assigneeId: member.user.id }),
+        owner.delete(`${path}/members/${member.user.id}`),
+      ]);
+
+      expect([200, 400]).toContain(assignment.status);
+      expect(removal.status).toBe(204);
+      expect((await cardsOn(setup))[0]![0]).toMatchObject({ assigneeId: null });
+    }
+  });
+});
