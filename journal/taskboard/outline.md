@@ -41,7 +41,11 @@ The app described in `docs/design.md`: boards with lists and cards that members 
 - Deleting a board, list or card is permanent and asks for confirmation first.
 - A card is overdue when its due date is before today in the viewer's time zone, whichever list it is in.
 
-**Test seams.** The repository has no tests yet, so both types are new and have no prior art.
+**Drag and drop.** `@dnd-kit/react` 0.5.4 works with React 19 (found in slice 1). A quick swipe scrolls the board, and press and hold (250 ms) drags. A card is a drop target only while the pointer is over its list. Whether this feels right on a real phone is checked by hand.
+
+**API answers.** Unknown fields, wrong types and NUL characters get 400, a taken email 409, a blocked login 429. Request and response types live in `src/shared/api.ts`.
+
+**Test seams.** See `docs/testing.md`.
 
 - The HTTP API, the main seam: Vitest calling the server in-process against a real PostgreSQL. Covers permissions, validation, order and transactions.
 - The built app in a browser: Playwright, at desktop size and phone size with touch. Covers drag and drop, the screens' use of the API, and that build and start work.
@@ -52,8 +56,7 @@ Labels, comments, attachments, notifications, search, live updates, password res
 
 ## Open questions
 
-- How should dragging feel on a phone (scroll versus drag), and is a "move to…" menu also needed? Slice 1 gives the first evidence, slice 5 decides.
-- Does `@dnd-kit/react` work with React 19? Slice 1.
+- How should dragging feel on a phone (scroll versus drag), and is a "move to…" menu also needed? Slice 5 decides.
 - What should the screens look like? Slice 5.
 
 ## Slices
@@ -70,15 +73,19 @@ Labels, comments, attachments, notifications, search, live updates, password res
   - The README says how to run the app and its tests
   - On a real phone, the board can be scrolled and a card dragged (by hand)
 - [ ] **2. Sharing a board**: the owner invites people by email and removes them, a member can leave, and the board shows its members.
-  - An invited user sees the board at once and can change its lists and cards
-  - An unknown email gives the "no user with that email" error, and case is ignored
-  - A member who is not the owner gets 403 on inviting or removing others
+  - `POST /api/boards/:id/members` answers 201 with the user, and the invited user sees the board on My boards and can change its lists and cards
+  - An unknown email gets an error saying "no user with that email", and case is ignored
+  - Inviting someone who is already a member is refused with an error, and changes nothing
+  - A member who is not the owner gets 403 on inviting or removing others, and an outsider gets 404
+  - `DELETE /api/boards/:id/members/:userId` removes a member (owner) or yourself (leaving), and answers 204
   - A removed or departed member gets 404 on the board, and their cards are unassigned
   - The owner can't be removed
+  - The board screen shows the members, offers invite and remove to the owner and leave to the others, at desktop and phone size
 - [ ] **3. Card details**: a member opens a card over the board, edits title, description, due date and assignee, and deletes it.
   - Only a member of the board can be the assignee
   - A card on the board shows its title, due date and assignee, and an overdue one is clearly marked
   - An edit sends only the changed fields
+  - `POST /api/lists/:id/cards` also takes the optional fields (slice 1 accepts only `title`)
   - Deleting asks for confirmation
 - [ ] **4. Managing lists and boards**: members rename, reorder and delete lists, and the owner renames and deletes boards.
   - A deleted list takes its cards with it, after a confirmation

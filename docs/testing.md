@@ -1,0 +1,32 @@
+# Testing
+
+Before a merge, run `npm run typecheck` and `npm test`. Both must pass. Nothing runs them automatically.
+
+Both test types need a PostgreSQL server where they may create databases, named by `TEST_DATABASE_URL`. The [README](../README.md#test-it) has the setup.
+
+## Test types
+
+| Type | Command | Runs | Catches | Fakes |
+| ---- | ------- | ---- | ------- | ----- |
+| API (Vitest) | `npm run test:api`, one file: `npx vitest run tests/api/boards.test.ts` | by hand | permissions, validation, order, transactions, sessions | no network: the server is called in-process. PostgreSQL is real. |
+| Browser (Playwright) | `npm run test:e2e`, one file: `npx playwright test drag` | by hand | drag and drop, the screens' use of the API, that build and start work | the phone is desktop Chromium at phone size with emulated touch. Some failures are faked in the browser. |
+
+## Coverage
+
+| Part | API | Browser | By hand | Not covered |
+| ---- | --- | ------- | ------- | ----------- |
+| Accounts | sign-up, login, logout, input limits, password and session hashing, session expiry, cookie flags, failed-login limit | sign up, log out and in, ended session, failed logout and `/api/me` | | removal of old failed-login counts from memory; the `İ` spelling test needs a database locale that folds `İ` to `i` |
+| Boards | create and list, membership (404 and 401), lists and cards placed last, moves, simultaneous adds and moves, bad input | create, add lists and cards, outsider sees nothing, board load and add failures, reload after a 404 (faked) | | whether the simultaneous tests fail without the board lock |
+| Web app | | drag within and across lists, desktop and phone size; swipe scrolls; failed and queued moves | drag and scroll on a real phone | Safari and iOS, scrolling a list into view while dragging, keyboard dragging, a move made while a reload is on its way, components on their own |
+| Server start | internal errors, two servers preparing one database at once | build, start, default port, second start | | reaching the app from another device |
+
+## Manual checks
+
+### Drag and scroll on a real phone
+
+When: the board screen or dnd-kit changes.
+
+1. Run the app as the README says, and open `http://<computer's address>:3000` on a phone on the same network.
+2. Sign up, make a board with three lists, and add enough cards to one list that the screen must scroll.
+3. Swipe up, down and sideways, starting on a card. The board must scroll and no card may move.
+4. Press and hold a card, drag it to another list and let go. Reload: it must still be there.
