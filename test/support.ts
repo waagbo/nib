@@ -37,6 +37,35 @@ export async function testServer(options: Partial<ServerOptions> = {}) {
   };
 }
 
+type TestServer = Awaited<ReturnType<typeof testServer>>;
+
+let people = 0;
+/** A newly signed up User in a browser of their own. */
+export async function signedUp(server: TestServer) {
+  const browser = server.client();
+  const email = `user${++people}@example.com`;
+  const { body: user } = await browser.post("/api/signup", { name: `User ${people}`, email, password: "correct horse" });
+  return { browser, user };
+}
+
+/** A Board and the browser of the Owner who just created it. */
+export async function ownedBoard(server: TestServer, name = "Launch") {
+  const owner = await signedUp(server);
+  const { body: board } = await owner.browser.post("/api/boards", { name });
+  return { ...owner, board, path: `/api/boards/${board.id}` };
+}
+
+/** A Member who is not the Owner of the Board at `path`, invited by its Owner. */
+export async function addedMember(server: TestServer, owner: Client, path: string) {
+  const member = await signedUp(server);
+  const invited = await owner.post(`${path}/members`, { email: member.user.email });
+  if (invited.status !== 201) throw new Error(`Invitation failed with ${invited.status}`);
+  return member;
+}
+
+/** What any request about a Board answers to someone who is not a Member of it. */
+export const notFound = { status: 404, body: { error: "That board is no longer available" } };
+
 /** Behaves like one browser: keeps the session cookie between requests. */
 export class Client {
   cookie = "";
@@ -60,4 +89,6 @@ export class Client {
 
   get = (path: string) => this.request("GET", path);
   post = (path: string, body?: unknown) => this.request("POST", path, body);
+  patch = (path: string, body?: unknown) => this.request("PATCH", path, body);
+  delete = (path: string) => this.request("DELETE", path);
 }

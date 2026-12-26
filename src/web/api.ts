@@ -46,3 +46,8 @@ export interface Board {
   name: string;
   ownerId: number;
 }
+
+/** A Board as opened, with everything on it. */
+export interface BoardDetails extends Board {
+  members: User[];
+}

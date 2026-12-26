@@ -1,5 +1,6 @@
 import { useCallback, useRef, useState, type FormEvent } from "react";
-import { api, type Board } from "./api.js";
+import { api, type BoardDetails } from "./api.js";
+import { Members } from "./Members.js";
 import { MY_BOARDS } from "./useBoardId.js";
 import { useServerData, type OnFailure } from "./useServerData.js";
 
@@ -11,13 +12,13 @@ interface Props {
 
 export function BoardScreen({ id, userId, onFailure }: Props) {
   const path = `/api/boards/${id}`;
-  // While our own delete is under way, a reload that finds the Board gone is not news.
-  const deleting = useRef(false);
+  // While we are deleting or leaving, a reload that finds the Board gone is not news.
+  const departing = useRef(false);
   const onBoardFailure = useCallback<OnFailure>(
-    (failure) => (deleting.current && failure.status === 404 ? undefined : onFailure(failure)),
+    (failure) => (departing.current && failure.status === 404 ? undefined : onFailure(failure)),
     [onFailure],
   );
-  const { data: board, error, reload, change, fail } = useServerData<Board>(path, onBoardFailure);
+  const { data: board, error, reload, change, fail } = useServerData<BoardDetails>(path, onBoardFailure);
   // The new name while renaming, otherwise undefined.
   const [draft, setDraft] = useState<string>();
   const [busy, setBusy] = useState(false);
@@ -29,17 +30,18 @@ export function BoardScreen({ id, userId, onFailure }: Props) {
     setBusy(false);
   }
 
-  async function remove(name: string) {
-    if (!window.confirm(`Delete the board “${name}” and everything on it? This can't be undone.`)) return;
+  /** Makes a request that takes the Board away from us, then goes to My boards. */
+  async function depart(confirmation: string, url: string) {
+    if (!window.confirm(confirmation)) return;
     setBusy(true);
     const from = window.location.hash;
-    deleting.current = true;
+    departing.current = true;
     try {
-      await api("DELETE", path);
-      // Unless the User has moved on meanwhile. Replaced, so Back doesn't return to the deleted Board.
+      await api("DELETE", url);
+      // Unless the User has moved on meanwhile. Replaced, so Back doesn't return to a Board that is gone.
       if (window.location.hash === from) window.location.replace(MY_BOARDS);
     } catch (failure) {
-      deleting.current = false;
+      departing.current = false;
       fail(failure);
       setBusy(false);
     }
@@ -76,11 +78,30 @@ export function BoardScreen({ id, userId, onFailure }: Props) {
             Rename
           </button>
           {board.ownerId === userId && (
-            <button className="danger" disabled={busy} onClick={() => remove(board.name)}>
+            <button
+              className="danger"
+              disabled={busy}
+              onClick={() => depart(`Delete the board “${board.name}” and everything on it? This can't be undone.`, path)}
+            >
               Delete board
             </button>
           )}
         </div>
+      )}
+      {board && (
+        <Members
+          board={board}
+          userId={userId}
+          reload={reload}
+          fail={fail}
+          leaving={busy}
+          onLeave={() =>
+            depart(
+              `Leave the board “${board.name}”? You'll need to be invited again to get back.`,
+              `${path}/members/${userId}`,
+            )
+          }
+        />
       )}
     </main>
   );

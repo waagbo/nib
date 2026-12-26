@@ -1,7 +1,7 @@
 import type { FastifyInstance, FastifyRequest } from "fastify";
-import type pg from "pg";
+import pg from "pg";
 import { HttpError } from "./errors.js";
-import { fields, requiredText } from "./input.js";
+import { email, fields, requiredText } from "./input.js";
 import type { SessionStore, User } from "./sessions.js";
 
 interface Board {
@@ -11,8 +11,15 @@ interface Board {
 }
 
 type BoardRequest = { Params: { id: string } };
+type MemberRequest = { Params: { id: string; userId: string } };
 
 const BOARD_COLUMNS = 'boards.id, boards.name, boards.owner_id AS "ownerId"';
+
+/** The id a URL segment names, if it can be one. PostgreSQL would reject anything else as an integer. */
+function parseId(segment: string) {
+  const id = Number(segment);
+  return /^\d+$/.test(segment) && id <= 2 ** 31 - 1 ? id : undefined;
+}
 
 // A non-Member gets the same answer as for a Board that was never there.
 const notFound = () => new HttpError(404, "That board is no longer available");
@@ -21,9 +28,8 @@ export function boardRoutes(app: FastifyInstance, pool: pg.Pool, sessionStore: S
   /** The Board named in the URL, for a logged-in Member of it. Throws 401 or 404 otherwise. */
   async function requireBoard(request: FastifyRequest<BoardRequest>) {
     const user = await sessionStore.requireUser(request);
-    const id = Number(request.params.id);
-    // Anything else can't be an id, and PostgreSQL would reject it as an integer.
-    if (!/^\d+$/.test(request.params.id) || id > 2 ** 31 - 1) throw notFound();
+    const id = parseId(request.params.id);
+    if (id === undefined) throw notFound();
     const { rows } = await pool.query<Board>(
       `SELECT ${BOARD_COLUMNS} FROM boards JOIN board_members ON board_members.board_id = boards.id
         WHERE boards.id = $1 AND board_members.user_id = $2`,
@@ -78,6 +84,45 @@ export function boardRoutes(app: FastifyInstance, pool: pg.Pool, sessionStore: S
     // Deleted since we looked.
     if (!rows[0]) throw notFound();
     return rows[0];
+  });
+
+  app.post<BoardRequest>("/api/boards/:id/members", async (request, reply) => {
+    const { board } = await requireBoard(request);
+    const { rows } = await pool.query<User>("SELECT id, name, email FROM users WHERE lower(email) = lower($1)", [
+      email(fields(request.body).email),
+    ]);
+    const invited = rows[0];
+    if (!invited) throw new HttpError(404, "No User has that email. Ask them to sign up first.");
+    const { rowCount } = await pool
+      .query("INSERT INTO board_members (board_id, user_id) VALUES ($1, $2) ON CONFLICT DO NOTHING", [
+        board.id,
+        invited.id,
+      ])
+      .catch((error: unknown) => {
+        // A foreign key violation: the Board was deleted since we looked.
+        if (error instanceof pg.DatabaseError && error.code === "23503") throw notFound();
+        throw error;
+      });
+    if (!rowCount) throw new HttpError(409, "They are already a Member of this board");
+    return reply.code(201).send(invited);
+  });
+
+  // Removing someone, or leaving when it is oneself.
+  app.delete<MemberRequest>("/api/boards/:id/members/:userId", async (request, reply) => {
+    const { user, board } = await requireBoard(request);
+    const userId = parseId(request.params.userId);
+    if (userId !== user.id && board.ownerId !== user.id) {
+      throw new HttpError(403, "Only the Owner can remove other Members");
+    }
+    if (userId === board.ownerId) throw new HttpError(403, "The Owner can't leave or be removed");
+    const notAMember = new HttpError(404, "They are not a Member of this board");
+    if (userId === undefined) throw notAMember;
+    const { rowCount } = await pool.query("DELETE FROM board_members WHERE board_id = $1 AND user_id = $2", [
+      board.id,
+      userId,
+    ]);
+    if (!rowCount) throw notAMember;
+    return reply.code(204).send();
   });
 
   app.delete<BoardRequest>("/api/boards/:id", async (request, reply) => {

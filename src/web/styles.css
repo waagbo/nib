@@ -196,3 +196,18 @@ a {
   border: 1px solid var(--line);
   border-radius: 10px;
 }
+
+.members ul {
+  padding: 0;
+  list-style: none;
+}
+
+.members li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  min-height: 3.5rem;
+  border-bottom: 1px solid var(--line);
+}
