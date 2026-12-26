@@ -53,7 +53,7 @@ The planned structure and its security are in `docs/architecture.md`. ADR-0001 g
 - Each List and each Card has a whole number as its position, from 0 with no gaps.
 - Each change of the order locks the row of the Board in one transaction. The database refuses a double position.
 - Only an Owner learns if an email has a User: a Member who is not the Owner gets 403 for each invitation.
-- "Remove" and "Leave board" do not ask for confirmation.
+- "Remove" and "Leave board" ask for confirmation first.
 - Where two Members have the same name, the screen also shows the email.
 - A User moves a List with the buttons "←" and "→". Lists do not move by drag and drop.
 - Before it asks about a List deletion, the screen waits for its own moves and reads the List again. An empty List has no confirmation.
@@ -61,10 +61,13 @@ The planned structure and its security are in `docs/architecture.md`. ADR-0001 g
 - A name of a User, a Board or a List has a maximum of 100 characters. A Card title has a maximum of 200.
 - The server removes spaces around names and titles. A blank name or title gets 400.
 - A description has a maximum of 10,000 characters. The server counts Unicode characters, and keeps spaces and line breaks.
-- The deletion of a Card is permanent, and the screen does not ask for confirmation.
+- The deletion of a Card is permanent, and the screen asks for confirmation first.
 - Cancel and Escape close a Card and discard the text that the User did not save.
 - A due date has no time. It is passed from the next day, by the date on the device of the viewer. This applies also to Cards in a "Done" List.
 - The deletion of a Board is permanent, and the screen asks for confirmation first.
+- On a phone, the Lists scroll sideways, and a long press of 250 ms starts a drag.
+- The visual style is a light gray page, white Cards, a blue accent and the system font.
+- On a screen of 600 pixels or less, the list of Members has a limited height and scrolls.
 
 ### Seams for the tests
 
@@ -76,11 +79,6 @@ The planned structure and its security are in `docs/architecture.md`. ADR-0001 g
 - Labels, comments, attachments, notifications, search and live updates.
 - Password reset, password change, profile edit and account deletion.
 - A hosting provider. The limit for failed logins behind a proxy is a task for the hosting work.
-
-## Open questions
-
-- What is the best Board layout on a phone? Start with Lists that scroll sideways and a long press to drag. Slice 5 answers this.
-- What is the visual style? Slice 1 started it: a light gray page, white Cards, a blue accent and the system font. Slice 5 completes it.
 
 ## Slices
 
@@ -133,5 +131,6 @@ The planned structure and its security are in `docs/architecture.md`. ADR-0001 g
   - Each button and field is a minimum of 44 pixels high on a touch screen. The small List controls are the first to examine.
   - The Board name and the Members do not push the Lists off the first screen.
   - After "←" or "→", the keyboard focus stays on the controls of that List.
+  - The screen asks for confirmation before it deletes a Card, removes a Member or leaves a Board. "Cancel" changes nothing.
   - The README tells how to run the app.
   - Drag and drop operates correctly on a real phone (by hand).
