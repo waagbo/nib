@@ -10,9 +10,17 @@ export interface Board {
   ownerId: number;
 }
 
+export interface List {
+  id: number;
+  name: string;
+  position: number;
+}
+
 /** A Board as opened, with what is on it. */
 export interface OpenBoard extends Board {
   members: User[];
+  /** In order. */
+  lists: List[];
 }
 
 export class RequestError extends Error {

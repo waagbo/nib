@@ -103,3 +103,19 @@ button.danger { border-color: #9b1c1c; color: #9b1c1c; }
 .members li + li { border-top: 1px solid var(--line); }
 .person { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .person span { display: block; font-size: 0.875rem; }
+
+.lists { margin-bottom: 1.5rem; }
+.lists > .error { margin-bottom: 0.5rem; }
+/* The Lists scroll sideways among themselves, so that the page does not. */
+.list-row { display: flex; align-items: flex-start; gap: 0.75rem; overflow-x: auto; padding-bottom: 0.5rem; }
+.list-row ul { display: flex; align-items: flex-start; gap: 0.75rem; margin: 0; padding: 0; list-style: none; }
+/* Narrower than a phone screen, so that the next List shows there is more to see. */
+.list, .add-list { flex: 0 0 min(17rem, 80vw); padding: 0.5rem; border: 1px solid var(--line); border-radius: 0.5rem; }
+.list { background: #e6eaf0; }
+.list-title { display: flex; align-items: start; gap: 0.5rem; }
+.list-title h2 { flex: 1; min-width: 0; margin: 0; padding: 0.625rem 0.25rem; font-size: 1rem; overflow-wrap: anywhere; }
+.list-title button { min-width: 2.75rem; }
+.list-menu, .list-rename, .add-list { display: grid; gap: 0.5rem; }
+.list-menu { margin-top: 0.5rem; }
+.add-list { background: #fff; }
+.add-list p { margin: 0; }

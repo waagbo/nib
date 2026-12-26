@@ -27,21 +27,38 @@ const schema = `
     primary key (board_id, user_id)
   );
   create index if not exists board_members_user_id on board_members (user_id);
+
+  create table if not exists lists (
+    id integer generated always as identity primary key,
+    board_id integer not null references boards (id) on delete cascade,
+    name text not null,
+    position integer not null,
+    -- Checked on commit, since Lists pass through each other's positions while they are moved.
+    unique (board_id, position) deferrable initially deferred
+  );
 `;
 
-/** Creates whatever tables are missing. Existing data is kept. */
-export async function prepareTables(pool: pg.Pool) {
+/** Runs `work` on one connection, keeping all of its changes or none of them. */
+export async function inTransaction<T>(pool: pg.Pool, work: (client: pg.PoolClient) => Promise<T>): Promise<T> {
   const client = await pool.connect();
   try {
     await client.query("begin");
-    // Servers starting at the same moment take turns.
-    await client.query("select pg_advisory_xact_lock(hashtext('taskboard-prepare-tables'))");
-    await client.query(schema);
+    const result = await work(client);
     await client.query("commit");
+    return result;
   } catch (error) {
     await client.query("rollback");
     throw error;
   } finally {
     client.release();
   }
+}
+
+/** Creates whatever tables are missing. Existing data is kept. */
+export async function prepareTables(pool: pg.Pool) {
+  await inTransaction(pool, async (client) => {
+    // Servers starting at the same moment take turns.
+    await client.query("select pg_advisory_xact_lock(hashtext('taskboard-prepare-tables'))");
+    await client.query(schema);
+  });
 }

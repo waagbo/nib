@@ -1,6 +1,7 @@
 import { useEffect, useState, type SubmitEvent } from "react";
 import { leaveBoardScreen } from "./address";
 import { api, type Board, type OpenBoard, type User } from "./api";
+import { Lists } from "./Lists";
 import { Members } from "./Members";
 import { useAttempt } from "./useAttempt";
 
@@ -34,10 +35,10 @@ export function BoardScreen({ id, user, onMissing }: Props) {
     };
   }, [id, onMissing, setError]);
 
-  // Only the Members are taken, so that a slow answer cannot bring back an old name.
-  async function reloadMembers() {
-    const { members } = await api<OpenBoard>("GET", `/boards/${id}`);
-    setBoard((current) => current && { ...current, members });
+  // Only the part that changed is taken, so that a slow answer cannot bring back an old name.
+  async function reload(part: "members" | "lists") {
+    const loaded = await api<OpenBoard>("GET", `/boards/${id}`);
+    setBoard((current) => current && { ...current, [part]: loaded[part] });
   }
 
   function rename(event: SubmitEvent) {
@@ -100,8 +101,8 @@ export function BoardScreen({ id, user, onMissing }: Props) {
               </button>
             </form>
           )}
-          <Members board={board} user={user} onChange={reloadMembers} />
-          <p className="muted">This board has no lists yet.</p>
+          <Lists board={board} onChange={() => reload("lists")} />
+          <Members board={board} user={user} onChange={() => reload("members")} />
         </>
       )}
     </main>

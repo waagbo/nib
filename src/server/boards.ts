@@ -1,26 +1,15 @@
-import { Router, type Request } from "express";
+import { Router } from "express";
 import type pg from "pg";
+import { boardAccess, boardColumns, boardNotFound, memberBoards, type Board } from "./access.js";
 import { ApiError } from "./errors.js";
 import { idParam, textField } from "./input.js";
+import { listsOn } from "./lists.js";
 import { sessions, type User } from "./sessions.js";
-
-interface Board {
-  id: number;
-  name: string;
-  ownerId: number;
-}
-
-const boardColumns = `boards.id, boards.name, boards.owner_id as "ownerId"`;
-
-/** The Boards that the User given as $1 is a Member of. No other Board exists for them. */
-const memberBoards = `
-  select ${boardColumns}
-    from boards join board_members on board_members.board_id = boards.id
-   where board_members.user_id = $1`;
 
 export function boardRoutes(pool: pg.Pool) {
   const router = Router();
   const session = sessions(pool);
+  const requireBoard = boardAccess(pool);
 
   router.get("/boards", async (req, res) => {
     const user = await session.requireUser(req);
@@ -47,18 +36,6 @@ export function boardRoutes(pool: pg.Pool) {
     res.status(201).json(rows[0]);
   });
 
-  /** The Board, for a Member of it. To anyone else it does not exist. */
-  async function requireBoard(req: Request) {
-    const user = await session.requireUser(req);
-    const { rows } = await pool.query<Board>(
-      `${memberBoards} and boards.id = $2`,
-      [user.id, idParam(req.params.id)],
-    );
-    const board = rows[0];
-    if (!board) throw notFound();
-    return { board, user };
-  }
-
   router.get("/boards/:id", async (req, res) => {
     const { board } = await requireBoard(req);
     const { rows: members } = await pool.query<User>(
@@ -68,7 +45,7 @@ export function boardRoutes(pool: pg.Pool) {
         order by users.name, users.id`,
       [board.id],
     );
-    res.json({ ...board, members, lists: [] });
+    res.json({ ...board, members, lists: await listsOn(pool, board.id) });
   });
 
   router.post("/boards/:id/members", async (req, res) => {
@@ -94,7 +71,7 @@ export function boardRoutes(pool: pg.Pool) {
        select exists (select 1 from adder) as allowed, exists (select 1 from membership) as inserted`,
       [board.id, user.id, added.id],
     );
-    if (!results[0]!.allowed) throw notFound();
+    if (!results[0]!.allowed) throw boardNotFound();
     if (!results[0]!.inserted) throw new ApiError(409, "That user is already a member");
     res.status(201).json(added);
   });
@@ -122,7 +99,7 @@ export function boardRoutes(pool: pg.Pool) {
       boardName(req.body),
     ]);
     // Deleted since it was looked up.
-    if (!rows[0]) throw notFound();
+    if (!rows[0]) throw boardNotFound();
     res.json(rows[0]);
   });
 
@@ -135,8 +112,6 @@ export function boardRoutes(pool: pg.Pool) {
 
   return router;
 }
-
-const notFound = () => new ApiError(404, "Board not found");
 
 function boardName(body: unknown) {
   const name = textField(body, "name").trim();
