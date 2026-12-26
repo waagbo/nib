@@ -6,7 +6,7 @@
 import type { Board, Card, FullBoard, List, User } from '../shared/types.js';
 import type { Accounts } from './accounts.js';
 import type { Database, Sql, TimeBudget } from './db.js';
-import { badInput, notFound } from './errors.js';
+import { badInput, conflict, forbidden, notFound } from './errors.js';
 
 /** Who asks, and the database time the request has left. */
 export interface Actor {
@@ -71,6 +71,35 @@ export class Boards {
       },
       'snapshot',
     );
+  }
+
+  /** Makes the user who signed up with `email` a member. Only the owner may. */
+  addMember(actor: Actor, boardId: number, email: string): Promise<User> {
+    return this.change(actor, boardId, async (sql) => {
+      if ((await ownerOf(sql, boardId)) !== actor.user.id) throw forbidden('Only the owner can add members');
+      const user = await this.accounts.userByEmail(sql, email);
+      if (!user) throw notFound('Nobody has signed up with that email');
+      const added = await sql(
+        'INSERT INTO members (board_id, user_id) VALUES ($1, $2) ON CONFLICT DO NOTHING RETURNING user_id',
+        [boardId, user.id],
+      );
+      if (added.length === 0) throw conflict('That user is already a member');
+      return user;
+    });
+  }
+
+  /** Ends a membership. The owner may remove the others, and they may remove themselves. */
+  removeMember(actor: Actor, boardId: number, userId: number): Promise<void> {
+    return this.change(actor, boardId, async (sql) => {
+      const ownerId = await ownerOf(sql, boardId);
+      if (actor.user.id !== ownerId && actor.user.id !== userId) throw forbidden('Only the owner can remove other members');
+      if (userId === ownerId) throw forbidden('The owner cannot leave the board');
+      const removed = await sql('DELETE FROM members WHERE board_id = $1 AND user_id = $2 RETURNING user_id', [
+        boardId,
+        userId,
+      ]);
+      if (removed.length === 0) throw notFound();
+    });
   }
 
   /** Adds a list at the end of the board. */
@@ -162,4 +191,9 @@ export class Boards {
 async function requireMember(sql: Sql, boardId: number, userId: number): Promise<void> {
   const [member] = await sql('SELECT 1 FROM members WHERE board_id = $1 AND user_id = $2', [boardId, userId]);
   if (!member) throw notFound();
+}
+
+async function ownerOf(sql: Sql, boardId: number): Promise<number> {
+  const [board] = await sql<{ owner_id: number }>('SELECT owner_id FROM boards WHERE id = $1', [boardId]);
+  return board!.owner_id;
 }

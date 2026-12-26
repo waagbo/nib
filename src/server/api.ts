@@ -97,6 +97,20 @@ export const api: FastifyPluginAsync<{ accounts: Accounts; boards: Boards }> = a
     boards.read(actor(request), pathId(request.params.id)),
   );
 
+  app.post<{ Params: { id: string }; Body: { email: string } }>(
+    '/boards/:id/members',
+    { schema: stringBody('email') },
+    async (request, reply) => {
+      reply.code(201);
+      return boards.addMember(actor(request), pathId(request.params.id), emailAddress(request.body.email));
+    },
+  );
+
+  app.delete<{ Params: { id: string; userId: string } }>('/boards/:id/members/:userId', async (request, reply) => {
+    await boards.removeMember(actor(request), pathId(request.params.id), pathId(request.params.userId));
+    return reply.code(204).send();
+  });
+
   app.post<{ Params: { id: string }; Body: { name: string } }>(
     '/boards/:id/lists',
     { schema: stringBody('name') },

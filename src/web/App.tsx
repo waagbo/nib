@@ -15,6 +15,17 @@ export function App() {
   const [ended, setEnded] = useState(false);
   const [error, setError] = useState<string>();
   const path = usePath();
+  // Said once on My boards, about a board the user was sent away from.
+  const [notice, setNotice] = useState<string>();
+
+  const leaveBoard = useCallback((message: string) => {
+    setNotice(message);
+    navigate('/', { replace: true });
+  }, []);
+
+  useEffect(() => {
+    if (path !== '/') setNotice(undefined);
+  }, [path]);
 
   const check = useCallback(async () => {
     setError(undefined);
@@ -62,8 +73,8 @@ export function App() {
   const boardId = /^\/boards\/(\d+)$/.exec(path)?.[1];
 
   return boardId ? (
-    <BoardScreen key={boardId} boardId={Number(boardId)} user={user} onLogOut={logOut} />
+    <BoardScreen key={boardId} boardId={Number(boardId)} user={user} onLogOut={logOut} onGone={leaveBoard} />
   ) : (
-    <BoardsScreen user={user} onLogOut={logOut} />
+    <BoardsScreen user={user} onLogOut={logOut} notice={notice} />
   );
 }

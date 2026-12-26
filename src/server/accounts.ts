@@ -63,6 +63,12 @@ export class Accounts {
     await this.db.transaction(budget, (sql) => sql('DELETE FROM sessions WHERE token_hash = $1', [hashToken(token)]));
   }
 
+  /** For other modules, inside their own transaction. Emails ignore letter case. */
+  async userByEmail(sql: Sql, email: string): Promise<User | undefined> {
+    const [user] = await sql<User>('SELECT id, name, email FROM users WHERE lower(email) = lower($1)', [email]);
+    return user;
+  }
+
   /** For other modules, inside their own transaction. */
   usersByIds(sql: Sql, ids: number[]): Promise<User[]> {
     return sql<User>('SELECT id, name, email FROM users WHERE id = ANY($1) ORDER BY lower(name), id', [ids]);

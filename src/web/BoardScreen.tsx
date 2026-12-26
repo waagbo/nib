@@ -1,17 +1,30 @@
-import { useState } from 'react';
-import type { FullBoard } from '../shared/types.js';
+import { useEffect, useState } from 'react';
+import type { FullBoard, User } from '../shared/types.js';
 import { messageOf, request } from './api.js';
 import { AddForm, LoadError, Loading } from './components.js';
 import { Header, type SignedInProps } from './Header.js';
 import { Lists } from './Lists.js';
+import { Members } from './Members.js';
 import { moveCard, type Move } from './moveCard.js';
+import { navigate } from './navigation.js';
 import { useLoad } from './useLoad.js';
 
-export function BoardScreen({ boardId, ...session }: SignedInProps & { boardId: number }) {
+interface Props extends SignedInProps {
+  boardId: number;
+  /** Called when the board that was on the screen is no longer there for this user. */
+  onGone: (message: string) => void;
+}
+
+export function BoardScreen({ boardId, onGone, ...session }: Props) {
   const { data: board, error, reload, setData } = useLoad<FullBoard>(`/api/boards/${boardId}`);
   // A move shows at once, on top of what the server last sent.
   const [pending, setPending] = useState<Move>();
   const [notice, setNotice] = useState<string>();
+
+  // It was shown and is now not found: the membership has ended since.
+  useEffect(() => {
+    if (board && error?.status === 404) onGone(`You no longer have access to the board “${board.name}”.`);
+  }, [board, error, onGone]);
 
   async function saveMove(move: Move) {
     setPending(move);
@@ -39,6 +52,20 @@ export function BoardScreen({ boardId, ...session }: SignedInProps & { boardId: 
     }
   }
 
+  async function removeMember(member: User) {
+    const leaving = member.id === session.user.id;
+    setNotice(undefined);
+    try {
+      await request('DELETE', `/api/boards/${boardId}/members/${member.id}`);
+      if (leaving) navigate('/');
+      else await reload();
+    } catch (caught) {
+      const what = leaving ? 'You did not leave the board.' : `${member.name} was not removed.`;
+      setNotice(`${what} ${messageOf(caught)}`);
+      void reload();
+    }
+  }
+
   const shown = board && pending ? moveCard(board, pending) : board;
 
   return (
@@ -54,6 +81,12 @@ export function BoardScreen({ boardId, ...session }: SignedInProps & { boardId: 
         {!shown && !error && <Loading />}
         {shown && (
           <>
+            <Members
+              board={shown}
+              user={session.user}
+              onAdd={(email) => add(`/api/boards/${boardId}/members`, { email })}
+              onRemove={removeMember}
+            />
             {shown.lists.length === 0 && <p>No lists yet. Add your first one below.</p>}
             <Lists
               lists={shown.lists}

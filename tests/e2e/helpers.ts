@@ -1,12 +1,12 @@
 import { randomUUID } from 'node:crypto';
-import { expect, type Locator, type Page } from '@playwright/test';
+import { expect, type Browser, type Locator, type Page } from '@playwright/test';
 
 export const newEmail = () => `${randomUUID()}@example.test`;
 
 /** Signs a user up through the API; the page shares the cookie. */
-export async function signedUp(page: Page) {
+export async function signedUp(page: Page, name = 'Ada') {
   const email = newEmail();
-  const answer = await page.request.post('/api/signup', { data: { name: 'Ada', email, password: 'correct horse' } });
+  const answer = await page.request.post('/api/signup', { data: { name, email, password: 'correct horse' } });
   expect(answer.status()).toBe(201);
   return email;
 }
@@ -36,6 +36,26 @@ export async function openBoard(page: Page, lists: Record<string, string[]>) {
 export const list = (page: Page, name: string) => page.getByRole('region', { name, exact: true });
 export const card = (page: Page, title: string) => page.getByRole('listitem').filter({ hasText: title });
 export const cardsIn = (page: Page, name: string) => list(page, name).getByRole('listitem');
+
+export const members = (page: Page) => page.getByRole('region', { name: 'Members' });
+export const member = (page: Page, name: string) => members(page).getByRole('listitem').filter({ hasText: name });
+
+/** A second user, in a browser of their own. */
+export async function otherUser(browser: Browser, name = 'Grace') {
+  const page = await (await browser.newContext()).newPage();
+  const email = await signedUp(page, name);
+  return { page, email, close: () => page.context().close() };
+}
+
+/** Answers the question that the next click raises, and returns what it asked. */
+export function answerNextQuestion(page: Page, answer: 'yes' | 'no') {
+  return new Promise<string>((resolve) =>
+    page.once('dialog', (dialog) => {
+      resolve(dialog.message());
+      void (answer === 'yes' ? dialog.accept() : dialog.dismiss());
+    }),
+  );
+}
 
 /** Drags with the mouse, to a point `below` pixels under the middle of the target. */
 export async function drag(page: Page, source: Locator, target: Locator, below = 0) {

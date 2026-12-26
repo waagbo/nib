@@ -10,6 +10,8 @@ export class AppError extends Error {
 }
 
 export const badInput = (message: string) => new AppError(400, message);
-export const notFound = () => new AppError(404, 'Not found');
+export const notFound = (message = 'Not found') => new AppError(404, message);
+export const forbidden = (message: string) => new AppError(403, message);
+export const conflict = (message: string) => new AppError(409, message);
 export const unavailable = (cause?: unknown) =>
   new AppError(503, 'The database cannot be reached. Try again in a moment.', { cause });

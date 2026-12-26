@@ -4,7 +4,7 @@ import { AddForm, Link, LoadError, Loading } from './components.js';
 import { Header, type SignedInProps } from './Header.js';
 import { useLoad } from './useLoad.js';
 
-export function BoardsScreen(session: SignedInProps) {
+export function BoardsScreen({ notice, ...session }: SignedInProps & { notice?: string }) {
   const { data: boards, error, reload, setData } = useLoad<Board[]>('/api/boards');
 
   async function create(name: string) {
@@ -21,6 +21,11 @@ export function BoardsScreen(session: SignedInProps) {
     <>
       <Header title="My boards" {...session} />
       <main>
+        {notice && (
+          <p role="alert" className="notice">
+            {notice}
+          </p>
+        )}
         {error && <LoadError message={error.message} onRetry={reload} />}
         {!boards && !error && <Loading />}
         {boards && (

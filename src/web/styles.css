@@ -93,6 +93,36 @@ div.error {
   overflow-wrap: anywhere;
 }
 
+.members {
+  max-width: 34rem;
+  margin-bottom: 1rem;
+}
+
+.members h2 {
+  margin: 0 0 0.5rem;
+  font-size: 1rem;
+}
+
+.members ul {
+  list-style: none;
+  margin: 0 0 0.5rem;
+  padding: 0;
+}
+
+.members li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.2rem 0;
+  overflow-wrap: anywhere;
+}
+
+.members .email,
+.members .role {
+  color: #6b7280;
+}
+
 .lists {
   display: flex;
   align-items: flex-start;

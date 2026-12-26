@@ -30,7 +30,12 @@ export function Link({ to, children }: { to: string; children: ReactNode }) {
 }
 
 /** One field that creates something. The typed text stays until the server has taken it. */
-export function AddForm(props: { label: string; button: string; onAdd: (value: string) => Promise<void> }) {
+export function AddForm(props: {
+  label: string;
+  button: string;
+  type?: 'email';
+  onAdd: (value: string) => Promise<void>;
+}) {
   const [value, setValue] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
@@ -53,6 +58,7 @@ export function AddForm(props: { label: string; button: string; onAdd: (value: s
   return (
     <form className="add" onSubmit={submit}>
       <input
+        type={props.type}
         aria-label={props.label}
         placeholder={props.label}
         value={value}
