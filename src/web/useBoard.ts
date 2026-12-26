@@ -1,0 +1,65 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { api, ApiError, type Board, messageOf } from './api'
+
+/**
+ * The board and the changes to it. Changes are sent one at a time, in the order they were made, and the
+ * board is read again afterwards, whether they worked or not.
+ */
+export function useBoard(id: number, logins: number) {
+  const [board, setBoard] = useState<Board>()
+  const [error, setError] = useState('')
+  // The board is deleted, or this person is no longer a member of it.
+  const [lost, setLost] = useState(false)
+  const queue = useRef(Promise.resolve(true))
+  const waiting = useRef(0)
+
+  const reload = useCallback(async () => {
+    try {
+      const fresh = await api<Board>('GET', `/api/boards/${id}`)
+      // A change made meanwhile is not in this answer. Its own reload follows.
+      if (waiting.current === 0) setBoard(fresh)
+    } catch (failure) {
+      if (failure instanceof ApiError && failure.status === 404) {
+        setLost(true)
+      } else if (!(failure instanceof ApiError && failure.status === 401)) {
+        // 401 is the app's business: it asks for the password.
+        setError(messageOf(failure))
+      }
+    }
+  }, [id])
+
+  useEffect(() => {
+    reload()
+  }, [reload, logins])
+
+  /** Resolves to whether the server accepted the change. `preview` shows it at once. */
+  const change = useCallback(
+    (send: () => Promise<unknown>, preview?: (board: Board) => Board) => {
+      if (preview) setBoard((current) => current && preview(current))
+      waiting.current++
+      queue.current = queue.current.then(async () => {
+        let worked = false
+        try {
+          await send()
+          worked = true
+          setError('')
+        } catch (failure) {
+          const status = failure instanceof ApiError ? failure.status : 0
+          if (status === 404) setError('That was already deleted. The board has been reloaded.')
+          else if (status !== 401) setError(messageOf(failure))
+        }
+        waiting.current--
+        await reload()
+        return worked
+      })
+      return queue.current
+    },
+    [reload],
+  )
+
+  const clearError = useCallback(() => setError(''), [])
+
+  return { board, error, lost, change, clearError }
+}
+
+export type Change = ReturnType<typeof useBoard>['change']

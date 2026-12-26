@@ -1,0 +1,2 @@
+.form { display: flex; gap: 0.4rem; }
+.form input { min-width: 0; }

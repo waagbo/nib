@@ -1,0 +1,6 @@
+.body { display: grid; gap: 0.9rem; padding: 1rem; }
+.body h2 { font-size: 1.1rem; }
+.members { display: grid; gap: 0.6rem; }
+.members li { display: flex; align-items: center; gap: 0.6rem; }
+.who { margin-right: auto; min-width: 0; overflow-wrap: anywhere; }
+.buttons { display: flex; justify-content: space-between; gap: 0.5rem; }

@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" version="1.1" width="1280" height="530" viewBox="-20 -20 1280 530" content="&lt;mxfile&gt;&lt;diagram id=&quot;page&quot; name=&quot;Page&quot;&gt;&lt;mxGraphModel&gt;&lt;root&gt;
+&lt;mxCell id=&quot;0&quot;/&gt;
+&lt;mxCell id=&quot;1&quot; parent=&quot;0&quot;/&gt;
+&lt;mxCell id=&quot;dev&quot; value=&quot;&amp;lt;b&amp;gt;Developer&amp;lt;/b&amp;gt;&amp;lt;br&amp;gt;Runs npm test by hand&quot; style=&quot;rounded=1;whiteSpace=wrap;html=1;fillColor=#dbeafe;strokeColor=#3b82f6;fontColor=#0f172a;fontSize=12;spacing=10;&quot; vertex=&quot;1&quot; parent=&quot;1&quot;&gt;&lt;mxGeometry x=&quot;0&quot; y=&quot;210&quot; width=&quot;180&quot; height=&quot;90&quot; as=&quot;geometry&quot;/&gt;&lt;/mxCell&gt;
+&lt;mxCell id=&quot;g1&quot; value=&quot;Types&quot; style=&quot;rounded=1;whiteSpace=wrap;html=1;fillColor=none;strokeColor=#6e7781;dashed=1;fontColor=#6e7781;fontSize=12;verticalAlign=top;spacingTop=6;arcSize=6;container=1;collapsible=0;&quot; vertex=&quot;1&quot; parent=&quot;1&quot;&gt;&lt;mxGeometry x=&quot;380&quot; y=&quot;0&quot; width=&quot;540&quot; height=&quot;150&quot; as=&quot;geometry&quot;/&gt;&lt;/mxCell&gt;
+&lt;mxCell id=&quot;tsc&quot; value=&quot;&amp;lt;b&amp;gt;TypeScript&amp;lt;/b&amp;gt;&amp;lt;br&amp;gt;npm run typecheck&quot; style=&quot;rounded=1;whiteSpace=wrap;html=1;fillColor=#dbeafe;strokeColor=#3b82f6;fontColor=#0f172a;fontSize=12;spacing=10;&quot; vertex=&quot;1&quot; parent=&quot;g1&quot;&gt;&lt;mxGeometry x=&quot;20&quot; y=&quot;40&quot; width=&quot;180&quot; height=&quot;90&quot; as=&quot;geometry&quot;/&gt;&lt;/mxCell&gt;
+&lt;mxCell id=&quot;src&quot; value=&quot;&amp;lt;b&amp;gt;Source&amp;lt;/b&amp;gt;&amp;lt;br&amp;gt;Server, web app and tests&quot; style=&quot;rounded=1;whiteSpace=wrap;html=1;fillColor=#dbeafe;strokeColor=#3b82f6;fontColor=#0f172a;fontSize=12;spacing=10;&quot; vertex=&quot;1&quot; parent=&quot;g1&quot;&gt;&lt;mxGeometry x=&quot;340&quot; y=&quot;40&quot; width=&quot;180&quot; height=&quot;90&quot; as=&quot;geometry&quot;/&gt;&lt;/mxCell&gt;
+&lt;mxCell id=&quot;g2&quot; value=&quot;API&quot; style=&quot;rounded=1;whiteSpace=wrap;html=1;fillColor=none;strokeColor=#6e7781;dashed=1;fontColor=#6e7781;fontSize=12;verticalAlign=top;spacingTop=6;arcSize=6;container=1;collapsible=0;&quot; vertex=&quot;1&quot; parent=&quot;1&quot;&gt;&lt;mxGeometry x=&quot;380&quot; y=&quot;170&quot; width=&quot;540&quot; height=&quot;150&quot; as=&quot;geometry&quot;/&gt;&lt;/mxCell&gt;
+&lt;mxCell id=&quot;vitest&quot; value=&quot;&amp;lt;b&amp;gt;Vitest&amp;lt;/b&amp;gt;&amp;lt;br&amp;gt;npm run test:api&quot; style=&quot;rounded=1;whiteSpace=wrap;html=1;fillColor=#dbeafe;strokeColor=#3b82f6;fontColor=#0f172a;fontSize=12;spacing=10;&quot; vertex=&quot;1&quot; parent=&quot;g2&quot;&gt;&lt;mxGeometry x=&quot;20&quot; y=&quot;40&quot; width=&quot;180&quot; height=&quot;90&quot; as=&quot;geometry&quot;/&gt;&lt;/mxCell&gt;
+&lt;mxCell id=&quot;apidb&quot; value=&quot;&amp;lt;b&amp;gt;PostgreSQL&amp;lt;/b&amp;gt;&amp;lt;br&amp;gt;The given database, a schema per test file&quot; style=&quot;shape=cylinder3;size=12;whiteSpace=wrap;html=1;fillColor=#dbeafe;strokeColor=#3b82f6;fontColor=#0f172a;fontSize=12;spacing=10;&quot; vertex=&quot;1&quot; parent=&quot;g2&quot;&gt;&lt;mxGeometry x=&quot;340&quot; y=&quot;40&quot; width=&quot;180&quot; height=&quot;90&quot; as=&quot;geometry&quot;/&gt;&lt;/mxCell&gt;
+&lt;mxCell id=&quot;g3&quot; value=&quot;Browser&quot; style=&quot;rounded=1;whiteSpace=wrap;html=1;fillColor=none;strokeColor=#6e7781;dashed=1;fontColor=#6e7781;fontSize=12;verticalAlign=top;spacingTop=6;arcSize=6;container=1;collapsible=0;&quot; vertex=&quot;1&quot; parent=&quot;1&quot;&gt;&lt;mxGeometry x=&quot;380&quot; y=&quot;340&quot; width=&quot;860&quot; height=&quot;150&quot; as=&quot;geometry&quot;/&gt;&lt;/mxCell&gt;
+&lt;mxCell id=&quot;pw&quot; value=&quot;&amp;lt;b&amp;gt;Playwright&amp;lt;/b&amp;gt;&amp;lt;br&amp;gt;npm run test:browser&quot; style=&quot;rounded=1;whiteSpace=wrap;html=1;fillColor=#dbeafe;strokeColor=#3b82f6;fontColor=#0f172a;fontSize=12;spacing=10;&quot; vertex=&quot;1&quot; parent=&quot;g3&quot;&gt;&lt;mxGeometry x=&quot;20&quot; y=&quot;40&quot; width=&quot;180&quot; height=&quot;90&quot; as=&quot;geometry&quot;/&gt;&lt;/mxCell&gt;
+&lt;mxCell id=&quot;app&quot; value=&quot;&amp;lt;b&amp;gt;Built app&amp;lt;/b&amp;gt;&amp;lt;br&amp;gt;Started as its own process&quot; style=&quot;rounded=1;whiteSpace=wrap;html=1;fillColor=#dbeafe;strokeColor=#3b82f6;fontColor=#0f172a;fontSize=12;spacing=10;&quot; vertex=&quot;1&quot; parent=&quot;g3&quot;&gt;&lt;mxGeometry x=&quot;340&quot; y=&quot;40&quot; width=&quot;180&quot; height=&quot;90&quot; as=&quot;geometry&quot;/&gt;&lt;/mxCell&gt;
+&lt;mxCell id=&quot;e2edb&quot; value=&quot;&amp;lt;b&amp;gt;PostgreSQL&amp;lt;/b&amp;gt;&amp;lt;br&amp;gt;The given database, schema browser_test&quot; style=&quot;shape=cylinder3;size=12;whiteSpace=wrap;html=1;fillColor=#dbeafe;strokeColor=#3b82f6;fontColor=#0f172a;fontSize=12;spacing=10;&quot; vertex=&quot;1&quot; parent=&quot;g3&quot;&gt;&lt;mxGeometry x=&quot;660&quot; y=&quot;40&quot; width=&quot;180&quot; height=&quot;90&quot; as=&quot;geometry&quot;/&gt;&lt;/mxCell&gt;
+&lt;mxCell id=&quot;dev-tsc&quot; value=&quot;&quot; style=&quot;edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#6e7781;fontColor=#6e7781;fontSize=11;labelBackgroundColor=none;endArrow=block;endFill=1;exitX=0.5;exitY=0;entryX=0;entryY=0.5;&quot; edge=&quot;1&quot; parent=&quot;1&quot; source=&quot;dev&quot; target=&quot;tsc&quot;&gt;&lt;mxGeometry relative=&quot;1&quot; as=&quot;geometry&quot;/&gt;&lt;/mxCell&gt;
+&lt;mxCell id=&quot;dev-vitest&quot; value=&quot;&quot; style=&quot;edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#6e7781;fontColor=#6e7781;fontSize=11;labelBackgroundColor=none;endArrow=block;endFill=1;exitX=1;exitY=0.5;entryX=0;entryY=0.5;&quot; edge=&quot;1&quot; parent=&quot;1&quot; source=&quot;dev&quot; target=&quot;vitest&quot;&gt;&lt;mxGeometry relative=&quot;1&quot; as=&quot;geometry&quot;/&gt;&lt;/mxCell&gt;
+&lt;mxCell id=&quot;dev-pw&quot; value=&quot;&quot; style=&quot;edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#6e7781;fontColor=#6e7781;fontSize=11;labelBackgroundColor=none;endArrow=block;endFill=1;exitX=0.5;exitY=1;entryX=0;entryY=0.5;&quot; edge=&quot;1&quot; parent=&quot;1&quot; source=&quot;dev&quot; target=&quot;pw&quot;&gt;&lt;mxGeometry relative=&quot;1&quot; as=&quot;geometry&quot;/&gt;&lt;/mxCell&gt;
+&lt;mxCell id=&quot;tsc-src&quot; value=&quot;checks&quot; style=&quot;edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#6e7781;fontColor=#6e7781;fontSize=11;labelBackgroundColor=none;endArrow=block;endFill=1;verticalAlign=bottom;&quot; edge=&quot;1&quot; parent=&quot;1&quot; source=&quot;tsc&quot; target=&quot;src&quot;&gt;&lt;mxGeometry relative=&quot;1&quot; as=&quot;geometry&quot;/&gt;&lt;/mxCell&gt;
+&lt;mxCell id=&quot;vitest-apidb&quot; value=&quot;calls app, SQL&quot; style=&quot;edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#6e7781;fontColor=#6e7781;fontSize=11;labelBackgroundColor=none;endArrow=block;endFill=1;verticalAlign=bottom;&quot; edge=&quot;1&quot; parent=&quot;1&quot; source=&quot;vitest&quot; target=&quot;apidb&quot;&gt;&lt;mxGeometry relative=&quot;1&quot; as=&quot;geometry&quot;/&gt;&lt;/mxCell&gt;
+&lt;mxCell id=&quot;pw-app&quot; value=&quot;clicks&quot; style=&quot;edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#6e7781;fontColor=#6e7781;fontSize=11;labelBackgroundColor=none;endArrow=block;endFill=1;verticalAlign=bottom;&quot; edge=&quot;1&quot; parent=&quot;1&quot; source=&quot;pw&quot; target=&quot;app&quot;&gt;&lt;mxGeometry relative=&quot;1&quot; as=&quot;geometry&quot;/&gt;&lt;/mxCell&gt;
+&lt;mxCell id=&quot;app-e2edb&quot; value=&quot;SQL&quot; style=&quot;edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#6e7781;fontColor=#6e7781;fontSize=11;labelBackgroundColor=none;endArrow=block;endFill=1;verticalAlign=bottom;&quot; edge=&quot;1&quot; parent=&quot;1&quot; source=&quot;app&quot; target=&quot;e2edb&quot;&gt;&lt;mxGeometry relative=&quot;1&quot; as=&quot;geometry&quot;/&gt;&lt;/mxCell&gt;
+&lt;/root&gt;&lt;/mxGraphModel&gt;&lt;/diagram&gt;&lt;/mxfile&gt;">
+<defs>
+<marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#6e7781"/></marker>
+</defs>
+<rect x="0" y="210" width="180" height="90" rx="13.5" fill="#dbeafe" stroke="#3b82f6"/>
+<text x="90" y="251.4" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="bold" fill="#0f172a" text-anchor="middle">Developer</text>
+<text x="90" y="267" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#0f172a" text-anchor="middle">Runs npm test by hand</text>
+<rect x="380" y="0" width="540" height="150" rx="9" fill="none" stroke="#6e7781" stroke-dasharray="6 4"/>
+<text x="650" y="20" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#6e7781" text-anchor="middle">Types</text>
+<rect x="400" y="40" width="180" height="90" rx="13.5" fill="#dbeafe" stroke="#3b82f6"/>
+<text x="490" y="81.4" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="bold" fill="#0f172a" text-anchor="middle">TypeScript</text>
+<text x="490" y="97" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#0f172a" text-anchor="middle">npm run typecheck</text>
+<rect x="720" y="40" width="180" height="90" rx="13.5" fill="#dbeafe" stroke="#3b82f6"/>
+<text x="810" y="81.4" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="bold" fill="#0f172a" text-anchor="middle">Source</text>
+<text x="810" y="97" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#0f172a" text-anchor="middle">Server, web app and tests</text>
+<rect x="380" y="170" width="540" height="150" rx="9" fill="none" stroke="#6e7781" stroke-dasharray="6 4"/>
+<text x="650" y="190" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#6e7781" text-anchor="middle">API</text>
+<rect x="400" y="210" width="180" height="90" rx="13.5" fill="#dbeafe" stroke="#3b82f6"/>
+<text x="490" y="251.4" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="bold" fill="#0f172a" text-anchor="middle">Vitest</text>
+<text x="490" y="267" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#0f172a" text-anchor="middle">npm run test:api</text>
+<path d="M720 222A90 12 0 0 1 900 222V288A90 12 0 0 1 720 288Z" fill="#dbeafe" stroke="#3b82f6"/><path d="M720 222A90 12 0 0 0 900 222" fill="none" stroke="#3b82f6"/>
+<text x="810" y="249.6" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="bold" fill="#0f172a" text-anchor="middle">PostgreSQL</text>
+<text x="810" y="265.2" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#0f172a" text-anchor="middle">The given database, a</text>
+<text x="810" y="280.8" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#0f172a" text-anchor="middle">schema per test file</text>
+<rect x="380" y="340" width="860" height="150" rx="9" fill="none" stroke="#6e7781" stroke-dasharray="6 4"/>
+<text x="810" y="360" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#6e7781" text-anchor="middle">Browser</text>
+<rect x="400" y="380" width="180" height="90" rx="13.5" fill="#dbeafe" stroke="#3b82f6"/>
+<text x="490" y="421.4" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="bold" fill="#0f172a" text-anchor="middle">Playwright</text>
+<text x="490" y="437" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#0f172a" text-anchor="middle">npm run test:browser</text>
+<rect x="720" y="380" width="180" height="90" rx="13.5" fill="#dbeafe" stroke="#3b82f6"/>
+<text x="810" y="421.4" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="bold" fill="#0f172a" text-anchor="middle">Built app</text>
+<text x="810" y="437" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#0f172a" text-anchor="middle">Started as its own process</text>
+<path d="M1040 392A90 12 0 0 1 1220 392V458A90 12 0 0 1 1040 458Z" fill="#dbeafe" stroke="#3b82f6"/><path d="M1040 392A90 12 0 0 0 1220 392" fill="none" stroke="#3b82f6"/>
+<text x="1130" y="419.6" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="bold" fill="#0f172a" text-anchor="middle">PostgreSQL</text>
+<text x="1130" y="435.2" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#0f172a" text-anchor="middle">The given database, schema</text>
+<text x="1130" y="450.8" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#0f172a" text-anchor="middle">browser_test</text>
+<path d="M90 210L90 85L400 85" fill="none" stroke="#6e7781" marker-end="url(#arrow)"/>
+<path d="M180 255L400 255" fill="none" stroke="#6e7781" marker-end="url(#arrow)"/>
+<path d="M90 300L90 425L400 425" fill="none" stroke="#6e7781" marker-end="url(#arrow)"/>
+<path d="M580 85L720 85" fill="none" stroke="#6e7781" marker-end="url(#arrow)"/>
+<path d="M580 255L720 255" fill="none" stroke="#6e7781" marker-end="url(#arrow)"/>
+<path d="M580 425L720 425" fill="none" stroke="#6e7781" marker-end="url(#arrow)"/>
+<path d="M900 425L1040 425" fill="none" stroke="#6e7781" marker-end="url(#arrow)"/>
+<text x="650" y="77.7" font-family="Helvetica, Arial, sans-serif" font-size="11" fill="#6e7781" text-anchor="middle">checks</text>
+<text x="650" y="247.7" font-family="Helvetica, Arial, sans-serif" font-size="11" fill="#6e7781" text-anchor="middle">calls app, SQL</text>
+<text x="650" y="417.7" font-family="Helvetica, Arial, sans-serif" font-size="11" fill="#6e7781" text-anchor="middle">clicks</text>
+<text x="970" y="417.7" font-family="Helvetica, Arial, sans-serif" font-size="11" fill="#6e7781" text-anchor="middle">SQL</text>
+</svg>

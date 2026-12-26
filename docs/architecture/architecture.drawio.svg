@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" version="1.1" width="1260" height="530" viewBox="-20 -20 1260 530" content="&lt;mxfile&gt;&lt;diagram id=&quot;page&quot; name=&quot;Page&quot;&gt;&lt;mxGraphModel&gt;&lt;root&gt;
+&lt;mxCell id=&quot;0&quot;/&gt;
+&lt;mxCell id=&quot;1&quot; parent=&quot;0&quot;/&gt;
+&lt;mxCell id=&quot;browser-g&quot; value=&quot;Browser&quot; style=&quot;rounded=1;whiteSpace=wrap;html=1;fillColor=none;strokeColor=#6e7781;dashed=1;fontColor=#6e7781;fontSize=12;verticalAlign=top;spacingTop=6;arcSize=6;container=1;collapsible=0;&quot; vertex=&quot;1&quot; parent=&quot;1&quot;&gt;&lt;mxGeometry x=&quot;0&quot; y=&quot;170&quot; width=&quot;220&quot; height=&quot;150&quot; as=&quot;geometry&quot;/&gt;&lt;/mxCell&gt;
+&lt;mxCell id=&quot;web&quot; value=&quot;&amp;lt;b&amp;gt;Web app&amp;lt;/b&amp;gt;&amp;lt;br&amp;gt;The screens and drag and drop&quot; style=&quot;rounded=1;whiteSpace=wrap;html=1;fillColor=#dbeafe;strokeColor=#3b82f6;fontColor=#0f172a;fontSize=12;spacing=10;&quot; vertex=&quot;1&quot; parent=&quot;browser-g&quot;&gt;&lt;mxGeometry x=&quot;20&quot; y=&quot;40&quot; width=&quot;180&quot; height=&quot;90&quot; as=&quot;geometry&quot;/&gt;&lt;/mxCell&gt;
+&lt;mxCell id=&quot;proxy&quot; value=&quot;&amp;lt;b&amp;gt;HTTPS proxy&amp;lt;/b&amp;gt;&amp;lt;br&amp;gt;The host&#x27;s, in front of the server&quot; style=&quot;rounded=1;whiteSpace=wrap;html=1;fillColor=#dbeafe;strokeColor=#3b82f6;fontColor=#0f172a;fontSize=12;spacing=10;&quot; vertex=&quot;1&quot; parent=&quot;1&quot;&gt;&lt;mxGeometry x=&quot;340&quot; y=&quot;210&quot; width=&quot;180&quot; height=&quot;90&quot; as=&quot;geometry&quot;/&gt;&lt;/mxCell&gt;
+&lt;mxCell id=&quot;server&quot; value=&quot;Server, one Node.js process&quot; style=&quot;rounded=1;whiteSpace=wrap;html=1;fillColor=none;strokeColor=#6e7781;dashed=1;fontColor=#6e7781;fontSize=12;verticalAlign=top;spacingTop=6;arcSize=6;container=1;collapsible=0;&quot; vertex=&quot;1&quot; parent=&quot;1&quot;&gt;&lt;mxGeometry x=&quot;660&quot; y=&quot;0&quot; width=&quot;220&quot; height=&quot;490&quot; as=&quot;geometry&quot;/&gt;&lt;/mxCell&gt;
+&lt;mxCell id=&quot;accounts&quot; value=&quot;&amp;lt;b&amp;gt;Accounts&amp;lt;/b&amp;gt;&amp;lt;br&amp;gt;Sign up, log in, sessions&quot; style=&quot;rounded=1;whiteSpace=wrap;html=1;fillColor=#dbeafe;strokeColor=#3b82f6;fontColor=#0f172a;fontSize=12;spacing=10;&quot; vertex=&quot;1&quot; parent=&quot;server&quot;&gt;&lt;mxGeometry x=&quot;20&quot; y=&quot;40&quot; width=&quot;180&quot; height=&quot;90&quot; as=&quot;geometry&quot;/&gt;&lt;/mxCell&gt;
+&lt;mxCell id=&quot;boards&quot; value=&quot;&amp;lt;b&amp;gt;Boards&amp;lt;/b&amp;gt;&amp;lt;br&amp;gt;Boards, members, lists, cards&quot; style=&quot;rounded=1;whiteSpace=wrap;html=1;fillColor=#dbeafe;strokeColor=#3b82f6;fontColor=#0f172a;fontSize=12;spacing=10;&quot; vertex=&quot;1&quot; parent=&quot;server&quot;&gt;&lt;mxGeometry x=&quot;20&quot; y=&quot;210&quot; width=&quot;180&quot; height=&quot;90&quot; as=&quot;geometry&quot;/&gt;&lt;/mxCell&gt;
+&lt;mxCell id=&quot;files&quot; value=&quot;&amp;lt;b&amp;gt;Web files&amp;lt;/b&amp;gt;&amp;lt;br&amp;gt;Delivers the built web app&quot; style=&quot;rounded=1;whiteSpace=wrap;html=1;fillColor=#dbeafe;strokeColor=#3b82f6;fontColor=#0f172a;fontSize=12;spacing=10;&quot; vertex=&quot;1&quot; parent=&quot;server&quot;&gt;&lt;mxGeometry x=&quot;20&quot; y=&quot;380&quot; width=&quot;180&quot; height=&quot;90&quot; as=&quot;geometry&quot;/&gt;&lt;/mxCell&gt;
+&lt;mxCell id=&quot;db&quot; value=&quot;&amp;lt;b&amp;gt;Database&amp;lt;/b&amp;gt;&amp;lt;br&amp;gt;PostgreSQL&quot; style=&quot;shape=cylinder3;size=12;whiteSpace=wrap;html=1;fillColor=#dbeafe;strokeColor=#3b82f6;fontColor=#0f172a;fontSize=12;spacing=10;&quot; vertex=&quot;1&quot; parent=&quot;1&quot;&gt;&lt;mxGeometry x=&quot;1040&quot; y=&quot;210&quot; width=&quot;180&quot; height=&quot;90&quot; as=&quot;geometry&quot;/&gt;&lt;/mxCell&gt;
+&lt;mxCell id=&quot;web-proxy&quot; value=&quot;HTTPS&quot; style=&quot;edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#6e7781;fontColor=#6e7781;fontSize=11;labelBackgroundColor=none;endArrow=block;endFill=1;verticalAlign=bottom;&quot; edge=&quot;1&quot; parent=&quot;1&quot; source=&quot;web&quot; target=&quot;proxy&quot;&gt;&lt;mxGeometry relative=&quot;1&quot; as=&quot;geometry&quot;/&gt;&lt;/mxCell&gt;
+&lt;mxCell id=&quot;proxy-accounts&quot; value=&quot;log in&quot; style=&quot;edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#6e7781;fontColor=#6e7781;fontSize=11;labelBackgroundColor=none;endArrow=block;endFill=1;exitX=0.5;exitY=0;entryX=0;entryY=0.5;verticalAlign=bottom;&quot; edge=&quot;1&quot; parent=&quot;1&quot; source=&quot;proxy&quot; target=&quot;accounts&quot;&gt;&lt;mxGeometry relative=&quot;1&quot; as=&quot;geometry&quot;/&gt;&lt;/mxCell&gt;
+&lt;mxCell id=&quot;proxy-boards&quot; value=&quot;reads, changes&quot; style=&quot;edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#6e7781;fontColor=#6e7781;fontSize=11;labelBackgroundColor=none;endArrow=block;endFill=1;exitX=1;exitY=0.5;entryX=0;entryY=0.5;verticalAlign=bottom;&quot; edge=&quot;1&quot; parent=&quot;1&quot; source=&quot;proxy&quot; target=&quot;boards&quot;&gt;&lt;mxGeometry relative=&quot;1&quot; as=&quot;geometry&quot;/&gt;&lt;/mxCell&gt;
+&lt;mxCell id=&quot;proxy-files&quot; value=&quot;loads app&quot; style=&quot;edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#6e7781;fontColor=#6e7781;fontSize=11;labelBackgroundColor=none;endArrow=block;endFill=1;exitX=0.5;exitY=1;entryX=0;entryY=0.5;verticalAlign=bottom;&quot; edge=&quot;1&quot; parent=&quot;1&quot; source=&quot;proxy&quot; target=&quot;files&quot;&gt;&lt;mxGeometry relative=&quot;1&quot; as=&quot;geometry&quot;/&gt;&lt;/mxCell&gt;
+&lt;mxCell id=&quot;boards-accounts&quot; value=&quot;checks session&quot; style=&quot;edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#6e7781;fontColor=#6e7781;fontSize=11;labelBackgroundColor=none;endArrow=block;endFill=1;exitX=0.5;exitY=0;entryX=0.5;entryY=1;align=left;&quot; edge=&quot;1&quot; parent=&quot;1&quot; source=&quot;boards&quot; target=&quot;accounts&quot;&gt;&lt;mxGeometry relative=&quot;1&quot; as=&quot;geometry&quot;/&gt;&lt;/mxCell&gt;
+&lt;mxCell id=&quot;accounts-db&quot; value=&quot;users, sessions&quot; style=&quot;edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#6e7781;fontColor=#6e7781;fontSize=11;labelBackgroundColor=none;endArrow=block;endFill=1;exitX=1;exitY=0.5;entryX=0.5;entryY=0;verticalAlign=bottom;&quot; edge=&quot;1&quot; parent=&quot;1&quot; source=&quot;accounts&quot; target=&quot;db&quot;&gt;&lt;mxGeometry relative=&quot;1&quot; as=&quot;geometry&quot;/&gt;&lt;/mxCell&gt;
+&lt;mxCell id=&quot;boards-db&quot; value=&quot;boards, cards&quot; style=&quot;edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#6e7781;fontColor=#6e7781;fontSize=11;labelBackgroundColor=none;endArrow=block;endFill=1;exitX=1;exitY=0.5;entryX=0;entryY=0.5;verticalAlign=bottom;&quot; edge=&quot;1&quot; parent=&quot;1&quot; source=&quot;boards&quot; target=&quot;db&quot;&gt;&lt;mxGeometry relative=&quot;1&quot; as=&quot;geometry&quot;/&gt;&lt;/mxCell&gt;
+&lt;/root&gt;&lt;/mxGraphModel&gt;&lt;/diagram&gt;&lt;/mxfile&gt;">
+<defs>
+<marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#6e7781"/></marker>
+</defs>
+<rect x="0" y="170" width="220" height="150" rx="9" fill="none" stroke="#6e7781" stroke-dasharray="6 4"/>
+<text x="110" y="190" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#6e7781" text-anchor="middle">Browser</text>
+<rect x="20" y="210" width="180" height="90" rx="13.5" fill="#dbeafe" stroke="#3b82f6"/>
+<text x="110" y="243.6" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="bold" fill="#0f172a" text-anchor="middle">Web app</text>
+<text x="110" y="259.2" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#0f172a" text-anchor="middle">The screens and drag and</text>
+<text x="110" y="274.8" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#0f172a" text-anchor="middle">drop</text>
+<rect x="340" y="210" width="180" height="90" rx="13.5" fill="#dbeafe" stroke="#3b82f6"/>
+<text x="430" y="243.6" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="bold" fill="#0f172a" text-anchor="middle">HTTPS proxy</text>
+<text x="430" y="259.2" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#0f172a" text-anchor="middle">The host&#x27;s, in front of the</text>
+<text x="430" y="274.8" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#0f172a" text-anchor="middle">server</text>
+<rect x="660" y="0" width="220" height="490" rx="13.2" fill="none" stroke="#6e7781" stroke-dasharray="6 4"/>
+<text x="770" y="20" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#6e7781" text-anchor="middle">Server, one Node.js process</text>
+<rect x="680" y="40" width="180" height="90" rx="13.5" fill="#dbeafe" stroke="#3b82f6"/>
+<text x="770" y="81.4" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="bold" fill="#0f172a" text-anchor="middle">Accounts</text>
+<text x="770" y="97" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#0f172a" text-anchor="middle">Sign up, log in, sessions</text>
+<rect x="680" y="210" width="180" height="90" rx="13.5" fill="#dbeafe" stroke="#3b82f6"/>
+<text x="770" y="251.4" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="bold" fill="#0f172a" text-anchor="middle">Boards</text>
+<text x="770" y="267" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#0f172a" text-anchor="middle">Boards, members, lists, cards</text>
+<rect x="680" y="380" width="180" height="90" rx="13.5" fill="#dbeafe" stroke="#3b82f6"/>
+<text x="770" y="421.4" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="bold" fill="#0f172a" text-anchor="middle">Web files</text>
+<text x="770" y="437" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#0f172a" text-anchor="middle">Delivers the built web app</text>
+<path d="M1040 222A90 12 0 0 1 1220 222V288A90 12 0 0 1 1040 288Z" fill="#dbeafe" stroke="#3b82f6"/><path d="M1040 222A90 12 0 0 0 1220 222" fill="none" stroke="#3b82f6"/>
+<text x="1130" y="257.4" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="bold" fill="#0f172a" text-anchor="middle">Database</text>
+<text x="1130" y="273" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#0f172a" text-anchor="middle">PostgreSQL</text>
+<path d="M200 255L340 255" fill="none" stroke="#6e7781" marker-end="url(#arrow)"/>
+<path d="M430 210L430 85L680 85" fill="none" stroke="#6e7781" marker-end="url(#arrow)"/>
+<path d="M520 255L680 255" fill="none" stroke="#6e7781" marker-end="url(#arrow)"/>
+<path d="M430 300L430 425L680 425" fill="none" stroke="#6e7781" marker-end="url(#arrow)"/>
+<path d="M770 210L770 130" fill="none" stroke="#6e7781" marker-end="url(#arrow)"/>
+<path d="M860 85L1130 85L1130 210" fill="none" stroke="#6e7781" marker-end="url(#arrow)"/>
+<path d="M860 255L1040 255" fill="none" stroke="#6e7781" marker-end="url(#arrow)"/>
+<text x="270" y="247.7" font-family="Helvetica, Arial, sans-serif" font-size="11" fill="#6e7781" text-anchor="middle">HTTPS</text>
+<text x="492.5" y="77.7" font-family="Helvetica, Arial, sans-serif" font-size="11" fill="#6e7781" text-anchor="middle">log in</text>
+<text x="600" y="247.7" font-family="Helvetica, Arial, sans-serif" font-size="11" fill="#6e7781" text-anchor="middle">reads, changes</text>
+<text x="492.5" y="417.7" font-family="Helvetica, Arial, sans-serif" font-size="11" fill="#6e7781" text-anchor="middle">loads app</text>
+<text x="813.29" y="173.85" font-family="Helvetica, Arial, sans-serif" font-size="11" fill="#6e7781" text-anchor="middle">checks session</text>
+<text x="1057.5" y="77.7" font-family="Helvetica, Arial, sans-serif" font-size="11" fill="#6e7781" text-anchor="middle">users, sessions</text>
+<text x="950" y="247.7" font-family="Helvetica, Arial, sans-serif" font-size="11" fill="#6e7781" text-anchor="middle">boards, cards</text>
+</svg>

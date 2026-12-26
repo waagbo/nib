@@ -1,0 +1,10 @@
+.modal {
+  width: min(34rem, calc(100vw - 1rem));
+  max-height: calc(100dvh - 1rem);
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  overflow: auto;
+}
+.modal::backdrop { background: rgb(15 23 42 / 0.55); }
+.modal form { border: 0; width: 100%; }

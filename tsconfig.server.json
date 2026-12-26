@@ -1,0 +1,8 @@
+{
+  "compilerOptions": {
+    "target": "es2023", "module": "nodenext", "moduleResolution": "nodenext",
+    "strict": true, "rootDir": "src/server", "outDir": "dist/server",
+    "types": ["node"], "skipLibCheck": true
+  },
+  "include": ["src/server"]
+}

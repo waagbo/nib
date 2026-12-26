@@ -1,0 +1,10 @@
+.page { min-height: 100%; display: grid; place-items: center; padding: 1rem; }
+.form {
+  display: grid;
+  gap: 0.9rem;
+  width: min(22rem, 100%);
+  padding: 1.5rem;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}

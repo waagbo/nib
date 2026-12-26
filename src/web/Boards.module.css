@@ -1,0 +1,15 @@
+.page { display: grid; gap: 1rem; align-content: start; width: min(48rem, 100%); margin: 0 auto; padding: 1.25rem 1rem; }
+.boards { display: grid; gap: 0.75rem; grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr)); }
+.boards a {
+  display: block;
+  min-height: 5rem;
+  padding: 1rem;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-left: 5px solid var(--accent);
+  border-radius: 8px;
+  color: inherit;
+  font-weight: 600;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}

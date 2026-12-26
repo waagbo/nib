@@ -1,0 +1,24 @@
+.list {
+  flex: 0 0 17rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.6rem;
+  background: #dfe6ee;
+  border-radius: 10px;
+}
+.head { display: grid; gap: 0.35rem; }
+.head h2 { font-size: 1rem; min-width: 0; }
+.head .name {
+  border: 0;
+  background: none;
+  padding: 0.1rem 0.2rem;
+  font-weight: 700;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.tools { display: flex; gap: 0.3rem; }
+.tools button { padding: 0.25rem 0.5rem; font-size: 0.8rem; }
+.tools button:last-child { margin-left: auto; }
+.cards { display: grid; gap: 0.5rem; min-height: 0.5rem; }

@@ -1,0 +1,6 @@
+.form { display: grid; gap: 0.9rem; padding: 1rem; }
+.fields { display: grid; gap: 0.9rem; border: 0; margin: 0; padding: 0; min-width: 0; }
+.form textarea { resize: vertical; }
+.pair { display: grid; gap: 0.9rem; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); }
+.buttons { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.delete { margin-left: auto; }

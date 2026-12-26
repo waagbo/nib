@@ -1,0 +1,14 @@
+/* "manipulation" leaves swiping to the browser. A held card is moved by dnd-kit. */
+.item, .placeholder { cursor: grab; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; border-radius: 8px; }
+.placeholder { opacity: 0.35; }
+.card {
+  padding: 0.6rem 0.7rem;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+}
+.lifted { box-shadow: 0 8px 20px rgb(0 0 0 / 0.2); cursor: grabbing; }
+.details { display: flex; flex-wrap: wrap; gap: 0.3rem 0.5rem; margin-top: 0.4rem; font-size: 0.8rem; color: var(--muted); }
+.assignee { margin-left: auto; }
+.overdue { padding: 0 0.35rem; border-radius: 4px; background: #fee4e2; color: var(--danger); }
