@@ -1,6 +1,8 @@
 import type { FastifyInstance } from 'fastify'
 import type pg from 'pg'
 import { LIMITS, type Board, type BoardContents, type User } from '../shared/api.js'
+import { cardsOfBoard } from './cards.js'
+import { transaction } from './database.js'
 import { HttpError } from './errors.js'
 import { listsOfBoard } from './lists.js'
 import { readBody, readTrimmed } from './validation.js'
@@ -42,6 +44,20 @@ export function requireOwner(board: Board, userId: number, refusal: string) {
   if (board.ownerId !== userId) throw new HttpError(403, refusal)
 }
 
+/**
+ * Runs `work` with the Board's Lists and Cards to itself, so that requests
+ * arriving at once take turns and positions stay contiguous from 0. Every add,
+ * move and delete of a List or Card goes through here.
+ */
+export function withBoardLocked<T>(pool: pg.Pool, boardId: number, work: (client: pg.PoolClient) => Promise<T>) {
+  return transaction(pool, async (client) => {
+    const { rowCount } = await client.query('SELECT FROM boards WHERE id = $1 FOR NO KEY UPDATE', [boardId])
+    // It may have been deleted since it was found.
+    if (!rowCount) throw boardNotFound()
+    return work(client)
+  })
+}
+
 export function boardRoutes(api: FastifyInstance, pool: pg.Pool) {
   api.get('/boards', async (request) => {
     const { rows } = await pool.query<Board>(
@@ -75,8 +91,11 @@ export function boardRoutes(api: FastifyInstance, pool: pg.Pool) {
        ORDER BY users.name, users.id`,
       [board.id],
     )
-    // Cards cannot be added yet, so every List is empty.
-    const lists = (await listsOfBoard(pool, board.id)).map((list) => ({ ...list, cards: [] }))
+    const cards = await cardsOfBoard(pool, board.id)
+    const lists = (await listsOfBoard(pool, board.id)).map((list) => ({
+      ...list,
+      cards: cards.filter((card) => card.listId === list.id),
+    }))
     return { ...board, members, lists } satisfies BoardContents
   })
 

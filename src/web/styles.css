@@ -16,7 +16,7 @@ body { margin: 0; }
 h1 { font-size: 1.5rem; }
 
 /* 16px inputs stop phones zooming in; 44px makes a comfortable touch target. */
-button, input {
+button, input, textarea {
   font: inherit;
   min-height: 44px;
   border-radius: 8px;
@@ -26,6 +26,7 @@ button { padding: 0 1rem; background: var(--surface); color: inherit; cursor: po
 button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
 button:disabled { opacity: 0.6; cursor: default; }
 input { width: 100%; padding: 0 0.75rem; }
+textarea { width: 100%; padding: 0.5rem 0.75rem; resize: vertical; }
 :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 
 header {
@@ -77,7 +78,7 @@ button.danger { color: var(--danger); }
 /* The Lists stay side by side on any screen; this row scrolls, not the page. */
 .lists-row { display: flex; align-items: flex-start; gap: 0.75rem; overflow-x: auto; padding: 4px 4px 0.75rem; }
 .lists ol { display: flex; align-items: flex-start; gap: 0.75rem; list-style: none; margin: 0; padding: 0; }
-.lists li, .new-list {
+.lists-row > ol > li, .new-list {
   flex-shrink: 0;
   width: min(17rem, 80vw);
   padding: 0.75rem;
@@ -88,6 +89,35 @@ button.danger { color: var(--danger); }
 .lists h3 { margin: 0 0 0.5rem; font-size: 1rem; overflow-wrap: anywhere; }
 .list-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; }
 .list-actions button { padding: 0 0.5rem; }
+/* The Cards stack, unlike the Lists, whose rule above also matches them. */
+.lists ol.cards { flex-direction: column; align-items: stretch; gap: 0.5rem; margin-top: 0.75rem; }
+.cards button {
+  display: grid;
+  gap: 0.25rem;
+  width: 100%;
+  padding: 0.5rem 0.75rem;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.card-title { min-width: 0; }
+.due { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; color: var(--muted); font-size: 0.875rem; }
+.overdue { background: var(--danger); color: #fff; border-radius: 4px; padding: 0 0.375rem; }
+.new-card { gap: 0.5rem; margin-top: 0.75rem; }
+.open-card {
+  width: min(32rem, calc(100vw - 1rem));
+  max-height: calc(100dvh - 1rem);
+  padding: 1rem;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  color: inherit;
+}
+.open-card::backdrop { background: rgb(28 36 48 / 0.5); }
+.open-card h2 { margin: 0; font-size: 1.125rem; }
+.open-card form { grid-template-columns: minmax(0, 1fr); }
+.due-field { display: flex; flex-wrap: wrap; align-items: end; gap: 0.5rem; }
+.due-field label { flex: 1; min-width: 10rem; }
+.dialog-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.dialog-actions .danger { margin-left: auto; }
 .members { max-width: 32rem; margin-top: 1.5rem; }
 .members ul { list-style: none; margin: 0 0 1rem; padding: 0; display: grid; gap: 0.5rem; }
 .members li {

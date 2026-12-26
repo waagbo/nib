@@ -1,3 +1,4 @@
+import { LIMITS } from '../shared/api.js'
 import { HttpError } from './errors.js'
 
 export function readBody(body: unknown): Record<string, unknown> {
@@ -35,4 +36,23 @@ export function readPosition(body: Record<string, unknown>): number {
     throw new HttpError(400, 'position must be a whole number, 0 or more')
   }
   return value
+}
+
+/** May be empty, and is kept as written. */
+export function readDescription(body: Record<string, unknown>): string {
+  const value = readString(body, 'description')
+  checkMaxLength(value, 'description', LIMITS.description)
+  return value
+}
+
+/** A calendar date such as `2027-03-01`, or null for none. */
+export function readDueDate(body: Record<string, unknown>): string | null {
+  const value = body.dueDate
+  if (value === null) return null
+  // Only a real date in this form reads back as itself. PostgreSQL has no year 0.
+  const time = typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) ? Date.parse(value) : NaN
+  if (Number.isNaN(time) || new Date(time).toISOString().slice(0, 10) !== value || value.startsWith('0000')) {
+    throw new HttpError(400, 'dueDate must be a date such as 2027-03-01, or null')
+  }
+  return value as string
 }

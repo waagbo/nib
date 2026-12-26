@@ -40,6 +40,16 @@ const schema = `
     position integer NOT NULL
   );
   CREATE INDEX IF NOT EXISTS lists_board_id ON lists (board_id, position);
+
+  CREATE TABLE IF NOT EXISTS cards (
+    id          integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    list_id     integer NOT NULL REFERENCES lists ON DELETE CASCADE,
+    title       text NOT NULL,
+    description text NOT NULL,
+    due_date    date,
+    position    integer NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS cards_list_id ON cards (list_id, position);
 `
 
 export async function openDatabase(connectionString: string): Promise<pg.Pool> {

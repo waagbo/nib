@@ -1,20 +1,19 @@
 import type { FastifyInstance } from 'fastify'
 import type pg from 'pg'
 import { LIMITS, type List } from '../shared/api.js'
-import { boardNotFound, findBoard, isId, type BoardParams } from './boards.js'
-import { transaction } from './database.js'
+import { findBoard, isId, withBoardLocked, type BoardParams } from './boards.js'
 import { HttpError } from './errors.js'
 import { readBody, readPosition, readTrimmed } from './validation.js'
 
 const columns = 'id, name, position'
 
-type ListParams = { Params: { id: string } }
+export type ListParams = { Params: { id: string } }
 
 /**
  * The List and the Board it is on, if the User is a Member of that Board.
  * Otherwise 404, the same as for a List that does not exist.
  */
-async function findList(pool: pg.Pool, id: string, userId: number): Promise<{ id: number; boardId: number }> {
+export async function findList(pool: pg.Pool, id: string, userId: number): Promise<{ id: number; boardId: number }> {
   if (isId(id)) {
     const { rows } = await pool.query<{ id: number; boardId: number }>(
       `SELECT lists.id, lists.board_id AS "boardId"
@@ -27,7 +26,7 @@ async function findList(pool: pg.Pool, id: string, userId: number): Promise<{ id
   throw listNotFound()
 }
 
-const listNotFound = () => new HttpError(404, 'list not found')
+export const listNotFound = () => new HttpError(404, 'list not found')
 
 /** Puts the List at `position`, or at the end if that is past it, and the others make room. */
 async function moveList(client: pg.PoolClient, boardId: number, listId: number, position: number) {
@@ -57,25 +56,11 @@ export async function listsOfBoard(pool: pg.Pool, boardId: number): Promise<List
   return rows
 }
 
-/**
- * Runs `work` with the Board's Lists to itself, so that requests arriving at once
- * take turns and positions stay contiguous from 0. Every add, move and delete of
- * a List goes through here.
- */
-function withListsLocked<T>(pool: pg.Pool, boardId: number, work: (client: pg.PoolClient) => Promise<T>) {
-  return transaction(pool, async (client) => {
-    const { rowCount } = await client.query('SELECT FROM boards WHERE id = $1 FOR NO KEY UPDATE', [boardId])
-    // It may have been deleted since it was found.
-    if (!rowCount) throw boardNotFound()
-    return work(client)
-  })
-}
-
 export function listRoutes(api: FastifyInstance, pool: pg.Pool) {
   api.post<BoardParams>('/boards/:id/lists', async (request, reply) => {
     const board = await findBoard(pool, request.params.id, request.user!.id)
     const name = readTrimmed(readBody(request.body), 'name', LIMITS.name)
-    const list = await withListsLocked(pool, board.id, async (client) => {
+    const list = await withBoardLocked(pool, board.id, async (client) => {
       const { rows } = await client.query<List>(
         `INSERT INTO lists (board_id, name, position)
          SELECT $1, $2, count(*) FROM lists WHERE board_id = $1
@@ -94,7 +79,7 @@ export function listRoutes(api: FastifyInstance, pool: pg.Pool) {
     const position = body.position === undefined ? undefined : readPosition(body)
     if (name === undefined && position === undefined) throw new HttpError(400, 'name or position is required')
 
-    return withListsLocked(pool, list.boardId, async (client) => {
+    return withBoardLocked(pool, list.boardId, async (client) => {
       if (position !== undefined) await moveList(client, list.boardId, list.id, position)
       const { rows } = await client.query<List>(
         `UPDATE lists SET name = coalesce($1, name) WHERE id = $2 RETURNING ${columns}`,
@@ -108,7 +93,7 @@ export function listRoutes(api: FastifyInstance, pool: pg.Pool) {
 
   api.delete<ListParams>('/lists/:id', async (request, reply) => {
     const list = await findList(pool, request.params.id, request.user!.id)
-    await withListsLocked(pool, list.boardId, async (client) => {
+    await withBoardLocked(pool, list.boardId, async (client) => {
       const { rows } = await client.query<{ position: number }>('DELETE FROM lists WHERE id = $1 RETURNING position', [
         list.id,
       ])

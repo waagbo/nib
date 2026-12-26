@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import type { List, ListContents } from '../shared/api'
+import type { Card, List, ListContents } from '../shared/api'
 import { api } from './api'
+import { CardDialog, type CardChanges } from './CardDialog'
+import { Cards } from './Cards'
+import { useToday } from './dates'
 import { useChange } from './useChange'
 
 interface Props {
@@ -11,13 +14,18 @@ interface Props {
   saving: Parameters<typeof useChange>[1]
 }
 
-/** The Board's Lists, side by side. */
+/** The Board's Lists, side by side, with their Cards. */
 export function Lists({ path, lists, onLists, reloadOrLeave, saving }: Props) {
-  // One message for them all, since a List that turns out to be deleted takes its own place with it.
+  // One message for them all, since what turns out to be deleted takes its own place with it.
   const { change, busy, error, clearError } = useChange(reloadOrLeave, saving)
   const [renaming, setRenaming] = useState<number>()
   const row = useRef<HTMLOListElement>(null)
   const [lastMoved, setLastMoved] = useState<{ id: number }>()
+  const [openId, setOpenId] = useState<number>()
+  const today = useToday()
+  // Gone from the Board, say deleted by someone else, means no longer open.
+  const openList = lists.find((list) => list.cards.some((card) => card.id === openId))
+  const openCard = openList?.cards.find((card) => card.id === openId)
 
   // On a narrow screen a move can carry a List out of sight, so follow it.
   useEffect(() => {
@@ -69,11 +77,45 @@ export function Lists({ path, lists, onLists, reloadOrLeave, saving }: Props) {
     })
   }
 
+  const onCards = (listId: number, update: (cards: Card[]) => Card[]) =>
+    onLists((current) => current.map((list) => (list.id === listId ? { ...list, cards: update(list.cards) } : list)))
+
+  async function addCard(listId: number, title: string, form: HTMLFormElement) {
+    await change(async () => {
+      const added = await api<Card>('POST', `/lists/${listId}/cards`, { title })
+      onCards(listId, (cards) => [...cards, added])
+      form.reset()
+    })
+  }
+
+  function openOrClose(id: number | undefined) {
+    setOpenId(id)
+    clearError()
+  }
+
+  async function saveCard({ id, listId }: Card, changes: CardChanges) {
+    const saved = await change(async () => {
+      const answer = await api<Card>('PATCH', `/cards/${id}`, changes)
+      onCards(listId, (cards) => cards.map((card) => (card.id === id ? answer : card)))
+    })
+    if (saved) setOpenId(undefined)
+  }
+
+  async function removeCard({ id, listId, title }: Card) {
+    if (!window.confirm(`Delete the card “${title}”? This cannot be undone.`)) return
+    await change(async () => {
+      await api('DELETE', `/cards/${id}`)
+      onCards(listId, (cards) => renumbered(cards.filter((card) => card.id !== id)))
+    })
+  }
+
   return (
     <section className="lists">
       <h2 id="lists">Lists</h2>
-      {error && (
-        <p className="error" role="alert">
+      {/* While a Card is open its errors show there, on top. */}
+      {error && !openCard && (
+        // Brought into view, since what failed may be far down a long List.
+        <p className="error" role="alert" ref={(message) => message?.scrollIntoView({ block: 'nearest' })}>
           {error}
         </p>
       )}
@@ -144,6 +186,13 @@ export function Lists({ path, lists, onLists, reloadOrLeave, saving }: Props) {
                   </div>
                 </>
               )}
+              <Cards
+                list={list}
+                today={today}
+                busy={busy}
+                onOpen={(card) => openOrClose(card.id)}
+                onAdd={(title, form) => addCard(list.id, title, form)}
+              />
             </li>
           ))}
         </ol>
@@ -158,8 +207,20 @@ export function Lists({ path, lists, onLists, reloadOrLeave, saving }: Props) {
           </button>
         </form>
       </div>
+      {openList && openCard && (
+        <CardDialog
+          key={openCard.id}
+          card={openCard}
+          listName={openList.name}
+          busy={busy}
+          error={error}
+          onSave={(changes) => saveCard(openCard, changes)}
+          onDelete={() => removeCard(openCard)}
+          onClose={() => openOrClose(undefined)}
+        />
+      )}
     </section>
   )
 }
 
-const renumbered = (lists: ListContents[]) => lists.map((list, position) => ({ ...list, position }))
+const renumbered = <T,>(items: T[]) => items.map((item, position) => ({ ...item, position }))

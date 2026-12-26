@@ -1,0 +1,48 @@
+import type { FormEvent } from 'react'
+import type { Card, ListContents } from '../shared/api'
+import { formatDate } from './dates'
+
+interface Props {
+  list: ListContents
+  today: string
+  busy: boolean
+  onOpen: (card: Card) => void
+  onAdd: (title: string, form: HTMLFormElement) => void
+}
+
+/** A List's Cards, in order, and the way to add one. */
+export function Cards({ list, today, busy, onOpen, onAdd }: Props) {
+  function add(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const form = event.currentTarget
+    onAdd(String(new FormData(form).get('title') ?? ''), form)
+  }
+
+  return (
+    <>
+      <ol className="cards" aria-label={`Cards in ${list.name}`}>
+        {list.cards.map((card) => (
+          <li key={card.id}>
+            <button type="button" onClick={() => onOpen(card)}>
+              <span className="card-title">{card.title}</span>
+              {card.dueDate && (
+                <span className="due">
+                  Due {formatDate(card.dueDate)}
+                  {/* A Card is Overdue from the day after its due date. */}
+                  {card.dueDate < today && <strong className="overdue">Overdue</strong>}
+                </span>
+              )}
+            </button>
+          </li>
+        ))}
+      </ol>
+      {/* The server checks the title, so that every error reads the same way. */}
+      <form onSubmit={add} className="new-card">
+        <input name="title" aria-label={`New card in ${list.name}`} placeholder="New card" autoComplete="off" readOnly={busy} />
+        <button aria-label={`Add card to ${list.name}`} disabled={busy}>
+          Add card
+        </button>
+      </form>
+    </>
+  )
+}

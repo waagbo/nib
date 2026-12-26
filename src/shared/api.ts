@@ -27,8 +27,20 @@ export interface List {
 
 /** A List as it comes on a Board, with its Cards. */
 export interface ListContents extends List {
-  /** In order. Cards cannot be added yet. */
-  cards: never[]
+  /** In order. */
+  cards: Card[]
+}
+
+export interface Card {
+  id: number
+  listId: number
+  title: string
+  description: string
+  /** A calendar date such as `2027-03-01`, with no time or time zone. */
+  dueDate: string | null
+  /** A Member of the Board. Cards cannot be given to anyone yet. */
+  assigneeId: number | null
+  position: number
 }
 
 export interface ApiError {
@@ -38,6 +50,8 @@ export interface ApiError {
 /** Length limits, in characters. */
 export const LIMITS = {
   name: 100,
+  title: 200,
+  description: 10_000,
   email: 254,
   passwordMin: 8,
   passwordMax: 1000,

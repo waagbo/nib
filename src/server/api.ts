@@ -2,6 +2,7 @@ import type { FastifyInstance } from 'fastify'
 import type pg from 'pg'
 import type { User } from '../shared/api.js'
 import { boardRoutes } from './boards.js'
+import { cardRoutes } from './cards.js'
 import { listRoutes } from './lists.js'
 import { memberRoutes } from './members.js'
 import { userRoutes } from './users.js'
@@ -36,5 +37,6 @@ export function apiRoutes(pool: pg.Pool, sessions: Sessions) {
     boardRoutes(api, pool)
     memberRoutes(api, pool)
     listRoutes(api, pool)
+    cardRoutes(api, pool)
   }
 }
