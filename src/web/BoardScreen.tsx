@@ -21,6 +21,15 @@ function moveCard(board: BoardContents, cardId: number, listId: number, position
   };
 }
 
+/** The board with the user as a member, listed once even if this copy still had them. */
+function withMember(board: BoardContents, user: User): BoardContents {
+  const listed = board.members.some((member) => member.id === user.id);
+  return {
+    ...board,
+    members: listed ? board.members.map((member) => (member.id === user.id ? user : member)) : [...board.members, user],
+  };
+}
+
 /** The board without the member, whose cards are no longer assigned. */
 function withoutMember(board: BoardContents, userId: number): BoardContents {
   return {
@@ -56,18 +65,20 @@ export function BoardScreen({ boardId, onSignedOut }: { boardId: number; onSigne
   const invite = (email: string) =>
     change(async () => {
       const user = await api.post<User>(`/api/boards/${boardId}/members`, { email });
-      return (current) => ({ ...current, members: [...current.members, user] });
+      return (current) => withMember(current, user);
     });
+
+  const deleteMember = (userId: number) => api.delete(`/api/boards/${boardId}/members/${userId}`);
 
   const remove = (userId: number) =>
     change(async () => {
-      await api.delete(`/api/boards/${boardId}/members/${userId}`);
+      await deleteMember(userId);
       return (current) => withoutMember(current, userId);
     });
 
   async function leave(userId: number) {
     const left = await change(async () => {
-      await api.delete(`/api/boards/${boardId}/members/${userId}`);
+      await deleteMember(userId);
     });
     // Unless they have gone somewhere else meanwhile.
     if (left && location.pathname === `/boards/${boardId}`) navigate('/');

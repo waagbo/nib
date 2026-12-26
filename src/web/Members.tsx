@@ -13,14 +13,14 @@ interface Props {
 
 /** Who is on the board. The owner invites and removes; anyone else may leave. */
 export function Members({ board, me, onInvite, onRemove, onLeave }: Props) {
-  // Those being removed, so that one is not asked for twice.
-  const [going, setGoing] = useState<number[]>([]);
-  const owner = me.id === board.ownerId;
+  // So that nobody is asked to be removed twice.
+  const [beingRemoved, setBeingRemoved] = useState<number[]>([]);
+  const iAmOwner = me.id === board.ownerId;
 
-  async function take(userId: number, away: () => Promise<unknown>) {
-    setGoing((ids) => [...ids, userId]);
-    await away();
-    setGoing((ids) => ids.filter((id) => id !== userId));
+  async function whileRemoving(userId: number, send: () => Promise<unknown>) {
+    setBeingRemoved((ids) => [...ids, userId]);
+    await send();
+    setBeingRemoved((ids) => ids.filter((id) => id !== userId));
   }
 
   return (
@@ -31,12 +31,12 @@ export function Members({ board, me, onInvite, onRemove, onLeave }: Props) {
             <span className={styles.name}>{member.name}</span>
             <span className={styles.email}>{member.email}</span>
             {member.id === board.ownerId && <span className={styles.owner}>Owner</span>}
-            {owner && member.id !== board.ownerId && (
+            {iAmOwner && member.id !== board.ownerId && (
               <button
                 className={styles.action}
                 aria-label={`Remove ${member.name} (${member.email})`}
-                disabled={going.includes(member.id)}
-                onClick={() => take(member.id, () => onRemove(member.id))}
+                disabled={beingRemoved.includes(member.id)}
+                onClick={() => whileRemoving(member.id, () => onRemove(member.id))}
               >
                 Remove
               </button>
@@ -44,12 +44,12 @@ export function Members({ board, me, onInvite, onRemove, onLeave }: Props) {
           </li>
         ))}
       </ul>
-      {owner ? (
+      {iAmOwner ? (
         <div className={styles.invite}>
           <AddForm label="Email to invite" button="Invite" onAdd={onInvite} />
         </div>
       ) : (
-        <button className={styles.action} disabled={going.includes(me.id)} onClick={() => take(me.id, onLeave)}>
+        <button className={styles.action} disabled={beingRemoved.includes(me.id)} onClick={() => whileRemoving(me.id, onLeave)}>
           Leave board
         </button>
       )}

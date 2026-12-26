@@ -68,11 +68,15 @@ export function boards(app: FastifyInstance, sql: Sql, { requireUser }: Accounts
     ],
   });
 
+  async function ownerIdOf(db: Sql | Tx, boardId: number): Promise<number> {
+    const [board] = await db<{ ownerId: number }[]>`select owner_id as "ownerId" from boards where id = ${boardId}`;
+    if (!board) throw notFound('board');
+    return board.ownerId;
+  }
+
   /** After `memberOnly`: refuses a member who does not own the board. */
   async function requireOwner(request: FastifyRequest): Promise<void> {
-    const boardId = idFrom(request, 'board');
-    const [owned] = await sql`select from boards where id = ${boardId} and owner_id = ${request.userId}`;
-    if (!owned) throw ownerOnly();
+    if ((await ownerIdOf(sql, idFrom(request, 'board'))) !== request.userId) throw ownerOnly();
   }
 
   /**
@@ -83,7 +87,6 @@ export function boards(app: FastifyInstance, sql: Sql, { requireUser }: Accounts
     await tx`select from boards where id = ${boardId} for no key update`;
   }
 
-  /** Numbers the cards of a list 0, 1, 2 and so on in the order given. */
   /**
    * `lockBoard` for the board the thing is on. Membership is looked at again once
    * the lock is held, so that a member removed meanwhile changes nothing.
@@ -95,6 +98,7 @@ export function boards(app: FastifyInstance, sql: Sql, { requireUser }: Accounts
     return boardId;
   }
 
+  /** Numbers the cards of a list 0, 1, 2 and so on in the order given. */
   async function placeCards(tx: Tx, listId: number, cardIds: number[]): Promise<void> {
     if (cardIds.length === 0) return;
     await tx`
@@ -180,11 +184,11 @@ export function boards(app: FastifyInstance, sql: Sql, { requireUser }: Accounts
 
     await sql.begin(async (tx) => {
       await lockBoardOf(tx, 'board', boardId, request.userId);
-      const [board] = await tx<{ ownerId: number }[]>`select owner_id as "ownerId" from boards where id = ${boardId}`;
+      const ownerId = await ownerIdOf(tx, boardId);
       const memberId = isId(userId) ? Number(userId) : undefined;
 
-      if (request.userId !== board!.ownerId && memberId !== request.userId) throw ownerOnly();
-      if (memberId === board!.ownerId) throw new HttpError(409, 'the owner cannot leave or be removed');
+      if (request.userId !== ownerId && memberId !== request.userId) throw ownerOnly();
+      if (memberId === ownerId) throw new HttpError(409, 'the owner cannot leave or be removed');
 
       const removed =
         memberId === undefined
