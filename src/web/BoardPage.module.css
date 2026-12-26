@@ -21,7 +21,6 @@
 }
 
 .card {
-  padding: 0.5rem;
   background: white;
   border: 1px solid #bbb;
   border-radius: 4px;
@@ -36,4 +35,37 @@
 .overlay {
   cursor: grabbing;
   overflow-wrap: anywhere;
+}
+
+/* The whole card is the button that opens it. */
+.open,
+.overlay {
+  padding: 0.5rem;
+  font: inherit;
+}
+
+.open {
+  display: block;
+  width: 100%;
+  color: inherit;
+  text-align: left;
+  background: none;
+  border: 0;
+  cursor: inherit;
+}
+
+.due,
+.overdue {
+  display: block;
+  width: fit-content;
+  margin-top: 0.25rem;
+  font-size: 0.85rem;
+}
+
+.overdue {
+  padding: 0.1rem 0.4rem;
+  color: white;
+  font-weight: bold;
+  background: #b00020;
+  border-radius: 4px;
 }

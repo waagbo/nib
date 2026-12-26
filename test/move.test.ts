@@ -56,6 +56,8 @@ describe('a card move', () => {
       id: ids[title],
       listId: ids[list],
       title,
+      description: '',
+      dueDate: null,
       position: expected[list === 'todo' ? 0 : 1]!.indexOf(title),
     });
     expect(await titles(ids.board!)).toEqual(expected);

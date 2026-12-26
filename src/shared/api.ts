@@ -38,6 +38,9 @@ export interface Card {
   id: number;
   listId: number;
   title: string;
+  description: string;
+  /** A calendar date such as `2027-03-01`, without a time zone. */
+  dueDate: string | null;
   /** Counts from 0. */
   position: number;
 }
@@ -50,6 +53,14 @@ export interface ListWithCards extends List {
 export interface FullBoard extends Board {
   members: User[];
   lists: ListWithCards[];
+}
+
+/** The fields of a card to change. A field that is absent stays as it is. */
+export interface PatchCardBody {
+  title?: string;
+  description?: string;
+  /** Null removes the due date. */
+  dueDate?: string | null;
 }
 
 export interface MoveBody {

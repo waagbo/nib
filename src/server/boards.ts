@@ -1,10 +1,11 @@
 import type { FastifyInstance } from 'fastify';
 import type pg from 'pg';
-import type { Board, Card, FullBoard, List, MoveBody, User } from '../shared/api.js';
+import type { Board, Card, FullBoard, List, MoveBody, PatchCardBody, User } from '../shared/api.js';
 import { findAsMember } from './access.js';
 import { cardColumns } from './columns.js';
 import { transaction } from './db.js';
 import { cleanText, stringBody } from './input.js';
+import { changeCard, deleteCard } from './cards.js';
 import { moveCard } from './move.js';
 import { requireSession } from './sessions.js';
 
@@ -14,6 +15,15 @@ const moveBody = {
   type: 'object',
   required: ['listId', 'position'],
   properties: { listId: { type: 'integer' }, position: { type: 'integer', minimum: 0 } },
+};
+
+const patchCardBody = {
+  type: 'object',
+  properties: {
+    title: { type: 'string' },
+    description: { type: 'string' },
+    dueDate: { type: ['string', 'null'] },
+  },
 };
 
 const boardColumns = 'boards.id, boards.name, boards.owner_id AS "ownerId"';
@@ -106,6 +116,19 @@ export function boardRoutes(app: FastifyInstance, pool: pg.Pool, now: () => Date
       return reply.code(201).send(card);
     },
   );
+
+  app.patch<ById & { Body: PatchCardBody }>('/api/cards/:id', { schema: { body: patchCardBody } }, async (request) => {
+    const { id: cardId, boardId } = await findAsMember(pool, 'card', request.params.id, request.user.id);
+    // The lock is necessary although no position changes: without it, a change
+    // during a move can cause a deadlock on the unique positions.
+    return withBoardLock(pool, boardId, (db) => changeCard(db, cardId, request.body));
+  });
+
+  app.delete<ById>('/api/cards/:id', async (request, reply) => {
+    const { id: cardId, boardId } = await findAsMember(pool, 'card', request.params.id, request.user.id);
+    await withBoardLock(pool, boardId, (db) => deleteCard(db, cardId));
+    return reply.code(204).send();
+  });
 
   app.post<ById & { Body: MoveBody }>('/api/cards/:id/move', { schema: { body: moveBody } }, async (request) => {
     const { id: cardId, boardId } = await findAsMember(pool, 'card', request.params.id, request.user.id);

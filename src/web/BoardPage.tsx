@@ -1,14 +1,21 @@
 import { DndContext, DragOverlay, PointerSensor, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core';
 import { useState } from 'react';
+import type { Card } from '../shared/api';
 import { AddForm } from './AddForm';
 import { api } from './api';
 import { BoardList } from './BoardList';
+import { CardDialog } from './CardDialog';
+import { CardFace } from './CardFace';
 import styles from './BoardPage.module.css';
 import { collisionDetection, moveForDrop } from './drag';
 import { useBoard } from './useBoard';
+import { useToday } from './useToday';
 
 export function BoardPage({ boardId }: { boardId: number }) {
-  const { board, error, load, move } = useBoard(boardId);
+  const { board, error, load, reload, move } = useBoard(boardId);
+  const today = useToday();
+  /** The card as it was when the member opened it. */
+  const [opened, setOpened] = useState<Card>();
   // A click is not a drag.
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }));
 
@@ -37,7 +44,7 @@ export function BoardPage({ boardId }: { boardId: number }) {
       >
         <div className={styles.lists}>
           {board.lists.map((list) => (
-            <BoardList key={list.id} list={list} onChange={load} />
+            <BoardList key={list.id} list={list} today={today} onOpen={setOpened} onChange={load} />
           ))}
           <AddForm
             label="List name"
@@ -50,9 +57,21 @@ export function BoardPage({ boardId }: { boardId: number }) {
         </div>
         {/* A copy that follows the pointer. Without it, a card cannot leave its list on the screen. */}
         <DragOverlay dropAnimation={null}>
-          {dragged && <div className={`${styles.card} ${styles.overlay}`}>{dragged.title}</div>}
+          {dragged && (
+            <div className={`${styles.card} ${styles.overlay}`}>
+              <CardFace card={dragged} today={today} />
+            </div>
+          )}
         </DragOverlay>
       </DndContext>
+      {opened && (
+        <CardDialog
+          card={opened}
+          listName={board.lists.find((list) => list.id === opened.listId)?.name}
+          onChanged={reload}
+          onClose={() => setOpened(undefined)}
+        />
+      )}
     </main>
   );
 }

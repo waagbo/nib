@@ -1,0 +1,28 @@
+.dialog {
+  width: min(30rem, 100% - 2rem);
+  box-sizing: border-box;
+  overflow-wrap: anywhere;
+}
+
+.form {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.form label {
+  display: grid;
+}
+
+.form textarea {
+  font: inherit;
+  resize: vertical;
+}
+
+.actions {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.delete {
+  margin-left: auto;
+}

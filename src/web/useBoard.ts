@@ -18,9 +18,12 @@ export function useBoard(boardId: number) {
     if (thisLoad === latestLoad.current && pendingMoves.current === 0) setBoard(loaded);
   }, [boardId]);
 
+  /** Loads the board, and shows a failure on the page. */
+  const reload = useCallback(() => load().catch((e) => setError(messageOf(e))), [load]);
+
   useEffect(() => {
-    load().catch((e) => setError(messageOf(e)));
-  }, [load]);
+    void reload();
+  }, [reload]);
 
   /** Shows the move immediately. Then saves it, and loads the board again. */
   function move(cardId: number, body: MoveBody) {
@@ -36,9 +39,9 @@ export function useBoard(boardId: number) {
         setError(messageOf(e));
       }
       pendingMoves.current--;
-      await load().catch((e) => setError(messageOf(e)));
+      await reload();
     });
   }
 
-  return { board, error, load, move };
+  return { board, error, load, reload, move };
 }

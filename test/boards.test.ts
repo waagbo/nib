@@ -50,7 +50,14 @@ describe('lists and cards', () => {
     expect(todo.body).toEqual({ id: expect.any(Number), name: 'To do', position: 0 });
     expect(done.body.position).toBe(1);
     expect(first.status).toBe(201);
-    expect(first.body).toEqual({ id: expect.any(Number), listId: todo.body.id, title: 'Write', position: 0 });
+    expect(first.body).toEqual({
+      id: expect.any(Number),
+      listId: todo.body.id,
+      title: 'Write',
+      description: '',
+      dueDate: null,
+      position: 0,
+    });
     expect(second.body.position).toBe(1);
     expect((await ada.request('GET', `/api/boards/${board.id}`)).body.lists).toEqual([
       { ...todo.body, cards: [first.body, second.body] },
