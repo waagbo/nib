@@ -22,6 +22,9 @@ export function openDatabase(connectionString: string): Database {
     connectionTimeoutMillis: 3000,
     statement_timeout: 3500,
     query_timeout: 4000,
+    // Should this server vanish from the network mid-change, the database ends
+    // the change itself, so that its locks do not stay.
+    idle_in_transaction_session_timeout: 5000,
     keepAlive: true,
   });
   // A dropped connection must not end the process; the next query reports it.

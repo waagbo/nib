@@ -8,6 +8,7 @@ export async function startProxy() {
   let mode: "up" | "cut" | "frozen" = "up";
   let target = { host: "localhost", port: 5432 };
   let dropAfter: string | null = null;
+  let vanishAt: string | null = null;
   const sockets = new Set<Socket>();
   const drop = () => sockets.forEach((socket) => socket.destroy());
 
@@ -17,11 +18,19 @@ export async function startProxy() {
     for (const socket of [client, database]) {
       sockets.add(socket);
       socket.on("error", () => {});
-      socket.on("close", () => { sockets.delete(socket); client.destroy(); database.destroy(); });
+      socket.on("close", () => { sockets.delete(socket); });
     }
+    let vanished = false;
+    client.on("close", () => { if (!vanished) database.destroy(); });
+    database.on("close", () => client.destroy());
     client.on("data", (data) => {
       if (mode !== "up") return;
       if (dropAfter && data.includes(dropAfter)) return drop();
+      if (vanishAt && data.includes(vanishAt)) {
+        vanishAt = null;
+        vanished = true;
+        return client.destroy();
+      }
       database.write(data);
     });
     database.on("data", (data) => { if (mode === "up") client.write(data); });
@@ -39,9 +48,14 @@ export async function startProxy() {
     },
     cut() { mode = "cut"; drop(); },
     freeze() { mode = "frozen"; },
-    restore() { if (mode === "frozen") drop(); mode = "up"; dropAfter = null; },
+    restore() { if (mode === "frozen") drop(); mode = "up"; dropAfter = null; vanishAt = null; },
     /** Loses the connection at the first statement holding `text`. */
     dropAt(text: string) { dropAfter = text; },
+    /**
+     * At the first statement holding `text`, the server loses its connection and
+     * the database is not told: it keeps its end open, as when a cable is pulled.
+     */
+    vanishAt(text: string) { vanishAt = text; },
     close() { drop(); server.close(); },
   };
 }

@@ -161,6 +161,14 @@ describe("cookies and requests", () => {
     }
   });
 
+  test.each(["/%", "/api/boards/%zz"])("the broken address %s gets a JSON error with the security headers", async (url) => {
+    const res = await t.client().get(url);
+    expect(res.status).toBe(400);
+    expect(res.body).toEqual({ error: expect.any(String) });
+    expect(res.headers["content-security-policy"]).toContain("default-src 'self'");
+    expect(res.headers["x-content-type-options"]).toBe("nosniff");
+  });
+
   test("an unknown API path is a JSON 404", async () => {
     const res = await t.client().get("/api/nothing");
     expect(res.status).toBe(404);

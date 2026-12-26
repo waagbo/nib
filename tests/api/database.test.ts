@@ -59,6 +59,18 @@ describe("a change that fails halfway leaves nothing half done", () => {
     expect(await read()).toEqual(before);
   });
 
+  test("a change whose server vanishes does not keep the board locked", async () => {
+    const { owner, board: b, other, read } = await board();
+    const before = await read();
+    proxy.vanishAt("WITH ORDINALITY");
+    const res = await owner.post(`/api/cards/${before.lists[0].cards[0].id}/move`, { listId: other.id, position: 0 });
+    expect(res.status).toBe(503);
+    await expect
+      .poll(async () => (await owner.patch(`/api/boards/${b.id}`, { name: "after" })).status, { timeout: 12_000 })
+      .toBe(200);
+    expect((await read()).lists).toEqual(before.lists);
+  });
+
   test("a board whose membership cannot be written", async () => {
     const { owner } = await board();
     await runSql(t.databaseUrl, `

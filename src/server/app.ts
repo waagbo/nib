@@ -2,7 +2,7 @@ import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import cookie from "@fastify/cookie";
 import serveStatic from "@fastify/static";
-import Fastify, { type FastifyError } from "fastify";
+import Fastify, { type FastifyError, type FastifyReply, type FastifyRequest } from "fastify";
 import { migrate, openDatabase } from "./db.js";
 import { HttpError, isDatabaseUnavailable } from "./errors.js";
 import { accountRoutes } from "./routes/accounts.js";
@@ -34,16 +34,27 @@ export async function buildApp({ databaseUrl, loginMaxFailures = 10 }: AppOption
     throw error;
   }
 
-  // trustProxy: behind a TLS proxy, X-Forwarded-Proto says the request came over HTTPS.
-  const app = Fastify({ trustProxy: true, bodyLimit: 256 * 1024, forceCloseConnections: true });
-  app.addHook("onClose", () => db.close());
-  await app.register(cookie);
-
-  app.addHook("onRequest", async (request, reply) => {
+  const protect = (request: FastifyRequest, reply: FastifyReply) => {
     reply.headers(SECURITY_HEADERS);
     if (request.url.startsWith("/api")) reply.header("cache-control", "no-store");
     if (request.protocol === "https") reply.header("strict-transport-security", "max-age=31536000");
+  };
+
+  // trustProxy: behind a TLS proxy, X-Forwarded-Proto says the request came over HTTPS.
+  const app = Fastify({
+    trustProxy: true,
+    bodyLimit: 256 * 1024,
+    forceCloseConnections: true,
+    // A broken address is answered before any hook runs.
+    frameworkErrors(_error, request, reply) {
+      protect(request, reply);
+      void (reply as FastifyReply).code(400).send({ error: "The address is not valid" });
+    },
   });
+  app.addHook("onClose", () => db.close());
+  await app.register(cookie);
+
+  app.addHook("onRequest", async (request, reply) => protect(request, reply));
 
   // Only JSON bodies or none: a form on another site cannot send JSON.
   app.removeAllContentTypeParsers();
