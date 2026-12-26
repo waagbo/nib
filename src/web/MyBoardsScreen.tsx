@@ -3,12 +3,14 @@ import { api, messageOf } from "./api.js";
 import { LoadState } from "./LoadState.js";
 import { boardHref } from "./route.js";
 import { useLoaded } from "./useLoaded.js";
+import { useOnScreen } from "./useOnScreen.js";
 
 export function MyBoardsScreen() {
   const { data: boards, error, reload } = useLoaded(api.boards);
   const [name, setName] = useState("");
   const [saveError, setSaveError] = useState("");
   const [busy, setBusy] = useState(false);
+  const onScreen = useOnScreen();
 
   async function create(event: FormEvent) {
     event.preventDefault();
@@ -16,7 +18,7 @@ export function MyBoardsScreen() {
     setSaveError("");
     try {
       const board = await api.createBoard(name);
-      location.hash = boardHref(board.id);
+      if (onScreen.current) location.hash = boardHref(board.id);
     } catch (error) {
       setSaveError(`The board was not created. ${messageOf(error)}`);
       setBusy(false);

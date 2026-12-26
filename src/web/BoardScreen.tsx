@@ -2,6 +2,7 @@ import { useCallback, useState, type FormEvent } from "react";
 import { api, ApiError, messageOf, type User } from "./api.js";
 import { LoadState } from "./LoadState.js";
 import { useLoaded } from "./useLoaded.js";
+import { useOnScreen } from "./useOnScreen.js";
 
 export function BoardScreen({ boardId, user }: { boardId: string; user: User }) {
   const load = useCallback(() => api.board(boardId), [boardId]);
@@ -10,6 +11,7 @@ export function BoardScreen({ boardId, user }: { boardId: string; user: User }) 
   const [newName, setNewName] = useState<string>();
   const [saveError, setSaveError] = useState("");
   const [busy, setBusy] = useState(false);
+  const onScreen = useOnScreen();
 
   /** Runs a change, and says so when it could not be saved. */
   async function save(failure: string, change: () => Promise<void>) {
@@ -38,7 +40,7 @@ export function BoardScreen({ boardId, user }: { boardId: string; user: User }) 
     if (!confirm(`Delete the board “${name}” and everything on it? This cannot be undone.`)) return;
     void save("The board was not deleted.", async () => {
       await api.deleteBoard(boardId);
-      location.hash = "#/";
+      if (onScreen.current) location.hash = "#/";
     });
   }
 
@@ -54,7 +56,7 @@ export function BoardScreen({ boardId, user }: { boardId: string; user: User }) 
       )}
       {!board ? (
         // A failed save that found the board gone has already said why.
-        !(error && saveError) && <LoadState error={error} onRetry={() => void reload()} />
+        !(error && saveError.endsWith(error)) && <LoadState error={error} onRetry={() => void reload()} />
       ) : (
         <>
           {newName === undefined ? (
@@ -81,7 +83,8 @@ export function BoardScreen({ boardId, user }: { boardId: string; user: User }) 
               className="heading"
               onSubmit={rename}
               noValidate
-              onKeyDown={(e) => e.key === "Escape" && setNewName(undefined)}
+              // Like Cancel, Escape cannot call back a name that is already being saved.
+              onKeyDown={(e) => e.key === "Escape" && !busy && setNewName(undefined)}
             >
               <input aria-label="Name of the board" value={newName} onChange={(e) => setNewName(e.target.value)} autoFocus />
               <button type="submit" disabled={busy}>

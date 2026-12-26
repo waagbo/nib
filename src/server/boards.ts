@@ -1,6 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import type pg from "pg";
-import { boardColumns, boardNotFound, requireMember, requireOwner, type Board } from "./access.js";
+import { boardColumns, boardNotFound, boardsOf, requireMember, requireOwner, type Board } from "./access.js";
 import { textField } from "./input.js";
 import { requireUser, type User } from "./sessions.js";
 
@@ -9,17 +9,7 @@ type ById = { Params: { id: string } };
 const nameField = (body: unknown) => textField(body, "name", { max: 100, trim: true });
 
 export function boardRoutes(app: FastifyInstance, pool: pg.Pool) {
-  app.get("/api/boards", async (request) => {
-    const user = await requireUser(pool, request);
-    const { rows } = await pool.query<Board>(
-      `SELECT ${boardColumns}
-       FROM boards JOIN board_members ON board_members.board_id = boards.id
-       WHERE board_members.user_id = $1
-       ORDER BY boards.id`,
-      [user.id],
-    );
-    return rows;
-  });
+  app.get("/api/boards", async (request) => boardsOf(pool, await requireUser(pool, request)));
 
   app.post("/api/boards", async (request, reply) => {
     const user = await requireUser(pool, request);
@@ -31,7 +21,7 @@ export function boardRoutes(app: FastifyInstance, pool: pg.Pool) {
        ), membership AS (
          INSERT INTO board_members (board_id, user_id) SELECT id, owner_id FROM board
        )
-       SELECT id, name, owner_id AS "ownerId" FROM board`,
+       SELECT ${boardColumns} FROM board AS boards`,
       [name, user.id],
     );
     return reply.code(201).send(rows[0]);

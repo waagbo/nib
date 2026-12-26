@@ -24,15 +24,23 @@ function idFrom(value: string): number | undefined {
   return id >= 1 && id <= 2147483647 ? id : undefined;
 }
 
+/** The Boards a User is a Member of. $1 is the User's id. */
+const boardsOfMember = `SELECT ${boardColumns}
+  FROM boards JOIN board_members ON board_members.board_id = boards.id
+  WHERE board_members.user_id = $1`;
+
+export async function boardsOf(pool: pg.Pool, user: User): Promise<Board[]> {
+  const { rows } = await pool.query<Board>(`${boardsOfMember} ORDER BY boards.id`, [user.id]);
+  return rows;
+}
+
 /** The Board, for a Member of it. */
 export async function requireMember(pool: pg.Pool | pg.PoolClient, user: User, boardId: string): Promise<Board> {
   const id = idFrom(boardId);
   if (id !== undefined) {
     const { rows } = await pool.query<Board>(
-      `SELECT ${boardColumns}
-       FROM boards JOIN board_members ON board_members.board_id = boards.id
-       WHERE boards.id = $1 AND board_members.user_id = $2`,
-      [id, user.id],
+      `${boardsOfMember} AND boards.id = $2`,
+      [user.id, id],
     );
     if (rows[0]) return rows[0];
   }
