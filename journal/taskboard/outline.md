@@ -1,0 +1,94 @@
+# Feature: Taskboard
+
+Status: ready-for-agent
+Category: enhancement
+
+## Problem
+
+A team needs one shared place to see its work and move it along. The repository has a design (`docs/design.md`) and a tech stack (ADR 0001), but no code.
+
+## Solution
+
+The app in `docs/design.md`: users sign up, make boards with lists and cards, invite members and drag cards, on a computer or a phone. The design holds the screens and the API contract. This outline adds what was settled after it.
+
+## Decisions
+
+Structure and security: `docs/architecture.md`. Terms: `GLOSSARY.md`. Stack: ADR 0001.
+
+**Access**
+- Only the owner can delete the board, invite members and remove them. Every member can rename it and change its lists and cards.
+- A user who is not a member gets 404 for the board and everything on it. A member who tries an owner action gets 403.
+- Members cannot leave by themselves. The owner cannot be removed, and ownership cannot be transferred.
+- Open sign-up, no verification email. One user per email, ignoring case. A taken email says so.
+- Passwords have at least 8 characters. No reset or change.
+- Invite adds the user at once. An unknown email answers "no user with that email".
+
+**Sessions and login**
+- A session lasts 30 days or until logout. The database holds only a hash of the session token.
+- Cookie: HttpOnly, SameSite=Lax, Secure when served over HTTPS. Requests with a body must be JSON.
+- After 10 failed logins in 15 minutes for one email and address, login answers 429. The count is in PostgreSQL. `LOGIN_FAILURE_LIMIT` sets the number.
+- `TRUST_PROXY` (off by default) takes the client address and HTTPS from a reverse proxy.
+
+**Data**
+- Deletion is permanent. Removing a member unassigns their cards on that board.
+- The last save wins, field by field. A save sends only the changed fields. No live updates.
+- A move or reorder is one transaction, so positions on a board stay 0, 1, 2… also when two requests arrive together.
+- A card can move only within its board, and its assignee must be a member.
+
+**Screens**
+- A card is overdue from the day after its due date, in the viewer's time.
+- A failed move puts the card back and shows an error.
+- On a phone, lists scroll sideways, and press-and-hold drags a card.
+- English only, one light theme.
+
+**Seams**
+- HTTP API: Vitest against a real PostgreSQL (ADR 0001). Access, ordering, database failures.
+- Browser against the running server: Playwright, a new test type. Catches drag and drop, screen states, phone width and an unreachable server.
+- The repository has no code, so there is no prior art for either.
+
+## Out of scope
+
+Labels, comments, attachments, notifications, search, live updates, password reset, email sending, leaving a board, transferring ownership, undo and archive, dark theme, other languages, choice of hosting.
+
+## Open questions
+
+- What should the app look like? Slice 6.
+- How should the board be laid out on a phone, beyond sideways scrolling and press-and-hold? Slice 6.
+
+## Slices
+
+- [ ] **1. First board**: a user signs up, creates a board, adds a list and cards, drags them, reloads and finds the same order.
+  - `npm install`, `npm run build`, `npm start` run it. The server reads `DATABASE_URL` and `PORT` (3000 when not set) and makes its own tables, also on a second start.
+  - Sign-up follows the decisions above and logs the user in. `GET /api/me` answers the user or 401.
+  - My boards lists the user's boards. A board shows lists side by side, and a card is added with a title and placed last.
+  - A card can be dragged within its list and to another list, also an empty one. The order is the same after a reload.
+  - Moves sent at the same time leave positions without gaps or repeats.
+  - Another user gets 404 on every request for the board, its lists and its cards. No session gets 401.
+  - If PostgreSQL is down at start, the server stays up, answers 503, and prepares its tables once the database is back.
+  - If PostgreSQL drops during a request, is slow (more than 5 seconds) or answers an error, the request gets an error with `{ "error": ... }`, nothing is half written, the server keeps running and recovers by itself.
+  - Each screen shows a loading state, an empty state and a failed state. A failed or unanswered request (timeout) says so, and typed text stays.
+  - A failed move puts the card back and shows an error.
+- [ ] **2. Log in and out**: a user logs out and logs in again.
+  - Wrong email and wrong password give the same 401.
+  - Logout ends the session on the server.
+  - The failed-login limit and `TRUST_PROXY` work as decided. The screen says to try again later.
+  - When a session ends while a screen is open, the screen asks for login and keeps unsaved text.
+- [ ] **3. Members**: the owner invites a user by email and removes them again.
+  - The board shows its members. The invited user sees the board on My boards.
+  - A member can change lists and cards, and gets 403 on invite and remove.
+  - A removed member gets 404. Removal asks for confirmation.
+  - The owner cannot be removed. Inviting a current member says so and adds nothing.
+- [ ] **4. Card window**: a user opens a card on top of the board, edits every field and deletes it.
+  - Title, description, due date and assignee save, and show on the board where the design says.
+  - An overdue card is clearly marked.
+  - A non-member cannot be assigned. Removing a member unassigns their cards.
+  - A failed save keeps the text. Closing with unsaved text asks first.
+  - Delete asks first and waits for saves still in progress.
+- [ ] **5. Manage boards and lists**: rename and delete boards; rename, reorder and delete lists.
+  - Only the owner can delete a board (403 for other members).
+  - Deleting a board or list asks first, waits for saves in progress, and removes what is on it.
+  - List order is the same after a reload.
+- [ ] **6. Phone and look**: the app is tidy, pleasant and usable on a phone.
+  - At 375 px wide, every action works and lists scroll sideways.
+  - Press-and-hold drags a card, and a swipe scrolls. (by hand)
+  - The user approves the look and the phone layout. (by hand)
