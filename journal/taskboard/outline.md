@@ -1,0 +1,90 @@
+# Feature: Taskboard
+
+Status: ready-for-agent
+Category: enhancement
+
+## Problem
+
+A team needs one place to see what work is waiting, under way and done, and to move it along together.
+
+## Solution
+
+A web app with shared boards. A board has lists side by side, a list has cards, and members drag cards as the work moves. The [design](../../docs/design.md) gives the screens, the API and its shapes, and is the specification wherever this outline says nothing.
+
+## Decisions
+
+The stack is in [ADR 0001](../../docs/adr/0001-tech-stack.md), the parts and security in [the architecture](../../docs/architecture.md), and the terms in [the glossary](../../GLOSSARY.md).
+
+### Who may do what
+
+- Only the owner renames or deletes a board, and invites or removes members. Every member may do everything with lists and cards.
+- A member may leave a board. The owner can neither leave nor be removed, only delete the board.
+- A removed or departed member's cards become unassigned.
+- Not signed in: 401. Signed in but not a member: 404 for the board, its lists and its cards, the same as for something that does not exist. A member attempting an owner-only action: 403.
+
+### Identity
+
+- Anyone may sign up. The server may be on the public internet behind a host that provides HTTPS.
+- Emails are unique regardless of letter case and are not verified. Inviting an unknown email answers 404 "no user with that email" ([ADR 0002](../../docs/adr/0002-invites-trust-unverified-emails.md)). The member list shows name and email.
+- Passwords have at least 8 characters and no composition rules.
+- A session ends 30 days after its last use, or at logout. Its cookie is `HttpOnly`, `SameSite=Lax`, and `Secure` in production.
+- Repeated failed logins per email and IP address, and sign-ups per IP address, answer 429. The counters live in the server's memory. No CAPTCHA and no account lockout. The numbers can be tuned.
+
+### Behaviour
+
+- Without live updates, changes made from a stale view are applied: the last write wins per field, and a position past the end means last. A change to something deleted answers 404. After any failed change the web app reloads the board.
+- A card can only move to a list on its own board.
+- A card is overdue from the day after its due date on the viewer's calendar, in every list.
+
+### Test seams
+
+No code or tests exist yet.
+
+- **HTTP API** (main seam), Vitest against a real PostgreSQL: rules, permissions, ordering, sessions and rate limits. The server takes a controllable clock so that expiry and limits can be tested.
+- **Browser**, Playwright: drag and drop, the screens, overdue marking and phone width.
+
+## Out of scope
+
+Labels, comments, attachments, notifications, search and live updates. Sending email, email verification, password reset or change (a forgotten password locks the account out unless someone edits the database), account editing or deletion, ownership transfer, and any notion of a finished card.
+
+## Open questions
+
+- How should the board and drag and drop behave on a phone? (slice 6)
+- Does a new board start with "To do", "Doing" and "Done"? (slice 5)
+- Which actions ask for confirmation before deleting? (slice 5)
+- What are the length limits on names, titles and descriptions? (slice 4)
+
+## Slices
+
+- [ ] **1. Make a board and move a card**: a person signs up, creates a board, adds two lists and a card, drags the card to the other list, and finds it there after a reload.
+  - `npm install`, `npm run build` and `npm start` run the app with `DATABASE_URL` and `PORT` (3000 when unset), and the server prepares its tables at startup
+  - Sign-up answers 201 and starts a session as described under Identity; an email already taken in any letter case is refused, as is a password under 8 characters
+  - My boards lists only the boards the user is a member of; the creator of a board is its owner and a member
+  - Lists and cards are added last; only a title is needed for a card
+  - Dragging a card within its list or to another list persists the order for everyone who loads the board
+  - Moving a card to a list on another board is refused, and a position past the end places it last
+  - After a failed change the web app reloads the board
+  - Every board, list and card request answers 401 without a session and 404 to a non-member
+  - Errors have a fitting status code and the body `{ "error": "..." }`
+  - Vitest and Playwright each run against a real PostgreSQL
+  - The screens look tidy and are pleasant to use (by hand)
+- [ ] **2. Log in and out**: a user comes back, logs in, and logs out.
+  - Login, logout and `GET /api/me` answer as in the design; logout ends the session on the server
+  - A session ends 30 days after its last use
+  - Repeated failed logins and sign-ups answer 429
+  - The server must not be exposed publicly before this slice lands
+- [ ] **3. Share a board**: the owner invites people who have signed up, and they work on the board together.
+  - The owner invites by email, in any letter case, and removes members; an unknown email answers 404
+  - A member can leave; the owner cannot leave or be removed
+  - A member attempting an owner-only action gets 403
+  - The board shows its members with name and email
+- [ ] **4. Work on a card**: a member opens a card over the board, edits every field, and deletes it.
+  - Title, description, due date and one assignee, who must be a member
+  - The card on the board shows title, due date (clearly marked when overdue) and assignee
+  - Removing or leaving unassigns that person's cards
+- [ ] **5. Manage boards and lists**: the owner renames and deletes boards; members rename, reorder and delete lists.
+  - Deleting a list deletes its cards, and deleting a board deletes everything on it
+  - Reordered lists keep their order after a reload
+- [ ] **6. Use it on a phone**: the board, its cards and drag and drop work by touch on a narrow screen.
+  - Every board action is possible at phone width
+  - Dragging and scrolling do not get in each other's way (by hand)
