@@ -18,10 +18,11 @@ export function App() {
 
   if (state.status === 'loggedOut') {
     // Remember where they were heading, to go there once logged in.
+    const returnTo = state.byChoice ? undefined : { from: location.pathname }
     return (
       <Routes>
         <Route path="/login" element={<LoginScreen notice={state.notice} />} />
-        <Route path="*" element={<Navigate to="/login" replace state={{ from: location.pathname }} />} />
+        <Route path="*" element={<Navigate to="/login" replace state={returnTo} />} />
       </Routes>
     )
   }

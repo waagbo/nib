@@ -20,7 +20,12 @@ const webRoot = fileURLToPath(new URL('../web/', import.meta.url))
 export async function startServer({ databaseUrl, port, sessionSeconds = THIRTY_DAYS_IN_SECONDS }: ServerOptions) {
   const pool = await openDatabase(databaseUrl)
   // trustProxy lets a TLS-terminating proxy tell us the visitor came over HTTPS.
-  const app = Fastify({ trustProxy: true, logger: { level: 'error' } })
+  const app = Fastify({
+    trustProxy: true,
+    logger: { level: 'error' },
+    // Errors Fastify finds before routing, such as a badly encoded address.
+    frameworkErrors: sendError,
+  })
   app.addHook('onClose', () => pool.end())
   app.setErrorHandler(sendError)
   // JSON only: a form on another site can send plain text without asking first.

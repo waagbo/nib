@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react'
+import { LIMITS } from '../shared/api'
 import { messageFor } from './api'
 import { useAuth } from './auth'
 
@@ -57,14 +58,14 @@ export function LoginScreen({ notice }: { notice?: string }) {
             Password
             <input name="password" type="password" autoComplete={signingUp ? 'new-password' : 'current-password'} />
           </label>
-          {signingUp && <p className="hint">At least 8 characters.</p>}
+          {signingUp && <p className="hint">At least {LIMITS.passwordMin} characters.</p>}
           {error && (
             <p className="error" role="alert">
               {error}
             </p>
           )}
           <button className="primary" disabled={busy}>
-            {signingUp ? 'Create account' : 'Log in'}
+            {signingUp ? 'Sign up' : 'Log in'}
           </button>
         </form>
       </div>

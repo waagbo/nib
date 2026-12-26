@@ -30,7 +30,7 @@ export function createSessions(pool: pg.Pool, lifetimeSeconds: number) {
       reply.setCookie(cookieName, token, { ...cookieOptions(request), maxAge: lifetimeSeconds })
     },
 
-    async user(request: FastifyRequest): Promise<User | undefined> {
+    async findUser(request: FastifyRequest): Promise<User | undefined> {
       const token = request.cookies[cookieName]
       if (!token) return undefined
       const { rows } = await pool.query<User>(

@@ -15,10 +15,15 @@ export function readString(body: Record<string, unknown>, field: string): string
   return value
 }
 
-/** A name or title: trimmed, not empty, and not too long. */
-export function readName(body: Record<string, unknown>, field: string, maxLength: number): string {
+/** Limits count characters as a person would, not UTF-16 units. */
+export function checkMaxLength(value: string, field: string, maxLength: number) {
+  if ([...value].length > maxLength) throw new HttpError(400, `${field} must be at most ${maxLength} characters`)
+}
+
+/** Required text such as a name or title: trimmed, not empty, and not too long. */
+export function readTrimmed(body: Record<string, unknown>, field: string, maxLength: number): string {
   const value = readString(body, field).trim()
   if (!value) throw new HttpError(400, `${field} must not be empty`)
-  if ([...value].length > maxLength) throw new HttpError(400, `${field} must be at most ${maxLength} characters`)
+  checkMaxLength(value, field, maxLength)
   return value
 }

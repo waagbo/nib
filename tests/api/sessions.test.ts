@@ -136,3 +136,10 @@ it('answers 404 to a logged-in User asking for something that does not exist', a
   expect(response.status).toBe(404)
   expect(response.body).toEqual({ error: 'not found' })
 })
+
+it.each(['/api/%', '/api/boards/%E0%A4%A'])('answers a badly encoded address, %s, in the same error shape', async (path) => {
+  const response = await server.client().get(path)
+
+  expect(response.status).toBe(400)
+  expect(response.body).toEqual({ error: expect.any(String) })
+})

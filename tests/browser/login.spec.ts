@@ -8,7 +8,7 @@ async function signUp(page: Page, user: ReturnType<typeof newUser>) {
   await page.getByLabel('Name').fill(user.name)
   await page.getByLabel('Email').fill(user.email)
   await page.getByLabel('Password').fill(user.password)
-  await page.getByRole('button', { name: 'Create account' }).click()
+  await page.locator('form').getByRole('button', { name: 'Sign up' }).click()
 }
 
 async function logIn(page: Page, email: string, password: string) {
@@ -51,7 +51,7 @@ test('the screen says clearly what is wrong', async ({ page }) => {
   await expect(page.getByRole('alert')).toHaveText('Password must be at least 8 characters')
 
   await page.getByLabel('Password').fill(user.password)
-  await page.getByRole('button', { name: 'Create account' }).click()
+  await page.locator('form').getByRole('button', { name: 'Sign up' }).click()
   await page.getByRole('button', { name: 'Log out' }).click()
   await signUp(page, user)
   await expect(page.getByRole('alert')).toHaveText('That email is already taken')
@@ -66,6 +66,20 @@ test('a User whose login has ended is sent to log in', async ({ page, context })
   await page.getByRole('button', { name: 'Log out' }).click()
 
   await expect(page).toHaveURL('/login')
+  await expect(page.getByText('Your login has ended. Please log in again.')).toBeVisible()
+})
+
+test('logging out does not send the next person to the screen that was left', async ({ page }) => {
+  const user = newUser()
+  await page.goto('/login')
+  await signUp(page, user)
+  await expect(myBoards(page)).toBeVisible()
+  await page.goto('/boards/123')
+
+  await page.getByRole('button', { name: 'Log out' }).click()
+  await logIn(page, user.email, user.password)
+
+  await expect(page).toHaveURL('/')
 })
 
 test("opening any screen's address serves the app, and logging in leads back to it", async ({ page }) => {

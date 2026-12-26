@@ -1,7 +1,7 @@
 import type { FastifyInstance } from 'fastify'
 import type pg from 'pg'
 import type { User } from '../shared/api.js'
-import { accountRoutes } from './accounts.js'
+import { userRoutes } from './users.js'
 import { HttpError } from './errors.js'
 import type { Sessions } from './sessions.js'
 
@@ -21,7 +21,7 @@ export function apiRoutes(pool: pg.Pool, sessions: Sessions) {
   return async (api: FastifyInstance) => {
     api.addHook('onRequest', async (request) => {
       if (request.routeOptions.config.public) return
-      request.user = await sessions.user(request)
+      request.user = await sessions.findUser(request)
       if (!request.user) throw new HttpError(401, 'you are not logged in')
     })
     // Declared here so that unknown API addresses pass through the hook above too.
@@ -29,6 +29,6 @@ export function apiRoutes(pool: pg.Pool, sessions: Sessions) {
       throw new HttpError(404, 'not found')
     })
 
-    accountRoutes(api, pool, sessions)
+    userRoutes(api, pool, sessions)
   }
 }

@@ -1,11 +1,12 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
 import type { User } from '../shared/api'
-import { api, messageFor, RequestError, whenLoginEnds } from './api'
+import { api, isNotLoggedIn, messageFor, whenLoginEnds } from './api'
 
 type State =
   | { status: 'checking' }
   | { status: 'unreachable'; message: string }
-  | { status: 'loggedOut'; notice?: string }
+  // byChoice: they logged out, so where they were is not theirs to return to.
+  | { status: 'loggedOut'; notice?: string; byChoice?: boolean }
   | { status: 'loggedIn'; user: User }
 
 interface Auth {
@@ -37,7 +38,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       (user) => setState({ status: 'loggedIn', user }),
       (error: unknown) =>
         setState(
-          error instanceof RequestError && error.status === 401
+          isNotLoggedIn(error)
             ? { status: 'loggedOut' }
             : { status: 'unreachable', message: messageFor(error) },
         ),
@@ -58,10 +59,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       try {
         await api('POST', '/logout')
       } catch (error) {
-        // 401: the login had already ended, which is what was asked for.
-        if (!(error instanceof RequestError && error.status === 401)) throw error
+        // The login had already ended, and the listener above has said so.
+        if (isNotLoggedIn(error)) return
+        throw error
       }
-      setState({ status: 'loggedOut' })
+      setState({ status: 'loggedOut', byChoice: true })
     },
   }
 
