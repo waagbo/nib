@@ -38,20 +38,20 @@ The app described in `docs/design.md`: boards with lists and cards that members 
 - There are no conflict warnings: the last write wins. Each move runs in a transaction, so order stays correct when two people act at once.
 - A position past the end means last. Acting on something already deleted gets 404, and the web app reloads the board.
 - An edit sends only the changed fields.
-- Deleting a board, list or card is permanent and asks for confirmation first.
+- Deleting a board, list or card is permanent and asks for confirmation first. So does removing a member or leaving a board (decided in slice 5).
 - A card is overdue when its due date is before today in the viewer's time zone, whichever list it is in.
 
-**Drag and drop.** `@dnd-kit/react` 0.5.4 works with React 19 (found in slice 1). A quick swipe scrolls the board, and press and hold (250 ms) drags. A card is a drop target only while the pointer is over its list. Scrolling and dragging passed the check on a real phone after slice 4.
+**Drag and drop.** `@dnd-kit/react` 0.5.4 works with React 19 (found in slice 1). A quick swipe scrolls the board, and press and hold (250 ms) drags. A card is a drop target only while the pointer is over its list. Scrolling and dragging passed the check on a real phone after slice 4. There is no "move to…" menu (decided in slice 5).
 
 **API answers.** Unknown fields, wrong types and NUL characters get 400, a taken email 409, a blocked login 429. Request and response types live in `src/shared/api.ts`.
 
-**Members.** Found in slice 2: an unknown email gets 404, an existing member 409, removing the owner 409. Remove and leave act at once, without confirmation. Changes to a board take its lock first and check membership after, so a removal can't be overtaken.
+**Members.** Found in slice 2: an unknown email gets 404, an existing member 409, removing the owner 409. Changes to a board take its lock first and check membership after, so a removal can't be overtaken.
 
 **Cards.** Found in slice 3: a description takes 10,000 characters, a title 500. A mouse drags after 5 px of movement, so a click opens the card. On a keyboard Enter opens and Space picks up. Cancel and Escape discard edits without asking. An open card has no address of its own.
 
 **Managing.** Found in slice 4: lists are moved with "Move left" and "Move right" buttons, not dragged. List and board changes show once the server answers. Names and titles are trimmed before their length limits apply.
 
-**Look.** Found in slice 5: on a phone (at most 40rem wide, or a touch screen at most 30rem high) the board's members, invite form, rename and delete wait behind a "Board menu" button, and a failure in them shows even with the menu closed. The server words the errors a form can get. Colours are tokens in `src/web/global.css`.
+**Look.** Found in slice 5: on a phone (at most 40rem wide, or a touch screen at most 30rem high) the board's members, invite form, rename and delete wait behind a "Board menu" button, and a failure in them shows even with the menu closed. The server words the errors a form can get. Colours are tokens in `src/web/global.css`. The user agreed the look. Back on an open card leaves the board, which is accepted for now.
 
 **Test seams.** See `docs/testing.md`.
 
@@ -61,12 +61,6 @@ The app described in `docs/design.md`: boards with lists and cards that members 
 ## Out of scope
 
 Labels, comments, attachments, notifications, search, live updates, password reset, changing a profile, deleting an account, ownership transfer, email verification, pending invites, and choosing a host.
-
-## Open questions
-
-- How should dragging feel on a phone (scroll versus drag), and is a "move to…" menu also needed? Slice 5 decides.
-- What should the screens look like? Slice 5.
-- Should removing a member and leaving a board ask for confirmation? Both act at once today, and unassign cards. Slice 5.
 
 ## Slices
 
@@ -102,9 +96,9 @@ Labels, comments, attachments, notifications, search, live updates, password res
   - The owner renames and deletes a board (`PATCH` and `DELETE /api/boards/:id`), deletion after a confirmation; it is gone from everyone's My boards
   - An outsider gets 404 on each of these, a signed-out request 401
   - A member who is not the owner gets 403 on renaming or deleting a board
-- [ ] **5. Look and phone polish**: the four screens look tidy and work well on a phone. Built; what is left is checked and decided by the user.
-  - The look of log in / sign up, My boards, board (with its members and list menus) and card is agreed with the user (by hand)
+- [ ] **5. Look and phone polish**: the four screens look tidy and work well on a phone. Built; only the real-phone checks are left. The user tried both with touch emulation and everything worked, apart from Back as decided above.
+  - [proven] The look of log in / sign up, My boards, board (with its members and list menus) and card is agreed with the user (by hand)
   - [proven] On a phone, the board's title, members and invite form leave most of the screen to the lists
   - [proven] Form errors are worded for people
-  - On a real phone, tapping a card, the date picker, the card with the keyboard up and the back gesture work (by hand)
-  - Scrolling and dragging on a real phone feel right, and the "move to…" question is decided (by hand)
+  - On a real phone, tapping a card, the date picker and the card with the keyboard up work (by hand)
+  - Scrolling and dragging on a real phone feel right (by hand)
