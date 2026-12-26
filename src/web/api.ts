@@ -50,4 +50,11 @@ export interface Board {
 /** A Board as opened, with everything on it. */
 export interface BoardDetails extends Board {
   members: User[];
+  lists: List[];
+}
+
+export interface List {
+  id: number;
+  name: string;
+  position: number;
 }

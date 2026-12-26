@@ -21,6 +21,14 @@ export function requiredText(value: unknown, label: string) {
   return storable(value, label);
 }
 
+/** A place in an order, counting from 0. It may be past the end. */
+export function position(value: unknown) {
+  if (typeof value !== "number" || !Number.isInteger(value) || value < 0) {
+    throw new HttpError(400, "Position must be a whole number, 0 or more");
+  }
+  return value;
+}
+
 export function email(value: unknown) {
   const address = requiredText(value, "Email").trim();
   if (!address.includes("@")) throw new HttpError(400, "Enter a valid email address");

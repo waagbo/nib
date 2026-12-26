@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react";
-import { api, type ApiError, type BoardDetails, type User } from "./api.js";
+import { api, type BoardDetails, type User } from "./api.js";
+import { useBoardChange } from "./useBoardChange.js";
 
 interface Props {
   board: BoardDetails;
@@ -14,28 +15,8 @@ interface Props {
 export function Members({ board, userId, reload, fail, onLeave, disabled }: Props) {
   const path = `/api/boards/${board.id}/members`;
   const [email, setEmail] = useState("");
-  const [problem, setProblem] = useState("");
-  const [busy, setBusy] = useState(false);
   const isOwner = board.ownerId === userId;
-
-  /** Resolves to whether the change was made. */
-  async function change(request: () => Promise<unknown>) {
-    setBusy(true);
-    setProblem("");
-    let made = false;
-    try {
-      await request();
-      made = true;
-    } catch (failure) {
-      const { status, message } = failure as ApiError;
-      if (status === 401) fail(failure);
-      else setProblem(message);
-    }
-    // Even after a failure: a 404 may be about the person or the whole Board, and reloading tells which.
-    await reload();
-    setBusy(false);
-    return made;
-  }
+  const { change, problem, busy } = useBoardChange(reload, fail);
 
   async function invite(event: FormEvent) {
     event.preventDefault();

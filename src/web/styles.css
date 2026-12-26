@@ -211,3 +211,37 @@ a {
   min-height: 3.5rem;
   border-bottom: 1px solid var(--line);
 }
+
+/* Side by side, scrolling sideways when they don't fit. */
+.lists {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  overflow-x: auto;
+  padding-bottom: 0.5rem;
+}
+
+.list {
+  flex: 0 0 min(16rem, 85%);
+  display: grid;
+  gap: 0.5rem;
+  padding: 0.75rem;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.list h2 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.list form,
+.actions {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.actions {
+  grid-template-columns: 1fr 1fr;
+}

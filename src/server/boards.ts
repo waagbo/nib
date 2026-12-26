@@ -1,44 +1,14 @@
-import type { FastifyInstance, FastifyRequest } from "fastify";
+import type { FastifyInstance } from "fastify";
 import type pg from "pg";
+import { BOARD_COLUMNS, boardNotFound, parseId, requireBoard, type Board, type BoardRequest } from "./access.js";
 import { HttpError } from "./errors.js";
 import { email, fields, requiredText } from "./input.js";
+import { listsOf } from "./lists.js";
 import type { SessionStore, User } from "./sessions.js";
 
-interface Board {
-  id: number;
-  name: string;
-  ownerId: number;
-}
-
-type BoardRequest = { Params: { id: string } };
 type MemberRequest = { Params: { id: string; userId: string } };
 
-const BOARD_COLUMNS = 'boards.id, boards.name, boards.owner_id AS "ownerId"';
-
-/** The id a URL segment names, if it can be one. PostgreSQL would reject anything else as an integer. */
-function parseId(segment: string) {
-  const id = Number(segment);
-  return /^\d+$/.test(segment) && id <= 2 ** 31 - 1 ? id : undefined;
-}
-
-// A non-Member gets the same answer as for a Board that was never there.
-const notFound = () => new HttpError(404, "That board is no longer available");
-
 export function boardRoutes(app: FastifyInstance, pool: pg.Pool, sessionStore: SessionStore) {
-  /** The Board named in the URL, for a logged-in Member of it. Throws 401 or 404 otherwise. */
-  async function requireBoard(request: FastifyRequest<BoardRequest>) {
-    const user = await sessionStore.requireUser(request);
-    const id = parseId(request.params.id);
-    if (id === undefined) throw notFound();
-    const { rows } = await pool.query<Board>(
-      `SELECT ${BOARD_COLUMNS} FROM boards JOIN board_members ON board_members.board_id = boards.id
-        WHERE boards.id = $1 AND board_members.user_id = $2`,
-      [id, user.id],
-    );
-    if (!rows[0]) throw notFound();
-    return { user, board: rows[0] };
-  }
-
   app.get("/api/boards", async (request) => {
     const user = await sessionStore.requireUser(request);
     const { rows } = await pool.query<Board>(
@@ -63,31 +33,30 @@ export function boardRoutes(app: FastifyInstance, pool: pg.Pool, sessionStore: S
   });
 
   app.get<BoardRequest>("/api/boards/:id", async (request) => {
-    const { board } = await requireBoard(request);
+    const { board } = await requireBoard(request, pool, sessionStore);
     const { rows: members } = await pool.query<User>(
       `SELECT users.id, users.name, users.email
          FROM board_members JOIN users ON users.id = board_members.user_id
         WHERE board_members.board_id = $1 ORDER BY users.name, users.id`,
       [board.id],
     );
-    // Nothing can add a List yet.
-    return { ...board, members, lists: [] };
+    return { ...board, members, lists: await listsOf(pool, board.id) };
   });
 
   app.patch<BoardRequest>("/api/boards/:id", async (request) => {
-    const { board } = await requireBoard(request);
+    const { board } = await requireBoard(request, pool, sessionStore);
     const name = requiredText(fields(request.body).name, "Name");
     const { rows } = await pool.query<Board>(`UPDATE boards SET name = $1 WHERE id = $2 RETURNING ${BOARD_COLUMNS}`, [
       name,
       board.id,
     ]);
     // Deleted since we looked.
-    if (!rows[0]) throw notFound();
+    if (!rows[0]) throw boardNotFound();
     return rows[0];
   });
 
   app.post<BoardRequest>("/api/boards/:id/members", async (request, reply) => {
-    const { user, board } = await requireBoard(request);
+    const { user, board } = await requireBoard(request, pool, sessionStore);
     const { rows } = await pool.query<User>("SELECT id, name, email FROM users WHERE lower(email) = lower($1)", [
       email(fields(request.body).email),
     ]);
@@ -103,14 +72,14 @@ export function boardRoutes(app: FastifyInstance, pool: pg.Pool, sessionStore: S
       [board.id, user.id, invited.id],
     );
     const { allowed, added } = results[0]!;
-    if (!allowed) throw notFound();
+    if (!allowed) throw boardNotFound();
     if (!added) throw new HttpError(409, "They are already a Member of this board");
     return reply.code(201).send(invited);
   });
 
   // Removing someone, or leaving when it is oneself.
   app.delete<MemberRequest>("/api/boards/:id/members/:userId", async (request, reply) => {
-    const { user, board } = await requireBoard(request);
+    const { user, board } = await requireBoard(request, pool, sessionStore);
     const userId = parseId(request.params.userId);
     if (userId !== user.id && board.ownerId !== user.id) {
       throw new HttpError(403, "Only the Owner can remove other Members");
@@ -127,7 +96,7 @@ export function boardRoutes(app: FastifyInstance, pool: pg.Pool, sessionStore: S
   });
 
   app.delete<BoardRequest>("/api/boards/:id", async (request, reply) => {
-    const { user, board } = await requireBoard(request);
+    const { user, board } = await requireBoard(request, pool, sessionStore);
     if (board.ownerId !== user.id) throw new HttpError(403, "Only the Owner can delete this board");
     await pool.query("DELETE FROM boards WHERE id = $1", [board.id]);
     return reply.code(204).send();

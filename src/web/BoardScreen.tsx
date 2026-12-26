@@ -1,5 +1,6 @@
 import { useCallback, useRef, useState, type FormEvent } from "react";
 import { api, type BoardDetails } from "./api.js";
+import { Lists } from "./Lists.js";
 import { Members } from "./Members.js";
 import { MY_BOARDS } from "./useBoardId.js";
 import { useServerData, type OnFailure } from "./useServerData.js";
@@ -88,6 +89,7 @@ export function BoardScreen({ id, userId, onFailure }: Props) {
           )}
         </div>
       )}
+      {board && <Lists board={board} reload={reload} fail={fail} disabled={busy} />}
       {board && (
         <Members
           board={board}
