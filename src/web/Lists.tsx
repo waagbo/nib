@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
-import { api, type BoardDetails, type Card, type List } from "./api.js";
+import { api, type BoardDetails, type Card, type List, type User } from "./api.js";
 import { CardDialog } from "./CardDialog.js";
+import { formatDate, useToday } from "./dates.js";
 import { useBoardChange } from "./useBoardChange.js";
 
 interface Props {
@@ -14,6 +15,7 @@ interface Props {
 export function Lists({ board, reload, fail, disabled }: Props) {
   const { change, problem, busy } = useBoardChange(reload, fail);
   const [name, setName] = useState("");
+  const today = useToday();
   // The open Card, as last seen on the Board.
   const [opened, setOpened] = useState<Card>();
   const current = board.lists.flatMap((list) => list.cards).find((card) => card.id === opened?.id);
@@ -36,6 +38,8 @@ export function Lists({ board, reload, fail, disabled }: Props) {
           <ListPanel
             key={list.id}
             list={list}
+            members={board.members}
+            today={today}
             isLast={index === board.lists.length - 1}
             change={change}
             disabled={busy || disabled}
@@ -51,6 +55,7 @@ export function Lists({ board, reload, fail, disabled }: Props) {
         <CardDialog
           key={opened.id}
           card={current ?? opened}
+          members={board.members}
           gone={!current}
           reload={reload}
           fail={fail}
@@ -63,13 +68,15 @@ export function Lists({ board, reload, fail, disabled }: Props) {
 
 interface PanelProps {
   list: List;
+  members: User[];
+  today: string;
   isLast: boolean;
   change: (request: () => Promise<unknown>) => Promise<boolean>;
   disabled: boolean;
   onOpen: (card: Card) => void;
 }
 
-function ListPanel({ list, isLast, change, disabled, onOpen }: PanelProps) {
+function ListPanel({ list, members, today, isLast, change, disabled, onOpen }: PanelProps) {
   const path = `/api/lists/${list.id}`;
   // The new name while renaming, otherwise undefined.
   const [draft, setDraft] = useState<string>();
@@ -135,9 +142,7 @@ function ListPanel({ list, isLast, change, disabled, onOpen }: PanelProps) {
         <ul className="cards">
           {list.cards.map((card) => (
             <li key={card.id}>
-              <button className="card" onClick={() => onOpen(card)}>
-                {card.title}
-              </button>
+              <CardFace card={card} members={members} today={today} onOpen={onOpen} />
             </li>
           ))}
         </ul>
@@ -152,5 +157,34 @@ function ListPanel({ list, isLast, change, disabled, onOpen }: PanelProps) {
         <button disabled={disabled}>Add card</button>
       </form>
     </div>
+  );
+}
+
+interface FaceProps {
+  card: Card;
+  members: User[];
+  today: string;
+  onOpen: (card: Card) => void;
+}
+
+/** A Card as it shows on the Board. */
+function CardFace({ card, members, today, onOpen }: FaceProps) {
+  const assignee = members.find((member) => member.id === card.assigneeId);
+  const overdue = card.dueDate !== null && card.dueDate < today;
+  return (
+    <button className={overdue ? "card overdue" : "card"} onClick={() => onOpen(card)}>
+      {card.title}
+      {(card.dueDate || assignee) && (
+        <span className="card-details">
+          {card.dueDate && (
+            <span className="due">
+              {overdue ? "Overdue: " : "Due "}
+              {formatDate(card.dueDate)}
+            </span>
+          )}
+          {assignee && <span>{assignee.name}</span>}
+        </span>
+      )}
+    </button>
   );
 }

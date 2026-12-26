@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { addedMember, notFound, ownedBoard, signedUp, testServer } from "./support.js";
+import { addedMember, notFound, ownedBoard, signedUp, testServer, type Client } from "./support.js";
 
 let server: Awaited<ReturnType<typeof testServer>>;
 beforeAll(async () => {
@@ -133,6 +133,60 @@ describe("removing and leaving", () => {
     const { browser } = await signedUp(server);
     expect(await browser.delete(`${path}/members/${user.id}`)).toMatchObject(notFound);
     expect((await owner.get(path)).body.members).toHaveLength(2);
+  });
+});
+
+/** A Board with a List, and a Member of it who is not the Owner. */
+async function boardWithMember() {
+  const made = await ownedBoard(server);
+  const { browser, user } = await addedMember(server, made.browser, made.path);
+  const { body: list } = await made.browser.post(`${made.path}/lists`, { name: "To do" });
+  const cardsPath = `/api/lists/${list.id}/cards`;
+  return { owner: made.browser, ownerUser: made.user, path: made.path, cardsPath, browser, user };
+}
+
+const assignees = async (browser: Client, path: string) =>
+  (await browser.get(path)).body.lists.flatMap((list: { cards: { assigneeId: number | null }[] }) =>
+    list.cards.map((card) => card.assigneeId),
+  );
+
+describe("the Cards of someone who is no longer a Member", () => {
+  it.each(["leaves", "is removed"])("become unassigned when a Member %s, on that Board only", async (how) => {
+    const { owner, ownerUser, path, cardsPath, browser, user } = await boardWithMember();
+    await owner.post(cardsPath, { title: "Theirs", assigneeId: user.id, dueDate: "2027-03-01" });
+    await owner.post(cardsPath, { title: "Owner's", assigneeId: ownerUser.id });
+    const { body: doing } = await owner.post(`${path}/lists`, { name: "Doing" });
+    await owner.post(`/api/lists/${doing.id}/cards`, { title: "Also theirs", assigneeId: user.id });
+    // Another Board they stay on.
+    const other = await ownedBoard(server);
+    await other.browser.post(`${other.path}/members`, { email: user.email });
+    const { body: otherList } = await other.browser.post(`${other.path}/lists`, { name: "To do" });
+    await other.browser.post(`/api/lists/${otherList.id}/cards`, { title: "Elsewhere", assigneeId: user.id });
+
+    const leaver = how === "leaves" ? browser : owner;
+    expect((await leaver.delete(`${path}/members/${user.id}`)).status).toBe(204);
+    expect(await assignees(owner, path)).toEqual([null, ownerUser.id, null]);
+    expect((await owner.get(path)).body.lists[0].cards[0].dueDate).toBe("2027-03-01");
+    expect(await assignees(other.browser, other.path)).toEqual([user.id]);
+
+    // Inviting them again doesn't give the Cards back.
+    await owner.post(`${path}/members`, { email: user.email });
+    expect(await assignees(owner, path)).toEqual([null, ownerUser.id, null]);
+  });
+
+  it("include any being assigned to them at the same moment", async () => {
+    const { owner, path, cardsPath, user } = await boardWithMember();
+    const { body: card } = await owner.post(cardsPath, { title: "A" });
+    for (let round = 0; round < 10; round++) {
+      const answers = await Promise.all([
+        owner.patch(`/api/cards/${card.id}`, { assigneeId: user.id }),
+        owner.post(cardsPath, { title: `B${round}`, assigneeId: user.id }),
+        owner.delete(`${path}/members/${user.id}`),
+      ]);
+      expect(answers[2].status).toBe(204);
+      expect(new Set(await assignees(owner, path))).toEqual(new Set([null]));
+      await owner.post(`${path}/members`, { email: user.email });
+    }
   });
 });
 

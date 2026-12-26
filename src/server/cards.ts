@@ -2,7 +2,7 @@ import type { FastifyInstance, FastifyRequest } from "fastify";
 import type pg from "pg";
 import { changingBoard, parseId } from "./access.js";
 import { HttpError } from "./errors.js";
-import { description, fields, requiredText } from "./input.js";
+import { assignee, assigneeNotAMember, description, dueDate, fields, requiredText } from "./input.js";
 import { currentList, listNotFound, requireList, type ListRequest } from "./lists.js";
 import type { SessionStore } from "./sessions.js";
 
@@ -18,9 +18,9 @@ interface Card {
   position: number;
 }
 
-// Nothing can give a Card a due date or an Assignee yet.
+// The date leaves the database as text: pg would make it a moment in the server's timezone.
 const CARD_COLUMNS = `cards.id, cards.list_id AS "listId", cards.title, cards.description,
-  NULL AS "dueDate", NULL AS "assigneeId", cards.position`;
+  to_char(cards.due_date, 'YYYY-MM-DD') AS "dueDate", cards.assignee_id AS "assigneeId", cards.position`;
 
 /** Every Card on a Board, in order within its List. */
 export async function cardsOf(pool: pg.Pool, boardId: number) {
@@ -30,6 +30,15 @@ export async function cardsOf(pool: pg.Pool, boardId: number) {
     [boardId],
   );
   return rows;
+}
+
+/** Throws 400 unless the User is a Member of the Board. Only for use while changing the Board. */
+async function requireAssignable(client: pg.PoolClient, boardId: number, userId: number) {
+  const { rowCount } = await client.query("SELECT FROM board_members WHERE board_id = $1 AND user_id = $2", [
+    boardId,
+    userId,
+  ]);
+  if (!rowCount) throw assigneeNotAMember();
 }
 
 // A non-Member gets the same answer as for a Card that was never there.
@@ -57,13 +66,16 @@ export function cardRoutes(app: FastifyInstance, pool: pg.Pool, sessionStore: Se
     const body = fields(request.body);
     const title = requiredText(body.title, "Title");
     const text = body.description === undefined ? "" : description(body.description);
+    const due = body.dueDate === undefined ? null : dueDate(body.dueDate);
+    const assigneeId = body.assigneeId === undefined ? null : assignee(body.assigneeId);
     const card = await changingBoard(pool, boardId, userId, listNotFound, async (client) => {
       await currentList(client, listId);
+      if (assigneeId !== null) await requireAssignable(client, boardId, assigneeId);
       const { rows } = await client.query<Card>(
-        `INSERT INTO cards (list_id, title, description, position)
-         SELECT $1, $2, $3, count(*) FROM cards WHERE list_id = $1
+        `INSERT INTO cards (list_id, title, description, due_date, assignee_id, position)
+         SELECT $1, $2, $3, $4, $5, count(*) FROM cards WHERE list_id = $1
          RETURNING ${CARD_COLUMNS}`,
-        [listId, title, text],
+        [listId, title, text, due, assigneeId],
       );
       return rows[0];
     });
@@ -73,16 +85,22 @@ export function cardRoutes(app: FastifyInstance, pool: pg.Pool, sessionStore: Se
   app.patch<CardRequest>("/api/cards/:id", async (request) => {
     const { userId, boardId, cardId } = await requireCard(request, pool, sessionStore);
     const body = fields(request.body);
-    if (body.title === undefined && body.description === undefined) {
-      throw new HttpError(400, "Give a title or a description");
+    if ([body.title, body.description, body.dueDate, body.assigneeId].every((value) => value === undefined)) {
+      throw new HttpError(400, "Give a title, a description, a due date or an Assignee");
     }
     const title = body.title === undefined ? null : requiredText(body.title, "Title");
     const text = body.description === undefined ? null : description(body.description);
+    // null clears the due date or the Assignee, so whether each was given is passed separately.
+    const due = body.dueDate === undefined ? undefined : dueDate(body.dueDate);
+    const assigneeId = body.assigneeId === undefined ? undefined : assignee(body.assigneeId);
     return changingBoard(pool, boardId, userId, cardNotFound, async (client) => {
+      if (assigneeId != null) await requireAssignable(client, boardId, assigneeId);
       const { rows } = await client.query<Card>(
-        `UPDATE cards SET title = coalesce($2, title), description = coalesce($3, description)
+        `UPDATE cards SET title = coalesce($2, title), description = coalesce($3, description),
+           due_date = CASE WHEN $4 THEN $5::date ELSE due_date END,
+           assignee_id = CASE WHEN $6 THEN $7::integer ELSE assignee_id END
           WHERE id = $1 RETURNING ${CARD_COLUMNS}`,
-        [cardId, title, text],
+        [cardId, title, text, due !== undefined, due ?? null, assigneeId !== undefined, assigneeId ?? null],
       );
       // Deleted since we looked.
       if (!rows[0]) throw cardNotFound();

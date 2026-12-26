@@ -38,8 +38,9 @@ export async function requireBoard(request: FastifyRequest<BoardRequest>, pool: 
 }
 
 /**
- * Runs `work` as the only change to the order of this Board's Lists and Cards, for a User who is still
- * a Member. Everything that sets positions goes through here, which is what keeps them contiguous.
+ * Runs `work` as the only such change to this Board, for a User who is still a Member. Everything that
+ * sets positions or Assignees, or ends a membership, goes through here: that keeps positions contiguous
+ * and every Assignee a Member.
  */
 export function changingBoard<T>(
   pool: pg.Pool,
@@ -49,7 +50,7 @@ export function changingBoard<T>(
   work: (client: pg.PoolClient) => Promise<T>,
 ) {
   return transaction(pool, async (client) => {
-    // Changes to one Board's order take turns here.
+    // Changes to one Board take turns here.
     await client.query("SELECT FROM boards WHERE id = $1 FOR NO KEY UPDATE", [boardId]);
     // The Board may be gone or the User removed since we looked. The lock holds off a removal.
     const { rowCount } = await client.query(

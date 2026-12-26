@@ -1,30 +1,37 @@
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
-import { api, type Card } from "./api.js";
+import { api, type Card, type User } from "./api.js";
 import { useBoardChange } from "./useBoardChange.js";
 
 interface Props {
   /** The Card as the Board has it now, or as it was last seen if it is gone. */
   card: Card;
+  members: User[];
   gone: boolean;
   reload: () => Promise<void>;
   fail: (failure: unknown) => void;
   onClose: () => void;
 }
 
+type Fields = Pick<Card, "title" | "description" | "dueDate" | "assigneeId">;
+
 const DISCARD = "Discard your unsaved changes to this card?";
 
-export function CardDialog({ card, gone, reload, fail, onClose }: Props) {
+export function CardDialog({ card, members, gone, reload, fail, onClose }: Props) {
   const path = `/api/cards/${card.id}`;
   const { change, problem, busy } = useBoardChange(reload, fail);
   // Only what has been edited, so the rest follows the Board and isn't written back over others' changes.
-  const [edits, setEdits] = useState<{ title?: string; description?: string }>({});
-  const title = edits.title ?? card.title;
-  const description = edits.description ?? card.description;
-  const dirty = title !== card.title || description !== card.description;
+  const [edits, setEdits] = useState<Partial<Fields>>({});
+  // Not ??, because null is an edit: it clears the field.
+  const value = <F extends keyof Fields>(field: F): Fields[F] => (edits[field] !== undefined ? edits[field] : card[field]);
+  const title = value("title");
+  const description = value("description");
+  const dueDate = value("dueDate");
+  const assigneeId = value("assigneeId");
+  const dirty = Object.entries(edits).some(([field, edited]) => edited !== undefined && edited !== card[field as keyof Fields]);
 
   // A field put back as it was is no longer an edit.
-  function edit(field: "title" | "description", value: string) {
-    setEdits({ ...edits, [field]: value === card[field] ? undefined : value });
+  function edit<F extends keyof Fields>(field: F, value: Fields[F]) {
+    setEdits((edits) => ({ ...edits, [field]: value === card[field] ? undefined : value }));
   }
 
   const dialog = useRef<HTMLDialogElement>(null);
@@ -93,6 +100,43 @@ export function CardDialog({ card, gone, reload, fail, onClose }: Props) {
         <label>
           Description
           <textarea rows={10} value={description} readOnly={busy} onChange={(e) => edit("description", e.target.value)} />
+        </label>
+        <div className="field">
+          <label>
+            Due date
+            <input
+              type="date"
+              max="9999-12-31"
+              value={dueDate ?? ""}
+              readOnly={busy}
+              onChange={(e) => edit("dueDate", e.target.value || null)}
+            />
+          </label>
+          {/* Not every browser's date field can be emptied by itself. */}
+          {dueDate && (
+            <button type="button" className="quiet" disabled={busy} onClick={() => edit("dueDate", null)}>
+              Clear due date
+            </button>
+          )}
+        </div>
+        <label>
+          Assignee
+          <select
+            value={assigneeId ?? ""}
+            disabled={busy}
+            onChange={(e) => edit("assigneeId", e.target.value ? Number(e.target.value) : null)}
+          >
+            <option value="">No one</option>
+            {members.map((member) => (
+              <option key={member.id} value={member.id}>
+                {member.name} ({member.email})
+              </option>
+            ))}
+            {/* Chosen here, then removed from the Board before saving. */}
+            {assigneeId !== null && !members.some((member) => member.id === assigneeId) && (
+              <option value={assigneeId}>No longer a Member</option>
+            )}
+          </select>
         </label>
         <div className="buttons">
           <button disabled={busy}>Save</button>

@@ -28,6 +28,27 @@ export function description(value: unknown) {
   return storable(value, "Description");
 }
 
+/** A calendar date as YYYY-MM-DD, or null for none. It stays text, so no timezone can shift it. */
+export function dueDate(value: unknown) {
+  if (value === null) return null;
+  if (typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value) && !value.startsWith("0000")) {
+    const parsed = new Date(`${value}T00:00:00Z`);
+    // A day the month doesn't have is either refused or rolls over into the next one.
+    if (!Number.isNaN(parsed.getTime()) && parsed.toISOString().startsWith(value)) return value;
+  }
+  throw new HttpError(400, "Due date must be a date such as 2027-03-01, or null");
+}
+
+export const assigneeNotAMember = () => new HttpError(400, "The Assignee must be a Member of this board");
+
+/** A Card's Assignee as a User id, or null for none. Whether they are a Member is for the caller to check. */
+export function assignee(value: unknown) {
+  if (value === null) return null;
+  // Ids are PostgreSQL integers, so nothing else can name a Member.
+  if (typeof value !== "number" || !Number.isInteger(value) || value < 1 || value > 2 ** 31 - 1) throw assigneeNotAMember();
+  return value;
+}
+
 /** A place in an order, counting from 0. It may be past the end. */
 export function position(value: unknown) {
   if (typeof value !== "number" || !Number.isInteger(value) || value < 0) {

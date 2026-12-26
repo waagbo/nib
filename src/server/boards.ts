@@ -1,6 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import type pg from "pg";
-import { BOARD_COLUMNS, boardNotFound, parseId, requireBoard, type Board, type BoardRequest } from "./access.js";
+import { BOARD_COLUMNS, boardNotFound, changingBoard, parseId, requireBoard, type Board, type BoardRequest } from "./access.js";
 import { HttpError } from "./errors.js";
 import { email, fields, requiredText } from "./input.js";
 import { listsOf } from "./lists.js";
@@ -87,11 +87,19 @@ export function boardRoutes(app: FastifyInstance, pool: pg.Pool, sessionStore: S
     if (userId === board.ownerId) throw new HttpError(403, "The Owner can't leave or be removed");
     const notAMember = new HttpError(404, "They are not a Member of this board");
     if (userId === undefined) throw notAMember;
-    const { rowCount } = await pool.query("DELETE FROM board_members WHERE board_id = $1 AND user_id = $2", [
-      board.id,
-      userId,
-    ]);
-    if (!rowCount) throw notAMember;
+    // Taking turns with Card changes, so none can give them a Card once their Cards are unassigned.
+    await changingBoard(pool, board.id, user.id, boardNotFound, async (client) => {
+      const { rowCount } = await client.query("DELETE FROM board_members WHERE board_id = $1 AND user_id = $2", [
+        board.id,
+        userId,
+      ]);
+      if (!rowCount) throw notAMember;
+      await client.query(
+        `UPDATE cards SET assignee_id = NULL FROM lists
+          WHERE lists.id = cards.list_id AND lists.board_id = $1 AND cards.assignee_id = $2`,
+        [board.id, userId],
+      );
+    });
     return reply.code(204).send();
   });
 

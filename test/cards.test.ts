@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { addedMember, ownedBoard, signedUp, testServer, type Client } from "./support.js";
+import { startServer } from "../src/server/server.js";
+import { addedMember, Client, emptyDatabase, ownedBoard, signedUp, testServer } from "./support.js";
 
 let server: Awaited<ReturnType<typeof testServer>>;
 beforeAll(async () => {
@@ -103,6 +104,100 @@ const titles = async (browser: Client, path: string) =>
 
 const cardGone = { status: 404, body: { error: "That card is no longer available" } };
 const listGone = { status: 404, body: { error: "That list is no longer available" } };
+
+describe("a due date", () => {
+  it("can be given when adding, changed, kept by other edits and cleared", async () => {
+    const { browser, path, cardsPath } = await boardWithList();
+    const added = await browser.post(cardsPath, { title: "Ship", dueDate: "2027-03-01" });
+    expect(added).toMatchObject({ status: 201, body: { dueDate: "2027-03-01" } });
+    const cardPath = `/api/cards/${added.body.id}`;
+    const changed = await browser.patch(cardPath, { dueDate: "2028-02-29" });
+    expect(changed).toMatchObject({ status: 200, body: { title: "Ship", dueDate: "2028-02-29" } });
+    expect((await browser.patch(cardPath, { title: "Ship it" })).body.dueDate).toBe("2028-02-29");
+    expect(await cardsOn(browser, path)).toMatchObject([{ dueDate: "2028-02-29" }]);
+    expect((await browser.patch(cardPath, { dueDate: null })).body).toMatchObject({ title: "Ship it", dueDate: null });
+    expect(await cardsOn(browser, path)).toMatchObject([{ dueDate: null }]);
+    expect((await browser.post(cardsPath, { title: "Later", dueDate: null })).body.dueDate).toBeNull();
+  });
+
+  it("answers 400 when it isn't a calendar date, and changes nothing", async () => {
+    const { browser, path, cardsPath, cards, cardPaths } = await listWith("A");
+    for (const dueDate of [
+      "",
+      "tomorrow",
+      "2027-3-1",
+      "01.03.2027",
+      "2027-02-29",
+      "2027-13-01",
+      "2027-03-01T00:00:00Z",
+      "0000-01-01",
+      "10000-01-01",
+      20270301,
+      ["2027-03-01"],
+    ]) {
+      const error = "Due date must be a date such as 2027-03-01, or null";
+      expect(await browser.patch(cardPaths[0]!, { dueDate })).toMatchObject({ status: 400, body: { error } });
+      expect(await browser.post(cardsPath, { title: "B", dueDate })).toMatchObject({ status: 400, body: { error } });
+    }
+    expect(await cardsOn(browser, path)).toEqual(cards);
+  });
+
+  // Far ahead of and far behind UTC, where a date turned into a moment and back changes day.
+  it.each(["Pacific/Kiritimati", "Pacific/Pago_Pago"])("comes back unchanged with everything in %s", async (zone) => {
+    const database = await emptyDatabase();
+    const url = new URL(database.url);
+    url.searchParams.set("options", `${url.searchParams.get("options")} -c TimeZone=${zone} -c DateStyle=German`);
+    const before = process.env.TZ;
+    process.env.TZ = zone;
+    const elsewhere = await startServer({ databaseUrl: url.toString(), port: 0 });
+    try {
+      const browser = new Client(elsewhere.url);
+      await browser.post("/api/signup", { name: "Traveller", email: "t@example.com", password: "correct horse" });
+      const { body: board } = await browser.post("/api/boards", { name: "Trip" });
+      const { body: list } = await browser.post(`/api/boards/${board.id}/lists`, { name: "To do" });
+      const added = await browser.post(`/api/lists/${list.id}/cards`, { title: "A", dueDate: "2027-03-01" });
+      expect(added.body.dueDate).toBe("2027-03-01");
+      const changed = await browser.patch(`/api/cards/${added.body.id}`, { dueDate: "2027-12-31" });
+      expect(changed.body.dueDate).toBe("2027-12-31");
+      expect((await browser.get(`/api/boards/${board.id}`)).body.lists[0].cards[0].dueDate).toBe("2027-12-31");
+    } finally {
+      if (before === undefined) delete process.env.TZ;
+      else process.env.TZ = before;
+      await elsewhere.close();
+      await database.drop();
+    }
+  });
+});
+
+describe("an Assignee", () => {
+  it("can be any Member, given when adding, changed, kept by other edits and cleared", async () => {
+    const { browser: owner, user: ownerUser, path, cardsPath } = await boardWithList();
+    const { browser, user } = await addedMember(server, owner, path);
+    const added = await browser.post(cardsPath, { title: "Ship", assigneeId: ownerUser.id });
+    expect(added).toMatchObject({ status: 201, body: { assigneeId: ownerUser.id } });
+    const cardPath = `/api/cards/${added.body.id}`;
+    const changed = await owner.patch(cardPath, { assigneeId: user.id });
+    expect(changed).toMatchObject({ status: 200, body: { title: "Ship", assigneeId: user.id } });
+    expect((await owner.patch(cardPath, { dueDate: "2027-03-01" })).body.assigneeId).toBe(user.id);
+    expect(await cardsOn(owner, path)).toMatchObject([{ assigneeId: user.id, dueDate: "2027-03-01" }]);
+    const cleared = await owner.patch(cardPath, { assigneeId: null });
+    expect(cleared.body).toMatchObject({ assigneeId: null, dueDate: "2027-03-01" });
+    expect((await owner.post(cardsPath, { title: "Later", assigneeId: null })).body.assigneeId).toBeNull();
+  });
+
+  it("answers 400 for anyone who isn't a Member of the Board, and changes nothing", async () => {
+    const { browser, path, cardsPath, cards, cardPaths } = await listWith("A");
+    // A Member of a Board of their own, but not of this one.
+    const { user: stranger } = await ownedBoard(server);
+    for (const assigneeId of [stranger.id, 999999, 0, -1, 1.5, 2 ** 31, String(stranger.id), "", [1], true]) {
+      const error = "The Assignee must be a Member of this board";
+      const body = { title: "B", assigneeId };
+      expect(await browser.patch(cardPaths[0]!, body)).toMatchObject({ status: 400, body: { error } });
+      expect(await browser.post(cardsPath, body)).toMatchObject({ status: 400, body: { error } });
+    }
+    expect(await cardsOn(browser, path)).toEqual(cards);
+  });
+});
 
 describe("deleting", () => {
   it("a Card answers 204 and closes the gap", async () => {
