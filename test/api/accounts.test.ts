@@ -92,6 +92,26 @@ describe("sign-up", () => {
   });
 });
 
+describe("limits", () => {
+  const address = (length: number) => `${"a".repeat(length - "@example.com".length)}@example.com`;
+
+  test("takes an email of 320 characters and refuses one of 321", async () => {
+    expect((await server.client().post("/api/signup", { ...valid, email: address(320) })).status).toBe(201);
+    expect(await server.client().post("/api/signup", { ...valid, email: address(321) })).toMatchObject({
+      status: 400,
+      body: { error: "email is too long" },
+    });
+  });
+
+  test("takes a body just under 1 MiB and refuses one over it", async () => {
+    const signUpWith = (length: number) =>
+      server.client().post("/api/signup", { ...valid, email: `big${length}@example.com`, name: "n".repeat(length) });
+
+    expect((await signUpWith(1_048_000)).status).toBe(201);
+    expect(await signUpWith(1_048_576)).toMatchObject({ status: 413, body: { error: expect.any(String) } });
+  });
+});
+
 describe("every answer", () => {
   test("carries security headers", async () => {
     const { headers } = await server.client().get("/api/me");

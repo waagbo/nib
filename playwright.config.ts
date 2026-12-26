@@ -1,9 +1,8 @@
 import { defineConfig, devices } from "@playwright/test";
+import { adminUrl } from "./test/support/database-url.mjs";
 
 const port = 3100;
-const database = new URL(
-  process.env.TEST_DATABASE_URL ?? "postgres://taskboard:taskboard@127.0.0.1:5432/taskboard",
-);
+const database = new URL(adminUrl);
 database.pathname = "/taskboard_browser";
 
 export default defineConfig({

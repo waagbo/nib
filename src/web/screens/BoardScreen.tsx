@@ -31,9 +31,9 @@ export function BoardScreen({ id }: { id: number }) {
         <>
           {board.lists.length === 0 && <p>No lists yet. Add one, such as "To do".</p>}
           <div className="lists">
-            <Lists lists={board.lists} onMove={move} onCardAdded={addCard} />
+            <Lists lists={board.lists} onMove={move} onCardAdded={addCard} onUnsure={reload} />
             <div className="new-list">
-              <AddForm label="New list name" button="Add list" path={`/api/boards/${id}/lists`} field="name" onSaved={addList} />
+              <AddForm label="New list name" button="Add list" path={`/api/boards/${id}/lists`} field="name" onSaved={addList} onUnsure={reload} />
             </div>
           </div>
         </>

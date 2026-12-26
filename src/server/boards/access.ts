@@ -26,8 +26,9 @@ export async function requireMember(
   param: string,
   { lock = false } = {},
 ): Promise<number> {
-  const id = /^[1-9]\d{0,8}$/.test(param) ? Number(param) : undefined;
-  if (id === undefined) throw notFound(item);
+  const id = /^[1-9]\d{0,9}$/.test(param) ? Number(param) : undefined;
+  // The largest id that an integer column holds.
+  if (id === undefined || id > 2_147_483_647) throw notFound(item);
   const found = await db.query<{ id: number }>(
     `SELECT b.id FROM boards b
      JOIN board_members m ON m.board_id = b.id AND m.user_id = $2

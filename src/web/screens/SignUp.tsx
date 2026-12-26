@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { User } from "../../shared/types.js";
-import { api } from "../api.js";
+import { api, type ApiError } from "../api.js";
 
 const fields = [
   { name: "name", label: "Name", type: "text", autoComplete: "name" },
@@ -19,7 +19,8 @@ export function SignUp({ onSignedUp }: { onSignedUp: (user: User) => void }) {
     try {
       onSignedUp(await api<User>("POST", "/api/signup", values));
     } catch (failure) {
-      setError((failure as Error).message);
+      const { message, maybeSaved } = failure as ApiError;
+      setError(maybeSaved ? `${message} Your account may have been created.` : message);
       setSaving(false);
     }
   }

@@ -29,7 +29,7 @@ export function MyBoards() {
           </li>
         ))}
       </ul>
-      <AddForm label="New board name" button="Create board" path="/api/boards" field="name" onSaved={open} />
+      <AddForm label="New board name" button="Create board" path="/api/boards" field="name" onSaved={open} onUnsure={reload} />
     </main>
   );
 }

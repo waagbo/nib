@@ -1,9 +1,7 @@
-import type { BoardDetails, ListWithCards } from "../../shared/types.js";
+import type { BoardDetails, ListWithCards, MoveCardBody } from "../../shared/types.js";
 
-export interface Move {
+export interface Move extends MoveCardBody {
   cardId: number;
-  listId: number;
-  position: number;
 }
 
 /** The board as the server will have it after the move. */

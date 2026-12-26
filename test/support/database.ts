@@ -1,9 +1,7 @@
 import { randomBytes } from "node:crypto";
 import pg from "pg";
+import { adminUrl } from "./database-url.mjs";
 
-/** A database the tests may connect to, with a role that can create databases. */
-export const adminUrl =
-  process.env.TEST_DATABASE_URL ?? "postgres://taskboard:taskboard@127.0.0.1:5432/taskboard";
 
 async function admin(sql: string): Promise<void> {
   const client = new pg.Client({ connectionString: adminUrl });

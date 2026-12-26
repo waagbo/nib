@@ -1,24 +1,5 @@
-import type { Page, Route } from "@playwright/test";
-import { card, cards, drag, expect, list, moveAnswered, newEmail, openBoard, signUp, test } from "./support.js";
-
-const unavailable = { status: 503, json: { error: "The database is not available. Try again shortly." } };
-
-/** Holds matching requests until the test answers them. */
-async function hold(page: Page, url: string, method: string) {
-  const held: Route[] = [];
-  await page.route(url, (route) => (route.request().method() === method ? void held.push(route) : route.fallback()));
-  return {
-    async next() {
-      await expect.poll(() => held.length).toBeGreaterThan(0);
-      return held.shift()!;
-    },
-    /** Lets the held and all later requests through. */
-    async release() {
-      await page.unroute(url);
-      for (const route of held.splice(0)) await route.continue();
-    },
-  };
-}
+import type { Page } from "@playwright/test";
+import { card, cards, drag, expect, list, moveAnswered, newEmail, hold, openBoard, signUp, test, unavailable } from "./support.js";
 
 const returnToTab = (page: Page) => page.evaluate(() => window.dispatchEvent(new Event("focus")));
 

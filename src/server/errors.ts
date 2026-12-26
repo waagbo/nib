@@ -9,8 +9,12 @@ export class HttpError extends Error {
 }
 
 export class DatabaseUnavailable extends HttpError {
-  constructor(cause?: unknown) {
-    super(503, "The database is not available. Try again shortly.");
+  constructor(
+    cause?: unknown,
+    /** The database did not say whether it saved the change. */
+    readonly maybeSaved = false,
+  ) {
+    super(503, maybeSaved ? "The database did not confirm the change." : "The database is not available. Try again shortly.");
     this.cause = cause;
   }
 }

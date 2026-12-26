@@ -1,6 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import pg from "pg";
 import type { User } from "../../shared/types.js";
+import { userColumns } from "../columns.js";
 import type { Database } from "../db.js";
 import { HttpError } from "../errors.js";
 import { body, text } from "../schema.js";
@@ -31,7 +32,7 @@ export function accountRoutes(app: FastifyInstance, database: Database): void {
         .transaction(async (db) => {
           const inserted = await db.query<User>(
             `INSERT INTO users (name, email, password_hash) VALUES ($1, $2, $3)
-             RETURNING id, name, email`,
+             RETURNING ${userColumns}`,
             [name.trim(), email.trim(), passwordHash],
           );
           const user = inserted.rows[0]!;

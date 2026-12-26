@@ -1,37 +1,30 @@
-import { api } from "../api.js";
+import { api, type ApiError } from "../api.js";
+import { createKeyedStore } from "../keyedStore.js";
 import { holdUnsaved } from "../unsaved.js";
+import type { MoveCardBody } from "../../shared/types.js";
 import type { Move } from "./moves.js";
 
+type QueuedMove = Move & { title: string };
+
 /**
- * The card moves that are not yet saved. They live outside the screens, so that
- * a failure is still reported to a user who has left the board meanwhile.
+ * The card moves that are not yet saved, for each board. They live outside the
+ * screens, so that a failure is still reported to a user who has left the board.
  */
 export interface Moves {
-  /** Shown, but not yet saved. */
-  pending: Move[];
+  /** Shown, but not yet saved. The first one is being sent. */
+  pending: QueuedMove[];
   error: string;
 }
 
-const none: Moves = { pending: [], error: "" };
-const boards = new Map<number, Moves>();
-const listeners = new Set<() => void>();
+const boards = createKeyedStore<number, Moves>({ pending: [], error: "" });
 /** The screen that shows a board now, told when a move has been answered. */
 const screens = new Map<number, (saved?: Move) => void>();
-let queue = Promise.resolve();
+const sending = new Set<number>();
 
-function update(boardId: number, change: (moves: Moves) => Moves) {
-  boards.set(boardId, change(movesOf(boardId)));
-  listeners.forEach((listener) => listener());
-}
+holdUnsaved(() => boards.values().some((moves) => moves.pending.length > 0));
 
-holdUnsaved(() => [...boards.values()].some((moves) => moves.pending.length > 0));
-
-export const movesOf = (boardId: number) => boards.get(boardId) ?? none;
-
-export function subscribe(listener: () => void) {
-  listeners.add(listener);
-  return () => listeners.delete(listener);
-}
+export const { subscribe } = boards;
+export const movesOf = boards.get;
 
 export function watch(boardId: number, answered: (saved?: Move) => void) {
   screens.set(boardId, answered);
@@ -39,26 +32,41 @@ export function watch(boardId: number, answered: (saved?: Move) => void) {
 }
 
 export function dismissError(boardId: number) {
-  update(boardId, (moves) => ({ ...moves, error: "" }));
+  boards.update(boardId, { error: "" });
 }
 
 export function sendMove(boardId: number, move: Move, title: string) {
-  update(boardId, (moves) => ({ pending: [...moves.pending, move], error: "" }));
-  // One at a time, so that the server gets them in the order they were made.
-  queue = queue.then(async () => {
-    let saved: Move | undefined;
-    let error: string | undefined;
+  boards.update(boardId, { pending: [...movesOf(boardId).pending, { ...move, title }], error: "" });
+  if (!sending.has(boardId)) void send(boardId);
+}
+
+/** Sends the moves of one board one at a time, in the order they were made. */
+async function send(boardId: number) {
+  sending.add(boardId);
+  let move: QueuedMove | undefined;
+  while ((move = movesOf(boardId).pending[0])) {
+    const body: MoveCardBody = { listId: move.listId, position: move.position };
     try {
-      await api("POST", `/api/cards/${move.cardId}/move`, { listId: move.listId, position: move.position });
-      saved = move;
+      await api("POST", `/api/cards/${move.cardId}/move`, body);
+      // In one go, so that the screen never shows the card in its old place.
+      screens.get(boardId)?.(move);
+      boards.update(boardId, { pending: movesOf(boardId).pending.slice(1) });
     } catch (failure) {
-      error = `Could not move "${title}", so it is back where it was. ${(failure as Error).message}`;
+      // The later moves were placed as if this one had worked, so they go too.
+      const error = describe(failure as ApiError, move, movesOf(boardId).pending.slice(1));
+      screens.get(boardId)?.();
+      boards.update(boardId, { pending: [], error });
     }
-    // In one go, so that the screen never shows the card in its old place.
-    screens.get(boardId)?.(saved);
-    update(boardId, (moves) => ({
-      pending: moves.pending.filter((m) => m !== move),
-      error: error ?? moves.error,
-    }));
-  });
+  }
+  sending.delete(boardId);
+}
+
+function describe({ message, maybeSaved }: ApiError, failed: QueuedMove, dropped: QueuedMove[]) {
+  const first = maybeSaved
+    ? `The move of "${failed.title}" may or may not have been saved. ${message}`
+    : `Could not move "${failed.title}", so it is back where it was. ${message}`;
+  if (dropped.length === 0) return first;
+  const titles = [...new Set(dropped.map((move) => `"${move.title}"`))].join(", ");
+  // After an unknown outcome, only the reload tells where the cards are.
+  return `${first} Also not sent: ${titles}.${maybeSaved ? "" : " Those cards are back too."}`;
 }

@@ -1,22 +1,17 @@
 import type { FastifyInstance } from "fastify";
-import type { Card } from "../../shared/types.js";
+import type { Card, MoveCardBody } from "../../shared/types.js";
 import { requireSession } from "../accounts/sessions.js";
+import { cardColumns } from "../columns.js";
 import type { Database, Queryable } from "../db.js";
 import { HttpError } from "../errors.js";
 import { body, text } from "../schema.js";
 import { requireMember } from "./access.js";
-import { cardColumns } from "./queries.js";
 
 interface NewCard {
   title: string;
   description?: string;
   dueDate?: string | null;
   assigneeId?: number | null;
-}
-
-interface Move {
-  listId: number;
-  position: number;
 }
 
 export function cardRoutes(app: FastifyInstance, database: Database): void {
@@ -50,7 +45,7 @@ export function cardRoutes(app: FastifyInstance, database: Database): void {
     },
   );
 
-  app.post<{ Params: { id: string }; Body: Move }>(
+  app.post<{ Params: { id: string }; Body: MoveCardBody }>(
     "/api/cards/:id/move",
     {
       onRequest,

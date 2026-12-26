@@ -119,6 +119,35 @@ describe("boards", () => {
   });
 });
 
+test("an assignee who has an account but is no member is refused", async () => {
+  const board = await createBoard(ada, { "To do": [] });
+  const { id } = await signUp(server.client(), "Eve");
+
+  const response = await ada.post(`/api/lists/${board.listIds["To do"]}/cards`, { title: "x", assigneeId: id });
+
+  expect(response).toMatchObject({ status: 400, body: { error: "assigneeId is not a member of this board" } });
+  expect(await readLayout(ada, board.id)).toEqual({ "To do": [] });
+});
+
+test("ids of nine and of ten digits work, up to the largest the database has", async () => {
+  const { default: pg } = await import("pg");
+  const db = new pg.Client({ connectionString: database.url });
+  await db.connect();
+  try {
+    for (const id of [999_999_999, 1_000_000_000, 2_147_483_647]) {
+      await db.query(`ALTER TABLE boards ALTER COLUMN id RESTART WITH ${id}`);
+      const board = await ada.post("/api/boards", { name: "Late" });
+      expect(board.body.id).toBe(id);
+      expect((await ada.get(`/api/boards/${id}`)).status, String(id)).toBe(200);
+    }
+  } finally {
+    await db.query("ALTER TABLE boards ALTER COLUMN id RESTART WITH 1000");
+    await db.end();
+  }
+  expect((await ada.get("/api/boards/2147483648")).status).toBe(404);
+  expect((await ada.get("/api/boards/9999999999")).status).toBe(404);
+});
+
 describe("access", () => {
   const requests = (board: Awaited<ReturnType<typeof createBoard>>) =>
     [

@@ -52,7 +52,11 @@ export function createDatabase(connectionString: string, timeoutMs: number) {
     try {
       await db.query(`BEGIN ${mode}`);
       const result = await work(db);
-      await db.query("COMMIT");
+      await db.query("COMMIT").catch((error: unknown) => {
+        // With no answer from the database, a change may or may not be saved.
+        const silent = error instanceof DatabaseUnavailable && !(error.cause instanceof pg.DatabaseError);
+        throw silent && !mode.includes("READ ONLY") ? new DatabaseUnavailable(error.cause, true) : error;
+      });
       client.release();
       return result;
     } catch (error) {

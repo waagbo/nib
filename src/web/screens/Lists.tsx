@@ -22,6 +22,7 @@ import { AddForm } from "../AddForm.js";
 import { moveInLists, type Move } from "./moves.js";
 
 const cardKey = (id: number) => `card-${id}`;
+const isCardKey = (key: UniqueIdentifier) => String(key).startsWith("card-");
 const listKey = (id: number) => `list-${id}`;
 
 // The card under the pointer. In the gaps of a list, the nearest card, so that
@@ -29,7 +30,7 @@ const listKey = (id: number) => `list-${id}`;
 // pointer, so then the nearest of all.
 const collisions: CollisionDetection = (args) => {
   const under = pointerWithin(args);
-  const card = under.find((hit) => String(hit.id).startsWith("card-"));
+  const card = under.find((hit) => isCardKey(hit.id));
   if (card) return [card];
   const [list] = under;
   if (!list) return closestCorners(args);
@@ -52,9 +53,10 @@ interface Props {
   lists: ListWithCards[];
   onMove: (move: Move, title: string) => void;
   onCardAdded: (card: Card) => void;
+  onUnsure: () => void;
 }
 
-export function Lists({ lists, onMove, onCardAdded }: Props) {
+export function Lists({ lists, onMove, onCardAdded, onUnsure }: Props) {
   // While a card is dragged: the lists as they would be if it were dropped now.
   const [preview, setPreview] = useState<ListWithCards[]>();
   const shown = preview ?? lists;
@@ -66,9 +68,9 @@ export function Lists({ lists, onMove, onCardAdded }: Props) {
   );
 
   const card = (key: UniqueIdentifier) => lists.flatMap((l) => l.cards).find((c) => cardKey(c.id) === key);
-  const name = (key: UniqueIdentifier) => card(key)?.title ?? "card";
+  const cardTitle = (key: UniqueIdentifier) => card(key)?.title ?? "card";
   /** Where the card would be if it were dropped on `over`. */
-  function place(active: UniqueIdentifier, over: UniqueIdentifier | undefined) {
+  function describePlace(active: UniqueIdentifier, over: UniqueIdentifier | undefined) {
     const to = over === undefined ? undefined : locate(shown, over);
     if (!to) return "outside the lists";
     const others = to.list.cards.filter((c) => cardKey(c.id) !== active).length;
@@ -80,8 +82,11 @@ export function Lists({ lists, onMove, onCardAdded }: Props) {
     if (!over || !moving) return;
     const from = locate(shown, active.id);
     const to = locate(shown, over.id);
-    // Within one list the sortable list shows the gap itself.
-    if (!from || !to || from.list.id === to.list.id) return;
+    if (!from || !to) return;
+    // Within one list the sortable list shows the gap itself, except below the
+    // last card, where `over` is the list: there the card goes to the end.
+    const below = over.id === listKey(to.list.id) && from.index < from.list.cards.length - 1;
+    if (from.list.id === to.list.id && !below) return;
     setPreview(moveInLists(shown, { cardId: moving.id, listId: to.list.id, position: to.index }));
   }
 
@@ -105,21 +110,23 @@ export function Lists({ lists, onMove, onCardAdded }: Props) {
       onDragCancel={() => setPreview(undefined)}
       accessibility={{
         announcements: {
-          onDragStart: ({ active }) => `Picked up ${name(active.id)}.`,
-          onDragOver: ({ active, over }) => `${name(active.id)} is ${place(active.id, over?.id)}.`,
-          onDragEnd: ({ active, over }) => `Dropped ${name(active.id)} ${place(active.id, over?.id)}.`,
-          onDragCancel: ({ active }) => `Stopped moving ${name(active.id)}.`,
+          onDragStart: ({ active }) => `Picked up ${cardTitle(active.id)}.`,
+          onDragOver: ({ active, over }) => `${cardTitle(active.id)} is ${describePlace(active.id, over?.id)}.`,
+          onDragEnd: ({ active, over }) => `Dropped ${cardTitle(active.id)} ${describePlace(active.id, over?.id)}.`,
+          onDragCancel: ({ active }) => `Stopped moving ${cardTitle(active.id)}.`,
         },
       }}
     >
       {shown.map((list) => (
-        <ListColumn key={list.id} list={list} onCardAdded={onCardAdded} />
+        <ListPanel key={list.id} list={list} onCardAdded={onCardAdded} onUnsure={onUnsure} />
       ))}
     </DndContext>
   );
 }
 
-function ListColumn({ list, onCardAdded }: { list: ListWithCards; onCardAdded: (card: Card) => void }) {
+type PanelProps = { list: ListWithCards } & Pick<Props, "onCardAdded" | "onUnsure">;
+
+function ListPanel({ list, onCardAdded, onUnsure }: PanelProps) {
   const { setNodeRef } = useDroppable({ id: listKey(list.id) });
   return (
     <section className="list" aria-label={list.name} ref={setNodeRef}>
@@ -138,6 +145,7 @@ function ListColumn({ list, onCardAdded }: { list: ListWithCards; onCardAdded: (
         path={`/api/lists/${list.id}/cards`}
         field="title"
         onSaved={onCardAdded}
+        onUnsure={onUnsure}
       />
     </section>
   );

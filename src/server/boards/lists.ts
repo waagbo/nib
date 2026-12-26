@@ -1,6 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import type { List } from "../../shared/types.js";
 import { requireSession } from "../accounts/sessions.js";
+import { listColumns } from "../columns.js";
 import type { Database } from "../db.js";
 import { body, text } from "../schema.js";
 import { requireMember } from "./access.js";
@@ -17,7 +18,7 @@ export function listRoutes(app: FastifyInstance, database: Database): void {
         const result = await db.query<List>(
           `INSERT INTO lists (board_id, name, position)
            VALUES ($1, $2, (SELECT count(*) FROM lists WHERE board_id = $1))
-           RETURNING id, name, position`,
+           RETURNING ${listColumns}`,
           [boardId, request.body.name.trim()],
         );
         return result.rows[0]!;

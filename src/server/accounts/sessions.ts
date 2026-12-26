@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import type { User } from "../../shared/types.js";
+import { userColumns } from "../columns.js";
 import type { Database, Queryable } from "../db.js";
 import { HttpError } from "../errors.js";
 
@@ -42,12 +43,12 @@ export function requireSession(database: Database) {
     const user = token
       ? await database.transaction(async (db) => {
           const result = await db.query<User>(
-            `SELECT u.id, u.name, u.email FROM sessions s JOIN users u ON u.id = s.user_id
+            `SELECT ${userColumns} FROM sessions s JOIN users u ON u.id = s.user_id
              WHERE s.token_hash = $1`,
             [hash(token)],
           );
           return result.rows[0];
-        })
+        }, "READ ONLY")
       : undefined;
     if (!user) throw new HttpError(401, "Not logged in");
     request.user = user;

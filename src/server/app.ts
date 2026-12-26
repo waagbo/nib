@@ -97,7 +97,8 @@ export async function createApp({
       message = "Something went wrong on the server";
     }
     if (status >= 500) request.log.error(error);
-    return reply.code(status).send({ error: message });
+    const maybeSaved = error instanceof DatabaseUnavailable && error.maybeSaved;
+    return reply.code(status).send({ error: message, ...(maybeSaved && { maybeSaved }) });
   });
 
   accountRoutes(app, database);

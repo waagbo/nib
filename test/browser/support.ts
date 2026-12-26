@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { expect, test as base, type Locator, type Page } from "@playwright/test";
+import { expect, test as base, type Locator, type Page, type Route } from "@playwright/test";
 
 /** Every test also fails on a script error or a blocked resource. */
 export const test = base.extend<{ noPageErrors: void }>({
@@ -68,4 +68,23 @@ export async function drag(page: Page, from: Locator, to: Locator) {
   await page.mouse.down();
   await page.mouse.move(end.x, end.y, { steps: 15 });
   await page.mouse.up();
+}
+
+export const unavailable = { status: 503, json: { error: "The database is not available. Try again shortly." } };
+
+/** Holds matching requests until the test answers them. */
+export async function hold(page: Page, url: string, method: string) {
+  const held: Route[] = [];
+  await page.route(url, (route) => (route.request().method() === method ? void held.push(route) : route.fallback()));
+  return {
+    async next() {
+      await expect.poll(() => held.length).toBeGreaterThan(0);
+      return held.shift()!;
+    },
+    /** Lets the held and all later requests through. */
+    async release() {
+      await page.unroute(url);
+      for (const route of held.splice(0)) await route.continue();
+    },
+  };
 }

@@ -1,6 +1,6 @@
 import pg from "pg";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { signUp, startApp, waitUntilReady, type Client } from "../support/app.js";
+import { createClient, signUp, startApp, waitUntilReady, type Client } from "../support/app.js";
 import { createBoard, readLayout } from "../support/board.js";
 import { createDatabase } from "../support/database.js";
 import { startProxy } from "../support/proxy.js";
@@ -128,7 +128,9 @@ describe.each(["cut", "stall"] as const)("a database connection that fails by %s
     proxy.on("UPDATE cards SET list_id", action);
     const move = () => client.post(`/api/cards/${board.cardIds.a}/move`, { listId: board.listIds.Done, position: 0 });
 
-    expect(await move()).toMatchObject(unavailable);
+    const failed = await move();
+    expect(failed).toMatchObject(unavailable);
+    expect(failed.body).not.toHaveProperty("maybeSaved");
 
     expect(proxy.sprung()).toBe(true);
     await works(client);
@@ -188,4 +190,59 @@ test("a board that another transaction holds locked gives 503, and works once re
 
   await holder.end();
   expect((await client.post(`/api/boards/${board.id}/lists`, { name: "x" })).status).toBe(201);
+});
+
+const unconfirmed = {
+  status: 503,
+  body: { error: "The database did not confirm the change.", maybeSaved: true },
+};
+
+describe.each([
+  ["cut before COMMIT arrives", "cut", { "To do": ["a", "b"], Done: ["c"] }],
+  ["cut after COMMIT, so that the reply is lost", "lose-reply", { "To do": ["b"], Done: ["a", "c"] }],
+] as const)("a connection %s", (_case, action, saved) => {
+  test("answers 503 and says that the change may have been saved", async () => {
+    const { client, board } = await setUp();
+    proxy.on("COMMIT", action, { after: "UPDATE cards SET list_id" });
+
+    const response = await client.post(`/api/cards/${board.cardIds.a}/move`, {
+      listId: board.listIds.Done,
+      position: 0,
+    });
+
+    expect(response).toMatchObject(unconfirmed);
+    expect(proxy.sprung()).toBe(true);
+    await works(client);
+    expect(await readLayout(client, board.id)).toEqual(saved);
+  });
+});
+
+test("a failure while only reading does not say that anything may have been saved", async () => {
+  const { client } = await setUp();
+  proxy.on("COMMIT", "cut"); // of the session lookup
+
+  const response = await client.get("/api/boards");
+
+  expect(response).toMatchObject(unavailable);
+  expect(response.body).not.toHaveProperty("maybeSaved");
+});
+
+test("a board is read as one snapshot, so a card moved meanwhile cannot vanish from it", async () => {
+  const { client, board } = await setUp();
+  const other = await startApp({ databaseUrl: database.url });
+  await waitUntilReady(other.client());
+  const second = createClient(other.base);
+  const as = { cookie: client.cookie() };
+  proxy.on("FROM cards", "hold"); // the lists have been read by now
+
+  const reading = client.get(`/api/boards/${board.id}`);
+  await vi.waitFor(() => expect(proxy.sprung()).toBe(true));
+  const list = await second.request("POST", `/api/boards/${board.id}/lists`, { name: "New" }, as);
+  const move = { listId: list.body.id, position: 0 };
+  expect((await second.request("POST", `/api/cards/${board.cardIds.a}/move`, move, as)).status).toBe(200);
+  proxy.release();
+
+  const titles = (await reading).body.lists.map((l: { cards: { title: string }[] }) => l.cards.map((c) => c.title));
+  expect(titles).toEqual([["a", "b"], ["c"]]);
+  await other.close();
 });

@@ -30,6 +30,12 @@ export interface ListWithCards extends List {
   cards: Card[];
 }
 
+/** The body of `POST /api/cards/:id/move`. */
+export interface MoveCardBody {
+  listId: number;
+  position: number;
+}
+
 export interface BoardDetails extends Board {
   members: User[];
   lists: ListWithCards[];

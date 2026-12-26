@@ -1,10 +1,11 @@
 import type { FastifyInstance } from "fastify";
 import type { Board, BoardDetails, Card, List, User } from "../../shared/types.js";
 import { requireSession } from "../accounts/sessions.js";
+import { boardColumns, cardColumns, listColumns, userColumns } from "../columns.js";
 import type { Database } from "../db.js";
 import { body, text } from "../schema.js";
 import { requireMember } from "./access.js";
-import { boardColumns, cardColumns } from "./queries.js";
+
 
 export function boardRoutes(app: FastifyInstance, database: Database): void {
   const onRequest = requireSession(database);
@@ -18,7 +19,7 @@ export function boardRoutes(app: FastifyInstance, database: Database): void {
         [request.user.id],
       );
       return result.rows;
-    }),
+    }, "READ ONLY"),
   );
 
   app.post<{ Body: { name: string } }>(
@@ -47,12 +48,12 @@ export function boardRoutes(app: FastifyInstance, database: Database): void {
       const boardId = await requireMember(db, request.user.id, "board", request.params.id);
       const board = await db.query<Board>(`SELECT ${boardColumns} FROM boards WHERE id = $1`, [boardId]);
       const members = await db.query<User>(
-        `SELECT u.id, u.name, u.email FROM board_members m JOIN users u ON u.id = m.user_id
-         WHERE m.board_id = $1 ORDER BY u.id`,
+        `SELECT ${userColumns} FROM board_members m JOIN users u ON u.id = m.user_id
+         WHERE m.board_id = $1 ORDER BY id`,
         [boardId],
       );
       const lists = await db.query<List>(
-        "SELECT id, name, position FROM lists WHERE board_id = $1 ORDER BY position",
+        `SELECT ${listColumns} FROM lists WHERE board_id = $1 ORDER BY position`,
         [boardId],
       );
       const cards = await db.query<Card>(

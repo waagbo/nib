@@ -9,18 +9,21 @@ interface Props<Result> {
   path: string;
   field: "name" | "title";
   onSaved: (result: Result) => void;
+  /** Reloads the screen: it may or may not have been saved. */
+  onUnsure: () => void;
 }
 
-export function AddForm<Result>({ label, button, path, field, onSaved }: Props<Result>) {
+export function AddForm<Result>({ label, button, path, field, onSaved, onUnsure }: Props<Result>) {
   const draft = useDraft(path, (value) => api<Result>("POST", path, { [field]: value }));
-  const seen = useRef(draft.saved?.number ?? 0);
+  const seen = useRef(draft.outcome?.number ?? 0);
 
   useEffect(() => {
-    if (draft.saved && draft.saved.number > seen.current) {
-      seen.current = draft.saved.number;
-      onSaved(draft.saved.result as Result);
-    }
-  }, [draft.saved, onSaved]);
+    const { outcome } = draft;
+    if (!outcome || outcome.number <= seen.current) return;
+    seen.current = outcome.number;
+    if (outcome.maybeSaved) onUnsure();
+    else onSaved(outcome.result as Result);
+  }, [draft.outcome, onSaved, onUnsure]);
 
   return (
     <form
@@ -35,7 +38,7 @@ export function AddForm<Result>({ label, button, path, field, onSaved }: Props<R
       <button disabled={draft.saving}>{draft.saving ? "Saving…" : button}</button>
       {draft.error && (
         <p role="alert" className="error">
-          Not saved: {draft.error}
+          {draft.error}
         </p>
       )}
     </form>
