@@ -77,13 +77,13 @@ export function Lists({ path, lists, onLists, reloadOrLeave, saving }: Props) {
     })
   }
 
-  const onCards = (listId: number, update: (cards: Card[]) => Card[]) =>
+  const updateCards = (listId: number, update: (cards: Card[]) => Card[]) =>
     onLists((current) => current.map((list) => (list.id === listId ? { ...list, cards: update(list.cards) } : list)))
 
   async function addCard(listId: number, title: string, form: HTMLFormElement) {
     await change(async () => {
       const added = await api<Card>('POST', `/lists/${listId}/cards`, { title })
-      onCards(listId, (cards) => [...cards, added])
+      updateCards(listId, (cards) => [...cards, added])
       form.reset()
     })
   }
@@ -96,7 +96,7 @@ export function Lists({ path, lists, onLists, reloadOrLeave, saving }: Props) {
   async function saveCard({ id, listId }: Card, changes: CardChanges) {
     const saved = await change(async () => {
       const answer = await api<Card>('PATCH', `/cards/${id}`, changes)
-      onCards(listId, (cards) => cards.map((card) => (card.id === id ? answer : card)))
+      updateCards(listId, (cards) => cards.map((card) => (card.id === id ? answer : card)))
     })
     if (saved) setOpenId(undefined)
   }
@@ -105,7 +105,7 @@ export function Lists({ path, lists, onLists, reloadOrLeave, saving }: Props) {
     if (!window.confirm(`Delete the card “${title}”? This cannot be undone.`)) return
     await change(async () => {
       await api('DELETE', `/cards/${id}`)
-      onCards(listId, (cards) => renumbered(cards.filter((card) => card.id !== id)))
+      updateCards(listId, (cards) => renumbered(cards.filter((card) => card.id !== id)))
     })
   }
 

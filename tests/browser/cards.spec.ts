@@ -116,6 +116,51 @@ test('closing with unsaved changes asks first', async ({ page }) => {
   await expect(cards(page)).toHaveText(['Write brief'])
 })
 
+test('going Back with unsaved changes asks first', async ({ page }) => {
+  await addCard(page, 'Write brief')
+  await open(page, 'Write brief')
+  await title(page).fill('Changed')
+  const back = () => page.evaluate(() => history.back())
+
+  let asked = ''
+  page.once('dialog', (confirm) => {
+    asked = confirm.message()
+    void confirm.dismiss()
+  })
+  await back()
+  await expect.poll(() => asked).toBe('Discard your unsaved changes?')
+  await expect(page).toHaveURL(/\/boards\/\d+$/)
+  await expect(title(page)).toHaveValue('Changed')
+
+  page.once('dialog', (confirm) => confirm.accept())
+  await back()
+  await expect(page.getByRole('heading', { name: 'My boards' })).toBeVisible()
+})
+
+test('a field typed back to what it was is not saved over a teammate’s change', async ({ page }) => {
+  await addCard(page, 'Write brief')
+  const other = await otherTab(page)
+  await open(page, 'Write brief')
+  await title(page).fill('Changed')
+  await title(page).fill('Write brief')
+  await description(page).fill('Mine')
+  await open(other, 'Write brief')
+  await title(other).fill('From a teammate')
+  await button(other, 'Save').click()
+  await expect(dialog(other)).toBeHidden()
+
+  // The failed save reloads the Board, bringing the teammate's title.
+  await page.route('**/api/cards/*', (route) => route.abort())
+  await button(page, 'Save').click()
+  await expect(title(page)).toHaveValue('From a teammate')
+  await page.unroute('**/api/cards/*')
+  const sent = changesSent(page)
+  await button(page, 'Save').click()
+
+  await expect(dialog(page)).toBeHidden()
+  expect(sent).toEqual([{ description: 'Mine' }])
+})
+
 test('a Card with nothing changed closes without asking', async ({ page }) => {
   await addCard(page, 'Write brief')
   let asked = false

@@ -1,8 +1,11 @@
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react'
+import { useBlocker } from 'react-router'
 import type { Card } from '../shared/api'
 
 /** What can be edited here, as the fields hold it. */
 type Fields = { title: string; description: string; dueDate: string }
+
+const discardQuestion = 'Discard your unsaved changes?'
 
 export type CardChanges = Partial<Pick<Card, 'title' | 'description' | 'dueDate'>>
 
@@ -26,7 +29,7 @@ const fieldsOf = (card: Card): Fields => ({
 /** The open Card, on top of the Board. */
 export function CardDialog({ card, listName, busy, error, onSave, onDelete, onClose }: Props) {
   const dialog = useRef<HTMLDialogElement>(null)
-  const date = useRef<HTMLInputElement>(null)
+  const dateInput = useRef<HTMLInputElement>(null)
   // Only what has been typed, so that the rest follows the Card if the Board is reloaded.
   const [edits, setEdits] = useState<Partial<Fields>>({})
   const [badDate, setBadDate] = useState(false)
@@ -40,7 +43,9 @@ export function CardDialog({ card, listName, busy, error, onSave, onDelete, onCl
   if (fields.dueDate !== saved.dueDate) changes.dueDate = fields.dueDate || null
   const unsaved = Object.keys(changes).length > 0
 
-  const edit = (field: keyof Fields, value: string) => setEdits((current) => ({ ...current, [field]: value }))
+  /** A field typed back to what it was is no edit, and goes on following the Card. */
+  const edit = (field: keyof Fields, value: string) =>
+    setEdits(({ [field]: _, ...others }) => (value === saved[field] ? others : { ...others, [field]: value }))
 
   // Closed before it is removed, so that the browser gives the focus back to where it was.
   useLayoutEffect(() => {
@@ -49,7 +54,15 @@ export function CardDialog({ card, listName, busy, error, onSave, onDelete, onCl
     return () => element.close()
   }, [])
 
-  // Covers reloading or leaving the page.
+  // The browser's Back and Forward. Not the app's own navigation, say away from a Board that has gone.
+  const blocker = useBlocker(({ historyAction }) => unsaved && historyAction === 'POP')
+  useEffect(() => {
+    if (blocker.state !== 'blocked') return
+    if (window.confirm(discardQuestion)) blocker.proceed()
+    else blocker.reset()
+  }, [blocker])
+
+  // Reloading or closing the page.
   useEffect(() => {
     if (!unsaved) return
     const warn = (event: BeforeUnloadEvent) => event.preventDefault()
@@ -61,7 +74,7 @@ export function CardDialog({ card, listName, busy, error, onSave, onDelete, onCl
   function close() {
     if (busy) return false
     // A half-typed date reads as empty, but is still something typed.
-    if ((unsaved || date.current!.validity.badInput) && !window.confirm('Discard your unsaved changes?')) return false
+    if ((unsaved || dateInput.current!.validity.badInput) && !window.confirm(discardQuestion)) return false
     onClose()
     return true
   }
@@ -69,7 +82,7 @@ export function CardDialog({ card, listName, busy, error, onSave, onDelete, onCl
   function save(event: FormEvent) {
     event.preventDefault()
     // Saved as it reads, a half-typed date would clear the due date.
-    const incomplete = date.current!.validity.badInput
+    const incomplete = dateInput.current!.validity.badInput
     setBadDate(incomplete)
     if (incomplete) return
     if (unsaved) onSave(changes)
@@ -117,7 +130,7 @@ export function CardDialog({ card, listName, busy, error, onSave, onDelete, onCl
           <label>
             Due date
             <input
-              ref={date}
+              ref={dateInput}
               type="date"
               max="9999-12-31"
               value={fields.dueDate}
@@ -133,7 +146,7 @@ export function CardDialog({ card, listName, busy, error, onSave, onDelete, onCl
             disabled={busy}
             onClick={() => {
               // Also empties a half-typed date, which setting the value alone would leave.
-              date.current!.value = ''
+              dateInput.current!.value = ''
               setBadDate(false)
               edit('dueDate', '')
             }}

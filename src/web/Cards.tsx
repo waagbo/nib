@@ -38,7 +38,13 @@ export function Cards({ list, today, busy, onOpen, onAdd }: Props) {
       </ol>
       {/* The server checks the title, so that every error reads the same way. */}
       <form onSubmit={add} className="new-card">
-        <input name="title" aria-label={`New card in ${list.name}`} placeholder="New card" autoComplete="off" readOnly={busy} />
+        <input
+          name="title"
+          aria-label={`New card in ${list.name}`}
+          placeholder="New card"
+          autoComplete="off"
+          readOnly={busy}
+        />
         <button aria-label={`Add card to ${list.name}`} disabled={busy}>
           Add card
         </button>
