@@ -1,15 +1,5 @@
-import { randomUUID } from 'node:crypto'
 import { expect, test, type Page } from '@playwright/test'
-
-const newUser = () => ({ name: 'Ada Lovelace', email: `${randomUUID()}@example.com`, password: 'correct horse' })
-
-async function signUp(page: Page, user: ReturnType<typeof newUser>) {
-  await page.getByRole('button', { name: 'Sign up', exact: true }).click()
-  await page.getByLabel('Name').fill(user.name)
-  await page.getByLabel('Email').fill(user.email)
-  await page.getByLabel('Password').fill(user.password)
-  await page.locator('form').getByRole('button', { name: 'Sign up' }).click()
-}
+import { newUser, signUp } from './users.js'
 
 async function logIn(page: Page, email: string, password: string) {
   await page.getByLabel('Email').fill(email)
@@ -95,7 +85,7 @@ test("opening any screen's address serves the app, and logging in leads back to 
   await expect(page).toHaveURL('/login')
   await logIn(page, user.email, user.password)
   await expect(page).toHaveURL('/boards/123')
-  await expect(page.getByRole('heading', { name: 'Page not found' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Board not found' })).toBeVisible()
 })
 
 test('says so when the server cannot be reached', async ({ page }) => {

@@ -9,6 +9,7 @@ export async function startTestServer(options: Partial<ServerOptions> = {}) {
 
   return {
     url: server.url,
+    databaseUrl: database.url,
     client: () => createClient(server.url),
     async stop() {
       await server.close()

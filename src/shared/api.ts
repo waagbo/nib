@@ -6,6 +6,25 @@ export interface User {
   email: string
 }
 
+export interface Board {
+  id: number
+  name: string
+  ownerId: number
+}
+
+/** A Board with everything on it. */
+export interface BoardContents extends Board {
+  members: User[]
+  /** In order. */
+  lists: List[]
+}
+
+export interface List {
+  id: number
+  name: string
+  position: number
+}
+
 export interface ApiError {
   error: string
 }

@@ -18,6 +18,8 @@ export function whenLoginEnds(listener: () => void) {
 
 export const isNotLoggedIn = (error: unknown) => error instanceof RequestError && error.status === 401
 
+export const isNotFound = (error: unknown) => error instanceof RequestError && error.status === 404
+
 /** A message fit to show on screen. */
 export function messageFor(error: unknown) {
   if (!(error instanceof RequestError)) return 'Could not reach the server. Please try again.'

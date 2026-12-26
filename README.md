@@ -4,7 +4,7 @@ A small web app where a team keeps its work on shared boards, in the style of Tr
 
 The design is in [docs/design.md](docs/design.md).
 
-So far you can sign up, log in and log out.
+So far you can sign up, log in and log out, and create, rename and delete boards.
 
 ## Run it
 

@@ -1,7 +1,9 @@
 import { Navigate, Route, Routes, useLocation } from 'react-router'
 import { useAuth } from './auth'
+import { BoardScreen } from './BoardScreen'
 import { Layout } from './Layout'
 import { LoginScreen } from './LoginScreen'
+import { MyBoards } from './MyBoards'
 
 export function App() {
   const { state } = useAuth()
@@ -33,17 +35,9 @@ export function App() {
       <Route path="/login" element={<Navigate to={from ?? '/'} replace />} />
       <Route element={<Layout user={state.user} />}>
         <Route path="/" element={<MyBoards />} />
+        <Route path="/boards/:id" element={<BoardScreen user={state.user} />} />
         <Route path="*" element={<h1>Page not found</h1>} />
       </Route>
     </Routes>
-  )
-}
-
-function MyBoards() {
-  return (
-    <>
-      <h1>My boards</h1>
-      <p>You have no boards yet.</p>
-    </>
   )
 }
