@@ -54,6 +54,9 @@ export function Lists({ board, onChange, onCardSaved, onCardMoved, onListMoved }
     alert.current?.scrollIntoView({ block: "nearest" });
   }, [shownError]);
 
+  // The Card whose going needs no telling.
+  const accountedFor = useRef<number>(undefined);
+
   /**
    * Says that what the User acted on is gone, and loads the Board without it. This is told
    * here, since the part of the screen that found out goes with it.
@@ -67,11 +70,15 @@ export function Lists({ board, onChange, onCardSaved, onCardMoved, onListMoved }
   useEffect(() => {
     if (openId === undefined || open) return;
     setOpenId(undefined);
-    // Unless what the User did to it has already been answered.
-    if (!moves.error) setError((current) => current || "The card you had open was deleted");
-  }, [openId, open, moves.error, setError]);
+    // Unless it is the User's own doing, or what they did to it has already said that it is gone.
+    if (openId === accountedFor.current || openId === moves.unfound) return;
+    // An earlier complaint about a move must not stand in the way of this.
+    moves.clearError();
+    setError("The card you had open was deleted");
+  }, [openId, open, moves, setError]);
 
   function openCard(card: Card) {
+    accountedFor.current = undefined;
     setError("");
     moves.clearError();
     setOpenId(card.id);
@@ -185,12 +192,16 @@ export function Lists({ board, onChange, onCardSaved, onCardMoved, onListMoved }
             // The change is saved whether or not the Board can be loaded again.
             onChange().catch((failure) => setError(failure.message));
           }}
+          onDeleting={(underWay) => (accountedFor.current = underWay ? open.id : undefined)}
           onDeleted={() => {
             // Closed first, so that it is not taken for someone else's doing.
             setOpenId(undefined);
             onChange().catch((failure) => setError(failure.message));
           }}
-          onGone={reportGone}
+          onGone={(message) => {
+            accountedFor.current = open.id;
+            reportGone(message);
+          }}
           onClose={closeCard}
         />
       )}

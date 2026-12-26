@@ -244,3 +244,86 @@ test("on a phone, the message about something deleted is brought into view", asy
   await expect(alert(page)).toBeInViewport();
   expect(await overflow(page)).toBeLessThanOrEqual(0);
 });
+
+/** Holds back the answer to a DELETE, which the server has carried out, while the User comes back to the tab. */
+async function comeBackDuringDelete(page: Page, path: RegExp, meanwhile: () => Promise<unknown>) {
+  await page.route(path, async (route) => {
+    if (route.request().method() !== "DELETE") return route.fallback();
+    const response = await route.fetch();
+    const reloaded = page.waitForResponse((each) => each.request().method() === "GET" && /\/api\/boards\/\d+$/.test(each.url()));
+    await comeBack(page);
+    await (await reloaded).finished();
+    await meanwhile();
+    await route.fulfill({ response });
+  });
+}
+
+test("a Card being deleted by the User is not said to have been deleted by another", async ({ page }) => {
+  await board(page, "frances@example.com");
+  await card(page, "A").click();
+  page.on("dialog", (confirm) => confirm.accept());
+  await comeBackDuringDelete(page, /\/api\/cards\/\d+$/, () => expect(dialog(page)).toBeHidden());
+
+  const done = page.waitForResponse((response) => response.request().method() === "DELETE");
+  await dialog(page).getByRole("button", { name: "Delete card" }).click();
+  await done;
+
+  await expect(card(page, "A")).toBeHidden();
+  await expect(alert(page)).toBeHidden();
+});
+
+test("deleting a Board oneself is not reported as losing it", async ({ page }) => {
+  await board(page, "jean@example.com");
+  page.on("dialog", (confirm) => confirm.accept());
+  // Long enough for a message to appear, if one were going to.
+  await comeBackDuringDelete(page, /\/api\/boards\/\d+$/, () => page.waitForTimeout(300));
+
+  await page.getByRole("button", { name: "Delete board" }).click();
+
+  await expect(heading(page, "My boards")).toBeVisible();
+  await expect(alert(page)).toBeHidden();
+});
+
+test("leaving a Board oneself is not reported as losing it", async ({ page }) => {
+  const owner = await newUser(server);
+  await signUp(page, server.url, "leaver@example.com", "Grace Hopper");
+  await expect(heading(page, "My boards")).toBeVisible();
+  const { id } = (await owner.post("/api/boards", { name: "Engine" })).body;
+  await owner.post(`/api/boards/${id}/members`, { email: "leaver@example.com" });
+  await page.goto(`${server.url}/boards/${id}`);
+  await expect(heading(page, "Engine")).toBeVisible();
+  page.on("dialog", (confirm) => confirm.accept());
+  await comeBackDuringDelete(page, /\/members\/\d+$/, () => page.waitForTimeout(300));
+
+  await page.getByRole("button", { name: "Leave board" }).click();
+
+  await expect(heading(page, "My boards")).toBeVisible();
+  await expect(alert(page)).toBeHidden();
+});
+
+test("a Board that could not be loaded is shown without the complaint on coming back", async ({ page }) => {
+  await board(page, "radia@example.com");
+  await page.route(/\/api\/boards\/\d+$/, (route) => route.abort());
+  await page.reload();
+  await expect(alert(page)).toContainText("Could not reach the server");
+
+  await page.unroute(/\/api\/boards\/\d+$/);
+  await comeBack(page);
+
+  await expect(card(page, "A")).toBeVisible();
+  await expect(alert(page)).toBeHidden();
+});
+
+test("an earlier failed move does not hide that the open Card was deleted", async ({ page }) => {
+  const { cardUrl } = await board(page, "shafi@example.com");
+  await card(page, "A").click();
+  await page.route(/\/move$/, (route) => route.abort());
+  await dialog(page).getByRole("button", { name: "Move" }).click();
+  await expect(alert(page)).toContainText("Card not moved");
+
+  await page.request.delete(cardUrl);
+  await comeBack(page);
+
+  await expect(dialog(page)).toBeHidden();
+  await expect(alert(page)).toHaveText("The card you had open was deleted");
+});

@@ -1,5 +1,4 @@
 import { useState, type SubmitEvent } from "react";
-import { leaveBoardScreen } from "./address";
 import { api, orReload, type OpenBoard, type User } from "./api";
 import { useAttempt } from "./useAttempt";
 
@@ -8,9 +7,11 @@ interface Props {
   user: User;
   /** Loads the Board again after its Members have changed, which can also unassign Cards. */
   onChange: () => Promise<void>;
+  /** Waits for the User to have left the Board, then takes them off its screen. */
+  onLeave: (request: Promise<unknown>) => Promise<void>;
 }
 
-export function Members({ board, user, onChange }: Props) {
+export function Members({ board, user, onChange, onLeave }: Props) {
   const [email, setEmail] = useState("");
   const { error, busy, attempt } = useAttempt();
   const isOwner = board.ownerId === user.id;
@@ -34,10 +35,7 @@ export function Members({ board, user, onChange }: Props) {
 
   function leave() {
     if (!window.confirm(`Leave the board “${board.name}”? A member would have to add you again.`)) return;
-    attempt(async () => {
-      await orReload(api("DELETE", `/boards/${board.id}/members/${user.id}`), onChange);
-      leaveBoardScreen(board.id);
-    });
+    attempt(() => onLeave(api("DELETE", `/boards/${board.id}/members/${user.id}`)));
   }
 
   return (

@@ -21,12 +21,16 @@ export function BoardScreen({ id, user, onMissing }: Props) {
   const [board, setBoard] = useState<OpenBoard>();
   // The name being typed, or undefined when not renaming
   const [newName, setNewName] = useState<string>();
+  // Why the Board could not be loaded, until it is.
+  const [loadError, setLoadError] = useState("");
   const { error, setError, busy, attempt } = useAttempt();
 
   // How many times the Board has been asked for, and the latest of those requests.
   const asks = useRef(0);
   const latest = useRef(Promise.resolve());
-  const shown = useRef(false);
+  const hasBeenShown = useRef(false);
+  // Whether the User is deleting or leaving the Board, so that its going is their own doing.
+  const leaving = useRef(false);
 
   /** Loads the Board, or finds that it is no longer there for this User. */
   const reload = useCallback((): Promise<void> => {
@@ -35,29 +39,41 @@ export function BoardScreen({ id, user, onMissing }: Props) {
       (loaded) => {
         // A later request has a newer answer on the way, which is the one to wait for.
         if (asked !== asks.current) return latest.current;
-        shown.current = true;
+        hasBeenShown.current = true;
         setBoard(loaded);
+        setLoadError("");
       },
       (failure) => {
         if (asked !== asks.current) return latest.current;
         if (failure.status !== 404) throw failure;
-        // Unless the User has moved on in the meantime.
-        if (boardIdIn(window.location.pathname) !== id) return;
+        // Unless the User has moved on in the meantime, or is on the way out by their own choice.
+        if (leaving.current || boardIdIn(window.location.pathname) !== id) return;
         // A Board that was on screen has been taken away, rather than never having been there.
-        onMissing(shown.current ? boardGone : failure.message);
+        onMissing(hasBeenShown.current ? boardGone : failure.message);
       },
     );
     return latest.current;
   }, [id, onMissing]);
 
   useEffect(() => {
-    reload().catch((failure) => setError(failure.message));
+    reload().catch((failure) => setLoadError(failure.message));
     // Others may have changed things while the User was away. If this fails, what is on screen
     // stays, and the next thing the User does says what is wrong.
     const comeBack = () => void reload().catch(() => {});
     window.addEventListener("focus", comeBack);
     return () => window.removeEventListener("focus", comeBack);
-  }, [reload, setError]);
+  }, [reload]);
+
+  /** Waits for the Board to be deleted or left, then goes to My boards. */
+  async function depart(request: Promise<unknown>) {
+    leaving.current = true;
+    const stayed = request.catch((failure) => {
+      leaving.current = false;
+      throw failure;
+    });
+    await orReload(stayed, reload);
+    leaveBoardScreen(Number(id));
+  }
 
   function replaceCard(card: Card) {
     setBoard(
@@ -95,17 +111,14 @@ export function BoardScreen({ id, user, onMissing }: Props) {
 
   function remove(name: string) {
     if (!window.confirm(`Delete the board “${name}”? This cannot be undone.`)) return;
-    attempt(async () => {
-      await orReload(api("DELETE", `/boards/${id}`), reload);
-      leaveBoardScreen(Number(id));
-    });
+    attempt(() => depart(api("DELETE", `/boards/${id}`)));
   }
 
   return (
     <main>
-      {error && (
+      {(error || loadError) && (
         <p className="error" role="alert">
-          {error}
+          {error || loadError}
         </p>
       )}
       {board && (
@@ -145,7 +158,7 @@ export function BoardScreen({ id, user, onMissing }: Props) {
             </form>
           )}
           <Lists board={board} onChange={reload} onCardSaved={replaceCard} onCardMoved={placeCard} onListMoved={placeList} />
-          <Members board={board} user={user} onChange={reload} />
+          <Members board={board} user={user} onChange={reload} onLeave={(request) => depart(request)} />
         </>
       )}
     </main>

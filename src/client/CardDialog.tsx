@@ -42,6 +42,8 @@ interface Props {
   onAssigneeRefused: () => void;
   /** Called with the Card each time a change to it has been saved. */
   onSaved: (card: Card) => void;
+  /** Called as the User's deleting of the Card starts, and again with false if it fails. */
+  onDeleting: (underWay: boolean) => void;
   /** Called once the Card has been deleted, to close it and load the Board again. */
   onDeleted: () => void;
   /** Called when a change cannot be made because something it needs is not found. */
@@ -50,7 +52,7 @@ interface Props {
 }
 
 /** The open Card, on top of the Board. Each field saves when the User finishes editing it. */
-export function CardDialog({ card, members, lists, moving, moveError, onMove, onAssigneeRefused, onSaved, onDeleted, onGone, onClose }: Props) {
+export function CardDialog({ card, members, lists, moving, moveError, onMove, onAssigneeRefused, onSaved, onDeleting, onDeleted, onGone, onClose }: Props) {
   const [draft, setDraft] = useState(() => typed(card));
   // Why each field that is not saved was refused.
   const [errors, setErrors] = useState<Partial<Record<Field, string>>>({});
@@ -178,10 +180,12 @@ export function CardDialog({ card, members, lists, moving, moveError, onMove, on
     setDeleteError("");
     try {
       await queue.current;
+      onDeleting(true);
       await api("DELETE", `/cards/${card.id}`);
     } catch (failure) {
       setDeleteError((failure as Error).message);
       setDeleting(false);
+      onDeleting(false);
       if (isNotFound(failure)) onGone(`Not deleted: ${(failure as Error).message}`);
       return;
     }
