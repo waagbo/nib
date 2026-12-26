@@ -22,6 +22,15 @@ export function createPool(connectionString: string): pg.Pool {
   return pool;
 }
 
+/** Whether an error means the database could not be reached or did not answer, rather than refused the statement. */
+export function isUnavailable(error: unknown): boolean {
+  // Connection failure, out of resources, shutting down or cancelled, system error, database gone.
+  if (error instanceof pg.DatabaseError) return /^(08|53|57|58|3D)/.test(error.code ?? '');
+  return error instanceof Error && /timeout|terminated|ECONN|EPIPE|ETIMEDOUT|EHOSTUNREACH|ENOTFOUND|EAI_AGAIN|not queryable/i.test(
+    `${(error as NodeJS.ErrnoException).code ?? ''} ${error.message}`,
+  );
+}
+
 export async function transaction<T>(pool: pg.Pool, work: (client: pg.PoolClient) => Promise<T>, begin = 'BEGIN'): Promise<T> {
   const client = await pool.connect();
   let broken: Error | undefined;
@@ -35,7 +44,7 @@ export async function transaction<T>(pool: pg.Pool, work: (client: pg.PoolClient
     return result;
   } catch (error) {
     // If the database did not answer, a ROLLBACK would wait as long again: drop the connection instead.
-    if (error instanceof Error && /timeout|terminat|ECONN|not queryable/i.test(error.message)) broken = error;
+    if (isUnavailable(error)) broken = error as Error;
     else await client.query('ROLLBACK').catch((failure: Error) => (broken = failure));
     throw error;
   } finally {

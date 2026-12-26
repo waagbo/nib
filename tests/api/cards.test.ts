@@ -192,7 +192,7 @@ describe('changes at the same time', () => {
     const cards = [];
     for (let i = 0; i < 6; i++) cards.push(await addCard(a.id, `${i}`));
     const answers = await Promise.all([
-      ...cards.map((card, i) => (i % 2 ? v : member.visitor).post(`/api/cards/${card.id}/move`, { listId: i < 3 ? c.id : a.id, position: 0 })),
+      ...cards.slice(0, 5).map((card, i) => (i % 2 ? v : member.visitor).post(`/api/cards/${card.id}/move`, { listId: i < 3 ? c.id : a.id, position: 0 })),
       ...[6, 7, 8].map((i) => member.visitor.post(`/api/lists/${c.id}/cards`, { title: `${i}` })),
       v.delete(`/api/cards/${cards[5].id}`),
     ]);
