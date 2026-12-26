@@ -1,5 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { BoardDetails, Card, CreateCardBody, CreateListBody, List, MoveCardBody } from '../../shared/api';
+import type {
+  BoardDetails,
+  Card,
+  CreateCardBody,
+  CreateListBody,
+  InviteMemberBody,
+  List,
+  MoveCardBody,
+  User,
+} from '../../shared/api';
 import { api, message, RequestError } from '../api';
 
 /**
@@ -81,6 +90,21 @@ export function useBoard(boardId: string) {
         }),
       ),
 
+    invite: (email: string) =>
+      change(
+        () => api<User>('POST', `/api/boards/${boardId}/members`, { email } satisfies InviteMemberBody),
+        (current, user) => ({
+          ...current,
+          members: [...current.members, user].sort((a, b) => a.name.localeCompare(b.name)),
+        }),
+      ),
+
+    removeMember: (userId: string) =>
+      change(
+        () => api<void>('DELETE', `/api/boards/${boardId}/members/${userId}`),
+        (current) => withoutMember(current, userId),
+      ),
+
     /** Shows the card in its new place at once, then tells the server. */
     moveCard(cardId: string, listId: string, position: number) {
       setError('');
@@ -97,6 +121,18 @@ export function useBoard(boardId: string) {
         if (stale.current) await reload();
       });
     },
+  };
+}
+
+/** Their cards become unassigned, as on the server. */
+function withoutMember(board: BoardDetails, userId: string): BoardDetails {
+  return {
+    ...board,
+    members: board.members.filter((member) => member.id !== userId),
+    lists: board.lists.map((list) => ({
+      ...list,
+      cards: list.cards.map((card) => (card.assigneeId === userId ? { ...card, assigneeId: null } : card)),
+    })),
   };
 }
 

@@ -1,0 +1,37 @@
+.members {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 0.5rem 1rem;
+  padding: 0 1rem 0.75rem;
+}
+/* Scrolls by itself, so that a board with many members still has room for its lists. */
+.list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  width: 100%;
+  max-height: min(9rem, 20dvh);
+  overflow: auto;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.invite {
+  width: min(100%, 24rem);
+}
+.member {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  max-width: 100%;
+  padding: 0.25rem 0.75rem;
+  border-radius: 6px;
+  background: #fff;
+  overflow-wrap: anywhere;
+}
+.detail {
+  color: #5e6c84;
+  font-size: 0.875rem;
+}

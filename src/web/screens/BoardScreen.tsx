@@ -3,7 +3,9 @@ import { DragDropProvider } from '@dnd-kit/react';
 import { useRef, useState } from 'react';
 import type { BoardDetails } from '../../shared/api';
 import { AddForm } from '../AddForm';
+import { navigate } from '../router';
 import { BoardList } from './BoardList';
+import { Members } from './Members';
 import styles from './BoardScreen.module.css';
 import { useBoard } from './useBoard';
 
@@ -13,8 +15,8 @@ type Order = Record<string, string[]>;
 const orderOf = (board: BoardDetails): Order =>
   Object.fromEntries(board.lists.map((list) => [list.id, list.cards.map((card) => card.id)]));
 
-export function BoardScreen({ boardId }: { boardId: string }) {
-  const { board, error, addList, addCard, moveCard } = useBoard(boardId);
+export function BoardScreen({ boardId, userId }: { boardId: string; userId: string }) {
+  const { board, error, addList, addCard, moveCard, invite, removeMember } = useBoard(boardId);
   /** The order while a card is being dragged; the board's own order otherwise. */
   const [dragged, setDragged] = useState<Order | null>(null);
   const draggedRef = useRef<Order | null>(null);
@@ -26,6 +28,12 @@ export function BoardScreen({ boardId }: { boardId: string }) {
 
   if (!board) return error ? <p role="alert">{error}</p> : null;
 
+  async function leave() {
+    await removeMember(userId);
+    // Unless they have gone elsewhere meanwhile.
+    if (window.location.pathname === `/boards/${boardId}`) navigate('/');
+  }
+
   const order = dragged ?? orderOf(board);
   const cards = new Map(board.lists.flatMap((list) => list.cards).map((card) => [card.id, card]));
 
@@ -33,6 +41,14 @@ export function BoardScreen({ boardId }: { boardId: string }) {
     <div className={styles.screen}>
       <h1 className={styles.name}>{board.name}</h1>
       {error && <p role="alert">{error}</p>}
+      <Members
+        members={board.members}
+        ownerId={board.ownerId}
+        userId={userId}
+        onInvite={invite}
+        onRemove={removeMember}
+        onLeave={leave}
+      />
       <DragDropProvider
         onDragStart={() => show(orderOf(board))}
         onDragOver={(event) => {

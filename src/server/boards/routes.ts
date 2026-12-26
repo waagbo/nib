@@ -5,14 +5,17 @@ import type {
   CreateBoardBody,
   CreateCardBody,
   CreateListBody,
+  InviteMemberBody,
   List,
   MoveCardBody,
+  User,
 } from '../../shared/api.js';
 import type { Sessions } from '../accounts/sessions.js';
 import type { Database } from '../db/database.js';
 import { bodySchema, text } from '../schema.js';
-import { boardColumns, changeBoard, readBoard, type Tx } from './access.js';
+import { boardColumns, changeBoard, readBoard, requireOwner, type Tx } from './access.js';
 import { addCard, cardColumns, moveCard } from './cards.js';
+import { invite, removeMember } from './members.js';
 import { nextPosition } from './positions.js';
 
 const listColumns = ['id', 'name', 'position'] as const;
@@ -69,6 +72,26 @@ export async function boardsRoutes(app: FastifyInstance, { db, sessions }: { db:
   app.get<{ Params: { id: string } }>('/api/boards/:id', async (request) =>
     readBoard(db, request.user.id, { kind: 'board', id: request.params.id }, boardDetails),
   );
+
+  app.post<{ Params: { id: string }; Body: InviteMemberBody }>(
+    '/api/boards/:id/members',
+    bodySchema<InviteMemberBody>({ email: text(254) }),
+    async (request, reply) => {
+      const user: User = await changeBoard(db, request.user.id, { kind: 'board', id: request.params.id }, (tx, board) => {
+        requireOwner(request.user.id, board);
+        return invite(tx, board.id, request.body.email);
+      });
+      return reply.code(201).send(user);
+    },
+  );
+
+  app.delete<{ Params: { id: string; userId: string } }>('/api/boards/:id/members/:userId', async (request, reply) => {
+    const { id, userId } = request.params;
+    await changeBoard(db, request.user.id, { kind: 'board', id }, (tx, board) =>
+      removeMember(tx, board, request.user.id, userId),
+    );
+    return reply.code(204).send();
+  });
 
   app.post<{ Params: { id: string }; Body: CreateListBody }>(
     '/api/boards/:id/lists',

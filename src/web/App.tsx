@@ -61,7 +61,7 @@ export function App() {
         <button onClick={logOut}>Log out</button>
       </header>
       {error && <p role="alert">{error}</p>}
-      <main className={styles.main}>{boardId ? <BoardScreen key={boardId} boardId={boardId} /> : <BoardsScreen />}</main>
+      <main className={styles.main}>{boardId ? <BoardScreen key={boardId} boardId={boardId} userId={user.id} /> : <BoardsScreen />}</main>
     </div>
   );
 }

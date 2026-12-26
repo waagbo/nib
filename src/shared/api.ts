@@ -59,6 +59,10 @@ export interface CreateBoardBody {
   name: string;
 }
 
+export interface InviteMemberBody {
+  email: string;
+}
+
 export interface CreateListBody {
   name: string;
 }

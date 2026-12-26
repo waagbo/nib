@@ -3,7 +3,15 @@ import { message } from './api';
 import styles from './AddForm.module.css';
 
 /** One field and a button, for adding a board, list or card. Stays ready for the next one. */
-export function AddForm({ label, button, onAdd }: { label: string; button: string; onAdd: (value: string) => Promise<void> }) {
+interface Props {
+  label: string;
+  button: string;
+  onAdd: (value: string) => Promise<void>;
+  /** Which keyboard a phone shows. */
+  inputMode?: 'email';
+}
+
+export function AddForm({ label, button, onAdd, inputMode }: Props) {
   const [value, setValue] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -25,7 +33,14 @@ export function AddForm({ label, button, onAdd }: { label: string; button: strin
 
   return (
     <form className={styles.form} onSubmit={submit}>
-      <input aria-label={label} placeholder={label} value={value} onChange={(e) => setValue(e.target.value)} />
+      <input
+        aria-label={label}
+        placeholder={label}
+        inputMode={inputMode}
+        autoCapitalize={inputMode === 'email' ? 'none' : undefined}
+        value={value}
+        onChange={(e) => setValue(e.target.value)}
+      />
       <button>{button}</button>
       {error && <p role="alert">{error}</p>}
     </form>
