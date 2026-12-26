@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { createBoard, overflow, signUp } from "../support/browser.js";
+import { addList, createBoard, overflow, signUp } from "../support/browser.js";
 import { startTestServer, type TestServer } from "../support/server.js";
 
 let server: TestServer;
@@ -12,11 +12,6 @@ const lists = (page: Page) => page.getByRole("list", { name: "Lists" });
 /** The names of the Lists on screen, from left to right. */
 const names = (page: Page) => lists(page).getByRole("heading");
 const prompt = (page: Page) => page.getByText("This board has no lists yet");
-
-async function addList(page: Page, name: string) {
-  await page.getByLabel("Add a list").fill(name);
-  await page.getByRole("button", { name: "Add list" }).click();
-}
 
 async function openMenu(page: Page, list: string) {
   await page.getByRole("button", { name: `Menu for ${list}`, exact: true }).click();

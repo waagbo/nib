@@ -87,7 +87,7 @@ export function Lists({ board, onChange, onCardSaved }: Props) {
             // The change is saved whether or not the Board can be loaded again.
             onChange().catch((failure) => setError(failure.message));
           }}
-          onDeleted={onChange}
+          onDeleted={() => onChange().catch((failure) => setError(failure.message))}
           onClose={() => setOpenId(undefined)}
         />
       )}

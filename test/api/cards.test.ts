@@ -45,16 +45,16 @@ async function titlesOn(setup: Setup) {
 describe("adding a Card", () => {
   test.each(["owner", "member"] as const)("by the %s, with just a title, places it last", async (who) => {
     const setup = await boardWithLists("To do", "Doing");
-    const [to, doing] = setup.lists;
-    await addCards(setup, to!, "First");
+    const [todo, doing] = setup.lists;
+    await addCards(setup, todo!, "First");
     await addCards(setup, doing!, "Elsewhere");
 
-    const added = await setup[who].post(`/api/lists/${to}/cards`, { title: "  Second " });
+    const added = await setup[who].post(`/api/lists/${todo}/cards`, { title: "  Second " });
 
     expect(added.status).toBe(201);
     expect(added.body).toEqual({
       id: expect.any(Number),
-      listId: to,
+      listId: todo,
       title: "Second",
       description: "",
       dueDate: null,
@@ -185,8 +185,8 @@ test.each(["Pacific/Kiritimati", "Pacific/Pago_Pago"])(
 describe("deleting a Card", () => {
   test.each(["owner", "member"] as const)("is allowed for the %s and closes the gap", async (who) => {
     const setup = await boardWithLists("To do", "Doing");
-    const [to, doing] = setup.lists;
-    const [, b] = await addCards(setup, to!, "A", "B", "C");
+    const [todo, doing] = setup.lists;
+    const [, b] = await addCards(setup, todo!, "A", "B", "C");
     await addCards(setup, doing!, "D", "E", "F");
 
     const deleted = await setup[who].delete(`/api/cards/${b!.id}`);

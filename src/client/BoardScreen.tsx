@@ -47,7 +47,7 @@ export function BoardScreen({ id, user, onMissing }: Props) {
     setBoard((current) => current && { ...current, [part]: loaded[part] });
   }
 
-  function showCard(card: Card) {
+  function replaceCard(card: Card) {
     setBoard(
       (current) =>
         current && {
@@ -120,7 +120,7 @@ export function BoardScreen({ id, user, onMissing }: Props) {
               </button>
             </form>
           )}
-          <Lists board={board} onChange={() => reload("lists")} onCardSaved={showCard} />
+          <Lists board={board} onChange={() => reload("lists")} onCardSaved={replaceCard} />
           <Members board={board} user={user} onChange={() => reload("members")} />
         </>
       )}

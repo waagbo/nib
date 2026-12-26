@@ -31,3 +31,8 @@ export async function addMember(page: Page, email: string) {
   await page.getByLabel("Add a member by email").fill(email);
   await page.getByRole("button", { name: "Add member" }).click();
 }
+
+export async function addList(page: Page, name: string) {
+  await page.getByLabel("Add a list").fill(name);
+  await page.getByRole("button", { name: "Add list" }).click();
+}

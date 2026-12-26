@@ -3,7 +3,12 @@ import { api, type Card } from "./api";
 
 type Field = "title" | "description" | "dueDate";
 
-const names: Record<Field, string> = { title: "Title", description: "Description", dueDate: "Due date" };
+const labels: Record<Field, string> = { title: "Title", description: "Description", dueDate: "Due date" };
+
+const fields = Object.keys(labels) as Field[];
+
+/** Stands for the value of a date that is only partly typed, which has none. */
+const partialDate = "partial";
 
 /** The fields as they are typed, where an empty Due date is none. */
 const typed = (card: Card) => ({ title: card.title, description: card.description, dueDate: card.dueDate ?? "" });
@@ -12,7 +17,7 @@ interface Props {
   card: Card;
   /** Called with the Card each time a change to it has been saved. */
   onSaved: (card: Card) => void;
-  /** Loads the Board again once the Card has been deleted. */
+  /** Loads the Board again once the Card has been deleted. It reports its own failure. */
   onDeleted: () => Promise<void>;
   onClose: () => void;
 }
@@ -33,12 +38,27 @@ export function CardDialog({ card, onSaved, onDeleted, onClose }: Props) {
   // The values that could not be saved, and those the User has been told of on trying to close.
   const refused = useRef(new Map<Field, string>());
   const warned = useRef(new Map<Field, string>());
+  const closing = useRef(false);
+  const deleted = useRef(false);
+  const alert = useRef<HTMLDivElement>(null);
+  const latest = useRef(draft);
+  latest.current = draft;
 
   useLayoutEffect(() => {
     const shown = dialog.current!;
     shown.showModal();
-    // Closing before it is removed hands the focus back to the Card on the Board.
-    return () => shown.close();
+    return () => {
+      // The Card can be taken away without being closed, for example by going Back.
+      if (!deleted.current) {
+        for (const field of fields) {
+          // A change the User chose to close without saving stays unsaved.
+          if (warned.current.get(field) !== latest.current[field]) void save(field, latest.current[field]);
+        }
+      }
+      // Closing before it is removed hands the focus back to the Card on the Board.
+      shown.close();
+    };
+    // Only for when the dialog appears and goes. What `save` uses stays the same in between.
   }, []);
 
   function refuse(field: Field, value: string, why: string) {
@@ -54,11 +74,11 @@ export function CardDialog({ card, onSaved, onDeleted, onClose }: Props) {
 
   /** Saves a field, if it differs from what the server has. */
   function save(field: Field, value: string) {
+    // A date that is only partly typed reads as empty, which must not clear the saved one.
+    // Looked at now, since the input may have gone by the time the save has its turn.
+    const partial = field === "dueDate" && dueInput.current?.validity.badInput;
     queue.current = queue.current.then(async () => {
-      // A date that is only partly typed reads as empty, which must not clear the saved one.
-      if (field === "dueDate" && dueInput.current?.validity.badInput) {
-        return refuse(field, "partial", "Enter the whole date, or clear it");
-      }
+      if (partial) return refuse(field, partialDate, "Enter the whole date, or clear it");
       if (value === saved.current[field]) return accept(field);
       try {
         const changed = await api<Card>("PATCH", `/cards/${card.id}`, {
@@ -80,10 +100,26 @@ export function CardDialog({ card, onSaved, onDeleted, onClose }: Props) {
   /** Finishes any edit first. Stays open once for each failure, so that it is seen. */
   async function close(event?: SyntheticEvent) {
     event?.preventDefault();
-    await Promise.all((Object.keys(names) as Field[]).map((field) => save(field, draft[field])));
+    // Asked again while still saving, which must not count as having seen the outcome.
+    if (closing.current) return;
+    closing.current = true;
+    await Promise.all(fields.map((field) => save(field, draft[field])));
+    closing.current = false;
     const unseen = [...refused.current].filter(([field, value]) => warned.current.get(field) !== value);
     warned.current = new Map(refused.current);
-    if (!unseen.length) onClose();
+    // Already gone, if the User went Back while it was saving.
+    if (!dialog.current) return;
+    if (!unseen.length) return onClose();
+    // It may be scrolled out of view on a small screen.
+    requestAnimationFrame(() => alert.current?.scrollIntoView({ block: "nearest" }));
+  }
+
+  /** The browser may close the dialog despite `onCancel`, as it does on a second Escape. */
+  function reopen() {
+    const shown = dialog.current;
+    if (!shown?.isConnected || shown.open) return;
+    shown.showModal();
+    void close();
   }
 
   async function remove() {
@@ -93,12 +129,14 @@ export function CardDialog({ card, onSaved, onDeleted, onClose }: Props) {
     try {
       await queue.current;
       await api("DELETE", `/cards/${card.id}`);
-      await onDeleted();
-      onClose();
     } catch (failure) {
       setDeleteError((failure as Error).message);
       setDeleting(false);
+      return;
     }
+    deleted.current = true;
+    await onDeleted();
+    onClose();
   }
 
   const field = (name: Field) => ({
@@ -108,7 +146,7 @@ export function CardDialog({ card, onSaved, onDeleted, onClose }: Props) {
   });
 
   const messages = [
-    ...Object.entries(errors).map(([name, why]) => `${names[name as Field]} not saved: ${why}`),
+    ...Object.entries(errors).map(([name, why]) => `${labels[name as Field]} not saved: ${why}`),
     ...(deleteError ? [`Not deleted: ${deleteError}`] : []),
   ];
 
@@ -119,17 +157,21 @@ export function CardDialog({ card, onSaved, onDeleted, onClose }: Props) {
       aria-label="Card"
       // Escape.
       onCancel={close}
-      // Closed by the browser itself, which it may do on a second Escape.
-      onClose={() => !dialog.current?.open && onClose()}
+      onClose={reopen}
     >
       <div className="card-actions">
         <h2>Card</h2>
-        <button type="button" className="quiet" onClick={close}>
+        <button
+          type="button"
+          className="quiet"
+          // The second click of a double click is not another attempt.
+          onClick={(e) => e.detail < 2 && void close()}
+        >
           Close
         </button>
       </div>
       {messages.length > 0 && (
-        <div className="error" role="alert">
+        <div className="error" role="alert" ref={alert}>
           {messages.map((message) => (
             <div key={message}>{message}</div>
           ))}

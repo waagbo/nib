@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { createBoard, overflow, signUp } from "../support/browser.js";
+import { addList, createBoard, overflow, signUp } from "../support/browser.js";
 import { startTestServer, type TestServer } from "../support/server.js";
 
 let server: TestServer;
@@ -18,12 +18,6 @@ const title = (page: Page) => dialog(page).getByLabel("Title");
 const description = (page: Page) => dialog(page).getByLabel("Description");
 const due = (page: Page) => dialog(page).getByLabel("Due date", { exact: true });
 const close = (page: Page) => dialog(page).getByRole("button", { name: "Close" }).click();
-
-async function addList(page: Page, name: string) {
-  await page.getByLabel("Add a list").fill(name);
-  await page.getByRole("button", { name: "Add list" }).click();
-  await expect(page.getByRole("heading", { name })).toBeVisible();
-}
 
 async function addCard(page: Page, list: string, name: string) {
   await page.getByLabel(`Add a card to ${list}`).fill(name);
@@ -110,6 +104,7 @@ test("a Due date is set, shown, marked when Overdue and cleared", async ({ page 
   await page.clock.setFixedTime(new Date("2027-03-02T04:00:00Z"));
   await boardWithList(page, "alan@example.com");
   await addList(page, "Done");
+  await expect(page.getByRole("heading", { name: "Done" })).toBeVisible();
   await addCard(page, "To do", "Yesterday");
   await addCard(page, "To do", "Today");
   await addCard(page, "Done", "Old");
@@ -191,4 +186,98 @@ test("Cards can be added and edited on a phone", async ({ page }) => {
   await remove.scrollIntoViewIfNeeded();
   await expect(remove).toBeInViewport();
   expect(await overflow(page)).toBeLessThanOrEqual(0);
+});
+
+/** Holds back every change to a Card until released, then lets it through or makes it fail. */
+async function holdSaves(page: Page, outcome: "continue" | "abort") {
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route(/\/api\/cards\/\d+$/, async (route) => {
+    await held;
+    await route[outcome]();
+  });
+  return () => release();
+}
+
+test("a failure is still shown after pressing Escape twice", async ({ page }) => {
+  await boardWithList(page, "edsger@example.com");
+  await addCard(page, "To do", "Stay");
+  await card(page, "Stay").click();
+  const release = await holdSaves(page, "abort");
+
+  await description(page).fill("Precious");
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+  release();
+
+  await expect(dialog(page).getByRole("alert")).toContainText("Description not saved");
+  await expect(description(page)).toHaveValue("Precious");
+});
+
+test("double-clicking Close does not dismiss a failure unseen", async ({ page }) => {
+  await boardWithList(page, "barbara@example.com");
+  await addCard(page, "To do", "Stay");
+  await card(page, "Stay").click();
+
+  await title(page).fill(" ");
+  await dialog(page).getByRole("button", { name: "Close" }).dblclick();
+
+  await expect(dialog(page).getByRole("alert")).toContainText("Title not saved");
+  // Long enough for a second attempt to have closed it.
+  await page.waitForTimeout(500);
+  await expect(dialog(page)).toBeVisible();
+});
+
+test("closing in a hurry does not let a partly typed date erase the saved one", async ({ page }) => {
+  await boardWithList(page, "donald@example.com");
+  await addCard(page, "To do", "Dated");
+  await card(page, "Dated").click();
+  let done = saved(page);
+  await due(page).fill("2027-03-01");
+  await title(page).focus();
+  await done;
+  const release = await holdSaves(page, "continue");
+
+  await title(page).fill("Renamed");
+  await due(page).focus();
+  await page.keyboard.press("Delete");
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+  done = saved(page);
+  release();
+  await done;
+
+  await expect(dialog(page).getByRole("alert")).toContainText("Due date not saved");
+  await page.reload();
+  await card(page, "Renamed").click();
+  await expect(due(page)).toHaveValue("2027-03-01");
+});
+
+test("a Card that was deleted is not reported otherwise when the Board cannot be reloaded", async ({ page }) => {
+  await boardWithList(page, "frances@example.com");
+  await addCard(page, "To do", "Drop");
+  await card(page, "Drop").click();
+  await page.route(/\/api\/boards\/\d+$/, (route) => route.abort());
+
+  page.once("dialog", (confirm) => confirm.accept());
+  await dialog(page).getByRole("button", { name: "Delete card" }).click();
+
+  await expect(dialog(page)).toBeHidden();
+  await expect(page.getByRole("alert")).toContainText("Could not reach the server");
+});
+
+test("an edit is saved when the User goes Back while still typing", async ({ page }) => {
+  await boardWithList(page, "niklaus@example.com");
+  await addCard(page, "To do", "Stay");
+  const board = page.url();
+  await card(page, "Stay").click();
+
+  const done = saved(page);
+  await description(page).fill("Half a thought");
+  await page.goBack();
+  await done;
+
+  await page.goto(board);
+  await card(page, "Stay").click();
+  await expect(description(page)).toHaveValue("Half a thought");
 });
