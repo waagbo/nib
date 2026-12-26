@@ -1,8 +1,15 @@
 /** The one way the browser talks to the server, so that every screen meets errors the same way. */
 
+import type { Board } from "../server/access.js";
 import type { User } from "../server/sessions.js";
 
-export type { User };
+export type { Board, User };
+
+export interface BoardDetails extends Board {
+  members: User[];
+  /** Lists cannot be added yet. */
+  lists: never[];
+}
 
 export class ApiError extends Error {
   constructor(
@@ -45,6 +52,11 @@ export const api = {
   logIn: (input: { email: string; password: string }) => request<User>("POST", "/login", input),
   logOut: () => request<void>("POST", "/logout"),
   me: () => request<User>("GET", "/me"),
+  boards: () => request<Board[]>("GET", "/boards"),
+  createBoard: (name: string) => request<Board>("POST", "/boards", { name }),
+  board: (id: string) => request<BoardDetails>("GET", `/boards/${id}`),
+  renameBoard: (id: string, name: string) => request<Board>("PATCH", `/boards/${id}`, { name }),
+  deleteBoard: (id: string) => request<void>("DELETE", `/boards/${id}`),
 };
 
 export const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));

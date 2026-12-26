@@ -1,35 +1,62 @@
-import { useState } from "react";
-import { api, messageOf, type User } from "./api.js";
+import { useState, type FormEvent } from "react";
+import { api, messageOf } from "./api.js";
+import { LoadState } from "./LoadState.js";
+import { boardHref } from "./route.js";
+import { useLoaded } from "./useLoaded.js";
 
-export function MyBoardsScreen({ user, onLoggedOut }: { user: User; onLoggedOut: () => void }) {
-  const [error, setError] = useState("");
+export function MyBoardsScreen() {
+  const { data: boards, error, reload } = useLoaded(api.boards);
+  const [name, setName] = useState("");
+  const [saveError, setSaveError] = useState("");
+  const [busy, setBusy] = useState(false);
 
-  async function logOut() {
-    setError("");
+  async function create(event: FormEvent) {
+    event.preventDefault();
+    setBusy(true);
+    setSaveError("");
     try {
-      await api.logOut();
-      onLoggedOut();
+      const board = await api.createBoard(name);
+      location.hash = boardHref(board.id);
     } catch (error) {
-      setError(`You are still logged in. ${messageOf(error)}`);
+      setSaveError(`The board was not created. ${messageOf(error)}`);
+      setBusy(false);
     }
   }
 
   return (
-    <>
-      <header className="topbar">
-        <strong>Taskboard</strong>
-        <span className="who">{user.name}</span>
-        <button onClick={() => void logOut()}>Log out</button>
-      </header>
-      <main className="page">
-        {error && (
-          <p className="error" role="alert">
-            {error}
-          </p>
-        )}
-        <h1>My boards</h1>
-        <p>You have no boards yet.</p>
-      </main>
-    </>
+    <main className="page">
+      <h1>My boards</h1>
+      {!boards ? (
+        <LoadState error={error} onRetry={() => void reload()} />
+      ) : (
+        <>
+          {boards.length === 0 ? (
+            <p>You have no boards yet.</p>
+          ) : (
+            <ul className="boards">
+              {boards.map((board) => (
+                <li key={board.id}>
+                  <a href={boardHref(board.id)}>{board.name}</a>
+                </li>
+              ))}
+            </ul>
+          )}
+          <form className="panel" onSubmit={create} noValidate>
+            <label>
+              New board
+              <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Name of the board" />
+            </label>
+            {saveError && (
+              <p className="error" role="alert">
+                {saveError}
+              </p>
+            )}
+            <button type="submit" disabled={busy}>
+              Create board
+            </button>
+          </form>
+        </>
+      )}
+    </main>
   );
 }

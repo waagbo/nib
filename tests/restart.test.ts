@@ -18,3 +18,20 @@ it("keeps Users and their logins when the server starts again", async () => {
     await second.close();
   }
 });
+
+it("keeps Boards when the server starts again", async () => {
+  const first = await start();
+  const ada = visitor(first);
+  await ada.request("POST", "/api/signup", { name: "Ada", email: newEmail(), password: "correct horse" });
+  const { body: board } = await ada.request("POST", "/api/boards", { name: "Launch" });
+  await first.close();
+
+  const second = await start();
+  try {
+    const again = visitor(second);
+    again.cookie = ada.cookie;
+    expect(await again.request("GET", "/api/boards")).toMatchObject({ status: 200, body: [board] });
+  } finally {
+    await second.close();
+  }
+});

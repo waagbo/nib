@@ -1,12 +1,17 @@
-import { useCallback, useEffect, useState } from "react";
+import { Fragment, useCallback, useEffect, useState } from "react";
 import { api, ApiError, messageOf, onSessionEnded, type User } from "./api.js";
+import { BoardScreen } from "./BoardScreen.js";
 import { LoginScreen } from "./LoginScreen.js";
 import { MyBoardsScreen } from "./MyBoardsScreen.js";
+import { useOpenBoardId } from "./route.js";
+import { TopBar } from "./TopBar.js";
 
 type Session = { state: "loading" } | { state: "failed"; message: string } | { state: "out" } | { state: "in"; user: User };
 
 export function App() {
   const [session, setSession] = useState<Session>({ state: "loading" });
+
+  const boardId = useOpenBoardId();
 
   const load = useCallback(async () => {
     try {
@@ -53,6 +58,19 @@ export function App() {
     case "out":
       return <LoginScreen onLoggedIn={(user) => setSession({ state: "in", user })} />;
     case "in":
-      return <MyBoardsScreen user={session.user} onLoggedOut={() => setSession({ state: "out" })} />;
+      // Keyed by User and Board, so that nothing from one is ever shown for another.
+      return (
+        <Fragment key={session.user.id}>
+          <TopBar
+            user={session.user}
+            onLoggedOut={() => {
+              // The next User of this device starts at their own front page.
+              location.hash = "";
+              setSession({ state: "out" });
+            }}
+          />
+          {boardId ? <BoardScreen key={boardId} boardId={boardId} user={session.user} /> : <MyBoardsScreen />}
+        </Fragment>
+      );
   }
 }

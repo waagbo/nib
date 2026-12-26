@@ -1,0 +1,47 @@
+/**
+ * The one place that decides who a User is to a Board. Every Board, List and Card route goes
+ * through it.
+ */
+import type pg from "pg";
+import { HttpError } from "./errors.js";
+import type { User } from "./sessions.js";
+
+export interface Board {
+  id: number;
+  name: string;
+  ownerId: number;
+}
+
+/** A Board's columns, in the shape the API answers with. */
+export const boardColumns = `boards.id, boards.name, boards.owner_id AS "ownerId"`;
+
+/** An outsider is told the same as for a Board that does not exist, so they cannot tell it does. */
+export const boardNotFound = () => new HttpError(404, "That board does not exist");
+
+/** An id from a path. Anything PostgreSQL could not hold as an id belongs to nothing. */
+function idFrom(value: string): number | undefined {
+  const id = /^\d+$/.test(value) ? Number(value) : 0;
+  return id >= 1 && id <= 2147483647 ? id : undefined;
+}
+
+/** The Board, for a Member of it. */
+export async function requireMember(pool: pg.Pool | pg.PoolClient, user: User, boardId: string): Promise<Board> {
+  const id = idFrom(boardId);
+  if (id !== undefined) {
+    const { rows } = await pool.query<Board>(
+      `SELECT ${boardColumns}
+       FROM boards JOIN board_members ON board_members.board_id = boards.id
+       WHERE boards.id = $1 AND board_members.user_id = $2`,
+      [id, user.id],
+    );
+    if (rows[0]) return rows[0];
+  }
+  throw boardNotFound();
+}
+
+/** The Board, for its Owner. */
+export async function requireOwner(pool: pg.Pool | pg.PoolClient, user: User, boardId: string): Promise<Board> {
+  const board = await requireMember(pool, user, boardId);
+  if (board.ownerId !== user.id) throw new HttpError(403, "Only the owner of the board can do that");
+  return board;
+}
