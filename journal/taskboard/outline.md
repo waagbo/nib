@@ -47,6 +47,8 @@ The app described in `docs/design.md`: boards with lists and cards that members 
 
 **Members.** Found in slice 2: an unknown email gets 404, an existing member 409, removing the owner 409. Remove and leave act at once, without confirmation. Changes to a board take its lock first and check membership after, so a removal can't be overtaken.
 
+**Cards.** Found in slice 3: a description takes 10,000 characters, a title 500. A mouse drags after 5 px of movement, so a click opens the card. On a keyboard Enter opens and Space picks up. Cancel and Escape discard edits without asking. An open card has no address of its own.
+
 **Test seams.** See `docs/testing.md`.
 
 - The HTTP API, the main seam: Vitest calling the server in-process against a real PostgreSQL. Covers permissions, validation, order and transactions.
@@ -83,14 +85,17 @@ Labels, comments, attachments, notifications, search, live updates, password res
   - A removed or departed member gets 404 on the board, and their cards are unassigned
   - The owner can't be removed
   - The board screen shows the members, offers invite and remove to the owner and leave to the others, at desktop and phone size
-- [ ] **3. Card details**: a member opens a card over the board, edits title, description, due date and assignee, and deletes it.
+- [x] **3. Card details**: a member opens a card over the board, edits title, description, due date and assignee, and deletes it.
   - Only a member of the board can be the assignee, checked under the board lock so it can't race a removal
   - A card on the board shows its title, due date and assignee, and an overdue one is clearly marked
   - An edit sends only the changed fields
   - `POST /api/lists/:id/cards` also takes the optional fields (slice 1 accepts only `title`)
   - Deleting asks for confirmation
 - [ ] **4. Managing lists and boards**: members rename, reorder and delete lists, and the owner renames and deletes boards.
-  - A deleted list takes its cards with it, after a confirmation
+  - A member renames a list (`PATCH /api/lists/:id` with `name`, at most 100 characters, not blank) and moves it (`position`, past the end means last), on desktop and phone, and the order survives a reload
+  - `DELETE /api/lists/:id` answers 204, takes its cards with it and closes the gap, after a confirmation in the web app
+  - The owner renames and deletes a board (`PATCH` and `DELETE /api/boards/:id`), deletion after a confirmation; it is gone from everyone's My boards
+  - An outsider gets 404 on each of these, a signed-out request 401
   - A member who is not the owner gets 403 on renaming or deleting a board
 - [ ] **5. Look and phone polish**: the four screens look tidy and work well on a phone.
   - The look is agreed with the user (by hand)
