@@ -6,6 +6,7 @@ import { HttpError } from './errors.js';
 import { cleanText, stringBody } from './input.js';
 import { withLoginLimit } from './loginLimit.js';
 import { hashPassword, verifyPassword } from './passwords.js';
+import { withoutPort } from './proxy.js';
 import { createSession, endSession, requireSession, setSessionCookie } from './sessions.js';
 
 const loginSchema = stringBody('email', 'password');
@@ -31,7 +32,7 @@ export function accountRoutes(app: FastifyInstance, db: pg.Pool, now: () => Date
 
   app.post<{ Body: LoginBody }>('/api/login', { schema: { body: loginSchema } }, async (request, reply) => {
     const email = cleanText(request.body.email, 'email', 254);
-    const user = await withLoginLimit(db, email, request.ip, now(), () =>
+    const user = await withLoginLimit(db, email, withoutPort(request.ip), now(), () =>
       findByPassword(db, email, request.body.password),
     );
     if (!user) throw new HttpError(401, 'wrong email or password');

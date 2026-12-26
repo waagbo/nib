@@ -1,20 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { useServer } from './harness.js';
+import { password, register, useServer } from './harness.js';
 
 const server = useServer();
 
-const password = 'correct horse';
-
-/** Signs up a person, and returns the email address. */
-async function registered(email: string) {
-  const response = await server.client().request('POST', '/api/signup', { name: 'Ada', email, password });
-  expect(response.status).toBe(201);
-  return email;
-}
-
 describe('login', () => {
   it('answers with the user and starts a session, without regard to the case of the email', async () => {
-    await registered('Login@Example.com');
+    await register(server.app, 'Login@Example.com');
     const c = server.client();
 
     const login = await c.request('POST', '/api/login', { email: ' login@EXAMPLE.com ', password });
@@ -29,6 +20,7 @@ describe('login', () => {
     ['a wrong password', 'wrong@example.com', 'wrong horse'],
     ['an email that no user has', 'nobody@example.com', password],
   ])('refuses %s, with the same answer', async (_label, email, attempt) => {
+    // Both cases use this user. The second sign-up fails, and that is correct.
     await server.client().request('POST', '/api/signup', { name: 'Ada', email: 'wrong@example.com', password });
 
     const response = await server.client().request('POST', '/api/login', { email, password: attempt });
@@ -47,11 +39,23 @@ describe('login', () => {
 
     expect(response.status).toBe(400);
   });
+
+  it.each([
+    [254, 401],
+    [255, 400],
+  ])('answers an email of %i characters with %i', async (length, status) => {
+    const email = `${'a'.repeat(length - '@example.com'.length)}@example.com`;
+
+    const response = await server.client().request('POST', '/api/login', { email, password });
+
+    expect(email).toHaveLength(length);
+    expect(response.status).toBe(status);
+  });
 });
 
 describe('logout', () => {
   it('ends only the session on that device, also for a copy of the cookie', async () => {
-    const email = await registered('devices@example.com');
+    const email = await register(server.app, 'devices@example.com');
     const [laptop, phone] = [server.client(), server.client()];
     const login = await laptop.request('POST', '/api/login', { email, password });
     await phone.request('POST', '/api/login', { email, password });

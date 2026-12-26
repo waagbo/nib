@@ -5,6 +5,16 @@ import { createTestSchema } from './schema.js';
 
 type Method = 'GET' | 'POST' | 'PATCH' | 'DELETE';
 
+export const password = 'correct horse';
+
+/** Signs up a person with this email address and `password`, and returns the address. */
+export async function register(app: Awaited<ReturnType<typeof buildApp>>, email: string) {
+  const payload = { name: 'Ada', email, password };
+  const response = await app.inject({ method: 'POST', url: '/api/signup', payload });
+  if (response.statusCode !== 201) throw new Error(`sign-up failed: ${response.statusCode}`);
+  return email;
+}
+
 /** A server on its own database schema, for the tests of one file. */
 export function useServer() {
   let schema: Awaited<ReturnType<typeof createTestSchema>>;
@@ -52,7 +62,7 @@ export function useServer() {
   async function signedUp(name = 'Ada') {
     const c = client();
     const email = `${name.toLowerCase()}-${++users}@example.com`;
-    const response = await c.request('POST', '/api/signup', { name, email, password: 'correct horse' });
+    const response = await c.request('POST', '/api/signup', { name, email, password });
     if (response.status !== 201) throw new Error(`sign-up failed: ${response.status}`);
     return { ...c, user: response.body as { id: number; name: string; email: string } };
   }

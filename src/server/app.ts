@@ -4,6 +4,7 @@ import Fastify, { type FastifyError } from 'fastify';
 import { accountRoutes } from './accounts.js';
 import { boardRoutes } from './boards.js';
 import { connect, migrate } from './db.js';
+import { checkTrustProxy } from './proxy.js';
 
 export interface AppOptions {
   databaseUrl: string;
@@ -20,19 +21,13 @@ export interface AppOptions {
 }
 
 export async function buildApp({ databaseUrl, logger = false, webRoot, trustProxy, now = () => new Date() }: AppOptions) {
-  const create = () => Fastify({
+  if (trustProxy !== undefined) checkTrustProxy(trustProxy);
+  const app = Fastify({
     logger,
     trustProxy: trustProxy ?? false,
     // A wrong type is an error. Do not change it into the correct type.
     ajv: { customOptions: { coerceTypes: false } },
   });
-  let app: ReturnType<typeof create>;
-  try {
-    app = create();
-  } catch (error) {
-    // With no other setting from outside, only TRUST_PROXY can cause this.
-    throw new Error(`TRUST_PROXY must be a list of IP addresses or ranges: ${(error as Error).message}`);
-  }
   // The API accepts only JSON bodies, so a form on another site cannot send one.
   app.removeContentTypeParser('text/plain');
 

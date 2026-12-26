@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildApp } from '../src/server/app.js';
+import { password, register } from './harness.js';
 import { createTestSchema } from './schema.js';
 
 /*
@@ -8,7 +9,6 @@ import { createTestSchema } from './schema.js';
  */
 
 const proxy = '10.0.0.1';
-const password = 'correct horse';
 
 let schema: Awaited<ReturnType<typeof createTestSchema>>;
 type App = Awaited<ReturnType<typeof buildApp>>;
@@ -48,12 +48,6 @@ function post(app: App, url: string, body: object | undefined, via: Via, cookie?
   });
 }
 
-async function registered(email: string) {
-  const response = await post(direct, '/api/signup', { name: 'Ada', email, password }, {});
-  expect(response.statusCode).toBe(201);
-  return email;
-}
-
 /** Makes 10 failed logins, and then tries the correct password from `next`. */
 async function statusAfterFailures(app: App, email: string, failing: Via, next: Via) {
   for (let i = 0; i < 10; i++) await post(app, '/api/login', { email, password: 'wrong horse' }, failing);
@@ -62,7 +56,7 @@ async function statusAfterFailures(app: App, email: string, failing: Via, next: 
 
 describe('with TRUST_PROXY', () => {
   it('limits each client address that the proxy gives', async () => {
-    const email = await registered('clients@example.com');
+    const email = await register(direct, 'clients@example.com');
     const first = { forwardedFor: '203.0.113.1' };
 
     expect(await statusAfterFailures(trusting, email, first, first)).toBe(429);
@@ -71,7 +65,7 @@ describe('with TRUST_PROXY', () => {
   });
 
   it('does not use an address that the client put before the one from the proxy', async () => {
-    const email = await registered('spoof@example.com');
+    const email = await register(direct, 'spoof@example.com');
 
     const status = await statusAfterFailures(
       trusting,
@@ -84,7 +78,7 @@ describe('with TRUST_PROXY', () => {
   });
 
   it('ignores the headers of a request that does not come from the proxy', async () => {
-    const email = await registered('around@example.com');
+    const email = await register(direct, 'around@example.com');
     const peer = '192.0.2.9';
 
     const status = await statusAfterFailures(
@@ -117,21 +111,81 @@ describe('with TRUST_PROXY', () => {
   });
 
   it('sets no Secure cookie over HTTP', async () => {
-    const email = await registered('http@example.com');
+    const email = await register(direct, 'http@example.com');
 
     const login = await post(trusting, '/api/login', { email, password }, { proto: 'http' });
 
     expect(login.cookies[0]).not.toHaveProperty('secure');
   });
 
-  it('does not start with a value that is not an address', async () => {
-    await expect(buildApp({ databaseUrl: schema.url, trustProxy: 'true' })).rejects.toThrow(/TRUST_PROXY/);
+  it('sets no Secure cookie when a different computer says that it used HTTPS', async () => {
+    const email = await register(direct, 'untrusted@example.com');
+
+    const via = { peer: '192.0.2.9', proto: 'https' };
+    const login = await post(trusting, '/api/login', { email, password }, via);
+
+    expect(login.statusCode).toBe(200);
+    expect(login.cookies[0]).not.toHaveProperty('secure');
+  });
+
+  it.each([
+    ['IPv4', 'ipv4-port@example.com', '203.0.113.50', '203.0.113.50:1111', '203.0.113.50:2222'],
+    ['IPv6 in brackets', 'ipv6-port@example.com', '2001:db8::1', '[2001:db8::1]:1111', '[2001:db8::1]:2222'],
+  ])('counts an %s address without its port', async (_label, email, bare, first, second) => {
+    await register(direct, email);
+
+    const status = await statusAfterFailures(trusting, email, { forwardedFor: first }, { forwardedFor: second });
+    const withoutPort = await post(trusting, '/api/login', { email, password }, { forwardedFor: bare });
+
+    expect(status).toBe(429);
+    expect(withoutPort.statusCode).toBe(429);
+  });
+});
+
+describe('the value of TRUST_PROXY', () => {
+  it.each([
+    'true',
+    '1',
+    '2',
+    '0',
+    '10.1',
+    '0x0a000001',
+    '10.0.0.0/0',
+    '10.0.0.0/33',
+    '10.0.0.0/255.0.0.0',
+    '10.0.0.1,1',
+    'loopback,',
+    'localhost',
+    ' ',
+  ])('stops the start of the server: "%s"', async (trustProxy) => {
+    await expect(buildApp({ databaseUrl: schema.url, trustProxy })).rejects.toThrow(
+      /^TRUST_PROXY: ".*" is not an IP address, a CIDR range, loopback, linklocal or uniquelocal$/,
+    );
+  });
+
+  it.each(['10.0.0.1', '2001:db8::1', '10.0.0.0/8', 'fd00::/8', 'loopback, 10.0.0.0/8,192.0.2.1', 'linklocal,uniquelocal'])(
+    'can be "%s"',
+    async (trustProxy) => {
+      const app = await buildApp({ databaseUrl: schema.url, trustProxy });
+      await app.close();
+    },
+  );
+
+  it('trusts each address in a list and in a range', async () => {
+    const app = await buildApp({ databaseUrl: schema.url, trustProxy: 'loopback, 10.0.0.0/8' });
+    const email = await register(direct, 'list@example.com');
+
+    for (const peer of ['127.0.0.1', '10.200.3.4']) {
+      const login = await post(app, '/api/login', { email, password }, { peer, proto: 'https' });
+      expect(login.cookies[0], peer).toMatchObject({ secure: true });
+    }
+    await app.close();
   });
 });
 
 describe('without TRUST_PROXY', () => {
   it('uses the address of the connection, and ignores the headers', async () => {
-    const email = await registered('direct@example.com');
+    const email = await register(direct, 'direct@example.com');
 
     const status = await statusAfterFailures(
       direct,

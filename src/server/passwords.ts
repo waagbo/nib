@@ -17,15 +17,15 @@ export async function hashPassword(password: string) {
   return ['scrypt', cost.N, cost.r, cost.p, salt.toString('base64'), key.toString('base64')].join('$');
 }
 
-let decoy: Promise<string> | undefined;
+// Made at the start, so that the first login takes the same time as the others.
+const decoy = await hashPassword(randomBytes(16).toString('base64'));
 
 /**
  * Without a stored hash, the answer is false. It takes the same time as for a
  * wrong password, so the time does not tell if a user has the email address.
  */
 export async function verifyPassword(password: string, stored: string | undefined) {
-  decoy ??= hashPassword(randomBytes(16).toString('base64'));
-  const [, N, r, p, salt, key] = (stored ?? (await decoy)).split('$');
+  const [, N, r, p, salt, key] = (stored ?? decoy).split('$');
   const options = { N: Number(N), r: Number(r), p: Number(p), maxmem };
   const actual = await derive(password, Buffer.from(salt!, 'base64'), options);
   return timingSafeEqual(actual, Buffer.from(key!, 'base64')) && stored !== undefined;

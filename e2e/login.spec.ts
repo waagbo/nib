@@ -12,6 +12,13 @@ test('a person logs out and logs in again', async ({ page, context }) => {
   await page.getByRole('link', { name: 'Compiler' }).click();
   await expect(page.getByRole('heading', { name: 'Compiler' })).toBeVisible();
 
+  // A logout that fails leaves the person on the same page, and they can try again.
+  await page.route('**/api/logout', (route) => route.fulfill({ status: 500, json: { error: 'something went wrong' } }));
+  await page.getByRole('button', { name: 'Log out' }).click();
+  await expect(page.getByRole('alert')).toHaveText('something went wrong');
+  await expect(page.getByRole('heading', { name: 'Compiler' })).toBeVisible();
+  await page.unroute('**/api/logout');
+
   await page.getByRole('button', { name: 'Log out' }).click();
 
   await expect(page.getByRole('heading', { name: 'Log in' })).toBeVisible();

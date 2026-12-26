@@ -10,6 +10,7 @@ export function App() {
   /** `undefined` while the app does not know, `null` when nobody is logged in. */
   const [user, setUser] = useState<User | null>();
   const [error, setError] = useState('');
+  const [logOutError, setLogOutError] = useState('');
   const path = usePath();
 
   useEffect(() => {
@@ -20,11 +21,12 @@ export function App() {
   }, []);
 
   async function logOut() {
+    setLogOutError('');
     try {
       await api('POST', '/api/logout');
     } catch (e) {
       // With 401, the session stopped before this. The person is logged out.
-      if (!(e instanceof ApiError && e.status === 401)) return setError(messageOf(e));
+      if (!(e instanceof ApiError && e.status === 401)) return setLogOutError(messageOf(e));
     }
     // The next person on this device starts at the front page.
     navigate('/');
@@ -44,6 +46,7 @@ export function App() {
           Log out
         </button>
       </header>
+      {logOutError && <p role="alert">{logOutError}</p>}
       {boardId ? <BoardPage key={boardId} boardId={Number(boardId)} /> : <BoardsPage />}
     </>
   );

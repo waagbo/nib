@@ -33,6 +33,9 @@ Set `TRUST_PROXY` to the addresses from which the proxy connects to the server. 
 - For a proxy on the same computer, use `TRUST_PROXY=loopback`.
 - For a proxy in a private network, give its range, such as `TRUST_PROXY=10.0.0.0/8`.
 - The name `uniquelocal` means all private ranges.
+- The name `linklocal` means the link-local ranges.
+
+The server does not start with a different value, such as `1` or `true`.
 
 The server then reads the client address from `X-Forwarded-For`. It reads the protocol from `X-Forwarded-Proto`. The proxy must set these two headers.
 
