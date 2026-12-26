@@ -7,6 +7,8 @@ import { HttpError } from './errors.js';
 import { field, requiredText } from './input.js';
 
 const COOKIE = 'session';
+/** The longest address that mail can be sent to. */
+const MAX_EMAIL = 254;
 const SESSION_SECONDS = 30 * 24 * 60 * 60;
 const SCRYPT = { N: 2 ** 14, r: 8, p: 1 };
 
@@ -67,6 +69,7 @@ export function accountRoutes(app: FastifyInstance, db: Database) {
     const name = requiredText(request.body, 'name', 'Enter your name.');
     const email = requiredText(request.body, 'email', 'Enter a valid email address.');
     if (!/^[^\s@]+@[^\s@]+$/.test(email)) throw new HttpError(400, 'Enter a valid email address.');
+    if ([...email].length > MAX_EMAIL) throw new HttpError(400, 'That email is too long.');
     const password = field(request.body, 'password');
     if (typeof password !== 'string' || [...password].length < 8) {
       throw new HttpError(400, 'The password needs at least 8 characters.');
@@ -83,7 +86,8 @@ export function accountRoutes(app: FastifyInstance, db: Database) {
         return { user, token: await startSession(tx, user.id) };
       })
       .catch((error) => {
-        if (error instanceof pg.DatabaseError && error.constraint === 'users_email_key') {
+        // 23505 is a unique violation. Other errors can name the index too.
+        if (error instanceof pg.DatabaseError && error.code === '23505' && error.constraint === 'users_email_key') {
           throw new HttpError(409, 'That email is already taken.');
         }
         throw error;

@@ -1,14 +1,15 @@
 /**
- * Boards, their members, lists and cards. Only this module decides who can see or change a board:
- * every route opens the board through `openBoard`, `openBoardOfList` or `openBoardOfCard` before it
- * reads anything else, the request body included.
+ * Boards, their members, lists and cards. Only this module decides who can see or change a board.
+ * A route on one board opens it through `openBoard`, `openBoardOfList` or `openBoardOfCard` before
+ * it looks at the request body or anything on the board. The routes on all boards ask only for the
+ * user's own.
  */
 import type { FastifyInstance } from 'fastify';
 import type { Board, BoardContents, Card, List } from '../shared/api.js';
 import { findUsers, requireUser } from './accounts.js';
 import type { Database, Transaction } from './db.js';
-import { HttpError } from './errors.js';
-import { field, isId, requiredText } from './input.js';
+import { HttpError, IdTaken } from './errors.js';
+import { field, isId, optionalId, requiredText } from './input.js';
 
 const BOARD = 'boards.id, boards.name, boards.owner_id AS "ownerId"';
 const LIST = 'id, name, position';
@@ -105,6 +106,24 @@ async function moveCard(tx: Transaction, card: Card, listId: string, position: n
   return rows[0]!;
 }
 
+/**
+ * Adds a list or a card after the others. Answers nothing when something already has the id. The
+ * board must be locked, so that two cannot get the same position.
+ */
+async function insertLast<T extends List | Card>(
+  tx: Transaction,
+  into: { table: 'lists' | 'cards'; parent: 'board_id' | 'list_id'; text: 'name' | 'title'; returning: string },
+  row: { id: string | undefined; parentId: string; text: string },
+): Promise<T | undefined> {
+  const { rows } = await tx.query(
+    `INSERT INTO ${into.table} (id, ${into.parent}, ${into.text}, position)
+     SELECT coalesce($1::uuid, gen_random_uuid()), $2, $3, count(*) FROM ${into.table} WHERE ${into.parent} = $2
+     ON CONFLICT (id) DO NOTHING RETURNING ${into.returning}`,
+    [row.id ?? null, row.parentId, row.text],
+  );
+  return rows[0] as T | undefined;
+}
+
 type ById = { Params: { id: string } };
 
 export function boardRoutes(app: FastifyInstance, db: Database) {
@@ -124,12 +143,20 @@ export function boardRoutes(app: FastifyInstance, db: Database) {
     const board = await db.transaction(async (tx) => {
       const user = await requireUser(tx, request);
       const name = requiredText(request.body, 'name', 'Enter a name for the board.');
+      const id = optionalId(request.body);
       const { rows } = await tx.query<Board>(
-        `INSERT INTO boards (name, owner_id) VALUES ($1, $2) RETURNING ${BOARD}`,
-        [name, user.id],
+        `INSERT INTO boards (id, name, owner_id) VALUES (coalesce($1::uuid, gen_random_uuid()), $2, $3)
+         ON CONFLICT (id) DO NOTHING RETURNING ${BOARD}`,
+        [id ?? null, name, user.id],
       );
-      await tx.query('INSERT INTO board_members (board_id, user_id) VALUES ($1, $2)', [rows[0]!.id, user.id]);
-      return rows[0]!;
+      if (rows[0]) {
+        await tx.query('INSERT INTO board_members (board_id, user_id) VALUES ($1, $2)', [rows[0].id, user.id]);
+        return rows[0];
+      }
+      // A retry: the board is there already, if it is this user's.
+      const earlier = await tx.query<Board>(`SELECT ${BOARD} FROM boards WHERE id = $1 AND owner_id = $2`, [id, user.id]);
+      if (earlier.rows[0]) return earlier.rows[0];
+      throw new IdTaken();
     });
     return reply.code(201).send(board);
   });
@@ -146,12 +173,17 @@ export function boardRoutes(app: FastifyInstance, db: Database) {
       const user = await requireUser(tx, request);
       const board = await openBoard(tx, user.id, request.params.id, true);
       const name = requiredText(request.body, 'name', 'Enter a name for the list.');
-      const { rows } = await tx.query<List>(
-        `INSERT INTO lists (board_id, name, position)
-         SELECT $1, $2, count(*) FROM lists WHERE board_id = $1 RETURNING ${LIST}`,
-        [board.id, name],
+      const id = optionalId(request.body);
+      const added = await insertLast<List>(
+        tx,
+        { table: 'lists', parent: 'board_id', text: 'name', returning: LIST },
+        { id, parentId: board.id, text: name },
       );
-      return rows[0]!;
+      if (added) return added;
+      // A retry: the list is there already, if it is on this board.
+      const earlier = await tx.query<List>(`SELECT ${LIST} FROM lists WHERE id = $1 AND board_id = $2`, [id, board.id]);
+      if (earlier.rows[0]) return earlier.rows[0];
+      throw new IdTaken();
     });
     return reply.code(201).send(list);
   });
@@ -159,14 +191,22 @@ export function boardRoutes(app: FastifyInstance, db: Database) {
   app.post<ById>('/api/lists/:id/cards', async (request, reply) => {
     const card = await db.transaction(async (tx) => {
       const user = await requireUser(tx, request);
-      await openBoardOfList(tx, user.id, request.params.id);
+      const board = await openBoardOfList(tx, user.id, request.params.id);
       const title = requiredText(request.body, 'title', 'Enter a title for the card.');
-      const { rows } = await tx.query<Card>(
-        `INSERT INTO cards (list_id, title, position)
-         SELECT $1, $2, count(*) FROM cards WHERE list_id = $1 RETURNING ${CARD}`,
-        [request.params.id, title],
+      const id = optionalId(request.body);
+      const added = await insertLast<Card>(
+        tx,
+        { table: 'cards', parent: 'list_id', text: 'title', returning: CARD },
+        { id, parentId: request.params.id, text: title },
       );
-      return rows[0]!;
+      if (added) return added;
+      // A retry: the card is there already, if it is on this board. It may have been moved since.
+      const earlier = await tx.query<Card>(
+        `SELECT ${CARD} FROM cards JOIN lists ON lists.id = cards.list_id WHERE cards.id = $1 AND lists.board_id = $2`,
+        [id, board.id],
+      );
+      if (earlier.rows[0]) return earlier.rows[0];
+      throw new IdTaken();
     });
     return reply.code(201).send(card);
   });

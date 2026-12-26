@@ -1,6 +1,7 @@
 import type { Page, Route } from '@playwright/test';
 import { createTestDatabase } from '../database.js';
 import {
+  addCard,
   addList,
   boardWithCards,
   card,
@@ -61,11 +62,7 @@ test.describe('each screen says when it is loading, empty or failed', () => {
 
   test('My boards', async ({ page }) => {
     const slow = await hold(page, '/api/boards');
-    await page.goto('/');
-    await page.getByLabel('Name').fill('Ada');
-    await page.getByLabel('Email').fill(`states-${Date.now()}-${Math.random()}@example.com`);
-    await page.getByLabel(/^Password/).fill('correct horse');
-    await page.getByRole('button', { name: 'Sign up' }).click();
+    await signUp(page);
     await expect(page.getByRole('status')).toHaveText('Loading…');
     await slow.release();
     await expect(page.getByText('You have no boards yet.')).toBeVisible();
@@ -171,17 +168,11 @@ test.describe('a failed move', () => {
     const db = await createTestDatabase();
     const server = await runServer(db.url);
     try {
-      await page.goto(server.url);
-      await page.getByLabel('Name').fill('Ada');
-      await page.getByLabel('Email').fill('gone@example.com');
-      await page.getByLabel(/^Password/).fill('correct horse');
-      await page.getByRole('button', { name: 'Sign up' }).click();
+      await signUp(page, 'Ada', server.url);
       await createBoard(page);
       await addList(page, 'To do');
       await addList(page, 'Done');
-      await list(page, 'To do').getByLabel('Card title').fill('A');
-      await list(page, 'To do').getByRole('button', { name: 'Add card' }).click();
-      await expectCards(page, 'To do', ['A']);
+      await addCard(page, 'To do', 'A');
       await server.stop();
 
       await drag(page, card(page, 'A'), list(page, 'Done').locator('ul'));

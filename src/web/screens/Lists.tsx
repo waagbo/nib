@@ -18,11 +18,10 @@ import { arrayMove, SortableContext, sortableKeyboardCoordinates, useSortable, v
 import { CSS } from '@dnd-kit/utilities';
 import { useState } from 'react';
 import type { BoardContents, Card } from '../../shared/api.js';
-import { applyMove, type boardStores } from '../boardStore.js';
-import { useForm } from '../forms.js';
+import { applyMove, type BoardStore } from '../boardStore.js';
+import { useAddForm, withAdded } from '../resource.js';
 import { FormError } from '../states.js';
 
-type BoardStore = ReturnType<typeof boardStores.get>;
 type ListsData = BoardContents['lists'];
 
 /**
@@ -65,7 +64,7 @@ export function Lists({ board, lists }: { board: BoardStore; lists: ListsData })
     const rect = active.rect.current.translated;
     const below = rect && rect.top > over.rect.top + over.rect.height / 2;
     const position = overIndex < 0 ? to.cards.length : overIndex + (below ? 1 : 0);
-    const moved = applyMove({ lists: drag.lists } as BoardContents, { cardId: drag.cardId, listId: to.id, position });
+    const moved = applyMove({ lists: drag.lists }, { cardId: drag.cardId, listId: to.id, position });
     setDrag({ cardId: drag.cardId, lists: moved.lists });
   }
 
@@ -102,7 +101,7 @@ export function Lists({ board, lists }: { board: BoardStore; lists: ListsData })
     >
       <div className="lists">
         {shown.map((list) => (
-          <ListColumn key={list.id} board={board} list={list} />
+          <BoardList key={list.id} board={board} list={list} />
         ))}
       </div>
       <DragOverlay>{drag && <div className="card">{title(drag.cardId)}</div>}</DragOverlay>
@@ -110,7 +109,7 @@ export function Lists({ board, lists }: { board: BoardStore; lists: ListsData })
   );
 }
 
-function ListColumn({ board, list }: { board: BoardStore; list: ListsData[number] }) {
+function BoardList({ board, list }: { board: BoardStore; list: ListsData[number] }) {
   const { setNodeRef } = useDroppable({
     id: list.id,
     data: { isList: true, cardIds: list.cards.map((card) => card.id) },
@@ -121,7 +120,7 @@ function ListColumn({ board, list }: { board: BoardStore; list: ListsData[number
       <SortableContext items={list.cards.map((card) => card.id)} strategy={verticalListSortingStrategy}>
         <ul className="cards">
           {list.cards.map((card) => (
-            <CardItem key={card.id} card={card} />
+            <ListCard key={card.id} card={card} />
           ))}
         </ul>
       </SortableContext>
@@ -131,7 +130,7 @@ function ListColumn({ board, list }: { board: BoardStore; list: ListsData[number
   );
 }
 
-function CardItem({ card }: { card: Card }) {
+function ListCard({ card }: { card: Card }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: card.id });
   return (
     <li
@@ -147,13 +146,17 @@ function CardItem({ card }: { card: Card }) {
 }
 
 function NewCard({ board, listId }: { board: BoardStore; listId: string }) {
-  const form = useForm(`new-card:${listId}`, ({ title }) =>
-    board.contents.save<Card>(`/api/lists/${listId}/cards`, { title }, (contents, card) => ({
+  const form = useAddForm<BoardContents, Card>(
+    `new-card:${listId}`,
+    board.contents,
+    `/api/lists/${listId}/cards`,
+    // A card saved by an earlier try may have been moved since, so it goes where it says it is.
+    (contents, card) => ({
       ...contents,
       lists: contents.lists.map((list) =>
-        list.id === listId ? { ...list, cards: [...list.cards.filter((c) => c.id !== card.id), card] } : list,
+        list.id === card.listId ? { ...list, cards: withAdded(list.cards, card) } : list,
       ),
-    })),
+    }),
   );
   return (
     <form onSubmit={form.submit}>

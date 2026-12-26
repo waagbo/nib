@@ -16,3 +16,10 @@ export function requiredText(body: unknown, name: string, message: string): stri
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export const isId = (value: unknown): value is string => typeof value === 'string' && UUID.test(value);
+
+/** The id the web app gave to something it asks us to create, so that a retry finds it. */
+export function optionalId(body: unknown): string | undefined {
+  const id = field(body, 'id');
+  if (id === undefined || isId(id)) return id;
+  throw new HttpError(400, 'The id must be a UUID.');
+}

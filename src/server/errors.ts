@@ -14,3 +14,10 @@ export class DatabaseUnavailable extends HttpError {
     this.cause = cause;
   }
 }
+
+/** A new thing asked for an id that something else, not the asker's to see, already has. */
+export class IdTaken extends HttpError {
+  constructor() {
+    super(409, 'That could not be saved. Try again.');
+  }
+}

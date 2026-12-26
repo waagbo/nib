@@ -45,8 +45,8 @@ export { expect };
 
 let users = 0;
 
-export async function signUp(page: Page, name = 'Ada') {
-  await page.goto('/');
+export async function signUp(page: Page, name = 'Ada', address = '/') {
+  await page.goto(address);
   await page.getByLabel('Name').fill(name);
   await page.getByLabel('Email').fill(`user${++users}-${process.pid}-${Date.now()}@example.com`);
   await page.getByLabel(/^Password/).fill('correct horse');

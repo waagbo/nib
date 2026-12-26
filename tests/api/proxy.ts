@@ -8,6 +8,8 @@ export async function databaseProxy(databaseUrl: string) {
   const target = new URL(databaseUrl);
   let mode: 'up' | 'down' | 'silent' = 'up';
   let cutAt: string | undefined;
+  let loseReplyAt: { text: string; how: 'drop' | 'silence' } | undefined;
+  let keepOpen = false;
   const pairs = new Set<{ near: Socket; far?: Socket; silent: boolean }>();
 
   const cutAll = () => {
@@ -18,8 +20,12 @@ export async function databaseProxy(databaseUrl: string) {
     pairs.clear();
   };
 
-  const server = createServer((near) => {
+  // Half open, so that a goodbye from the server can be left unanswered.
+  const server = createServer({ allowHalfOpen: true }, (near) => {
     near.on('error', () => {});
+    near.on('end', () => void (keepOpen || near.end()));
+    /** Set once the query whose reply must not arrive has gone to PostgreSQL. */
+    let losing: 'drop' | 'silence' | undefined;
     if (mode === 'down') return void near.destroy();
     const pair: { near: Socket; far?: Socket; silent: boolean } = { near, silent: mode === 'silent' };
     pairs.add(pair);
@@ -34,9 +40,18 @@ export async function databaseProxy(databaseUrl: string) {
         cutAt = undefined;
         return cutAll();
       }
+      // 'X' is the message that says goodbye.
+      if (keepOpen && chunk[0] === 0x58) return;
+      if (loseReplyAt && chunk.includes(loseReplyAt.text)) {
+        losing = loseReplyAt.how;
+        loseReplyAt = undefined;
+      }
       if (!pair.silent) far.write(chunk);
     });
     far.on('data', (chunk) => {
+      // PostgreSQL has answered, so it has done the work. The server never hears of it.
+      if (losing === 'drop') return cutAll();
+      if (losing === 'silence') pair.silent = true;
       if (!pair.silent) near.write(chunk);
     });
   });
@@ -61,13 +76,23 @@ export async function databaseProxy(databaseUrl: string) {
     up() {
       mode = 'up';
       cutAt = undefined;
+      loseReplyAt = undefined;
+      keepOpen = false;
     },
     /** Drops every connection just as the server is about to send a query with this text. */
     cutBefore(text: string) {
       cutAt = text;
     },
     get waitingToCut() {
-      return cutAt !== undefined;
+      return cutAt !== undefined || loseReplyAt !== undefined;
+    },
+    /** PostgreSQL gets the query, but the connection drops, or goes quiet, instead of replying. */
+    loseReplyTo(text: string, how: 'drop' | 'silence' = 'drop') {
+      loseReplyAt = { text, how };
+    },
+    /** Connections stay open when the server says goodbye. */
+    ignoreGoodbyes() {
+      keepOpen = true;
     },
     async close() {
       cutAll();

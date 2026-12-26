@@ -10,7 +10,7 @@ export interface Move {
 }
 
 /** The board as it looks after the move, the same way the server does it. */
-export function applyMove(board: BoardContents, { cardId, listId, position }: Move): BoardContents {
+export function applyMove<B extends Pick<BoardContents, 'lists'>>(board: B, { cardId, listId, position }: Move): B {
   const card = board.lists.flatMap((list) => list.cards).find((candidate) => candidate.id === cardId);
   if (!card || !board.lists.some((list) => list.id === listId)) return board;
   return {
@@ -27,7 +27,7 @@ export function applyMove(board: BoardContents, { cardId, listId, position }: Mo
  * Moves show at once and are sent one at a time, in the order made. When one fails, it and those
  * made after it are undone.
  */
-class BoardStore {
+export class BoardStore {
   readonly contents: Resource<BoardContents>;
   readonly moves = new Store<{ unsaved: Move[]; error: string }>({ unsaved: [], error: '' });
 

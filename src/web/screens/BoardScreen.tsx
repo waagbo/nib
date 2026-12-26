@@ -1,14 +1,10 @@
-import type { List } from '../../shared/api.js';
-import type { boardStores } from '../boardStore.js';
-import { applyMove } from '../boardStore.js';
-import { useForm } from '../forms.js';
-import { useResource } from '../resource.js';
+import type { BoardContents, List } from '../../shared/api.js';
+import { applyMove, type BoardStore } from '../boardStore.js';
+import { useAddForm, useResource, withAdded } from '../resource.js';
 import { Link } from '../router.js';
 import { Failed, FormError, Loading } from '../states.js';
 import { useStore } from '../store.js';
 import { Lists } from './Lists.js';
-
-type BoardStore = ReturnType<typeof boardStores.get>;
 
 export function BoardScreen({ board }: { board: BoardStore }) {
   const { data, failure } = useResource(board.contents);
@@ -42,11 +38,15 @@ export function BoardScreen({ board }: { board: BoardStore }) {
 }
 
 function NewList({ board, boardId }: { board: BoardStore; boardId: string }) {
-  const form = useForm(`new-list:${boardId}`, ({ name }) =>
-    board.contents.save<List>(`/api/boards/${boardId}/lists`, { name }, (contents, list) => ({
+  const form = useAddForm<BoardContents, List>(
+    `new-list:${boardId}`,
+    board.contents,
+    `/api/boards/${boardId}/lists`,
+    (contents, list) => ({
       ...contents,
-      lists: [...contents.lists.filter((l) => l.id !== list.id), { ...list, cards: [] }],
-    })),
+      // A list that was saved before may already be here, with its cards.
+      lists: withAdded(contents.lists, { cards: [], ...contents.lists.find((l) => l.id === list.id), ...list }),
+    }),
   );
   return (
     <form onSubmit={form.submit}>

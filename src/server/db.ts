@@ -1,10 +1,12 @@
 import { readdir, readFile } from 'node:fs/promises';
+import type { Socket } from 'node:net';
 import pg from 'pg';
 import { DatabaseUnavailable } from './errors.js';
 
 /** What a request may spend on the database, waiting for a connection included. */
 const REQUEST_DEADLINE_MS = 5_000;
 const MIGRATION_DEADLINE_MS = 30_000;
+const GOODBYE_DEADLINE_MS = 5_000;
 
 // A `date` is a calendar day. Keep it as text, so no time zone can move it.
 pg.types.setTypeParser(pg.types.builtins.DATE, (value) => value);
@@ -17,10 +19,13 @@ export interface Database {
   close(): Promise<void>;
 }
 
-/** Drops the socket at once. A graceful goodbye would wait on a database that does not answer. */
-function cutOff(client: pg.ClientBase) {
-  (client as unknown as { connection: { stream: { destroy(): void } } }).connection.stream.destroy();
+/** The connection under a client, which pg does not have in its types. */
+function socketOf(client: pg.ClientBase) {
+  return (client as unknown as { connection: { stream: Socket } }).connection.stream;
 }
+
+/** Drops the socket at once. A graceful goodbye would wait on a database that does not answer. */
+const cutOff = (client: pg.ClientBase) => void socketOf(client).destroy();
 
 /** Errors that mean the database could not do the work now, as opposed to refusing it. */
 function meansUnavailable(error: unknown, connectionLost: boolean) {
@@ -56,7 +61,7 @@ export function openDatabase(connectionString: string): Database {
       connectionLost = true;
     };
     client.on('error', lost);
-    client.connection.stream.once('close', lost);
+    socketOf(client).once('close', lost);
     let broken = false;
     try {
       await client.query('BEGIN');
@@ -73,7 +78,7 @@ export function openDatabase(connectionString: string): Database {
       if (meansUnavailable(error, connectionLost || broken)) throw new DatabaseUnavailable(error);
       throw error;
     } finally {
-      client.connection.stream.removeListener('close', lost);
+      socketOf(client).removeListener('close', lost);
       client.removeListener('error', lost);
       client.release(broken);
     }
@@ -126,7 +131,9 @@ export async function migrate(connectionString: string) {
     await client.query('COMMIT');
   } finally {
     clearTimeout(deadline);
-    // Closing without COMMIT rolls back.
+    // Closing without COMMIT rolls back. The goodbye has a limit of its own.
+    const goodbye = setTimeout(() => cutOff(client), GOODBYE_DEADLINE_MS);
     await client.end().catch(() => {});
+    clearTimeout(goodbye);
   }
 }

@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { RequestFailed, request } from './api.js';
+import { useForm } from './forms.js';
 import { Store, useStore } from './store.js';
 
 interface Loaded<T> {
@@ -41,17 +42,29 @@ export class Resource<T> extends Store<Loaded<T>> {
   }
 
   /**
-   * Saves something new. When no answer came, it may still have been saved, so this reads again.
+   * Saves something new. Unless the server refused it, a failed save may still have happened, so
+   * this reads again.
    */
   async save<R>(path: string, body: unknown, apply: (data: T, saved: R) => T) {
     try {
       const saved = await request<R>('POST', path, body);
       this.update((data) => apply(data, saved));
     } catch (error) {
-      if ((error as RequestFailed).status === 0) void this.load();
+      const { status } = error as RequestFailed;
+      const refused = status >= 400 && status < 500;
+      if (!refused) void this.load();
       throw error;
     }
   }
+}
+
+/** The list with this one in it: in the place of its earlier self, or else last. */
+export const withAdded = <T extends { id: string }>(all: T[], added: T) =>
+  all.some((each) => each.id === added.id) ? all.map((each) => (each.id === added.id ? added : each)) : [...all, added];
+
+/** A form that adds something to what the resource holds. */
+export function useAddForm<T, R>(key: string, resource: Resource<T>, path: string, add: (data: T, added: R) => T) {
+  return useForm(key, (values, id) => resource.save<R>(path, { ...values, id }, add));
 }
 
 export function useResource<T>(resource: Resource<T>) {

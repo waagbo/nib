@@ -1,6 +1,5 @@
 import type { Board } from '../../shared/api.js';
-import { useForm } from '../forms.js';
-import { Resource, useResource } from '../resource.js';
+import { Resource, useAddForm, useResource, withAdded } from '../resource.js';
 import { Link } from '../router.js';
 import { Failed, FormError, Loading } from '../states.js';
 
@@ -8,9 +7,7 @@ const boards = new Resource<Board[]>('/api/boards');
 
 export function MyBoards() {
   const { data, failure } = useResource(boards);
-  const form = useForm('new-board', ({ name }) =>
-    boards.save<Board>('/api/boards', { name }, (all, board) => [...all.filter((b) => b.id !== board.id), board]),
-  );
+  const form = useAddForm<Board[], Board>('new-board', boards, '/api/boards', withAdded);
 
   return (
     <>
