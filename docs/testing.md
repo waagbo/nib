@@ -4,7 +4,7 @@ Before a merge, run `npm test` and `npm run test:e2e`; everything has to pass. N
 
 ![Testing](testing/testing.drawio.svg)
 
-Both test types need PostgreSQL 16 and a role that may create databases. They use the server in `DATABASE_URL` (or `postgres://taskboard:taskboard@localhost:5432/taskboard`), but drop and create their own databases, named after it with `_test` and `_e2e`. On a new machine, run `npx playwright install chromium` once.
+Both test types need PostgreSQL 16 and a role that may create databases. They use the server in `DATABASE_URL` (or `postgres://taskboard:taskboard@localhost:5432/taskboard`), but drop and create their own databases, named after it with `_test` and `_e2e`. On a new machine, run `npx playwright install chromium` once. The browser tests need Node.js 22.18 or newer.
 
 ## Test types
 
@@ -18,10 +18,10 @@ Both test types need PostgreSQL 16 and a role that may create databases. They us
 
 | Part | API tests | Browser tests | By hand | Not covered |
 | ---- | --------- | ------------- | ------- | ----------- |
-| Accounts | sign-up, login, logout, expiry, limits, cookie flags, what is stored | sign-up, login, logout, expired login keeps unsaved text | | limits running out after their time window; a different person logging in on an expired screen |
+| Accounts | sign-up, login, logout, expiry, limits, cookie flags, what is stored | sign-up, login, logout, expired login keeps unsaved text and shows no other message | | limits running out after their time window; a different person logging in on an expired screen |
 | Boards | who may do what, members, validation, order, moves, deletes, changes at once | boards, lists, cards, inviting, leaving, deleted by someone else, overdue | | an owner removing a member on screen |
 | Web server | JSON only, error answers, headers, forwarded addresses | screens load under the security policy, header on a narrow phone | | real HTTPS behind a host's proxy; stopping the server |
-| Browser app | | mouse, keyboard and touch drag, swipe, edge scrolling, unsaved text, failed first load | On a real phone | Safari and Firefox; a failed change other than a deletion |
+| Browser app | | mouse, keyboard and touch drag, drops between and below cards, arrow keys across lists, swipe, edge scrolling, unsaved text, typing while adding, Escape while saving, failed first load of a board | On a real phone | Safari and Firefox; a failed change other than a deletion; failed first load of My boards |
 | Database | migrating again keeps the data | starts on an empty database | | upgrading from an older schema (there is only one); the database going away |
 
 ## Manual checks

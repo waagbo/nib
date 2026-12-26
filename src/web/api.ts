@@ -35,4 +35,7 @@ export async function api<T = void>(method: string, path: string, body?: object)
   return data as T;
 }
 
+/** An expired login has its own dialog, so it needs no message. */
+export const loginExpired = (error: unknown) => error instanceof ApiError && error.status === 401;
+
 export const message = (error: unknown) => (error instanceof Error ? error.message : 'Something went wrong');

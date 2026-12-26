@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { LIMITS, type Board } from '../../shared/types';
-import { api, message } from '../api';
+import { api, loginExpired, message } from '../api';
 import { AddForm } from '../components/AddForm';
 import { notify } from '../notice';
 import { navigate } from '../router';
@@ -10,7 +10,9 @@ export function BoardsPage({ expired }: { expired: boolean }) {
   const [boards, setBoards] = useState<Board[]>();
 
   const load = useCallback(() => {
-    api<Board[]>('GET', '/boards').then(setBoards, (error) => notify(message(error)));
+    api<Board[]>('GET', '/boards').then(setBoards, (error) => {
+      if (!loginExpired(error)) notify(message(error));
+    });
   }, []);
   // Again once an expired login is renewed.
   useEffect(() => {
@@ -23,7 +25,7 @@ export function BoardsPage({ expired }: { expired: boolean }) {
       navigate(`/boards/${board.id}`);
       return true;
     } catch (error) {
-      notify(message(error));
+      if (!loginExpired(error)) notify(message(error));
       load();
       return false;
     }

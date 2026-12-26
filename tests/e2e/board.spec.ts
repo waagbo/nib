@@ -7,6 +7,7 @@ import {
   createBoard,
   drag,
   expect,
+  lift,
   list,
   newPerson,
   signUp,
@@ -46,17 +47,122 @@ test('cards keep the order they are dragged into, by mouse and by keyboard', asy
   await expect(titles(page, 'To do')).toHaveText(['Three', 'One', 'Two']);
 
   saved = page.waitForResponse(moved);
-  await card(page, 'Three').focus();
-  await page.keyboard.press('Space');
-  // What a screen reader is told tells the test when the card has moved.
+  await lift(page, 'Three');
   const spoken = page.locator('[id^="DndLiveRegion"]');
-  await expect(spoken).toContainText(/card-(\d+) was moved over droppable area card-\1\./);
   await page.keyboard.press('ArrowDown');
   await expect(spoken).toContainText(/card-(\d+) was moved over droppable area card-(?!\1\.)/);
   await page.keyboard.press('Space');
   await saved;
   await page.reload();
   await expect(titles(page, 'To do')).toHaveText(['One', 'Three', 'Two']);
+});
+
+test('a card dropped below the last card of its own list goes last', async ({ page }) => {
+  await signUp(page);
+  await createBoard(page);
+  await addList(page, 'To do');
+  for (const title of ['Alpha', 'Beta', 'Gamma']) await addCard(page, 'To do', title);
+
+  const last = (await card(page, 'Gamma').boundingBox())!;
+  const saved = page.waitForResponse(moved);
+  await drag(page, 'Alpha', { x: last.x + last.width / 2, y: last.y + last.height + 20 });
+  await saved;
+  await page.reload();
+  await expect(titles(page, 'To do')).toHaveText(['Beta', 'Gamma', 'Alpha']);
+});
+
+for (const filled of [false, true]) {
+  test(`the arrow keys take a card to ${filled ? 'a filled' : 'an empty'} list and back`, async ({ page }) => {
+    await signUp(page);
+    await createBoard(page);
+    await addList(page, 'To do');
+    await addList(page, 'Done');
+    for (const title of ['Alpha', 'Beta']) await addCard(page, 'To do', title);
+    if (filled) await addCard(page, 'Done', 'Gamma');
+    const there = filled ? ['Alpha', 'Gamma'] : ['Alpha'];
+
+    for (const [key, todo, done] of [
+      ['ArrowRight', ['Beta'], there],
+      ['ArrowLeft', ['Alpha', 'Beta'], filled ? ['Gamma'] : []],
+    ] as const) {
+      await lift(page, 'Alpha');
+      await page.keyboard.press(key);
+      await expect(titles(page, 'Done')).toHaveText([...done]);
+      const saved = page.waitForResponse(moved);
+      await page.keyboard.press('Space');
+      await saved;
+      await page.reload();
+      await expect(titles(page, 'To do')).toHaveText([...todo]);
+      await expect(titles(page, 'Done')).toHaveText([...done]);
+    }
+  });
+}
+
+test('keeps what is typed while a card is being added', async ({ page }) => {
+  await signUp(page);
+  await createBoard(page);
+  await addList(page, 'To do');
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route('**/api/lists/*/cards', async (route) => {
+    await held;
+    await route.continue();
+  });
+
+  const field = page.getByLabel('New card in To do');
+  await field.fill('First');
+  await field.press('Enter');
+  await field.pressSequentially('Second');
+  release();
+  await expect(card(page, 'First')).toBeVisible();
+  await expect(field).toHaveValue('Second');
+});
+
+test('a card that is being saved stays open until it is', async ({ page }) => {
+  await signUp(page);
+  await createBoard(page);
+  await addList(page, 'To do');
+  await addCard(page, 'To do', 'Slow');
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route('**/api/cards/*', async (route) => {
+    await held;
+    await route.continue();
+  });
+  const questions: string[] = [];
+  page.on('dialog', (question) => {
+    questions.push(question.message());
+    void question.accept();
+  });
+
+  await card(page, 'Slow').click();
+  const dialog = page.getByRole('dialog', { name: 'Card' });
+  await dialog.getByLabel('Description').fill('Text');
+  await dialog.getByRole('button', { name: 'Save' }).click();
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeVisible();
+  expect(questions).toEqual([]);
+  release();
+  await expect(dialog).toBeHidden();
+});
+
+test('a card dropped between two others goes there', async ({ page }) => {
+  await signUp(page);
+  await createBoard(page);
+  await addList(page, 'To do');
+  for (const title of ['Alpha', 'Beta', 'Gamma']) await addCard(page, 'To do', title);
+
+  const beta = (await card(page, 'Beta').boundingBox())!;
+  const gamma = (await card(page, 'Gamma').boundingBox())!;
+  const gap = (beta.y + beta.height + gamma.y) / 2;
+  const saved = page.waitForResponse(moved);
+  // Straight from above, so the pointer comes to rest between the two.
+  await drag(page, 'Alpha', { x: gamma.x + gamma.width / 2, y: gap });
+  await saved;
+  await page.reload();
+  await expect(titles(page, 'To do')).toHaveText(['Beta', 'Gamma', 'Alpha']);
 });
 
 test('a card shows its title, due date and person, and saves what changed', async ({ page }) => {
@@ -147,6 +253,9 @@ test('unsaved text survives an expired login', async ({ page, context }) => {
   await page.getByRole('button', { name: 'Save' }).click();
   const login = page.getByRole('dialog', { name: 'Log in again' });
   await expect(login).toBeVisible();
+  // The dialog says it. No other message is needed.
+  await page.waitForLoadState('networkidle');
+  await expect(page.getByTestId('notice')).toBeEmpty();
   await page.keyboard.press('Escape');
   await page.keyboard.press('Escape');
   await expect(login).toBeVisible();

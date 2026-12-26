@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { BoardDetail } from '../../shared/types';
-import { api, ApiError, message } from '../api';
+import { api, ApiError, loginExpired, message } from '../api';
 import { notify } from '../notice';
 import { navigate } from '../router';
 
@@ -30,7 +30,7 @@ export function useBoard(boardId: number, expired: boolean) {
       if (error instanceof ApiError && error.status === 404) {
         leave('That board has been deleted, or you no longer have access to it.');
       } else {
-        notify(message(error));
+        if (!loginExpired(error)) notify(message(error));
         setFailed(true);
       }
     }
@@ -54,8 +54,7 @@ export function useBoard(boardId: number, expired: boolean) {
         } catch (error) {
           const gone = error instanceof ApiError && error.status === 404;
           outcome = gone ? 'gone' : 'failed';
-          // An expired login has its own dialog.
-          if (!(error instanceof ApiError && error.status === 401)) {
+          if (!loginExpired(error)) {
             notify(gone ? 'That was already deleted by someone else.' : message(error));
           }
         }

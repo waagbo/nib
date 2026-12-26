@@ -25,6 +25,9 @@ export function Modal({ label, onClose, children }: { label: string; onClose?: (
         event.preventDefault();
         onClose?.();
       }}
+      // A browser may close it all the same, on a second Escape in a row. It is
+      // only gone when it is taken off the page, so it opens again.
+      onClose={(event) => event.currentTarget.showModal()}
     >
       {children}
     </dialog>

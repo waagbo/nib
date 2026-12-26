@@ -71,7 +71,9 @@ export function CardDialog(props: {
   };
 
   return (
-    <Modal label="Card" onClose={close}>
+    // While saving, Escape does nothing, as the buttons do: the save closes the
+    // dialog, and must not find another card's dialog in its place.
+    <Modal label="Card" onClose={busy ? undefined : close}>
       <form onSubmit={save}>
         <fieldset className={styles.fields} disabled={busy}>
           <label>

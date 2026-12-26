@@ -16,7 +16,8 @@ export function AddForm(props: {
     event.preventDefault();
     if (!value.trim() || busy) return;
     setBusy(true);
-    if (await props.onAdd(value)) setValue('');
+    // Only what was sent is cleared: more may have been typed in the meantime.
+    if (await props.onAdd(value)) setValue((now) => (now.startsWith(value) ? now.slice(value.length) : now));
     setBusy(false);
   };
 

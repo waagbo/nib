@@ -80,6 +80,16 @@ export async function addCard(page: Page, listName: string, title: string) {
 
 export const titles = (page: Page, listName: string) => list(page, listName).locator('li span:first-child');
 
+/** Lifts a card with the keyboard, and waits until it listens for the next key. */
+export async function lift(page: Page, title: string) {
+  await card(page, title).focus();
+  await page.keyboard.press('Space');
+  // What a screen reader is told tells the test when the card is lifted. dnd-kit
+  // starts to listen for keys one timer later.
+  await expect(page.locator('[id^="DndLiveRegion"]')).toContainText('over droppable area');
+  await page.evaluate(() => new Promise((done) => setTimeout(done)));
+}
+
 /** Drags with the mouse, in steps, as a hand would. */
 export async function drag(page: Page, title: string, target: { x: number; y: number }) {
   const from = (await card(page, title).boundingBox())!;

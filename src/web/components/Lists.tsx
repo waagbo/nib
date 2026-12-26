@@ -1,20 +1,17 @@
 import {
-  closestCorners,
   DndContext,
   DragOverlay,
   KeyboardSensor,
   MouseSensor,
-  pointerWithin,
   TouchSensor,
   useDroppable,
   useSensor,
   useSensors,
-  type CollisionDetection,
   type DragOverEvent,
   type DragStartEvent,
   type DragEndEvent,
 } from '@dnd-kit/core';
-import { arrayMove, SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
+import { arrayMove, SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { useState, type ReactNode } from 'react';
 import { LIMITS, type BoardDetail, type Card, type ListWithCards, type User } from '../../shared/types';
@@ -22,23 +19,12 @@ import { api } from '../api';
 import { formatDate, useToday } from '../dates';
 import type { Outcome } from '../pages/useBoard';
 import { AddForm } from './AddForm';
+import { cardKey, collisions, keyboardCoordinates, listKey } from './dragging';
 import { EditableName } from './EditableName';
 import styles from './Lists.module.css';
 
-// Card and list ids come from different tables, so they are told apart here.
-const cardKey = (id: number) => `card-${id}`;
-const listKey = (id: number) => `list-${id}`;
-
 const listIndexOf = (lists: ListWithCards[], key: string) =>
   lists.findIndex((list) => listKey(list.id) === key || list.cards.some((card) => cardKey(card.id) === key));
-
-// The card under the pointer wins over the list around it. Keys have no pointer.
-const collisions: CollisionDetection = (args) => {
-  const under = pointerWithin(args);
-  if (!under.length) return closestCorners(args);
-  const cards = under.filter((hit) => String(hit.id).startsWith('card-'));
-  return cards.length ? cards : under;
-};
 
 interface Props {
   board: BoardDetail;
@@ -59,7 +45,7 @@ export function Lists({ board, setBoard, change, onOpen, addList }: Props) {
     // A swipe scrolls; press and hold lifts the card.
     useSensor(TouchSensor, { activationConstraint: { delay: 250, tolerance: 8 } }),
     useSensor(KeyboardSensor, {
-      coordinateGetter: sortableKeyboardCoordinates,
+      coordinateGetter: keyboardCoordinates,
       // Enter is left for opening the card.
       keyboardCodes: { start: ['Space'], cancel: ['Escape'], end: ['Space', 'Enter'] },
     }),
