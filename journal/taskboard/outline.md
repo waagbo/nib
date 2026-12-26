@@ -28,7 +28,7 @@ The stack is in [ADR 0001](../../docs/adr/0001-tech-stack.md), the parts and sec
 
 - Anyone may sign up. The server may be on the public internet behind a host that provides HTTPS.
 - Emails are unique regardless of letter case and are not verified. Inviting an unknown email answers 404 "no user with that email" ([ADR 0002](../../docs/adr/0002-invites-trust-unverified-emails.md)). The member list shows name and email.
-- Names (of users, boards and lists) have at most 100 characters, card titles 200, and descriptions 10,000.
+- Names (of users, boards and lists) have at most 100 characters, card titles 200, and descriptions 10,000. The API counts Unicode characters; the form fields count as browsers do, so text with emoji reaches a form's limit sooner.
 - Passwords have at least 8 characters and no composition rules.
 - A session ends 30 days after its last use, or at logout. Its cookie is `HttpOnly`, `SameSite=Lax`, and `Secure` in production.
 - Repeated failed logins per email and IP address, and sign-ups per IP address, answer 429. The counters live in the server's memory. No CAPTCHA and no account lockout. The numbers can be tuned. IPv6 clients are counted per /64. A forwarded address is believed only from the proxies in `TRUST_PROXY`.
@@ -38,6 +38,8 @@ The stack is in [ADR 0001](../../docs/adr/0001-tech-stack.md), the parts and sec
 
 - Without live updates, changes made from a stale view are applied: the last write wins per field, and a position past the end means last. A change to something deleted answers 404. After any failed change the web app reloads the board.
 - A card can only move to a list on its own board.
+- Saving a card sends only the fields changed while it was open, so that others' changes to the rest stay.
+- A card opens by click or Enter; Space lifts it for keyboard dragging.
 - A card is overdue from the day after its due date on the viewer's calendar, in every list.
 
 ### Test seams
@@ -55,7 +57,7 @@ Labels, comments, attachments, notifications, search and live updates. Sending e
 
 - How should the board and drag and drop behave on a phone? (slice 6)
 - Does a new board start with "To do", "Doing" and "Done"? (slice 5)
-- Which actions ask for confirmation before deleting? (slice 5)
+- Which actions ask for confirmation before deleting? Deleting a card, built in slice 4, does not ask yet. (slice 5)
 
 ## Slices
 
@@ -86,7 +88,7 @@ Labels, comments, attachments, notifications, search and live updates. Sending e
   - A removed or departed member gets 404 for the board at once, and their cards become unassigned
   - The board shows its members with name and email; the owner has invite and remove controls, others a leave control
   - The web app copes with losing access to the board that is open
-- [ ] **4. Work on a card**: a member opens a card over the board, edits every field, and deletes it.
+- [x] **4. Work on a card**: a member opens a card over the board, edits every field, and deletes it.
   - `PATCH /api/cards/:id` changes any of title, description, due date and assignee, and `POST /api/lists/:id/cards` accepts the same fields; an assignee who is not a member is refused, also when removed at the same moment
   - `DELETE /api/cards/:id` answers 204, and the other cards of the list are renumbered from 0
   - A card opens over the board showing every field, and saves or deletes
@@ -94,8 +96,14 @@ Labels, comments, attachments, notifications, search and live updates. Sending e
   - Removing or leaving unassigns that person's cards, shown by a test that assigns through the API
   - The length limits under Decisions are enforced by the API (tested at the last length allowed and the first refused) and by the form fields; they replace the tests that accept 100,000 characters
 - [ ] **5. Manage boards and lists**: the owner renames and deletes boards; members rename, reorder and delete lists.
-  - Deleting a list deletes its cards, and deleting a board deletes everything on it
-  - Reordered lists keep their order after a reload
+  - `PATCH /api/boards/:id` renames (200, the board) and `DELETE /api/boards/:id` answers 204, both for the owner only: 403 for a member, 404 for a non-member
+  - `PATCH /api/lists/:id` changes the name and/or position (200, the list): positions count from 0, the others make room, and a position past the end means last
+  - `DELETE /api/lists/:id` answers 204, deletes its cards, and renumbers the other lists from 0
+  - Deleting a board deletes everything on it
+  - A member removed at the same moment changes nothing, and the new routes are in the access tests
+  - Names keep to 100 characters, in the API (tested at both edges) and in the form fields
+  - The web app has these controls, the board ones for the owner only, and reordered lists keep their order after a reload
+  - The web app copes with the open board being deleted, and an open card closes when its list is gone
 - [ ] **6. Use it on a phone**: the board, its cards and drag and drop work by touch on a narrow screen.
   - Every board action is possible at phone width
   - Dragging and scrolling do not get in each other's way (by hand)
