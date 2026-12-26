@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import type { Board, BoardContents, User } from '../shared/api'
 import { api, isNotFound, messageFor } from './api'
+import { Lists } from './Lists'
 import { Members } from './Members'
 import { useChange } from './useChange'
 import { useLoad } from './useLoad'
@@ -124,6 +125,13 @@ function OpenBoard({ path, user }: { path: string; user: User }) {
           {error}
         </p>
       )}
+      <Lists
+        path={path}
+        lists={board.lists}
+        onLists={(update) => setBoard((current) => current && { ...current, lists: update(current.lists) })}
+        reloadOrLeave={reloadOrLeave}
+        saving={saving}
+      />
       <Members
         path={path}
         board={board}

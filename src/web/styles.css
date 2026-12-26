@@ -71,8 +71,24 @@ label { display: grid; gap: 0.25rem; font-weight: 600; }
 .board-title form { width: 100%; max-width: 32rem; margin: 1rem 0; grid-template-columns: 1fr 1fr; }
 .board-title label { grid-column: 1 / -1; }
 button.danger { color: var(--danger); }
+.lists { margin-top: 1rem; }
+.lists h2, .members h2 { font-size: 1.125rem; }
+.lists .error { margin-bottom: 0.75rem; }
+/* The Lists stay side by side on any screen; this row scrolls, not the page. */
+.lists-row { display: flex; align-items: flex-start; gap: 0.75rem; overflow-x: auto; padding: 4px 4px 0.75rem; }
+.lists ol { display: flex; align-items: flex-start; gap: 0.75rem; list-style: none; margin: 0; padding: 0; }
+.lists li, .new-list {
+  flex-shrink: 0;
+  width: min(17rem, 80vw);
+  padding: 0.75rem;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.lists h3 { margin: 0 0 0.5rem; font-size: 1rem; overflow-wrap: anywhere; }
+.list-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; }
+.list-actions button { padding: 0 0.5rem; }
 .members { max-width: 32rem; margin-top: 1.5rem; }
-.members h2 { font-size: 1.125rem; }
 .members ul { list-style: none; margin: 0 0 1rem; padding: 0; display: grid; gap: 0.5rem; }
 .members li {
   display: flex;

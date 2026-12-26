@@ -1,13 +1,13 @@
 import type { Dispatch, SetStateAction } from 'react'
 import { useState } from 'react'
-import { isConflict, isNotFound, messageFor } from './api'
+import { messageFor } from './api'
 
 /**
  * For the requests that change something. `change` makes one and says whether it
- * worked. When the screen turns out to be out of date (something is not there, or
- * is there already), `reloadOrLeave` catches it up and says whether this screen
- * remains, to show the error on. `saving` is shared by everything on the screen,
- * so that only one change is made at a time.
+ * worked. After a failure the screen may be out of date, so `reloadOrLeave`
+ * catches it up and says whether this screen remains, to show the error on.
+ * `saving` is shared by everything on the screen, so that only one change is made
+ * at a time.
  */
 export function useChange(
   reloadOrLeave: () => Promise<boolean>,
@@ -22,8 +22,7 @@ export function useChange(
       await request()
       return true
     } catch (failed) {
-      const outOfDate = isNotFound(failed) || isConflict(failed)
-      if (!outOfDate || (await reloadOrLeave())) setError(messageFor(failed))
+      if (await reloadOrLeave()) setError(messageFor(failed))
       return false
     } finally {
       setBusy(false)

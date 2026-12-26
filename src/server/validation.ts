@@ -27,3 +27,12 @@ export function readTrimmed(body: Record<string, unknown>, field: string, maxLen
   checkMaxLength(value, field, maxLength)
   return value
 }
+
+/** A place in an ordering, counted from 0. It may be past the end. */
+export function readPosition(body: Record<string, unknown>): number {
+  const value = body.position
+  if (typeof value !== 'number' || !Number.isInteger(value) || value < 0) {
+    throw new HttpError(400, 'position must be a whole number, 0 or more')
+  }
+  return value
+}

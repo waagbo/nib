@@ -16,13 +16,19 @@ export interface Board {
 export interface BoardContents extends Board {
   members: User[]
   /** In order. */
-  lists: List[]
+  lists: ListContents[]
 }
 
 export interface List {
   id: number
   name: string
   position: number
+}
+
+/** A List as it comes on a Board, with its Cards. */
+export interface ListContents extends List {
+  /** In order. Cards cannot be added yet. */
+  cards: never[]
 }
 
 export interface ApiError {

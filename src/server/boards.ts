@@ -2,6 +2,7 @@ import type { FastifyInstance } from 'fastify'
 import type pg from 'pg'
 import { LIMITS, type Board, type BoardContents, type User } from '../shared/api.js'
 import { HttpError } from './errors.js'
+import { listsOfBoard } from './lists.js'
 import { readBody, readTrimmed } from './validation.js'
 
 const columns = 'boards.id, boards.name, boards.owner_id AS "ownerId"'
@@ -74,7 +75,9 @@ export function boardRoutes(api: FastifyInstance, pool: pg.Pool) {
        ORDER BY users.name, users.id`,
       [board.id],
     )
-    return { ...board, members, lists: [] } satisfies BoardContents
+    // Cards cannot be added yet, so every List is empty.
+    const lists = (await listsOfBoard(pool, board.id)).map((list) => ({ ...list, cards: [] }))
+    return { ...board, members, lists } satisfies BoardContents
   })
 
   api.patch<BoardParams>('/boards/:id', async (request) => {

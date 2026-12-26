@@ -32,6 +32,14 @@ const schema = `
     PRIMARY KEY (board_id, user_id)
   );
   CREATE INDEX IF NOT EXISTS board_members_user_id ON board_members (user_id);
+
+  CREATE TABLE IF NOT EXISTS lists (
+    id       integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    board_id integer NOT NULL REFERENCES boards ON DELETE CASCADE,
+    name     text NOT NULL,
+    position integer NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS lists_board_id ON lists (board_id, position);
 `
 
 export async function openDatabase(connectionString: string): Promise<pg.Pool> {
@@ -48,14 +56,14 @@ export async function openDatabase(connectionString: string): Promise<pg.Pool> {
   return pool
 }
 
-async function prepareTables(pool: pg.Pool) {
+/** Runs `work` in one transaction: all of it takes effect, or none. */
+export async function transaction<T>(pool: pg.Pool, work: (client: pg.PoolClient) => Promise<T>): Promise<T> {
   const client = await pool.connect()
   try {
     await client.query('BEGIN')
-    // Two servers starting at once would otherwise race to create the same table.
-    await client.query(`SELECT pg_advisory_xact_lock(hashtext('taskboard:tables'))`)
-    await client.query(schema)
+    const result = await work(client)
     await client.query('COMMIT')
+    return result
   } catch (error) {
     await client.query('ROLLBACK')
     throw error
@@ -63,3 +71,10 @@ async function prepareTables(pool: pg.Pool) {
     client.release()
   }
 }
+
+const prepareTables = (pool: pg.Pool) =>
+  transaction(pool, async (client) => {
+    // Two servers starting at once would otherwise race to create the same table.
+    await client.query(`SELECT pg_advisory_xact_lock(hashtext('taskboard:tables'))`)
+    await client.query(schema)
+  })
