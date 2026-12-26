@@ -72,7 +72,7 @@ Labels, comments, attachments, notifications, search, live updates, email verifi
 
 ## Slices
 
-- [ ] **1. First working board**: a user signs up, creates a board, adds two lists and a card, drags the card to the other list, and finds it there after a reload.
+- [x] **1. First working board**: a user signs up, creates a board, adds two lists and a card, drags the card to the other list, and finds it there after a reload.
   - `npm install`, `npm run build` and `npm start` run the app. The server reads `DATABASE_URL` and `PORT` (3000 when not set) and prepares its own tables, also on a database that is already prepared.
   - Sign-up, login, logout, `GET /api/me`, listing, creating and reading boards, adding lists and cards (title only), and moving a card answer as the design's API table says, with errors as `{ "error": "..." }`.
   - The input, password, email, position, session and cookie rules above hold for these requests.
@@ -84,7 +84,7 @@ Labels, comments, attachments, notifications, search, live updates, email verifi
   - Each screen shows a loading state, an empty state and a failed-request state with a way to retry. Typed text survives a failed save. A failed or timed-out move reloads the board and says so.
   - An expired session sends the user to the login screen.
   - The README says how to run the app and its tests.
-  - Dragging with a finger on a real phone works, and the lists still scroll (by hand). The steps are in [the testing document](../../docs/testing.md). All other criteria of this slice are proven.
+  - Dragging with a finger on a real phone works, and the lists still scroll (by hand). **Skipped on a real phone.** The user accepted a check on an emulated phone (390 px, touch) for now: swipe, press and hold, order after a reload, and drops on the second and third list. The steps for a real phone are in [the testing document](../../docs/testing.md).
 - [ ] **2. Manage boards and lists**: rename and delete a board; rename, reorder and delete lists.
   - `PATCH` and `DELETE` on boards and lists answer as the design's API table says. A name follows the rules for new names.
   - `PATCH /api/lists/:id` takes `name`, `position` or both. A position past the end means the end; a negative or fractional one gives 400. Positions stay without gaps, also with simultaneous reorders, additions and deletions.
