@@ -101,6 +101,28 @@ describe('a database that fails later', () => {
   });
 });
 
+describe('a deletion that fails part of the way', () => {
+  beforeEach(async () => {
+    app = await startTestApp();
+    await app.schema.query(`CREATE FUNCTION fail() RETURNS trigger LANGUAGE plpgsql
+      AS 'BEGIN RAISE ''broken''; END'`);
+  });
+
+  it.each([
+    ['of a list, when closing the gap fails', 'UPDATE ON lists', 'lists'],
+    ['of a list, when deleting its cards fails', 'DELETE ON cards', 'lists'],
+    ['of a board, when deleting its cards fails', 'DELETE ON cards', 'boards'],
+  ] as const)('%s, leaves everything as it was', async (_what, event, kind) => {
+    const ada = await signUp(app);
+    const board = await makeBoard(ada, { todo: ['a', 'b'], done: ['x'] });
+    await app.schema.query(`CREATE TRIGGER fail BEFORE ${event} FOR EACH ROW EXECUTE FUNCTION fail()`);
+
+    const id = kind === 'boards' ? board.id : board.lists.todo;
+    expect((await ada.delete(`/api/${kind}/${id}`)).status).toBe(500);
+    expect(await titles(ada, board.id)).toEqual({ todo: ['a', 'b'], done: ['x'] });
+  });
+});
+
 describe('a database that is already prepared', () => {
   it('starts again and keeps the data', async () => {
     app = await startTestApp();

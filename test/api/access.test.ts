@@ -55,8 +55,12 @@ describe('without a session', () => {
     ['POST', '/api/boards/1/lists'],
     ['POST', '/api/lists/1/cards'],
     ['POST', '/api/cards/1/move'],
+    ['PATCH', '/api/boards/1'],
+    ['DELETE', '/api/boards/1'],
+    ['PATCH', '/api/lists/1'],
+    ['DELETE', '/api/lists/1'],
   ])('%s %s answers 401', async (method, path) => {
-    const response = await app.client().request(method, path, method === 'POST' ? {} : undefined);
+    const response = await app.client().request(method, path, method === 'POST' || method === 'PATCH' ? {} : undefined);
     expect(response.status).toBe(401);
     expect(response.body).toEqual({ error: expect.any(String) });
   });
@@ -84,6 +88,15 @@ describe('requests a browser could be tricked into', () => {
     const headers = { origin: 'https://evil.example' };
     expect((await ada.request('POST', '/%61pi/logout', undefined, headers)).status).toBe(403);
     expect((await ada.get('/api/me')).status).toBe(200);
+  });
+
+  it.each(['PATCH', 'DELETE'])('refuses a %s of a board from another origin', async (method) => {
+    const ada = await signUp(app);
+    const board = await makeBoard(ada, {});
+    const body = method === 'PATCH' ? { name: 'x' } : undefined;
+    const headers = { origin: 'https://evil.example' };
+    expect((await ada.request(method, `/api/boards/${board.id}`, body, headers)).status).toBe(403);
+    expect((await ada.get(`/api/boards/${board.id}`)).body.name).toBe('Work');
   });
 
   it('allows a change from its own origin', async () => {

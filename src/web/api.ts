@@ -14,7 +14,7 @@ export function whenSessionEnds(listener: () => void) {
   onSessionEnd = listener;
 }
 
-export async function api<T = void>(method: 'GET' | 'POST', path: string, body?: unknown): Promise<T> {
+export async function api<T = void>(method: 'GET' | 'POST' | 'PATCH' | 'DELETE', path: string, body?: unknown): Promise<T> {
   let response: Response;
   let text: string;
   try {

@@ -1,0 +1,30 @@
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  align-items: center;
+  margin-bottom: 0.5rem;
+}
+.bar h1,
+.bar h2 {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.bar h2 {
+  font-size: 1rem;
+}
+.bar input {
+  flex: 1 1 100%;
+  min-width: 0;
+}
+.bar .action {
+  padding: 0.25rem 0.4rem;
+  font-size: 0.8rem;
+}
+.error {
+  flex-basis: 100%;
+  margin: 0;
+  color: #a1180f;
+}

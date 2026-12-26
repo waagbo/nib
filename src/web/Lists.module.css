@@ -11,9 +11,19 @@
   background: #e6e9ee;
   border-radius: 8px;
 }
-.list h2 {
+.handle,
+.title {
+  display: block;
+  padding: 0.25rem 0;
+  cursor: grab;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.title {
   margin: 0 0 0.5rem;
-  font-size: 1rem;
+  font-weight: bold;
   overflow-wrap: anywhere;
 }
 .list ul {

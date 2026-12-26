@@ -1,17 +1,20 @@
+import { arrayMove } from '@dnd-kit/sortable';
 import { useEffect, useRef, useState } from 'react';
 import { api } from './api.ts';
 import styles from './BoardPage.module.css';
 import { Lists } from './Lists.tsx';
 import { moveCard } from './moveCard.ts';
+import { NameBar } from './NameBar.tsx';
+import { navigate } from './router.tsx';
 import type { BoardContents } from './types.ts';
 import { AddForm, Failure, Loading } from './ui.tsx';
 import { useLoad } from './useLoad.ts';
 
-export function BoardPage({ id }: { id: number }) {
+export function BoardPage({ id, userId }: { id: number; userId: number }) {
   const dragging = useRef(false);
   const unsaved = useRef(0);
   const queue = useRef(Promise.resolve());
-  const failure = useRef('');
+  const failure = useRef<{ what: 'card' | 'list'; message: string }>(undefined);
   const [notice, setNotice] = useState('');
   const board = useLoad(
     () => api<BoardContents>('GET', `/boards/${id}`),
@@ -29,9 +32,9 @@ export function BoardPage({ id }: { id: number }) {
   }, [reload]);
 
   /** Every change reloads the board, also a failed one, so that it shows what was saved. */
-  async function change(path: string, body: unknown) {
+  async function change(method: 'POST' | 'PATCH' | 'DELETE', path: string, body?: unknown) {
     try {
-      await api('POST', path, body);
+      await api(method, path, body);
       await reload();
     } catch (error) {
       void reload();
@@ -39,38 +42,78 @@ export function BoardPage({ id }: { id: number }) {
     }
   }
 
-  function move(cardId: number, listId: number, position: number) {
+  /** A change of order shows at once, and is saved after those made before it. */
+  function reorder(what: 'card' | 'list', moved: (data: BoardContents) => BoardContents, save: () => Promise<unknown>) {
     setNotice('');
-    const moved = (data: BoardContents) => ({ ...data, lists: moveCard(data.lists, cardId, listId, position) });
     board.show(moved);
     unsaved.current++;
     // One at a time, so that the server gets the moves in the order they were made.
     queue.current = queue.current.then(async () => {
       try {
-        await api('POST', `/cards/${cardId}/move`, { listId, position });
+        await save();
         board.confirm(moved);
       } catch (error) {
-        failure.current = (error as Error).message;
+        failure.current = { what, message: (error as Error).message };
       }
       if (--unsaved.current > 0) return;
       const failed = failure.current;
-      failure.current = '';
+      failure.current = undefined;
       // Should the reload fail too, the board shows only what is known to be saved.
       if (failed) board.revert();
       const reloaded = await reload();
       if (failed) {
-        setNotice(`The card may not have moved: ${failed}.${reloaded ? ' The board was reloaded.' : ''}`);
+        setNotice(`The ${failed.what} may not have moved: ${failed.message}.${reloaded ? ' The board was reloaded.' : ''}`);
       }
     });
+  }
+
+  const move = (cardId: number, listId: number, position: number) =>
+    reorder(
+      'card',
+      (data) => ({ ...data, lists: moveCard(data.lists, cardId, listId, position) }),
+      () => api('POST', `/cards/${cardId}/move`, { listId, position }),
+    );
+
+  const moveList = (listId: number, position: number) =>
+    reorder(
+      'list',
+      (data) => {
+        const from = data.lists.findIndex((list) => list.id === listId);
+        return from < 0 ? data : { ...data, lists: arrayMove(data.lists, from, position) };
+      },
+      () => api('PATCH', `/lists/${listId}`, { position }),
+    );
+
+  async function deleteBoard() {
+    try {
+      await api('DELETE', `/boards/${id}`);
+      navigate('/');
+    } catch (error) {
+      void reload();
+      throw error;
+    }
   }
 
   if (board.error?.status === 404) return <p role="alert">This board does not exist, or you have no access to it.</p>;
   if (!board.data) return board.error ? <Failure error={board.error} retry={reload} /> : <Loading />;
 
-  const { name, members, lists } = board.data;
+  const { name, ownerId, members, lists } = board.data;
+  const heading = <h1 className={styles.name}>{name}</h1>;
   return (
     <>
-      <h1 className={styles.name}>{name}</h1>
+      {ownerId === userId ? (
+        <NameBar
+          what="board"
+          name={name}
+          question={`Delete the board “${name}” with all its lists and cards? This cannot be undone.`}
+          rename={(newName) => change('PATCH', `/boards/${id}`, { name: newName })}
+          remove={deleteBoard}
+        >
+          {heading}
+        </NameBar>
+      ) : (
+        heading
+      )}
       <p className={styles.members}>Members: {members.map((member) => member.name).join(', ')}</p>
       {notice && <p role="alert">{notice}</p>}
       {board.error && <Failure error={board.error} retry={reload} />}
@@ -79,15 +122,18 @@ export function BoardPage({ id }: { id: number }) {
         lists={lists}
         onDragging={(active) => (dragging.current = active)}
         onMove={move}
+        onMoveList={moveList}
         onCancel={() => void reload()}
-        addCard={(listId, title) => change(`/lists/${listId}/cards`, { title })}
+        addCard={(listId, title) => change('POST', `/lists/${listId}/cards`, { title })}
+        renameList={(listId, listName) => change('PATCH', `/lists/${listId}`, { name: listName })}
+        deleteList={(listId) => change('DELETE', `/lists/${listId}`)}
       >
         <div className={styles.newList}>
           <AddForm
             label="New list name"
             button="Add list"
             maxLength={100}
-            add={(listName) => change(`/boards/${id}/lists`, { name: listName })}
+            add={(listName) => change('POST', `/boards/${id}/lists`, { name: listName })}
           />
         </div>
       </Lists>

@@ -70,7 +70,7 @@ export function App() {
         {logoutError && <p role="alert">{logoutError}</p>}
       </header>
       <main className={styles.main}>
-        {boardId ? <BoardPage key={boardId} id={Number(boardId)} /> : <Boards />}
+        {boardId ? <BoardPage key={boardId} id={Number(boardId)} userId={user.id} /> : <Boards />}
       </main>
     </>
   );

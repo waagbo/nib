@@ -64,12 +64,42 @@ export function registerApi(app: FastifyInstance, users: Users, boards: Boards) 
     return boards.getBoard(user.id, input.pathId(request.params.id));
   });
 
+  app.patch<ById>('/api/boards/:id', async (request) => {
+    const user = await currentUser(request);
+    const boardId = input.pathId(request.params.id);
+    const name = input.text(input.object(request.body), 'name', 100);
+    return boards.renameBoard(user.id, boardId, name);
+  });
+
+  app.delete<ById>('/api/boards/:id', async (request, reply) => {
+    const user = await currentUser(request);
+    await boards.deleteBoard(user.id, input.pathId(request.params.id));
+    return reply.code(204).send();
+  });
+
   app.post<ById>('/api/boards/:id/lists', async (request, reply) => {
     const user = await currentUser(request);
     const boardId = input.pathId(request.params.id);
     const name = input.text(input.object(request.body), 'name', 100);
     reply.code(201);
     return boards.addList(user.id, boardId, name);
+  });
+
+  app.patch<ById>('/api/lists/:id', async (request) => {
+    const user = await currentUser(request);
+    const listId = input.pathId(request.params.id);
+    const body = input.object(request.body);
+    if (!('name' in body) && !('position' in body)) throw new AppError(400, 'Send a name, a position or both');
+    return boards.updateList(user.id, listId, {
+      name: 'name' in body ? input.text(body, 'name', 100) : undefined,
+      position: 'position' in body ? input.position(body) : undefined,
+    });
+  });
+
+  app.delete<ById>('/api/lists/:id', async (request, reply) => {
+    const user = await currentUser(request);
+    await boards.deleteList(user.id, input.pathId(request.params.id));
+    return reply.code(204).send();
   });
 
   app.post<ById>('/api/lists/:id/cards', async (request, reply) => {
