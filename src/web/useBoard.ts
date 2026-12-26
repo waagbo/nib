@@ -3,7 +3,7 @@ import type { FullBoard } from '../shared/types';
 import { api, ApiError, message } from './api';
 import { moveCard, type Lists } from './moveCard';
 import { leaveFor, setNotice } from './router';
-import { unsavedTexts } from './unsaved';
+import { confirmLeave, unsavedTexts } from './unsaved';
 
 const gone = (failure: unknown) => failure instanceof ApiError && failure.status === 404;
 const quoted = (texts: string[]) => texts.map((text) => `“${text}”`).join(', ');
@@ -39,6 +39,7 @@ export function useBoard(boardId: number) {
 
   /** Reads the board again. Answers false when that did not work. */
   async function reload(): Promise<boolean> {
+    if (left.current) return true;
     const mine = ++latest.current;
     try {
       const next = await api<FullBoard>('GET', `/boards/${boardId}`);
@@ -46,6 +47,8 @@ export function useBoard(boardId: number) {
       if (mine === latest.current && !moves.current.waiting && !left.current) show(next);
       return true;
     } catch (failure) {
+      // The user may have left while the answer was on its way.
+      if (left.current) return true;
       if (gone(failure)) lost();
       else setError(message(failure));
       return false;
@@ -68,6 +71,22 @@ export function useBoard(boardId: number) {
   /** For buttons, which have no place of their own to show an error. */
   const attempt = (action: () => Promise<unknown>) =>
     change(action).catch((failure) => setError(gone(failure) ? 'Someone else deleted that.' : message(failure)));
+
+  /** Deletes or leaves the board, after which there is nothing here to read again. */
+  async function quit(request: () => Promise<unknown>) {
+    if (!confirmLeave()) return;
+    setError('');
+    // Its own answers to reads that are under way must not count as lost access.
+    left.current = true;
+    try {
+      await request();
+      leaveFor('/');
+    } catch (failure) {
+      left.current = false;
+      if (gone(failure)) await reload();
+      setError(message(failure));
+    }
+  }
 
   /** Shows the card in its new place at once, and puts it back if the server does not take it. */
   function move(cardId: number, listId: number, position: number) {
@@ -97,7 +116,7 @@ export function useBoard(boardId: number) {
   }, []);
 
   const retry = () => (setError(''), void reload());
-  return { board, error, retry, change, attempt, move, lost };
+  return { board, error, retry, change, attempt, quit, move };
 }
 
 export type BoardActions = ReturnType<typeof useBoard>;

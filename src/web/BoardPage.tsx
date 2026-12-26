@@ -8,13 +8,12 @@ import { ListColumn } from './ListColumn';
 import { LoadState } from './LoadState';
 import { Members } from './Members';
 import { moveCard, type Lists } from './moveCard';
-import { leaveFor } from './router';
 import { useBoard } from './useBoard';
 import { useKeyboardMove } from './useKeyboardMove';
 
 export function BoardPage({ boardId, user }: { boardId: number; user: User }) {
   const actions = useBoard(boardId);
-  const { board, error, retry, change, attempt, move } = actions;
+  const { board, error, retry, change, quit, move } = actions;
   // The lists as they look while a card is being dragged.
   const [preview, setPreview] = useState<Lists | null>(null);
   const [dragging, setDragging] = useState(false);
@@ -60,10 +59,7 @@ export function BoardPage({ boardId, user }: { boardId: number; user: User }) {
 
   async function deleteBoard() {
     if (!window.confirm(`Delete the board “${board!.name}” with all its lists and cards?`)) return;
-    await attempt(async () => {
-      await api('DELETE', `/boards/${boardId}`);
-      leaveFor('/');
-    });
+    await quit(() => api('DELETE', `/boards/${boardId}`));
   }
 
   return (

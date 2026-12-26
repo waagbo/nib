@@ -15,25 +15,27 @@ type Props = {
 
 /** One text field and its button. What was typed stays until it has been saved. */
 export function InlineForm({ label, button, onSubmit, type = 'text', initial = '', scope, onCancel }: Props) {
-  const [value, setValue] = useState(initial);
+  // Until the user types, the field follows its initial value, which others can change.
+  const [typed, setTyped] = useState<string | null>(null);
+  const value = typed ?? initial;
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const latest = useRef(value);
-  latest.current = value;
+  const latest = useRef(typed);
+  latest.current = typed;
   const dirty = value !== initial;
   useUnsaved(dirty ? value : null, scope);
 
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (busy) return;
-    const sent = value;
+    const sent = typed;
     setBusy(true);
     setError('');
     try {
-      await onSubmit(sent);
+      await onSubmit(value);
       // Text typed while saving is the next entry: leave it.
       if (latest.current === sent) {
-        setValue(initial);
+        setTyped(null);
         onCancel?.();
       }
     } catch (failure) {
@@ -53,7 +55,7 @@ export function InlineForm({ label, button, onSubmit, type = 'text', initial = '
         type={type}
         value={value}
         autoFocus={onCancel !== undefined}
-        onChange={(event) => setValue(event.target.value)}
+        onChange={(event) => setTyped(event.target.value)}
         onKeyDown={(event) => event.key === 'Escape' && onCancel && cancel()}
       />
       <button disabled={busy}>{button}</button>

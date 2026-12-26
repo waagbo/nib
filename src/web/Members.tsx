@@ -1,11 +1,10 @@
 import type { FullBoard, User } from '../shared/types';
 import { api } from './api';
 import { InlineForm } from './InlineForm';
-import { leaveFor } from './router';
 import type { BoardActions } from './useBoard';
 
 export function Members({ board, user, actions }: { board: FullBoard; user: User; actions: BoardActions }) {
-  const { change, attempt } = actions;
+  const { change, attempt, quit } = actions;
   const path = `/boards/${board.id}/members`;
   const owner = board.ownerId === user.id;
 
@@ -29,7 +28,7 @@ export function Members({ board, user, actions }: { board: FullBoard; user: User
       {owner ? (
         <InlineForm label="Invite by email" button="Invite" type="email" onSubmit={(email) => change(() => api('POST', path, { email }))} />
       ) : (
-        <button onClick={() => attempt(async () => (await api('DELETE', `${path}/${user.id}`), leaveFor('/')))}>Leave board</button>
+        <button onClick={() => quit(() => api('DELETE', `${path}/${user.id}`))}>Leave board</button>
       )}
     </section>
   );

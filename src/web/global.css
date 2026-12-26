@@ -46,6 +46,8 @@ form.inline [role='alert'] { flex-basis: 100%; }
 .heading form { flex: 1 1 100%; }
 .members { max-width: 34rem; margin-block: 0.75rem; padding: 0.75rem; background: #fff; border: 1px solid var(--line); border-radius: 8px; }
 .members ul { list-style: none; margin: 0 0 0.75rem; padding: 0; }
+.members li button { flex-shrink: 0; white-space: nowrap; }
+.members li span { min-width: 0; }
 .members li { display: flex; gap: 0.5rem; align-items: center; justify-content: space-between; padding-block: 0.25rem; overflow-wrap: anywhere; }
 .list h2, .list input { min-width: 0; }
 .tools { display: flex; gap: 0.25rem; }

@@ -3,7 +3,7 @@ import { moveCard, type Lists } from './moveCard';
 
 const place = (lists: Lists, cardId: number) => {
   const list = lists.findIndex((list) => list.cards.some((card) => card.id === cardId));
-  return { list, position: lists[list]!.cards.findIndex((card) => card.id === cardId) };
+  return { list, position: lists[list]?.cards.findIndex((card) => card.id === cardId) ?? -1 };
 };
 
 /** Space picks a card up, the arrows move it, Space puts it down and Esc puts it back. */
@@ -11,9 +11,13 @@ export function useKeyboardMove(lists: Lists, move: (cardId: number, listId: num
   const [held, setHeld] = useState<{ cardId: number; lists: Lists } | null>(null);
   const [said, say] = useState('');
 
-  // A card that moves to another list is drawn anew: keep the focus on it.
   useEffect(() => {
-    if (held) document.querySelector<HTMLElement>(`[data-card="${held.cardId}"]`)?.focus();
+    if (!held) return;
+    // A card that moves to another list is drawn anew: keep the focus on it.
+    document.querySelector<HTMLElement>(`[data-card="${held.cardId}"]`)?.focus();
+    const putBack = () => setHeld(null);
+    window.addEventListener('pointerdown', putBack);
+    return () => window.removeEventListener('pointerdown', putBack);
   }, [held]);
 
   function onKeyDown(event: KeyboardEvent, cardId: number) {

@@ -60,3 +60,32 @@ test('the page itself never scrolls sideways', async ({ page }) => {
   await openBoard(page, { ['A'.repeat(100)]: ['b'.repeat(200)], Done: [] });
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
 });
+
+test('a click elsewhere puts a picked-up card back', async ({ page }) => {
+  await openBoard(page, { 'To do': ['one'], Done: [] });
+  await card(page, 'one').focus();
+  await page.keyboard.press('Space');
+  await page.keyboard.press('ArrowRight');
+  await page.getByRole('heading', { level: 1 }).click();
+  await expect(titles(page, 'To do')).toHaveText(['one']);
+});
+
+test('putting down a card that was deleted meanwhile says so', async ({ page }) => {
+  const board = await openBoard(page, { 'To do': ['one'], Done: [] });
+  let release = () => {};
+  const gate = new Promise<void>((resolve) => (release = resolve));
+  await page.route('**/api/lists/*/cards', async (route) => (await gate, route.continue()));
+  await list(page, 'Done').getByLabel('New card title').fill('two');
+  await list(page, 'Done').getByRole('button', { name: 'Add card' }).click();
+  await card(page, 'one').focus();
+  await page.keyboard.press('Space');
+  await page.keyboard.press('ArrowRight');
+  await page.request.delete(`/api/cards/${board.cards.one}`);
+  const reread = page.waitForResponse((response) => response.url().endsWith(`/api/boards/${board.id}`));
+  release();
+  await reread;
+  await page.keyboard.press('Space');
+  await expect(page.getByRole('alert')).toContainText('could not be moved');
+  await expect(card(page, 'one')).toHaveCount(0);
+  await expect(card(page, 'two')).toBeVisible();
+});

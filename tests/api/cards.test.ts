@@ -94,7 +94,7 @@ describe('cards', () => {
   it.each([
     {}, { title: ' ' }, { title: 'a'.repeat(201) }, { title: null }, { description: 'a'.repeat(10_001) }, { description: null },
     { dueDate: '2027-02-29' }, { dueDate: '01.03.2027' }, { dueDate: '0000-01-01' }, { dueDate: '' },
-    { assigneeId: 999_999 }, { assigneeId: '1' }, { assigneeId: 1.5 },
+    { assigneeId: 999_999 }, { assigneeId: '1' }, { assigneeId: 1.5 }, { assigneeId: 1e30 }, { assigneeId: -1e30 },
   ])('reject the change %j', async (change) => {
     const { v, addList, addCard } = await board();
     const card = await addCard((await addList('A')).id, 'x');

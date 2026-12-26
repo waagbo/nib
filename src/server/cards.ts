@@ -31,7 +31,7 @@ async function fields(client: pg.PoolClient, boardId: number, body: Body): Promi
     if (assignee !== null) {
       // Members change only while the board is held, so this stays true until the card is saved.
       const member =
-        Number.isInteger(assignee) &&
+        Number.isSafeInteger(assignee) &&
         (await client.query('SELECT 1 FROM members WHERE board_id = $1 AND user_id = $2::bigint', [boardId, assignee])).rowCount;
       if (!member) throw new HttpError(400, 'Only a member of the board can be assigned');
     }

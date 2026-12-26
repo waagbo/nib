@@ -90,3 +90,41 @@ test('changes by others appear when you make a change yourself', async ({ page }
   await page.getByRole('button', { name: 'Add card' }).click();
   await expect(titles(page, 'To do')).toHaveText(['Theirs', 'Mine']);
 });
+
+test('deleting or leaving a board yourself brings no message about lost access', async ({ page, browser }) => {
+  const board = await openBoard(page);
+  const mia = await member(browser, page, board.id);
+  await mia.page.goto(`/boards/${board.id}`);
+  await mia.page.getByRole('button', { name: 'Members' }).click();
+  await mia.page.getByRole('button', { name: 'Leave board' }).click();
+  await expect(mia.page.getByText('You have no boards yet')).toBeVisible();
+  await expect(mia.page.getByRole('status', { name: 'Notice' })).toHaveCount(0);
+
+  page.once('dialog', (question) => question.accept());
+  await page.getByRole('button', { name: 'Delete board' }).click();
+  await expect(page.getByText('You have no boards yet')).toBeVisible();
+  await expect(page.getByRole('status', { name: 'Notice' })).toHaveCount(0);
+  await mia.close();
+});
+
+test('leaving a board with typed text asks first', async ({ page, browser }) => {
+  const board = await openBoard(page, { 'To do': [] });
+  const mia = await member(browser, page, board.id);
+  await mia.page.goto(`/boards/${board.id}`);
+  await mia.page.getByLabel('New card title').fill('Half typed');
+  await mia.page.getByRole('button', { name: 'Members' }).click();
+  mia.page.once('dialog', (question) => question.dismiss());
+  await mia.page.getByRole('button', { name: 'Leave board' }).click();
+  await expect(mia.page.getByLabel('New card title')).toHaveValue('Half typed');
+  expect((await mia.page.request.get(`/api/boards/${board.id}`)).status()).toBe(200);
+  await mia.close();
+});
+
+test('an untouched rename box follows a rename by someone else', async ({ page }) => {
+  const board = await openBoard(page, { 'To do': [] });
+  await page.getByRole('button', { name: 'Rename board' }).click();
+  await page.request.patch(`/api/boards/${board.id}`, { data: { name: 'Theirs' } });
+  await page.getByLabel('New card title').fill('x');
+  await page.getByRole('button', { name: 'Add card' }).click();
+  await expect(page.getByLabel('Board name', { exact: true })).toHaveValue('Theirs');
+});
