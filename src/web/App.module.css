@@ -1,0 +1,17 @@
+.app { display: flex; flex-direction: column; height: 100dvh; }
+
+.header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 16px;
+  background: #172554;
+  color: #fff;
+}
+
+.header button { background: transparent; border-color: #ffffff66; color: #fff; }
+.brand { color: #fff; font-weight: 700; font-size: 18px; text-decoration: none; margin-right: auto; }
+.user { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.main { flex: 1; min-height: 0; overflow: auto; }
+.banner { margin: 0; padding: 8px 16px; background: #fee2e2; color: var(--danger); }
+.loading { padding: 24px; }

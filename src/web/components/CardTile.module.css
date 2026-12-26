@@ -1,0 +1,26 @@
+.card {
+  display: grid;
+  gap: 6px;
+  padding: 10px 12px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: 0 1px 2px rgb(15 23 42 / 0.08);
+  cursor: pointer;
+  list-style: none;
+  /* A swipe still scrolls. Press and hold must not select text or open a menu. */
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.card:hover { border-color: var(--accent); }
+.dragging { opacity: 0.35; }
+.title { overflow-wrap: anywhere; }
+.details { display: flex; flex-wrap: wrap; gap: 6px; font-size: 13px; }
+
+.due, .overdue, .assignee { padding: 1px 8px; border-radius: 99px; }
+.due { background: #e2e8f0; }
+.overdue { background: var(--danger); color: #fff; font-weight: 600; }
+.assignee { background: #dbeafe; overflow-wrap: anywhere; }

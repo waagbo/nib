@@ -1,0 +1,66 @@
+:root {
+  --bg: #f1f5f9;
+  --surface: #ffffff;
+  --text: #0f172a;
+  --muted: #526077;
+  --border: #d5dde8;
+  --accent: #1d4ed8;
+  --danger: #b91c1c;
+  --radius: 8px;
+  color-scheme: light;
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  color: var(--text);
+  background: var(--bg);
+}
+
+* { box-sizing: border-box; }
+
+body { margin: 0; }
+
+/* 16px keeps a phone from zooming in on a field. */
+input, textarea, select, button { font: inherit; font-size: 16px; color: inherit; }
+
+input, textarea, select {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+button {
+  padding: 8px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+button:hover:not(:disabled) { border-color: var(--accent); }
+button:disabled { opacity: 0.45; cursor: default; }
+button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+button.danger { color: var(--danger); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+label { display: grid; gap: 4px; font-weight: 600; font-size: 14px; }
+
+dialog {
+  width: min(520px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  padding: 20px;
+  border: none;
+  border-radius: 12px;
+  box-shadow: 0 20px 50px rgb(15 23 42 / 0.3);
+  color: var(--text);
+}
+
+dialog::backdrop { background: rgb(15 23 42 / 0.45); }
+
+h1, h2 { margin: 0; overflow-wrap: anywhere; }
+h2 { font-size: 18px; }
+
+.error { margin: 0; color: var(--danger); font-weight: 600; }
+.stack { display: grid; gap: 14px; }
+.row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.spacer { flex: 1; }

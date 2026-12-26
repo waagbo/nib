@@ -1,0 +1,3 @@
+.members { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.members li { display: flex; gap: 12px; align-items: center; }
+.who { flex: 1; min-width: 0; overflow-wrap: anywhere; }
