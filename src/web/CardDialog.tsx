@@ -22,16 +22,16 @@ export function CardDialog({ card, members, gone, reload, fail, onClose }: Props
   // Only what has been edited, so the rest follows the Board and isn't written back over others' changes.
   const [edits, setEdits] = useState<Partial<Fields>>({});
   // Not ??, because null is an edit: it clears the field.
-  const value = <F extends keyof Fields>(field: F): Fields[F] => (edits[field] !== undefined ? edits[field] : card[field]);
-  const title = value("title");
-  const description = value("description");
-  const dueDate = value("dueDate");
-  const assigneeId = value("assigneeId");
+  const shown = <F extends keyof Fields>(field: F): Fields[F] => (edits[field] !== undefined ? edits[field] : card[field]);
+  const title = shown("title");
+  const description = shown("description");
+  const dueDate = shown("dueDate");
+  const assigneeId = shown("assigneeId");
   const dirty = Object.entries(edits).some(([field, edited]) => edited !== undefined && edited !== card[field as keyof Fields]);
 
   // A field put back as it was is no longer an edit.
   function edit<F extends keyof Fields>(field: F, value: Fields[F]) {
-    setEdits((edits) => ({ ...edits, [field]: value === card[field] ? undefined : value }));
+    setEdits((previous) => ({ ...previous, [field]: value === card[field] ? undefined : value }));
   }
 
   const dialog = useRef<HTMLDialogElement>(null);

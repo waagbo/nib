@@ -5,16 +5,22 @@ import { useEffect, useState } from "react";
 /** Today where the viewer is, not in UTC. */
 function today() {
   const now = new Date();
-  const two = (part: number) => String(part).padStart(2, "0");
-  return `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}`;
+  const twoDigits = (part: number) => String(part).padStart(2, "0");
+  return `${now.getFullYear()}-${twoDigits(now.getMonth() + 1)}-${twoDigits(now.getDate())}`;
 }
 
 /** Today, kept current while the screen stays open past midnight. */
 export function useToday() {
   const [date, setDate] = useState(today);
   useEffect(() => {
-    const timer = window.setInterval(() => setDate(today()), 60_000);
-    return () => window.clearInterval(timer);
+    const update = () => setDate(today());
+    const timer = window.setInterval(update, 60_000);
+    // Timers are held back in hidden tabs and sleeping devices, so look again on return.
+    document.addEventListener("visibilitychange", update);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", update);
+    };
   }, []);
   return date;
 }

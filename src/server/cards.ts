@@ -41,6 +41,15 @@ async function requireAssignable(client: pg.PoolClient, boardId: number, userId:
   if (!rowCount) throw assigneeNotAMember();
 }
 
+/** Leaves a User's Cards on a Board without an Assignee. Only for use while changing the Board. */
+export async function unassignCards(client: pg.PoolClient, boardId: number, userId: number) {
+  await client.query(
+    `UPDATE cards SET assignee_id = NULL FROM lists
+      WHERE lists.id = cards.list_id AND lists.board_id = $1 AND cards.assignee_id = $2`,
+    [boardId, userId],
+  );
+}
+
 // A non-Member gets the same answer as for a Card that was never there.
 const cardNotFound = () => new HttpError(404, "That card is no longer available");
 
