@@ -27,6 +27,7 @@ export function useCardDragging(saved: List[], change: (request: () => Promise<u
   // Where it was picked up. Someone else may have moved it since, which putting it back mustn't undo.
   const [origin, setOrigin] = useState<ReturnType<typeof placeOf>>();
   const lists = arrangement ?? saved;
+  const [byTouch, setByTouch] = useState(false);
 
   // Mouse and touch apart: a mouse drags once it moves, a finger only after holding still, so swipes scroll.
   const sensors = useSensors(
@@ -63,7 +64,8 @@ export function useCardDragging(saved: List[], change: (request: () => Promise<u
     setArrangement(undefined);
   }
 
-  function onDragStart({ active }: DragStartEvent) {
+  function onDragStart({ active, activatorEvent }: DragStartEvent) {
+    setByTouch(activatorEvent.type === "touchstart");
     setDraggedId(active.id as number);
     setOrigin(placeOf(saved, active.id as number));
     setArrangement(saved);
@@ -91,7 +93,15 @@ export function useCardDragging(saved: List[], change: (request: () => Promise<u
   return {
     lists,
     draggedId,
-    // dnd-kit's own speed at the edges crosses a phone's whole Board in a blink, past the List that was wanted.
-    dndProps: { sensors, autoScroll: { acceleration: 2 }, collisionDetection, onDragStart, onDragOver, onDragEnd, onDragCancel: resetDrag },
+    dndProps: {
+      sensors,
+      // For a finger, dnd-kit's own speed at the edges crosses a phone's whole Board in a blink, past the List wanted.
+      autoScroll: byTouch ? { acceleration: 2 } : true,
+      collisionDetection,
+      onDragStart,
+      onDragOver,
+      onDragEnd,
+      onDragCancel: resetDrag,
+    },
   };
 }
