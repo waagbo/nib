@@ -145,3 +145,50 @@ test.describe('with a mouse', () => {
     await expect(page.getByRole('dialog').getByLabel('Title')).toBeFocused();
   });
 });
+
+test('a card held at the edge scrolls the lists slowly enough to stop at one that was off screen', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 740 });
+  await openBoard(page, { 'To do': ['alpha'], Doing: [], Review: [], Done: [], Later: [] });
+  const touch = await finger(page);
+  const from = await middle(card(page, 'alpha'));
+  const edge = { x: 385, y: from.y };
+  await touch.down(from);
+  await page.waitForTimeout(400);
+  await touch.move(from, edge);
+
+  const start = await scrolled(page);
+  await page.waitForTimeout(1000);
+  const inOneSecond = (await scrolled(page)) - start;
+  // A list and its gap take 288 pixels. Faster than two of them a second, and a finger cannot stop in time.
+  expect(inOneSecond).toBeGreaterThan(100);
+  expect(inOneSecond).toBeLessThan(2 * 288);
+
+  // Review is the third list: off screen at the start.
+  await expect.poll(async () => (await list(page, 'Review').boundingBox())!.x, { intervals: [50] }).toBeLessThan(200);
+  const review = (await list(page, 'Review').boundingBox())!;
+  const saved = page.waitForResponse((response) => response.url().endsWith('/move'));
+  await touch.move(edge, { x: review.x + 60, y: from.y }, 5);
+  await page.waitForTimeout(150);
+  await touch.up();
+
+  expect((await saved).status()).toBe(200);
+  await page.reload();
+  await expect(cardsIn(page, 'Review')).toHaveText(['alpha']);
+});
+
+for (const width of [320, 390]) {
+  test(`at ${width} pixels the header keeps to one row, also with a long name`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 740 });
+    await signedUp(page, 'Alexandra Konstantinopoulou');
+    await page.goto('/');
+
+    const header = page.getByRole('banner');
+    const centre = async (locator: Locator) => (await middle(locator)).y;
+    const row = await centre(header.getByRole('link', { name: 'My boards' }));
+    for (const part of [header.getByRole('heading'), header.getByRole('button', { name: 'Log out' })]) {
+      expect(Math.abs((await centre(part)) - row)).toBeLessThan(4);
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+    expect(await tooSmall(page)).toEqual([]);
+  });
+}

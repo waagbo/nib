@@ -4,6 +4,7 @@ import { move } from '@dnd-kit/helpers';
 import { DragDropProvider, useDroppable } from '@dnd-kit/react';
 import { useSortable } from '@dnd-kit/react/sortable';
 import {
+  AutoScroller,
   KeyboardSensor,
   PointerActivationConstraints,
   PointerSensor,
@@ -24,9 +25,13 @@ const orderOf = (lists: ListWithCards[]): Order =>
 
 // Drag and drop adds a `<style>` element, which the Content Security Policy lets in only with this nonce.
 const nonce = document.querySelector<HTMLMetaElement>('meta[name="csp-nonce"]')?.content;
+// How far one step of scrolling goes, with a card at the very edge. The default, 25, runs through every
+// list of a narrow screen before a finger can stop.
+const SCROLL_STEP = 8;
 const PLUGINS: ComponentProps<typeof DragDropProvider>['plugins'] = (defaults) => [
   ...defaults,
   StyleInjector.configure({ nonce }),
+  AutoScroller.configure({ acceleration: SCROLL_STEP }),
 ];
 
 // A press that does not move is a click, which opens the card. Enter opens it too, so only Space picks it up.
