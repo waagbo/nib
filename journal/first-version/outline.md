@@ -48,6 +48,16 @@ The basic design gives the screens and the API. [ADR 0001](../../docs/adr/0001-t
 - Deletion is permanent. The browser asks for confirmation before it deletes a board, a list or a card.
 - Names, titles and descriptions have length limits. Names and titles cannot be empty.
 
+### Order of lists and cards
+
+- A list and a card have a whole-number `position` that counts from 0 with no gaps.
+- The database keeps each position unique in its board or list, and checks this at the end of a transaction.
+- Each change of position locks the board, and then gives new numbers in the affected lists.
+
+### Length limits
+
+A user name, board name or list name has a maximum of 100 characters. A card title has 200, and an email address has 254.
+
 ### Test seams
 
 | Seam | Test type | Example |
@@ -68,11 +78,10 @@ The basic design gives the screens and the API. [ADR 0001](../../docs/adr/0001-t
 
 - What layout and drag gestures work well on a phone? Slice 6 answers this.
 - What visual style makes the app tidy and pleasant to use? Slice 6 answers this.
-- How does the database store the order of lists and cards? Slice 1 answers this.
 
 ## Slices
 
-- [ ] **1. A card moves on a board**: a person signs up, creates a board, adds two lists and a card, and drags the card to the other list. After a reload, the card is still there.
+- [x] **1. A card moves on a board**: a person signs up, creates a board, adds two lists and a card, and drags the card to the other list. After a reload, the card is still there.
   - `npm install`, `npm run build` and `npm start` run the app with `DATABASE_URL` and `PORT`. The server prepares its own tables.
   - Sign-up logs the person in, and obeys the password and email rules above.
   - The front page shows only the boards of the user.
@@ -83,7 +92,8 @@ The basic design gives the screens and the API. [ADR 0001](../../docs/adr/0001-t
   - API tests examine these rules, and one browser test does the drag and the reload.
   - The README tells how to run the app and the tests.
 - [ ] **2. Log in and log out**: a user logs out and logs in again, also on a public server behind an HTTPS proxy.
-  - Login and logout operate as the basic design describes.
+  - Login and logout operate as the basic design describes, with a screen for login.
+  - The session cookie stays after the browser closes, for as long as the session.
   - The server refuses login attempts above the limit.
   - A session stops after 30 days without use.
   - With `TRUST_PROXY`, the server uses the client address from the proxy, and sets a `Secure` cookie over HTTPS.
