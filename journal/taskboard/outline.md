@@ -1,0 +1,101 @@
+# Feature: taskboard
+
+Status: ready-for-agent
+Category: enhancement
+
+## Problem
+
+A team has no shared place to see its work and to move it along.
+
+## Solution
+
+The app in [the design](../../docs/design.md): shared boards with lists and cards that members drag from list to list. The design holds the screens, the API table and the data shapes. This outline adds what the design leaves open.
+
+## Decisions
+
+The [architecture and security](../../docs/architecture.md), the [tech stack](../../docs/adr/0001-tech-stack.md) and [open sign-up](../../docs/adr/0002-open-signup-without-email-verification.md) apply.
+
+### Access
+
+- A user who is not a member gets 404 for a board and everything on it. A member who tries an owner-only action gets 403. No session gives 401.
+- Only the owner renames or deletes the board, invites users and removes other members. All members change lists and cards, and can delete a list with its cards.
+- The owner is a member and cannot be removed or leave (400). Other members can leave by removing themselves. There is no ownership transfer.
+- An invite takes effect at once. An unknown email gives 404, an existing member 409.
+- Members see each other's names and emails.
+
+### Accounts and sessions
+
+- Emails are trimmed and unique ignoring case (sign-up with a used one gives 409). Passwords have 8 to 200 characters. A wrong email and a wrong password give the same 401.
+- A session lasts 30 days. Only a hash of its token is stored. Logout ends that session.
+- The cookie is HttpOnly and SameSite=Lax, and Secure over HTTPS. The server refuses a changing request from another origin, and a body that is not JSON.
+- `TRUST_PROXY`, optional and off by default, makes the server believe a reverse proxy about HTTPS and client addresses.
+- Rate limits, kept in memory: 10 failed logins per email and address in 15 minutes, 10 sign-ups per address per hour. Over the limit gives 429.
+
+### Data
+
+- Names are required, up to 100 characters. Card titles are required, up to 200. Descriptions are plain text, up to 10,000. Invalid input gives 400.
+- Positions are whole numbers from 0 without gaps. A position past the end means the end; a negative or fractional one gives 400. Changes to the order of one board run one at a time, each in one transaction.
+- A card cannot move to another board. An assignee must be a member (400). Removing a member unassigns their cards on that board in the same transaction.
+- Deletes are permanent. The last save wins. A change sends only the fields the user changed.
+- Boards are listed oldest first. A new board has no lists.
+
+### Connections
+
+- The server starts also when the database is down, retries until it can prepare its tables, and meanwhile answers 503. A connection attempt gives up after 5 seconds, a query after 10.
+- The web app gives up a request after 15 seconds. After a failed change it reloads the board, so it shows what was saved. Retrying a create that did succeed can make a duplicate; this is accepted.
+
+### Screens
+
+- English. Each card has its own URL. The board reloads its data when the user returns to the tab.
+- Lists scroll sideways on a phone, where press and hold starts a drag.
+- A card is overdue from the day after its due date in the viewer's time zone, in every list.
+
+### Test seams
+
+No tests exist yet, so there is no prior art.
+
+- **HTTP API** (Vitest, against a real PostgreSQL): rules, access, ordering, database failures.
+- **Browser** (Playwright, desktop and a phone-sized touch screen): main flows, drag and drop, loading, empty and error states.
+
+Add UI component tests only for what the browser tests cannot reach.
+
+## Out of scope
+
+Labels, comments, attachments, notifications, search, live updates, email verification, password reset, profile editing, account deletion, ownership transfer, undo and archive, a "done" state, hosting.
+
+## Open questions
+
+- What do the colours, spacing and phone layout look like? Slice 6, with the user, on the working app.
+
+## Slices
+
+- [ ] **1. First working board**: a user signs up, creates a board, adds two lists and a card, drags the card to the other list, and finds it there after a reload.
+  - `npm install`, `npm run build` and `npm start` run the app. The server reads `DATABASE_URL` and `PORT` (3000 when not set) and prepares its own tables, also on a database that is already prepared.
+  - Sign-up, login, logout, `GET /api/me`, listing, creating and reading boards, adding lists and cards (title only), and moving a card answer as the design's API table says, with errors as `{ "error": "..." }`.
+  - The input, password, email, position, session and cookie rules above hold for these requests.
+  - Another user gets 404 for the board, for adding to it and for moving its cards. Without a session each request except sign-up, login and logout gets 401.
+  - A changing request from another origin is refused.
+  - A card moves within its list and to another list by mouse and by touch, and the order is the same for a second member's view of the data and after a reload.
+  - Simultaneous moves on one board leave positions without gaps or duplicates.
+  - With the database down at start, dropped during a request, slow or answering with an error, the server stays up, saves nothing in part, answers with an error, and works again without a restart.
+  - Each screen shows a loading state, an empty state and a failed-request state with a way to retry. Typed text survives a failed save. A failed or timed-out move reloads the board and says so.
+  - An expired session sends the user to the login screen.
+  - The README says how to run the app and its tests.
+  - Dragging with a finger on a real phone works, and the lists still scroll (by hand).
+- [ ] **2. Manage boards and lists**: rename and delete a board; rename, reorder and delete lists.
+  - Requests answer as the design says. Deleting a list or board deletes what is on it.
+  - The UI asks before it deletes, and keeps the typed name when a save fails.
+  - A user who is not a member gets 404.
+- [ ] **3. Card details**: open a card on top of the board, edit its title, description and due date, and delete it.
+  - The card has its own URL; reload and the back button work.
+  - The board shows the due date and clearly marks an overdue card.
+  - A failed save keeps the text. Closing with unsaved text or deleting asks first. A card that no longer exists says so.
+- [ ] **4. Members**: invite, remove and leave, with owner-only actions, and assign a card.
+  - The access rules above hold, including 403 for owner-only actions by a member.
+  - A card shows who has it. Removing a member unassigns their cards.
+  - The UI asks before removing or leaving. A removed user with the board open is told they have no access.
+- [ ] **5. Abuse limits**: rate limits on sign-up and login.
+  - The limits above give 429 with a clear message, and the typed email stays.
+  - With `TRUST_PROXY` off, forwarded headers do not change the counted address.
+- [ ] **6. Look and phone layout**: the app looks tidy and is pleasant to use, also on a phone.
+  - The user approves colours, spacing and phone layout on the running app (by hand).
