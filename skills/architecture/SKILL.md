@@ -22,6 +22,8 @@ Take every name from `GLOSSARY.md`. A new file shows what exists, read from the 
 
 ## Write the summary
 
+Call the Skill tool with "nib:technical-english", and write the summary and the diagram labels in that language.
+
 Use this template, and stay under 45 lines. When the repository already has an architecture document, update that one and keep its form.
 
 ```markdown
@@ -47,7 +49,7 @@ Use this template, and stay under 45 lines. When the repository already has an a
 
 ![Security](architecture/security.drawio.svg)
 
-- **Access**: <each role, and what it alone may do>.
+- **Access**: <each role, and what only it can do>.
 - **Identity**: <how a person or a system proves who it is, and the part that checks it>.
 - **Sensitive data**: <what it is, the parts that hold it, and how it is protected>.
 - **Secrets**: <where passwords and keys are kept, and how they reach the parts that use them>.

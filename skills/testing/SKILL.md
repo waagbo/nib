@@ -14,6 +14,8 @@ Done when every behaviour in the coverage table has a test you found or a manual
 
 ## Write the file
 
+Call the Skill tool with "nib:technical-english", and write the file and the diagram labels in that language.
+
 ```markdown
 # Testing
 
