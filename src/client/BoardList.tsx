@@ -1,8 +1,9 @@
-import { useDroppable } from "@dnd-kit/core";
+import { useSortable } from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
 import { useEffect, useRef, useState, type SubmitEvent } from "react";
 import type { Card, List, User } from "./api";
 import { Cards } from "./Cards";
-import { listDropId } from "./useCardDrag";
+import { listDropId } from "./useBoardDrag";
 
 interface Props {
   list: List;
@@ -32,8 +33,12 @@ export function BoardList({ list, members, first, last, busy, moving, onRename, 
   const [menuOpen, setMenuOpen] = useState(false);
   const item = useRef<HTMLLIElement>(null);
   const menuButton = useRef<HTMLButtonElement>(null);
-  // Cards can be dropped anywhere on the List, which matters when it has none.
-  const { setNodeRef } = useDroppable({ id: listDropId(list.id), data: { listId: list.id } });
+  // The List is dragged by its name. Cards can be dropped anywhere on it, which matters when it has none.
+  const { setNodeRef, setActivatorNodeRef, listeners, transform, transition, isDragging } = useSortable({
+    id: listDropId(list.id),
+    data: { listId: list.id },
+    disabled: { draggable: busy },
+  });
 
   // The menu closes on Escape, and on a press or a move of the focus outside its List.
   useEffect(() => {
@@ -73,7 +78,8 @@ export function BoardList({ list, members, first, last, busy, moving, onRename, 
 
   return (
     <li
-      className="list"
+      className={isDragging ? "list dragged" : "list"}
+      style={{ transform: CSS.Translate.toString(transform), transition }}
       ref={(element) => {
         item.current = element;
         setNodeRef(element);
@@ -81,7 +87,9 @@ export function BoardList({ list, members, first, last, busy, moving, onRename, 
     >
       {newName === undefined ? (
         <div className="list-title">
-          <h2>{list.name}</h2>
+          <h2 ref={setActivatorNodeRef} {...listeners}>
+            {list.name}
+          </h2>
           <button
             type="button"
             className="quiet"

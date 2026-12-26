@@ -42,6 +42,11 @@ async function expectOrder(page: Page, lists: Record<string, string[]>) {
   for (const [name, titles] of Object.entries(lists)) await expect(cards(page, name)).toHaveText(titles);
 }
 
+/** The names of the Lists on screen, from left to right. */
+const listNames = (page: Page) => page.getByRole("list", { name: "Lists" }).getByRole("heading");
+const title = (page: Page, list: string) => page.getByRole("heading", { name: list, exact: true });
+const listMoved = (page: Page) => page.waitForResponse((response) => response.request().method() === "PATCH");
+
 const moved = (page: Page) => page.waitForResponse((response) => response.url().endsWith("/move"));
 
 async function middle(target: Locator) {
@@ -232,6 +237,73 @@ test("an open Card cannot be moved again while the first move waits for an edit 
   await expectOrder(page, { "To do": ["B", "Renamed"] });
 });
 
+test("a Member drags a List to another place, and finds it there after a reload", async ({ page }) => {
+  await boardWith(page, "tony@example.com", { "To do": ["A", "B"], Doing: ["C"], Done: [] });
+
+  let done = listMoved(page);
+  await dragWithMouse(page, title(page, "To do"), title(page, "Done"));
+  await done;
+  await expect(listNames(page)).toHaveText(["Doing", "Done", "To do"]);
+  // Its Cards go with it.
+  await expectOrder(page, { "To do": ["A", "B"], Doing: ["C"] });
+
+  done = listMoved(page);
+  await dragWithMouse(page, title(page, "Done"), title(page, "Doing"));
+  await done;
+  await expect(listNames(page)).toHaveText(["Done", "Doing", "To do"]);
+
+  await dropped(page);
+  await page.reload();
+  await expect(listNames(page)).toHaveText(["Done", "Doing", "To do"]);
+});
+
+test("a failed List move is reported and the true order shown", async ({ page }) => {
+  const [, doing] = await boardWith(page, "radia@example.com", { "To do": [], Doing: [], Done: [] });
+  // Someone else deletes a List that is still on screen.
+  await page.request.delete(`${server.url}/api/lists/${doing}`);
+
+  await dragWithMouse(page, title(page, "Doing"), title(page, "Done"));
+
+  await expect(page.getByRole("alert")).toHaveText("List not moved: List not found");
+  await expect(listNames(page)).toHaveText(["To do", "Done"]);
+
+  await page.route(/\/lists\/\d+$/, (route) => route.abort());
+  await dropped(page);
+  await dragWithMouse(page, title(page, "To do"), title(page, "Done"));
+  await expect(page.getByRole("alert")).toContainText("List not moved: Could not reach the server");
+  await expect(listNames(page)).toHaveText(["To do", "Done"]);
+
+  // From the menu too.
+  await page.getByRole("button", { name: "Menu for To do" }).click();
+  await page.getByRole("button", { name: "Move right" }).click();
+  await expect(page.getByRole("alert")).toContainText("List not moved: Could not reach the server");
+  await expect(listNames(page)).toHaveText(["To do", "Done"]);
+});
+
+test("a moved List stays where it was put while that is saved, and cannot be dragged until then", async ({ page }) => {
+  await boardWith(page, "frances@example.com", { "To do": [], Doing: [], Done: [] });
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  let moves = 0;
+  await page.route(/\/lists\/\d+$/, async (route) => {
+    moves++;
+    await held;
+    await route.continue();
+  });
+
+  await dragWithMouse(page, title(page, "To do"), title(page, "Done"));
+  await dropped(page);
+  await expect(listNames(page)).toHaveText(["Doing", "Done", "To do"]);
+  await dragWithMouse(page, title(page, "Doing"), title(page, "To do"));
+  await expect(listNames(page)).toHaveText(["Doing", "Done", "To do"]);
+
+  const done = listMoved(page);
+  release();
+  await done;
+  await expect(listNames(page)).toHaveText(["Doing", "Done", "To do"]);
+  expect(moves).toBe(1);
+});
+
 test.describe("on a phone-sized touch screen", () => {
   test.use({ viewport: { width: 375, height: 640 }, hasTouch: true, isMobile: true });
 
@@ -306,6 +378,42 @@ test.describe("on a phone-sized touch screen", () => {
       .poll(() => wholeList(page, "To do").evaluate((list) => list.getBoundingClientRect().left))
       .toBeLessThan(0);
     expect(moves).toBe(2);
+  });
+
+  test("a swipe on a List's name scrolls, and press-and-hold drags the List", async ({ page }) => {
+    const many = Array.from({ length: 12 }, (_, n) => `Card ${n + 1}`);
+    await boardWith(page, "hedy@example.com", { "To do": many, Doing: ["D"], Done: [] });
+    const { swipe, pressAndDrag } = await finger(page);
+    let moves = 0;
+    page.on("request", (request) => request.method() === "PATCH" && moves++);
+
+    const name = await middle(title(page, "To do"));
+    await swipe({ x: name.x, y: name.y }, { x: name.x, y: name.y - 200 });
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(50);
+    await page.evaluate(() => window.scrollTo(0, 0));
+
+    await still(title(page, "To do"));
+    const right = await middle(title(page, "To do"));
+    await swipe(right, { x: right.x - 100, y: right.y });
+    await expect
+      .poll(() => wholeList(page, "To do").evaluate((list) => list.getBoundingClientRect().left))
+      .toBeLessThan(0);
+    await expect(listNames(page)).toHaveText(["To do", "Doing", "Done"]);
+    expect(moves).toBe(0);
+
+    await page.reload();
+    await still(title(page, "To do"));
+    // The next List only peeks in from the right.
+    const beside = (await wholeList(page, "Doing").boundingBox())!;
+    const from = await middle(title(page, "To do"));
+    const done = listMoved(page);
+    await pressAndDrag(from, { x: beside.x + 20, y: from.y });
+    await done;
+    await expect(listNames(page)).toHaveText(["Doing", "To do", "Done"]);
+    expect(await overflow(page)).toBeLessThanOrEqual(0);
+
+    await page.reload();
+    await expect(listNames(page)).toHaveText(["Doing", "To do", "Done"]);
   });
 
   test("an open Card can be moved on a narrow screen", async ({ page }) => {
