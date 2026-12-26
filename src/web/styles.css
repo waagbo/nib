@@ -1,0 +1,183 @@
+:root {
+  --ink: #172033;
+  --soft: #5b6478;
+  --line: #dde1ea;
+  --bg: #f4f6fa;
+  --paper: #fff;
+  --accent: #2f5fd0;
+  --bad: #b42318;
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  color: var(--ink);
+  background: var(--bg);
+}
+* { box-sizing: border-box; }
+body { margin: 0; }
+h1, h2 { margin: 0; }
+ul { list-style: none; margin: 0; padding: 0; }
+a { color: var(--accent); }
+
+input, textarea, select, button {
+  font: inherit;
+  font-size: 16px; /* smaller makes phones zoom in on focus */
+  border-radius: 8px;
+  padding: 8px 10px;
+}
+input, textarea, select {
+  border: 1px solid var(--line);
+  background: var(--paper);
+  color: inherit;
+  width: 100%;
+  min-width: 0;
+}
+textarea { resize: vertical; }
+button {
+  border: 1px solid transparent;
+  background: var(--accent);
+  color: #fff;
+  cursor: pointer;
+  white-space: nowrap;
+}
+button:disabled { opacity: 0.35; cursor: default; }
+button.quiet { background: var(--paper); color: var(--ink); border-color: var(--line); }
+button.danger { background: var(--paper); color: var(--bad); border-color: var(--line); }
+button.link { background: none; color: var(--accent); }
+button.icon { background: none; color: var(--soft); padding: 4px 8px; min-width: 32px; min-height: 36px; }
+button.name {
+  background: none;
+  color: inherit;
+  font: inherit;
+  padding: 4px 6px;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+button.name:hover { border-color: var(--line); }
+
+label { display: grid; gap: 4px; font-size: 14px; color: var(--soft); }
+label > * { color: var(--ink); }
+.error { color: var(--bad); margin: 0; }
+.notice { padding: 24px; }
+.panel {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 20px;
+  box-shadow: 0 8px 24px rgb(23 32 51 / 8%);
+}
+.add { display: flex; gap: 8px; }
+
+.auth { display: grid; place-items: center; min-height: 100dvh; padding: 16px; }
+.auth form { display: grid; gap: 14px; width: min(100%, 360px); }
+.auth h2 { font-size: 18px; color: var(--soft); }
+
+.app { display: flex; flex-direction: column; height: 100dvh; }
+.topbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 16px;
+  background: var(--ink);
+  color: #fff;
+}
+.brand { color: #fff; font-weight: 700; text-decoration: none; margin-right: auto; }
+.who { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+
+.boards { width: min(100%, 760px); margin: 0 auto; padding: 24px 16px; display: grid; gap: 16px; align-content: start; overflow-y: auto; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
+.tiles a {
+  display: block;
+  height: 100%;
+  min-height: 90px;
+  padding: 16px;
+  border-radius: 12px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-top: 5px solid var(--accent);
+  color: var(--ink);
+  font-weight: 600;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.board { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.boardbar { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 12px 16px; }
+.boardbar h1 { font-size: 20px; margin-right: auto; min-width: 0; }
+.banner { padding: 0 16px 8px; }
+.members { position: relative; }
+.members summary { cursor: pointer; padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--paper); }
+.members .panel { position: absolute; right: 0; top: calc(100% + 4px); z-index: 2; width: min(340px, calc(100vw - 32px)); display: grid; gap: 12px; }
+.members li { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 4px 0; }
+.members small { display: block; color: var(--soft); overflow-wrap: anywhere; }
+.members em { color: var(--soft); font-size: 13px; }
+
+.lists {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  overflow: auto;
+  padding: 0 16px 16px;
+}
+.list {
+  flex: 0 0 280px;
+  max-height: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border-radius: 12px;
+  background: #e8ebf2;
+}
+.listhead { display: flex; align-items: center; }
+.listhead h2 { flex: 1; font-size: 15px; min-width: 0; }
+.listhead input { font-size: 16px; }
+.cards { display: grid; gap: 8px; overflow-y: auto; min-height: 24px; align-content: start; }
+.card {
+  display: grid;
+  gap: 8px;
+  padding: 10px 12px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  box-shadow: 0 1px 2px rgb(23 32 51 / 10%);
+  cursor: grab;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.card.dragging { opacity: 0.35; }
+.card.lifted { cursor: grabbing; transform: rotate(2deg); box-shadow: 0 10px 24px rgb(23 32 51 / 25%); }
+.card .title { overflow-wrap: anywhere; }
+.meta { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 13px; }
+.due { color: var(--soft); }
+.due.overdue { color: #fff; background: var(--bad); border-radius: 6px; padding: 2px 6px; font-weight: 600; }
+.avatar {
+  margin-left: auto;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: #dbe5fb;
+  color: var(--accent);
+  font-weight: 700;
+  font-size: 12px;
+}
+
+dialog { border: 0; border-radius: 12px; padding: 20px; width: min(560px, calc(100vw - 24px)); box-shadow: 0 20px 60px rgb(0 0 0 / 30%); }
+dialog::backdrop { background: rgb(23 32 51 / 50%); }
+dialog form { display: grid; gap: 14px; }
+.row { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+.actions .danger { margin-right: auto; }
+
+@media (max-width: 600px) {
+  .lists { scroll-snap-type: x mandatory; scroll-padding: 16px; }
+  .lists.sorting { scroll-snap-type: none; }
+  .list { flex-basis: 84vw; scroll-snap-align: start; }
+  /* The members panel spans the screen: beside its button it would not fit. */
+  .members { position: static; }
+  .members .panel { left: 16px; right: 16px; width: auto; }
+}
