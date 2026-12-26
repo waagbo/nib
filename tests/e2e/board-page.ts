@@ -11,9 +11,9 @@ export async function logIn(page: Page, email: string) {
 }
 
 /** From the log in screen, which is what the signed-out see. */
-export async function signUp(page: Page, email = newEmail()) {
+export async function signUp(page: Page, email = newEmail(), name = 'Ada') {
   await page.getByRole('button', { name: 'Create an account' }).click();
-  await page.getByLabel('Name', { exact: true }).fill('Ada');
+  await page.getByLabel('Name', { exact: true }).fill(name);
   await page.getByLabel('Email').fill(email);
   await page.getByLabel('Password').fill('correct horse');
   await page.getByRole('button', { name: 'Sign up' }).click();

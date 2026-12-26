@@ -1,0 +1,8 @@
+.members { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; margin: 0.75rem 0 1rem; }
+/* Scrolls by itself, so that a large team leaves room for the lists. */
+.people { display: flex; flex-wrap: wrap; gap: 0.5rem; max-height: 7rem; overflow: auto; margin: 0; padding: 0; list-style: none; }
+.person { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.5rem; padding: 0.35rem 0.75rem; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); overflow-wrap: anywhere; }
+.name { font-weight: 600; }
+.email, .owner { font-size: 0.85rem; opacity: 0.7; }
+.action { padding: 0.2rem 0.6rem; background: none; border: 1px solid var(--line); color: inherit; }
+.invite { flex: 0 1 22rem; }

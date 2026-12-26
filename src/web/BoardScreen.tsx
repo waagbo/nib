@@ -1,8 +1,10 @@
 import { DragDropContext, Draggable, Droppable, type DropResult } from '@hello-pangea/dnd';
-import type { BoardContents, Card, List } from '../shared/types.js';
+import type { BoardContents, Card, List, User } from '../shared/types.js';
 import { AddForm } from './AddForm.js';
 import { api } from './api.js';
 import styles from './BoardScreen.module.css';
+import { Members } from './Members.js';
+import { navigate } from './navigation.js';
 import { useBoard } from './useBoard.js';
 
 /** The board with the card taken from its list and put at `position` in another, or the same. */
@@ -19,8 +21,20 @@ function moveCard(board: BoardContents, cardId: number, listId: number, position
   };
 }
 
+/** The board without the member, whose cards are no longer assigned. */
+function withoutMember(board: BoardContents, userId: number): BoardContents {
+  return {
+    ...board,
+    members: board.members.filter((member) => member.id !== userId),
+    lists: board.lists.map((list) => ({
+      ...list,
+      cards: list.cards.map((card) => (card.assigneeId === userId ? { ...card, assigneeId: null } : card)),
+    })),
+  };
+}
+
 export function BoardScreen({ boardId, onSignedOut }: { boardId: number; onSignedOut: () => void }) {
-  const { board, missing, error, loadFailed, change, retry } = useBoard(boardId, onSignedOut);
+  const { board, me, missing, error, loadFailed, change, retry } = useBoard(boardId, onSignedOut);
 
   if (missing) return <p className={styles.message}>This board does not exist, or you are not a member of it.</p>;
 
@@ -38,6 +52,26 @@ export function BoardScreen({ boardId, onSignedOut }: { boardId: number; onSigne
         lists: current.lists.map((list) => (list.id === listId ? { ...list, cards: [...list.cards, card] } : list)),
       });
     });
+
+  const invite = (email: string) =>
+    change(async () => {
+      const user = await api.post<User>(`/api/boards/${boardId}/members`, { email });
+      return (current) => ({ ...current, members: [...current.members, user] });
+    });
+
+  const remove = (userId: number) =>
+    change(async () => {
+      await api.delete(`/api/boards/${boardId}/members/${userId}`);
+      return (current) => withoutMember(current, userId);
+    });
+
+  async function leave(userId: number) {
+    const left = await change(async () => {
+      await api.delete(`/api/boards/${boardId}/members/${userId}`);
+    });
+    // Unless they have gone somewhere else meanwhile.
+    if (left && location.pathname === `/boards/${boardId}`) navigate('/');
+  }
 
   function drop({ draggableId, source, destination }: DropResult) {
     if (!destination) return;
@@ -66,9 +100,10 @@ export function BoardScreen({ boardId, onSignedOut }: { boardId: number; onSigne
           )}
         </div>
       )}
-      {board && (
+      {board && me && (
         <>
           <h1 className={styles.title}>{board.name}</h1>
+          <Members board={board} me={me} onInvite={invite} onRemove={remove} onLeave={() => leave(me.id)} />
           <DragDropContext onDragEnd={drop}>
             <div className={styles.lists}>
               {board.lists.map((list) => (

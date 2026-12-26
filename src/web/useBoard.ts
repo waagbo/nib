@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import type { BoardContents } from '../shared/types.js';
+import type { BoardContents, User } from '../shared/types.js';
 import { api, ApiError, report } from './api.js';
 
 export type Update = (board: BoardContents) => BoardContents;
@@ -23,6 +23,8 @@ export async function changesSent(limitMs: number): Promise<void> {
  */
 export function useBoard(boardId: number, onSignedOut: () => void) {
   const [board, setBoard] = useState<BoardContents>();
+  // Who is signed in, which decides what they may do with the members.
+  const [me, setMe] = useState<User>();
   const [missing, setMissing] = useState(false);
   const [error, setError] = useState<string>();
   const [loadFailed, setLoadFailed] = useState(false);
@@ -33,7 +35,8 @@ export function useBoard(boardId: number, onSignedOut: () => void) {
 
   async function load() {
     try {
-      const fresh = await api.get<BoardContents>(`/api/boards/${boardId}`);
+      const [fresh, user] = await Promise.all([api.get<BoardContents>(`/api/boards/${boardId}`), api.get<User>('/api/me')]);
+      setMe(user);
       confirmed.current = fresh;
       // A change made meanwhile would be missing from this copy.
       if (pending.current > 0) return;
@@ -92,5 +95,5 @@ export function useBoard(boardId: number, onSignedOut: () => void) {
     void change(async () => {});
   }
 
-  return { board, missing, error, loadFailed, change, retry };
+  return { board, me, missing, error, loadFailed, change, retry };
 }

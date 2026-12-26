@@ -60,6 +60,7 @@ export function useApp(options: Omit<AppOptions, 'sql'> = {}) {
       cookie,
       get: (url: string) => request('GET', url, undefined, cookie),
       post: (url: string, body?: unknown) => request('POST', url, body, cookie),
+      delete: (url: string) => request('DELETE', url, undefined, cookie),
     };
   }
 

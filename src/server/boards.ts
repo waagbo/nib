@@ -13,10 +13,15 @@ type Resource = 'board' | 'list' | 'card';
 
 const notFound = (what: Resource) => new HttpError(404, `no such ${what}`);
 
+const ownerOnly = () => new HttpError(403, 'only the owner can do that');
+
+/** Whether the text in a path can be an id at all. */
+const isId = (text: string) => /^\d+$/.test(text) && Number(text) <= MAX_ID;
+
 /** The `:id` in the path. Anything that cannot be an id names nothing. */
 function idFrom(request: FastifyRequest, what: Resource): number {
   const { id } = request.params as { id: string };
-  if (!/^\d+$/.test(id) || Number(id) > MAX_ID) throw notFound(what);
+  if (!isId(id)) throw notFound(what);
   return Number(id);
 }
 
@@ -63,15 +68,33 @@ export function boards(app: FastifyInstance, sql: Sql, { requireUser }: Accounts
     ],
   });
 
+  /** After `memberOnly`: refuses a member who does not own the board. */
+  async function requireOwner(request: FastifyRequest): Promise<void> {
+    const boardId = idFrom(request, 'board');
+    const [owned] = await sql`select from boards where id = ${boardId} and owner_id = ${request.userId}`;
+    if (!owned) throw ownerOnly();
+  }
+
   /**
-   * Makes changes of order on one board take turns until the transaction ends.
-   * Read positions only after this.
+   * Makes changes of order and removals of members on one board take turns until
+   * the transaction ends. Read positions only after this.
    */
   async function lockBoard(tx: Tx, boardId: number): Promise<void> {
     await tx`select from boards where id = ${boardId} for no key update`;
   }
 
   /** Numbers the cards of a list 0, 1, 2 and so on in the order given. */
+  /**
+   * `lockBoard` for the board the thing is on. Membership is looked at again once
+   * the lock is held, so that a member removed meanwhile changes nothing.
+   */
+  async function lockBoardOf(tx: Tx, what: Resource, id: number, userId: number): Promise<number> {
+    const boardId = await boardIdOf(tx, what, id, userId);
+    await lockBoard(tx, boardId);
+    await boardIdOf(tx, what, id, userId);
+    return boardId;
+  }
+
   async function placeCards(tx: Tx, listId: number, cardIds: number[]): Promise<void> {
     if (cardIds.length === 0) return;
     await tx`
@@ -131,13 +154,58 @@ export function boards(app: FastifyInstance, sql: Sql, { requireUser }: Accounts
     });
   });
 
+  app.post<{ Body: { email: string } }>(
+    '/api/boards/:id/members',
+    {
+      onRequest: [...memberOnly('board').onRequest, requireOwner],
+      schema: bodyOf({ email: { type: 'string', maxLength: 254, pattern: '^[^\\u0000]*$' } }),
+    },
+    async (request, reply) => {
+      const boardId = idFrom(request, 'board');
+      const [user] = await sql<User[]>`
+        select id, name, email from users where lower(email) = lower(${request.body.email.trim()})`;
+      if (!user) throw new HttpError(404, 'no user with that email');
+
+      // Of invites of one user made at the same moment, the database lets one through.
+      const added = await sql`
+        insert into members (board_id, user_id) values (${boardId}, ${user.id}) on conflict do nothing`;
+      if (added.count === 0) throw new HttpError(409, 'that user is already a member');
+      return reply.code(201).send(user);
+    },
+  );
+
+  app.delete('/api/boards/:id/members/:userId', memberOnly('board'), async (request, reply) => {
+    const boardId = idFrom(request, 'board');
+    const { userId } = request.params as { userId: string };
+
+    await sql.begin(async (tx) => {
+      await lockBoardOf(tx, 'board', boardId, request.userId);
+      const [board] = await tx<{ ownerId: number }[]>`select owner_id as "ownerId" from boards where id = ${boardId}`;
+      const memberId = isId(userId) ? Number(userId) : undefined;
+
+      if (request.userId !== board!.ownerId && memberId !== request.userId) throw ownerOnly();
+      if (memberId === board!.ownerId) throw new HttpError(409, 'the owner cannot leave or be removed');
+
+      const removed =
+        memberId === undefined
+          ? undefined
+          : await tx`delete from members where board_id = ${boardId} and user_id = ${memberId}`;
+      if (!removed?.count) throw new HttpError(404, 'no such member');
+
+      await tx`
+        update cards set assignee_id = null
+        where assignee_id = ${memberId!} and list_id in (select id from lists where board_id = ${boardId})`;
+    });
+    return reply.code(204).send();
+  });
+
   app.post<{ Body: { name: string } }>(
     '/api/boards/:id/lists',
     { ...memberOnly('board'), schema: bodyOf({ name: requiredText }) },
     async (request, reply) => {
       const boardId = idFrom(request, 'board');
       const list = await sql.begin(async (tx) => {
-        await lockBoard(tx, await boardIdOf(tx, 'board', boardId, request.userId));
+        await lockBoardOf(tx, 'board', boardId, request.userId);
 
         const [created] = await tx<List[]>`
           insert into lists (board_id, name, position)
@@ -155,7 +223,7 @@ export function boards(app: FastifyInstance, sql: Sql, { requireUser }: Accounts
     async (request, reply) => {
       const listId = idFrom(request, 'list');
       const card = await sql.begin(async (tx) => {
-        await lockBoard(tx, await boardIdOf(tx, 'list', listId, request.userId));
+        await lockBoardOf(tx, 'list', listId, request.userId);
 
         const [created] = await tx<Card[]>`
           insert into cards as c (list_id, title, position)
@@ -182,8 +250,7 @@ export function boards(app: FastifyInstance, sql: Sql, { requireUser }: Accounts
 
       return sql.begin(async (tx) => {
         // A card never leaves its board, so the board can be found before locking it.
-        const boardId = await boardIdOf(tx, 'card', cardId, request.userId);
-        await lockBoard(tx, boardId);
+        const boardId = await lockBoardOf(tx, 'card', cardId, request.userId);
 
         const [card] = await tx<{ listId: number }[]>`
           select list_id as "listId" from cards where id = ${cardId}`;
