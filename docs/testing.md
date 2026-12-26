@@ -1,0 +1,40 @@
+# Testing
+
+Before a merge, run `npm run typecheck`, `npm test` and `npm run test:browser`. All three must pass. The repository has no CI, so a person or an agent runs them.
+
+## Setup
+
+- You need Node.js 22.18 or later, PostgreSQL and Google Chrome.
+- Set `DATABASE_URL`. The tests use a database with the same name and the suffix `_test`.
+- To use a different test database, set `TEST_DATABASE_URL`.
+- The tests delete the test database and make it again. The database role must have the permission to do this.
+- The browser tests use port 3100.
+
+## Test types
+
+| Type | Command | Runs | Finds | Not real |
+| ---- | ------- | ---- | ----- | -------- |
+| API | `npm test` | by hand | wrong answers, access mistakes, order mistakes | the network, the clock, the TLS socket |
+| Browser | `npm run test:browser` | by hand | screen and drag and drop mistakes | some failed answers of the server |
+
+The browser command builds the app first. To run one API test file, run `npx vitest run <file>`.
+
+## Coverage
+
+| Part | API | Browser | By hand | Not tested |
+| ---- | --- | ------- | ------- | ---------- |
+| Accounts | sign-up, login, logout, session end, cookie flags, limit for failed logins, input limits, stored hashes | sign-up, login, logout, ended session | | removal of old sessions from the database (the server does not remove them) |
+| Boards | create and open, add Lists and Cards, move Cards, moves at the same time, access check, input limits | add and open | | a large Board |
+| Web app | | drag with mouse and keyboard, reload, quick moves, failed move, failed add, canceled drag | | touch, phone width, browsers other than Chrome, the start distance of a mouse drag |
+| Server start | existing tables keep their data | start on an empty database | install, build and start, default port | the message for a missing `DATABASE_URL` |
+
+## Manual checks
+
+### Install, build and start
+
+When: a change to `package.json`, the build or the start of the server.
+
+1. Clone the repository into an empty folder.
+2. Set `DATABASE_URL` to an empty database. Do not set `PORT`.
+3. Run `npm install`, `npm run build` and `npm start`.
+4. Open `http://localhost:3000`. You must see the login screen.

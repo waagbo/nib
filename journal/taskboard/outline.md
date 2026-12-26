@@ -34,8 +34,11 @@ The planned structure and its security are in `docs/architecture.md`. ADR-0001 g
 
 - Sign-up is open. There is no email verification and no CAPTCHA.
 - A password has a minimum of 8 characters. The server stores a salted `scrypt` hash.
+- An email has a maximum of 254 characters. A second sign-up with the same email gets 409.
 - Email addresses ignore letter case.
 - The server permits 10 failed logins in 15 minutes for each email and address. It counts them in memory.
+- The server refuses the next login with 429. It counts an attempt before it examines the password.
+- A request without a session gets 401, also for logout and for an incorrect body.
 - A session stops at logout, or 30 days after login. The database stores a hash of the session identifier.
 - The cookie is `HttpOnly` and `SameSite=Lax`. It is also `Secure` when the request uses HTTPS.
 
@@ -47,6 +50,10 @@ The planned structure and its security are in `docs/architecture.md`. ADR-0001 g
 - After a move, the web app loads the Board again.
 - A position after the end puts the item last.
 - The server keeps the order consistent when two moves arrive at the same time.
+- Each List and each Card has a whole number as its position, from 0 with no gaps.
+- Each change of the order locks the row of the Board in one transaction. The database refuses a double position.
+- A name of a User, a Board or a List has a maximum of 100 characters. A Card title has a maximum of 200.
+- The server removes spaces around names and titles. A blank name or title gets 400.
 - A due date has no time. It is passed from the next day, by the date on the device of the viewer. This applies also to Cards in a "Done" List.
 - The deletion of a Board is permanent, and the screen asks for confirmation first.
 
@@ -64,13 +71,12 @@ The planned structure and its security are in `docs/architecture.md`. ADR-0001 g
 ## Open questions
 
 - What is the best Board layout on a phone? Start with Lists that scroll sideways and a long press to drag. Slice 5 answers this.
-- How does the database store positions? Slice 1 answers this.
-- What are the maximum lengths of names, titles and descriptions? Slice 1 answers this for names and titles, and slice 2 for descriptions.
-- What is the visual style? Slice 1 starts it, and slice 5 completes it.
+- What is the maximum length of a description? Slice 2 answers this.
+- What is the visual style? Slice 1 started it: a light gray page, white Cards, a blue accent and the system font. Slice 5 completes it.
 
 ## Slices
 
-- [ ] **1. First board**: a User signs up, creates a Board, adds Lists and Cards, and drags a Card. The order stays.
+- [x] **1. First board**: a User signs up, creates a Board, adds Lists and Cards, and drags a Card. The order stays.
   - `npm install`, `npm run build` and `npm start` run the app. The server reads `DATABASE_URL` and `PORT` (default 3000), and prepares its tables.
   - A User can sign up, log in and log out. After logout, the old session cookie gets 401.
   - After 10 failed logins in 15 minutes for one email and address, the server refuses the next login.
@@ -81,17 +87,25 @@ The planned structure and its security are in `docs/architecture.md`. ADR-0001 g
   - A User who is not a Member gets 404 for the Board, its Lists and its Cards.
   - A request without a session gets 401.
 - [ ] **2. Card details**: a Member opens a Card, edits it and deletes it.
+  - A click or the Enter key opens a Card on top of the Board. The Space key starts a keyboard drag. At this time, the two keys start a drag.
+  - A drag does not open the Card.
   - A Member can change the title, the description and the due date. The server changes only the fields that the request contains.
+  - `POST /api/lists/:id/cards` also accepts `description` and `dueDate`.
+  - A title obeys the same limits as at creation. A description has a maximum length, and one more character gets 400.
+  - A due date is a real date as `YYYY-MM-DD`, or null. A different value gets 400.
   - The Board shows the due date, and clearly marks a passed date. A due date of today is not passed.
-  - A Member can delete a Card, and the other Cards in the List close the gap.
+  - A Member can delete a Card, and the other Cards in the List close the gap. The gap closes also during moves at the same time.
+  - A User who is not a Member gets 404 when they change or delete a Card. A request without a session gets 401.
 - [ ] **3. Members**: the Owner invites and removes people, and Members get Cards.
   - The Owner can invite a User by email, and can remove a Member. A Member who is not the Owner gets 403.
   - A Member can leave. The Owner cannot leave.
   - A Member can set the Assignee of a Card, and the Board shows who has it.
+  - `POST /api/lists/:id/cards` also accepts `assigneeId`.
   - When a Member leaves or is removed, their Cards have no Assignee.
 - [ ] **4. Manage Boards and Lists**: rename and delete Boards, and rename, reorder and delete Lists.
   - Only the Owner can rename or delete a Board, and the deletion asks for confirmation.
   - Each Member can rename, reorder and delete Lists. The deletion of a List also deletes its Cards.
+  - A move or a deletion of a List leaves the positions of the Lists with no gaps.
 - [ ] **5. Phone and finish**: the app is tidy, and it operates well on a phone.
   - At a phone width, a User can read the Board and drag a Card.
   - The README tells how to run the app.
