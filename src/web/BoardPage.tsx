@@ -8,7 +8,7 @@ import {
   useSensors,
   type DragEndEvent,
 } from '@dnd-kit/core';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import type { Card, User } from '../shared/api';
 import { AddForm } from './AddForm';
 import { api, deleteIfPresent } from './api';
@@ -31,6 +31,8 @@ export function BoardPage({ boardId, user }: { boardId: number; user: User }) {
   const today = useToday();
   /** The card as it was when the member opened it. */
   const [opened, setOpened] = useState<Card>();
+  const latestBoard = useRef(board);
+  latestBoard.current = board;
   const sensors = useSensors(
     // A click is not a drag.
     useSensor(MouseSensor, { activationConstraint: { distance: 5 } }),
@@ -38,7 +40,7 @@ export function BoardPage({ boardId, user }: { boardId: number; user: User }) {
     useSensor(TouchSensor, { activationConstraint: { delay: 250, tolerance: 8 } }),
     // Enter stays free to open the card.
     useSensor(KeyboardSensor, {
-      coordinateGetter: board && keyboardCoordinates(board),
+      coordinateGetter: keyboardCoordinates(() => latestBoard.current!),
       keyboardCodes: { start: ['Space'], cancel: ['Escape'], end: ['Space', 'Enter', 'Tab'] },
     }),
   );

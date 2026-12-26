@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { cards, moveSaved, openBoard } from './open.js';
+import { cards, moveSaved, openBoard, sentMoves } from './open.js';
 
 test.use({ viewport: { width: 375, height: 667 }, hasTouch: true, isMobile: true });
 
@@ -74,8 +74,7 @@ test('a tap opens a card', async ({ page }) => {
 test('a swipe over the cards scrolls the page and the lists, and moves nothing', async ({ page }) => {
   const titles = Array.from({ length: 14 }, (_, i) => `Card ${i + 1}`);
   await openBoard(page, { 'To do': titles, Doing: ['X'] });
-  const moves: string[] = [];
-  page.on('request', (r) => r.url().endsWith('/move') && moves.push(r.url()));
+  const moves = sentMoves(page);
   const touch = await finger(page);
   const list = page.getByRole('region', { name: 'To do' });
   await cards(page, 'To do').nth(2).scrollIntoViewIfNeeded();

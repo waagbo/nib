@@ -1,6 +1,7 @@
 import {
   closestCenter,
   pointerWithin,
+  type ClientRect,
   type CollisionDetection,
   type DragEndEvent,
   type KeyboardCoordinateGetter,
@@ -11,6 +12,8 @@ export const listDropId = (listId: number) => `list-${listId}`;
 
 export type DropData = { type: 'card' | 'list'; listId: number };
 
+const centreOf = ({ left, top, width, height }: ClientRect) => ({ x: left + width / 2, y: top + height / 2 });
+
 const dataOf = (entry: { data: { current?: unknown } }) => entry.data.current as DropData;
 
 /**
@@ -20,8 +23,7 @@ const dataOf = (entry: { data: { current?: unknown } }) => entry.data.current as
  */
 export const collisionDetection: CollisionDetection = (args) => {
   const lists = args.droppableContainers.filter((c) => dataOf(c).type === 'list');
-  const { left, top, width, height } = args.collisionRect;
-  const pointer = args.pointerCoordinates ?? { x: left + width / 2, y: top + height / 2 };
+  const pointer = args.pointerCoordinates ?? centreOf(args.collisionRect);
   const [hit] = pointerWithin({ ...args, pointerCoordinates: pointer, droppableContainers: lists });
   if (!hit) return [];
   const listId = dataOf(args.droppableContainers.find((c) => c.id === hit.id)!).listId;
@@ -35,13 +37,18 @@ export const collisionDetection: CollisionDetection = (args) => {
  * Moves a card that the keyboard picked up: up and down by one place, and left
  * and right to the next list. It puts the card where `collisionDetection` and
  * `moveForDrop` read the wanted place.
+ *
+ * The drag library keeps the function that it got at the start of a drag. Thus
+ * the function asks for the board, which can load again during the drag.
  */
-export function keyboardCoordinates(board: FullBoard): KeyboardCoordinateGetter {
+export function keyboardCoordinates(currentBoard: () => FullBoard): KeyboardCoordinateGetter {
   return (event, { currentCoordinates, context: { active, over, collisionRect, droppableRects } }) => {
     const step = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[event.code];
-    if (!step || !active || !over || !collisionRect) return;
-    // Also at an end of the board, the page must not scroll.
+    if (!step) return;
+    // Also at an end of the board, or with no target, the page must not scroll.
     event.preventDefault();
+    if (!active || !over || !collisionRect) return;
+    const board = currentBoard();
 
     const from = dataOf(active).listId;
     const listIndex = board.lists.findIndex((list) => list.id === dataOf(over).listId);
@@ -59,15 +66,17 @@ export function keyboardCoordinates(board: FullBoard): KeyboardCoordinateGetter 
     const lastRect = droppableRects.get(list.cards.at(-1)?.id ?? '');
     if (!listRect) return;
     // In a different list, a card a little above the middle of another one goes before it.
-    const middle = cardRect
+    /** Where the middle of the dragged card must go. */
+    const targetY = cardRect
       ? cardRect.top + cardRect.height / (list.id === from ? 2 : 4)
       : lastRect
         ? lastRect.bottom + 4
         : listRect.top + listRect.height / 2;
 
+    const centre = centreOf(collisionRect);
     return {
-      x: currentCoordinates.x + listRect.left + listRect.width / 2 - (collisionRect.left + collisionRect.width / 2),
-      y: currentCoordinates.y + middle - (collisionRect.top + collisionRect.height / 2),
+      x: currentCoordinates.x + centreOf(listRect).x - centre.x,
+      y: currentCoordinates.y + targetY - centre.y,
     };
   };
 }

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { cards, moveSaved, openBoard } from './open.js';
+import { cards, moveSaved, openBoard, sentMoves } from './open.js';
 
 const card = (page: Page, title: string) => page.getByRole('button', { name: title, exact: true });
 
@@ -48,8 +48,7 @@ test('a member moves a card up, down and to another list with the keyboard', asy
 
 test('Escape puts a picked up card back, and Enter opens a card', async ({ page }) => {
   await openBoard(page, { 'To do': ['A', 'B'] });
-  const moves: string[] = [];
-  page.on('request', (r) => r.url().endsWith('/move') && moves.push(r.url()));
+  const moves = sentMoves(page);
 
   await card(page, 'A').focus();
   await press(page, 'Space', 'ArrowDown', 'Escape');
@@ -74,4 +73,58 @@ test('the keyboard moves a card to lists that are not on the screen', async ({ p
 
   await move(page, 'Card 1', ...Array<string>(9).fill('ArrowDown'));
   await expect(cards(page, 'To do').last()).toHaveText('Card 1');
+});
+
+test('the arrow keys stop at the ends of the board', async ({ page }) => {
+  await openBoard(page, { 'To do': ['A', 'B'], Doing: ['X'] });
+  const moves = sentMoves(page);
+
+  await card(page, 'A').focus();
+  await press(page, 'Space', 'ArrowUp', 'ArrowLeft', 'Space');
+  await expect(cards(page, 'To do')).toHaveText(['A', 'B']);
+  expect(moves).toEqual([]);
+
+  // One press more than there are places does not count.
+  await move(page, 'A', 'ArrowDown', 'ArrowDown');
+  await expect(cards(page, 'To do')).toHaveText(['B', 'A']);
+  await move(page, 'A', 'ArrowRight', 'ArrowRight', 'ArrowDown', 'ArrowDown', 'ArrowUp');
+  await expect(cards(page, 'Doing')).toHaveText(['A', 'X']);
+});
+
+for (const key of ['Enter', 'Tab']) {
+  test(`${key} drops a picked up card, and does not open it`, async ({ page }) => {
+    await openBoard(page, { 'To do': ['A', 'B'] });
+    const saved = moveSaved(page);
+
+    await card(page, 'A').focus();
+    await press(page, 'Space', 'ArrowDown', key);
+    await saved;
+
+    await expect(cards(page, 'To do')).toHaveText(['B', 'A']);
+    await expect(page.getByRole('dialog')).toBeHidden();
+  });
+}
+
+test('the arrow keys follow a board that loads again during the drag', async ({ page }) => {
+  await openBoard(page, { 'To do': ['A', 'B'], Doing: ['X'] });
+  let fail = () => {};
+  const held = new Promise<void>((resolve) => (fail = resolve));
+  await page.route('**/api/cards/*/move', async (route) => {
+    await held;
+    await route.fulfill({ status: 500, json: { error: 'something went wrong' } });
+  }, { times: 1 });
+  await card(page, 'B').focus();
+  await press(page, 'Space', 'ArrowRight', 'Space');
+  await card(page, 'A').focus();
+  await press(page, 'Space');
+
+  // A different member adds a list. The failure of the first move loads the board again.
+  await page.request.post(`/api/boards/${page.url().split('/').pop()}/lists`, { data: { name: 'Later' } });
+  fail();
+  await expect(page.getByRole('region', { name: 'Later' })).toBeVisible();
+  const saved = moveSaved(page);
+  await press(page, 'ArrowRight', 'ArrowRight', 'Space');
+  await saved;
+
+  await expect(cards(page, 'Later')).toHaveText(['A']);
 });

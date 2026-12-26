@@ -9,15 +9,15 @@
 }
 
 /* On a narrow screen, a part of the next list shows that there is more. */
-.list {
+.list,
+.lists > form {
   flex: 0 0 min(18rem, 85%);
+}
+
+.list {
   padding: 0.75rem;
   background: var(--sunken);
   border-radius: var(--radius);
-}
-
-.lists > form {
-  flex: 0 0 min(18rem, 85%);
 }
 
 .cards {
