@@ -54,6 +54,9 @@ The planned structure and its security are in `docs/architecture.md`. ADR-0001 g
 - Each change of the order locks the row of the Board in one transaction. The database refuses a double position.
 - A name of a User, a Board or a List has a maximum of 100 characters. A Card title has a maximum of 200.
 - The server removes spaces around names and titles. A blank name or title gets 400.
+- A description has a maximum of 10,000 characters. The server counts Unicode characters, and keeps spaces and line breaks.
+- The deletion of a Card is permanent, and the screen does not ask for confirmation.
+- Cancel and Escape close a Card and discard the text that the User did not save.
 - A due date has no time. It is passed from the next day, by the date on the device of the viewer. This applies also to Cards in a "Done" List.
 - The deletion of a Board is permanent, and the screen asks for confirmation first.
 
@@ -71,7 +74,6 @@ The planned structure and its security are in `docs/architecture.md`. ADR-0001 g
 ## Open questions
 
 - What is the best Board layout on a phone? Start with Lists that scroll sideways and a long press to drag. Slice 5 answers this.
-- What is the maximum length of a description? Slice 2 answers this.
 - What is the visual style? Slice 1 started it: a light gray page, white Cards, a blue accent and the system font. Slice 5 completes it.
 
 ## Slices
@@ -86,7 +88,7 @@ The planned structure and its security are in `docs/architecture.md`. ADR-0001 g
   - Two moves at the same time leave each position unique, with no gaps.
   - A User who is not a Member gets 404 for the Board, its Lists and its Cards.
   - A request without a session gets 401.
-- [ ] **2. Card details**: a Member opens a Card, edits it and deletes it.
+- [x] **2. Card details**: a Member opens a Card, edits it and deletes it.
   - A click or the Enter key opens a Card on top of the Board. The Space key starts a keyboard drag. At this time, the two keys start a drag.
   - A drag does not open the Card.
   - A Member can change the title, the description and the due date. The server changes only the fields that the request contains.
@@ -97,11 +99,16 @@ The planned structure and its security are in `docs/architecture.md`. ADR-0001 g
   - A Member can delete a Card, and the other Cards in the List close the gap. The gap closes also during moves at the same time.
   - A User who is not a Member gets 404 when they change or delete a Card. A request without a session gets 401.
 - [ ] **3. Members**: the Owner invites and removes people, and Members get Cards.
-  - The Owner can invite a User by email, and can remove a Member. A Member who is not the Owner gets 403.
-  - A Member can leave. The Owner cannot leave.
-  - A Member can set the Assignee of a Card, and the Board shows who has it.
-  - `POST /api/lists/:id/cards` also accepts `assigneeId`.
-  - When a Member leaves or is removed, their Cards have no Assignee.
+  - The Owner can invite a User by email, without regard to letter case. The answer is 201 with the User.
+  - An email that no User has gets 404 with "no user with this email". A second invitation of a Member gets 409.
+  - The Owner can remove a Member. A Member who is not the Owner gets 403 for an invitation or a removal of a different Member.
+  - A Member can leave, and then sees "My boards". The Owner cannot leave: the server answers 400.
+  - The removal of a User who is not a Member gets 404.
+  - A User who is not a Member gets 404 for these requests. A request without a session gets 401.
+  - The Board screen shows the Members. Only the Owner sees the controls to invite and remove.
+  - A Member can set and clear the Assignee in the open Card. The Board shows the name of the Assignee.
+  - `POST /api/lists/:id/cards` and `PATCH /api/cards/:id` accept `assigneeId`. A User who is not a Member gets 400.
+  - When a Member leaves or is removed, their Cards on this Board have no Assignee. This is also true during a change at the same time.
 - [ ] **4. Manage Boards and Lists**: rename and delete Boards, and rename, reorder and delete Lists.
   - Only the Owner can rename or delete a Board, and the deletion asks for confirmation.
   - Each Member can rename, reorder and delete Lists. The deletion of a List also deletes its Cards.
