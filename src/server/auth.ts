@@ -1,18 +1,18 @@
 import { Router } from "express";
 import type pg from "pg";
 import { ApiError } from "./errors.js";
-import { textField } from "./input.js";
+import { passwordField, textField } from "./input.js";
 import { hashPassword, verifyPassword } from "./passwords.js";
 import { sessions, type User } from "./sessions.js";
 
-export function accountRoutes(pool: pg.Pool) {
+export function authRoutes(pool: pg.Pool) {
   const router = Router();
   const session = sessions(pool);
 
   router.post("/signup", async (req, res) => {
     const name = textField(req.body, "name").trim();
     const email = textField(req.body, "email").trim();
-    const password = textField(req.body, "password");
+    const password = passwordField(req.body);
     if (!name) throw new ApiError(400, "Enter your name");
     // 254 characters is the longest address that can receive mail.
     if (email.length > 254 || !/^[^\s@]+@[^\s@]+$/.test(email)) throw new ApiError(400, "Enter a valid email address");
@@ -32,7 +32,7 @@ export function accountRoutes(pool: pg.Pool) {
 
   router.post("/login", async (req, res) => {
     const email = textField(req.body, "email").trim();
-    const password = textField(req.body, "password");
+    const password = passwordField(req.body);
     if (!email || !password) throw new ApiError(400, "Enter your email and password");
 
     const { rows } = await pool.query<User & { password_hash: string }>(

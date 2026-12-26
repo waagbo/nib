@@ -70,24 +70,24 @@ test("a password of exactly 8 characters is accepted", async () => {
 });
 
 describe("log in and log out", () => {
-  const account = { ...ada, email: "Katherine@example.com" };
+  const katherine = { ...ada, email: "Katherine@example.com" };
   beforeAll(async () => {
-    await visitor().post("/api/signup", account);
+    await visitor().post("/api/signup", katherine);
   });
 
   test("logs in with the email capitalised any way", async () => {
     const client = visitor();
 
-    const login = await client.post("/api/login", { email: "KATHERINE@EXAMPLE.COM", password: account.password });
+    const login = await client.post("/api/login", { email: "KATHERINE@EXAMPLE.COM", password: katherine.password });
 
     expect(login.status).toBe(200);
-    expect(login.body).toEqual({ id: expect.any(Number), name: account.name, email: account.email });
+    expect(login.body).toEqual({ id: expect.any(Number), name: katherine.name, email: katherine.email });
     expect((await client.get("/api/me")).body).toEqual(login.body);
   });
 
   test.each([
-    ["a wrong password", { email: account.email, password: "analytical!" }],
-    ["an unknown email", { email: "nobody@example.com", password: account.password }],
+    ["a wrong password", { email: katherine.email, password: "analytical!" }],
+    ["an unknown email", { email: "nobody@example.com", password: katherine.password }],
   ])("answers 401 for %s", async (_case, body) => {
     const response = await visitor().post("/api/login", body);
 
@@ -97,8 +97,8 @@ describe("log in and log out", () => {
   });
 
   test.each([
-    ["no email", { password: account.password }],
-    ["no password", { email: account.email }],
+    ["no email", { password: katherine.password }],
+    ["no password", { email: katherine.email }],
   ])("answers 400 for %s", async (_case, body) => {
     const response = await visitor().post("/api/login", body);
 
@@ -107,7 +107,7 @@ describe("log in and log out", () => {
   });
 
   test("keeps the session in an HTTP-only cookie for 30 days", async () => {
-    const login = await visitor().post("/api/login", account);
+    const login = await visitor().post("/api/login", katherine);
 
     expect(login.setCookie).toMatch(/; HttpOnly/);
     expect(login.setCookie).toMatch(/; Max-Age=2592000;/);
@@ -116,7 +116,7 @@ describe("log in and log out", () => {
 
   test("logging out ends the session on the server, even for a kept cookie", async () => {
     const client = visitor();
-    await client.post("/api/login", account);
+    await client.post("/api/login", katherine);
     const kept = client.cookie;
 
     const logout = await client.post("/api/logout");
@@ -131,8 +131,8 @@ describe("log in and log out", () => {
   test("logging out leaves the User's other sessions alone", async () => {
     const laptop = visitor();
     const phone = visitor();
-    await laptop.post("/api/login", account);
-    await phone.post("/api/login", account);
+    await laptop.post("/api/login", katherine);
+    await phone.post("/api/login", katherine);
 
     await laptop.post("/api/logout");
 
@@ -153,11 +153,18 @@ test("an unknown API address answers 404 with an error message", async () => {
 
 test("a restart keeps Users and their sessions", async () => {
   const client = visitor();
-  const account = { ...ada, email: "dorothy@example.com" };
-  await client.post("/api/signup", account);
+  const dorothy = { ...ada, email: "dorothy@example.com" };
+  await client.post("/api/signup", dorothy);
 
   await server.restart();
 
   expect((await client.get("/api/me")).status).toBe(200);
-  expect((await visitor().post("/api/login", account)).status).toBe(200);
+  expect((await visitor().post("/api/login", dorothy)).status).toBe(200);
+});
+
+test("a password may hold any character, NUL included", async () => {
+  const credentials = { ...ada, email: "nul@example.com", password: "nul\u0000inside" };
+
+  expect((await visitor().post("/api/signup", credentials)).status).toBe(201);
+  expect((await visitor().post("/api/login", credentials)).status).toBe(200);
 });

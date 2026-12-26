@@ -65,11 +65,11 @@ export function AuthScreen({ onLogin }: { onLogin: (user: User) => void }) {
           <small id="password-hint">At least 8 characters</small>
         )}
         <button type="submit" disabled={busy}>
-          {signingUp ? "Create account" : "Log in"}
+          {signingUp ? "Sign up" : "Log in"}
         </button>
       </form>
       <p className="switch">
-        {signingUp ? "Already have an account?" : "New to Taskboard?"}{" "}
+        {signingUp ? "Signed up before?" : "New to Taskboard?"}{" "}
         <button type="button" className="link" onClick={switchMode} disabled={busy}>
           {signingUp ? "Log in" : "Sign up"}
         </button>

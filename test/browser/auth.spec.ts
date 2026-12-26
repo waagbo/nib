@@ -15,7 +15,7 @@ async function signUp(page: Page, email: string) {
   await page.getByLabel("Name").fill("Ada Lovelace");
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password").fill(password);
-  await page.getByRole("button", { name: "Create account" }).click();
+  await page.getByRole("button", { name: "Sign up", exact: true }).click();
 }
 
 const myBoards = (page: Page) => page.getByRole("heading", { name: "My boards" });
@@ -50,11 +50,11 @@ test("errors are shown on the log in and sign up screen", async ({ page }) => {
   await expect(page.getByRole("alert")).toBeHidden();
   await page.getByLabel("Name").fill("Grace");
   await page.getByLabel("Password").fill("short");
-  await page.getByRole("button", { name: "Create account" }).click();
+  await page.getByRole("button", { name: "Sign up", exact: true }).click();
   await expect(page.getByRole("alert")).toHaveText("The password needs at least 8 characters");
 
   await page.getByLabel("Password").fill(password);
-  await page.getByRole("button", { name: "Create account" }).click();
+  await page.getByRole("button", { name: "Sign up", exact: true }).click();
   await expect(page.getByRole("alert")).toHaveText("That email is already in use");
 });
 

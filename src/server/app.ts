@@ -1,7 +1,7 @@
 import { fileURLToPath } from "node:url";
 import express, { type ErrorRequestHandler } from "express";
 import type pg from "pg";
-import { accountRoutes } from "./accounts.js";
+import { authRoutes } from "./auth.js";
 import { ApiError } from "./errors.js";
 
 // The built browser app, next to the built server.
@@ -12,7 +12,7 @@ export function createApp(pool: pg.Pool) {
 
   const api = express.Router();
   api.use(express.json());
-  api.use(accountRoutes(pool));
+  api.use(authRoutes(pool));
   api.use(() => {
     throw new ApiError(404, "Not found");
   });

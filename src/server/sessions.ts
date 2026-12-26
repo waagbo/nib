@@ -14,14 +14,14 @@ export interface User {
 
 export function sessions(pool: pg.Pool) {
   /** Ends the session the request came with, if any. */
-  async function end(req: Request) {
+  async function deleteSession(req: Request) {
     const token = readToken(req);
     if (token) await pool.query("delete from sessions where token_hash = $1", [hash(token)]);
   }
 
   return {
     async start(req: Request, res: Response, userId: number) {
-      await end(req);
+      await deleteSession(req);
       await pool.query("delete from sessions where expires_at <= now()");
       const token = randomBytes(32).toString("base64url");
       await pool.query("insert into sessions (token_hash, user_id, expires_at) values ($1, $2, $3)", [
@@ -33,7 +33,7 @@ export function sessions(pool: pg.Pool) {
     },
 
     async end(req: Request, res: Response) {
-      await end(req);
+      await deleteSession(req);
       res.clearCookie(cookieName, cookieOptions(req));
     },
 
