@@ -40,6 +40,9 @@ The stack is in [ADR 0001](../../docs/adr/0001-tech-stack.md), the parts and sec
 - A card can only move to a list on its own board.
 - Saving a card sends only the fields changed while it was open, so that others' changes to the rest stay.
 - A card opens by click or Enter; Space lifts it for keyboard dragging.
+- A new board starts with no lists.
+- Deleting a board, a list or a card asks for confirmation. Removing a member and leaving a board do not.
+- Lists are reordered by dragging their names, with the mouse or from the keyboard with Space, as cards are.
 - A card is overdue from the day after its due date on the viewer's calendar, in every list.
 
 ### Test seams
@@ -56,8 +59,6 @@ Labels, comments, attachments, notifications, search and live updates. Sending e
 ## Open questions
 
 - How should the board and drag and drop behave on a phone? (slice 6)
-- Does a new board start with "To do", "Doing" and "Done"? (slice 5)
-- Which actions ask for confirmation before deleting? Deleting a card, built in slice 4, does not ask yet. (slice 5)
 
 ## Slices
 
@@ -95,7 +96,7 @@ Labels, comments, attachments, notifications, search and live updates. Sending e
   - The card on the board shows title, due date (clearly marked from the day after, on the viewer's calendar) and assignee
   - Removing or leaving unassigns that person's cards, shown by a test that assigns through the API
   - The length limits under Decisions are enforced by the API (tested at the last length allowed and the first refused) and by the form fields; they replace the tests that accept 100,000 characters
-- [ ] **5. Manage boards and lists**: the owner renames and deletes boards; members rename, reorder and delete lists.
+- [x] **5. Manage boards and lists**: the owner renames and deletes boards; members rename, reorder and delete lists.
   - `PATCH /api/boards/:id` renames (200, the board) and `DELETE /api/boards/:id` answers 204, both for the owner only: 403 for a member, 404 for a non-member
   - `PATCH /api/lists/:id` changes the name and/or position (200, the list): positions count from 0, the others make room, and a position past the end means last
   - `DELETE /api/lists/:id` answers 204, deletes its cards, and renumbers the other lists from 0
@@ -105,5 +106,5 @@ Labels, comments, attachments, notifications, search and live updates. Sending e
   - The web app has these controls, the board ones for the owner only, and reordered lists keep their order after a reload
   - The web app copes with the open board being deleted, and an open card closes when its list is gone
 - [ ] **6. Use it on a phone**: the board, its cards and drag and drop work by touch on a narrow screen.
-  - Every board action is possible at phone width
+  - Every board action is possible at phone width, among them dragging lists and cards, renaming, and confirming a deletion
   - Dragging and scrolling do not get in each other's way (by hand)
