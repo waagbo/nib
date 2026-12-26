@@ -242,7 +242,7 @@ test('an email of 254 characters, the longest there is, can be invited', async (
   expect(answer.body).toEqual(longest.user);
 });
 
-/** Cards can't be assigned through the API yet, so this goes to the database. */
+/** For what the API can't do: a change held half done. */
 async function database<T>(use: (db: pg.Client) => Promise<T>) {
   const db = new pg.Client({ connectionString: testApp.databaseUrl });
   await db.connect();
@@ -263,11 +263,11 @@ for (const how of ['is removed', 'leaves'] as const) {
     const second = await create(board.owner, `/api/boards/${board.id}/lists`, { name: 'Done' });
     const inSecond = await create(board.owner, `/api/lists/${second.id}/cards`, { title: 'Ship' });
     const owners = await create(board.owner, `/api/lists/${board.list}/cards`, { title: 'Mine' });
-    await database(async (db) => {
-      const assign = (card: string, user: string) => db.query('update cards set assignee_id = $1 where id = $2', [user, card]);
-      for (const card of [board.card, inSecond.id, other.card]) await assign(card, bo.user.id);
-      await assign(owners.id, board.owner.user.id);
-    });
+    const assign = async (by: Client, card: string, assigneeId: string) =>
+      expect((await by.request('PATCH', `/api/cards/${card}`, { assigneeId })).status).toBe(200);
+    for (const card of [board.card, inSecond.id]) await assign(board.owner, card, bo.user.id);
+    await assign(other.owner, other.card, bo.user.id);
+    await assign(board.owner, owners.id, board.owner.user.id);
 
     expect((await board.remove(bo.user.id, how === 'leaves' ? bo : board.owner)).status).toBe(204);
 

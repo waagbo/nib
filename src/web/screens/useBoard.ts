@@ -7,9 +7,10 @@ import type {
   InviteMemberBody,
   List,
   MoveCardBody,
+  UpdateCardBody,
   User,
 } from '../../shared/api';
-import { noSuchUser } from '../../shared/api';
+import { noSuchUser, notAMember } from '../../shared/api';
 import { byName } from '../../shared/members';
 import { api, message, RequestError } from '../api';
 
@@ -72,8 +73,10 @@ export function useBoard(boardId: string) {
         const answer = await request();
         setBoard((current) => current && apply(current, answer));
       } catch (failure) {
-        // Gone meanwhile: show the board as it is now.
-        const gone = failure instanceof RequestError && failure.status === 404 && failure.message !== noSuchUser;
+        // Something or someone has gone meanwhile: show the board as it is now.
+        const gone =
+          failure instanceof RequestError &&
+          ((failure.status === 404 && failure.message !== noSuchUser) || failure.message === notAMember);
         if (gone) await reload();
         throw failure;
       }
@@ -99,6 +102,18 @@ export function useBoard(boardId: string) {
           ...current,
           lists: current.lists.map((list) => (list.id === listId ? { ...list, cards: [...list.cards, card] } : list)),
         }),
+      ),
+
+    editCard: (cardId: string, changes: UpdateCardBody) =>
+      change(
+        () => api<Card>('PATCH', `/api/cards/${cardId}`, changes),
+        (current, card) => withEdited(current, card),
+      ),
+
+    deleteCard: (cardId: string) =>
+      change(
+        () => api<void>('DELETE', `/api/cards/${cardId}`),
+        (current) => withoutCard(current, cardId),
       ),
 
     invite: (email: string) =>
@@ -132,6 +147,30 @@ export function useBoard(boardId: string) {
         if (stale.current) await reload();
       });
     },
+  };
+}
+
+/**
+ * Takes over what an edit can change, and leaves the card where it is on screen: a move made since
+ * may not have reached the server yet.
+ */
+function withEdited(board: BoardDetails, { id, title, description, dueDate, assigneeId }: Card): BoardDetails {
+  return {
+    ...board,
+    lists: board.lists.map((list) => ({
+      ...list,
+      cards: list.cards.map((card) => (card.id === id ? { ...card, title, description, dueDate, assigneeId } : card)),
+    })),
+  };
+}
+
+function withoutCard(board: BoardDetails, cardId: string): BoardDetails {
+  return {
+    ...board,
+    lists: board.lists.map((list) => ({
+      ...list,
+      cards: list.cards.filter((card) => card.id !== cardId).map((card, position) => ({ ...card, position })),
+    })),
   };
 }
 

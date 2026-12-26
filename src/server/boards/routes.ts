@@ -8,18 +8,27 @@ import type {
   InviteMemberBody,
   List,
   MoveCardBody,
+  UpdateCardBody,
   User,
 } from '../../shared/api.js';
+import { maxCardDescription, maxCardTitle } from '../../shared/api.js';
 import { byName } from '../../shared/members.js';
 import type { Sessions } from '../accounts/sessions.js';
 import type { Database } from '../db/database.js';
-import { bodySchema, text } from '../schema.js';
+import { bodySchema, dateOrNull, optionalBodySchema, text } from '../schema.js';
 import { boardColumns, changeBoard, readBoard, requireOwner, type Tx } from './access.js';
-import { addCard, cardColumns, moveCard } from './cards.js';
+import { addCard, cardColumns, deleteCard, editCard, moveCard } from './cards.js';
 import { invite, removeMember } from './members.js';
 import { nextPosition } from './positions.js';
 
 const listColumns = ['id', 'name', 'position'] as const;
+
+const cardFields = {
+  title: text(maxCardTitle),
+  description: { type: 'string', maxLength: maxCardDescription },
+  dueDate: dateOrNull,
+  assigneeId: { type: 'string', nullable: true },
+};
 
 async function boardDetails(tx: Tx, board: Board): Promise<BoardDetails> {
   const members = await tx
@@ -111,15 +120,32 @@ export async function boardsRoutes(app: FastifyInstance, { db, sessions }: { db:
 
   app.post<{ Params: { id: string }; Body: CreateCardBody }>(
     '/api/lists/:id/cards',
-    bodySchema<CreateCardBody>({ title: text(500) }),
+    optionalBodySchema<CreateCardBody>(cardFields, { required: ['title'] }),
     async (request, reply) => {
       const listId = request.params.id;
-      const card = await changeBoard(db, request.user.id, { kind: 'list', id: listId }, (tx) =>
-        addCard(tx, listId, request.body.title.trim()),
+      const card = await changeBoard(db, request.user.id, { kind: 'list', id: listId }, (tx, board) =>
+        addCard(tx, board.id, listId, request.body),
       );
       return reply.code(201).send(card);
     },
   );
+
+  app.patch<{ Params: { id: string }; Body: UpdateCardBody }>(
+    '/api/cards/:id',
+    optionalBodySchema<UpdateCardBody>(cardFields, { minProperties: 1 }),
+    async (request) => {
+      const cardId = request.params.id;
+      return changeBoard(db, request.user.id, { kind: 'card', id: cardId }, (tx, board) =>
+        editCard(tx, board.id, cardId, request.body),
+      );
+    },
+  );
+
+  app.delete<{ Params: { id: string } }>('/api/cards/:id', async (request, reply) => {
+    const cardId = request.params.id;
+    await changeBoard(db, request.user.id, { kind: 'card', id: cardId }, (tx) => deleteCard(tx, cardId));
+    return reply.code(204).send();
+  });
 
   app.post<{ Params: { id: string }; Body: MoveCardBody }>(
     '/api/cards/:id/move',

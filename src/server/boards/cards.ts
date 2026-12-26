@@ -1,4 +1,4 @@
-import type { Card } from '../../shared/api.js';
+import { notAMember, type Card, type CreateCardBody, type UpdateCardBody } from '../../shared/api.js';
 import { HttpError } from '../errors.js';
 import type { Tx } from './access.js';
 import { isId } from './access.js';
@@ -14,13 +14,50 @@ export const cardColumns = [
   'cards.position',
 ] as const;
 
-export async function addCard(tx: Tx, listId: string, title: string): Promise<Card> {
+/**
+ * 400 unless the id is null, unsent or a member's. The board must be locked, as `changeBoard` does,
+ * so that the member can't be removed before the card is saved.
+ */
+async function requireMember(tx: Tx, boardId: string, userId: string | null | undefined) {
+  if (userId === null || userId === undefined) return;
+  const member =
+    isId(userId) &&
+    (await tx.selectFrom('board_members').select('user_id').where('board_id', '=', boardId).where('user_id', '=', userId).executeTakeFirst());
+  if (!member) throw new HttpError(400, notAMember);
+}
+
+/** The columns for the fields that were sent; those left out stay as they are. */
+const columnsOf = ({ title, description, dueDate, assigneeId }: UpdateCardBody) => ({
+  ...(title !== undefined && { title: title.trim() }),
+  ...(description !== undefined && { description }),
+  ...(dueDate !== undefined && { due_date: dueDate }),
+  ...(assigneeId !== undefined && { assignee_id: assigneeId }),
+});
+
+export async function addCard(tx: Tx, boardId: string, listId: string, fields: CreateCardBody): Promise<Card> {
+  await requireMember(tx, boardId, fields.assigneeId);
   const position = await nextPosition(tx, { kind: 'list', id: listId });
   return tx
     .insertInto('cards')
-    .values({ list_id: listId, title, position })
+    .values({ due_date: null, assignee_id: null, ...columnsOf(fields), title: fields.title.trim(), list_id: listId, position })
     .returning(cardColumns)
     .executeTakeFirstOrThrow();
+}
+
+export async function editCard(tx: Tx, boardId: string, cardId: string, changes: UpdateCardBody): Promise<Card> {
+  await requireMember(tx, boardId, changes.assigneeId);
+  return tx.updateTable('cards').set(columnsOf(changes)).where('id', '=', cardId).returning(cardColumns).executeTakeFirstOrThrow();
+}
+
+/** Removes a card, and closes the gap it leaves. */
+export async function deleteCard(tx: Tx, cardId: string): Promise<void> {
+  const card = await tx.deleteFrom('cards').where('id', '=', cardId).returning(['list_id', 'position']).executeTakeFirstOrThrow();
+  await tx
+    .updateTable('cards')
+    .set((eb) => ({ position: eb('position', '-', 1) }))
+    .where('list_id', '=', card.list_id)
+    .where('position', '>', card.position)
+    .execute();
 }
 
 /** Puts a card at a position in a list of the same board, and closes and opens the gaps. */

@@ -41,6 +41,13 @@ export interface BoardDetails extends Board {
 /** The error for an invite to an email nobody has signed up with. It does not mean the board is gone. */
 export const noSuchUser = 'no user with that email';
 
+/** The error for giving a card to someone who is not, or is no longer, on the board. */
+export const notAMember = 'the assignee must be a member of the board';
+
+/** The longest a card's texts may be, in characters (code points, not UTF-16 units). */
+export const maxCardTitle = 500;
+export const maxCardDescription = 10_000;
+
 export interface ApiError {
   error: string;
 }
@@ -72,7 +79,13 @@ export interface CreateListBody {
 
 export interface CreateCardBody {
   title: string;
+  description?: string;
+  dueDate?: string | null;
+  assigneeId?: string | null;
 }
+
+/** The fields to change; at least one. */
+export type UpdateCardBody = Partial<CreateCardBody>;
 
 export interface MoveCardBody {
   listId: string;

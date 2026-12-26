@@ -1,0 +1,54 @@
+.dialog {
+  width: min(32rem, 100% - 1rem);
+  max-height: calc(100dvh - 1rem);
+  padding: 1rem;
+  border: none;
+  border-radius: 8px;
+  color: inherit;
+  overflow: auto;
+}
+.dialog::backdrop {
+  background: rgb(9 30 66 / 50%);
+}
+.fields {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+.fields label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+/* 16px keeps iOS from zooming in on a focused field. */
+.fields textarea,
+.fields select {
+  font: inherit;
+  font-size: 16px;
+  width: 100%;
+  padding: 0.5rem 0.75rem;
+}
+.fields textarea {
+  resize: vertical;
+}
+.date {
+  display: flex;
+  gap: 0.5rem;
+  margin-top: -0.5rem;
+}
+.date button {
+  flex: none;
+}
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.delete {
+  margin-left: auto;
+  color: #ae2a19;
+}

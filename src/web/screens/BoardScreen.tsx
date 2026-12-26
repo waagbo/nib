@@ -1,10 +1,13 @@
+import { KeyboardSensor, PointerActivationConstraints, PointerSensor } from '@dnd-kit/dom';
 import { move } from '@dnd-kit/helpers';
 import { DragDropProvider } from '@dnd-kit/react';
 import { useRef, useState } from 'react';
-import type { BoardDetails } from '../../shared/api';
+import type { BoardDetails, Card } from '../../shared/api';
 import { AddForm } from '../AddForm';
 import { navigate } from '../router';
+import { useToday } from '../useToday';
 import { BoardList } from './BoardList';
+import { CardDialog } from './CardDialog';
 import { Members } from './Members';
 import styles from './BoardScreen.module.css';
 import { useBoard } from './useBoard';
@@ -12,11 +15,32 @@ import { useBoard } from './useBoard';
 /** The card ids of each list, in order: the shape drag and drop works on. */
 type Order = Record<string, string[]>;
 
+const usual = PointerSensor.defaults.activationConstraints;
+
+/**
+ * A tap, a click or Enter opens a card, so picking one up takes something else: a finger held on
+ * it, a mouse that moves (however long the button was down first), or the space bar. Enter still
+ * puts a picked up card down.
+ */
+const sensors = [
+  PointerSensor.configure({
+    activationConstraints(event, source) {
+      if (event.pointerType === 'mouse') return [new PointerActivationConstraints.Distance({ value: 5 })];
+      return typeof usual === 'function' ? usual(event, source) : usual;
+    },
+  }),
+  KeyboardSensor.configure({ keyboardCodes: { ...KeyboardSensor.defaults.keyboardCodes, start: ['Space'] } }),
+];
+
 const orderOf = (board: BoardDetails): Order =>
   Object.fromEntries(board.lists.map((list) => [list.id, list.cards.map((card) => card.id)]));
 
 export function BoardScreen({ boardId, userId }: { boardId: string; userId: string }) {
-  const { board, error, loadError, retry, addList, addCard, moveCard, invite, removeMember } = useBoard(boardId);
+  const { board, error, loadError, retry, addList, addCard, editCard, deleteCard, moveCard, invite, removeMember } =
+    useBoard(boardId);
+  const today = useToday();
+  /** The card opened, as it was then. It stays open if the board changes under it. */
+  const [opened, setOpened] = useState<Card | null>(null);
   /** The order while a card is being dragged; the board's own order otherwise. */
   const [dragged, setDragged] = useState<Order | null>(null);
   const draggedRef = useRef<Order | null>(null);
@@ -54,6 +78,7 @@ export function BoardScreen({ boardId, userId }: { boardId: string; userId: stri
         onLeave={leave}
       />
       <DragDropProvider
+        sensors={sensors}
         onDragStart={() => show(orderOf(board))}
         onDragOver={(event) => {
           if (draggedRef.current) show(move(draggedRef.current, event));
@@ -79,7 +104,10 @@ export function BoardScreen({ boardId, userId }: { boardId: string; userId: stri
               key={list.id}
               list={list}
               cards={(order[list.id] ?? []).flatMap((id) => cards.get(id) ?? [])}
+              members={board.members}
+              today={today}
               onAddCard={(title) => addCard(list.id, title)}
+              onOpenCard={setOpened}
             />
           ))}
           <div className={styles.addList}>
@@ -87,6 +115,16 @@ export function BoardScreen({ boardId, userId }: { boardId: string; userId: stri
           </div>
         </div>
       </DragDropProvider>
+      {opened && (
+        <CardDialog
+          key={opened.id}
+          card={opened}
+          members={board.members}
+          onSave={(changes) => editCard(opened.id, changes)}
+          onDelete={() => deleteCard(opened.id)}
+          onClose={() => setOpened(null)}
+        />
+      )}
     </div>
   );
 }

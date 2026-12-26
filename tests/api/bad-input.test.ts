@@ -26,10 +26,15 @@ test('a NUL character in any text field gets 400', async () => {
     [`/api/boards/${board.id}/lists`, { name: bad('x') }],
     [`/api/lists/${list.id}/cards`, { title: bad('x') }],
     [`/api/cards/${card.id}/move`, { listId: bad(list.id), position: 0 }],
+    [`/api/lists/${list.id}/cards`, { title: 'x', description: bad('x') }],
+    [`/api/lists/${list.id}/cards`, { title: 'x', assigneeId: bad('x') }],
   ] as const) {
     const answer = await ada.request('POST', url, body);
     expect(answer.status, `${url} ${JSON.stringify(body)}`).toBe(400);
     expect(answer.body).toEqual({ error: expect.any(String) });
+  }
+  for (const body of [{ title: bad('x') }, { description: bad('x') }, { assigneeId: bad('x') }]) {
+    expect((await ada.request('PATCH', `/api/cards/${card.id}`, body)).status, JSON.stringify(body)).toBe(400);
   }
   // The signed-out are still told to log in first.
   expect((await client(testApp).request('POST', '/api/boards', { name: bad('x') })).status).toBe(401);
