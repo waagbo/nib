@@ -31,6 +31,16 @@ export function Members({ members, ownerId, userId, onInvite, onRemove, onLeave 
     }
   }
 
+  function remove(member: User) {
+    if (!window.confirm(`Remove ${member.name} from this board? Cards assigned to them become unassigned.`)) return;
+    void attempt(() => onRemove(member.id), `Could not remove ${member.name}`);
+  }
+
+  function leave() {
+    if (!window.confirm('Leave this board? Cards assigned to you become unassigned, and only the owner can invite you back.')) return;
+    void attempt(onLeave, 'You have not left the board');
+  }
+
   return (
     <section className={styles.members} aria-label="Members">
       <ul className={styles.list}>
@@ -43,7 +53,7 @@ export function Members({ members, ownerId, userId, onInvite, onRemove, onLeave 
               <button
                 aria-label={`Remove ${member.name}`}
                 disabled={busy}
-                onClick={() => attempt(() => onRemove(member.id), `Could not remove ${member.name}`)}
+                onClick={() => remove(member)}
               >
                 Remove
               </button>
@@ -56,7 +66,7 @@ export function Members({ members, ownerId, userId, onInvite, onRemove, onLeave 
           <AddForm label="Invite by email" button="Invite" inputMode="email" onAdd={onInvite} />
         </div>
       ) : (
-        <button disabled={busy} onClick={() => attempt(onLeave, 'You have not left the board')}>
+        <button disabled={busy} onClick={leave}>
           Leave board
         </button>
       )}

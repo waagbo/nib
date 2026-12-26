@@ -17,6 +17,8 @@ async function twoUsers(page: Page, browser: Browser) {
   await openBoardMenu(page);
   const other = await browser.newPage();
   const bo = await signUp(other, 'Bo');
+  // Removing and leaving ask first: say yes, unless a test says otherwise.
+  for (const asked of [page, other]) asked.on('dialog', (question) => void question.accept());
   return { other, bo };
 }
 
@@ -288,5 +290,33 @@ test('leaving does not pull someone back who has gone elsewhere meanwhile', asyn
 
   expect(other.url()).toBe(elsewhere);
   await expect(other.getByRole('heading', { name: 'Elsewhere' })).toBeVisible();
+  await other.close();
+});
+
+test('removing a member and leaving a board ask first', async ({ page, browser }) => {
+  const { other } = await sharedBoard(page, browser);
+  let sent = 0;
+  for (const asker of [page, other]) {
+    asker.removeAllListeners('dialog');
+    asker.on('request', (request) => void (request.method() === 'DELETE' && sent++));
+  }
+  /** Presses the button and answers no, and says what was asked. */
+  async function refused(on: Page, button: string) {
+    let asked = '';
+    on.once('dialog', (question) => {
+      asked = question.message();
+      void question.dismiss();
+    });
+    await on.getByRole('button', { name: button }).click();
+    return asked;
+  }
+
+  expect(await refused(page, 'Remove Bo')).toBe('Remove Bo from this board? Cards assigned to them become unassigned.');
+  expect(await refused(other, 'Leave board')).toBe(
+    'Leave this board? Cards assigned to you become unassigned, and only the owner can invite you back.',
+  );
+  expect(sent).toBe(0);
+  await expect(members(page).getByRole('listitem')).toHaveCount(2);
+  await expect(other.getByRole('heading', { name: 'Shared' })).toBeVisible();
   await other.close();
 });
