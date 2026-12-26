@@ -45,6 +45,12 @@ The stack is in [ADR 0001](../../docs/adr/0001-tech-stack.md), the parts and sec
 - Lists are reordered by dragging their names, with the mouse or from the keyboard with Space, as cards are.
 - A card is overdue from the day after its due date on the viewer's calendar, in every list.
 
+### On a phone
+
+- At 40rem wide or less, and on a touch screen 30rem tall or less, the whole page scrolls up and down and the lists scroll sideways inside it, with the next list showing at the edge. A short window used with a mouse keeps the desktop layout.
+- Holding a finger on a card or a list name picks it up, and a quick swipe scrolls.
+- On touch screens, dragging near an edge scrolls more slowly than the drag and drop library's default, and buttons, cards and list names are at least 44px tall.
+
 ### Test seams
 
 [The testing document](../../docs/testing.md) says what the tests cover.
@@ -55,10 +61,6 @@ The stack is in [ADR 0001](../../docs/adr/0001-tech-stack.md), the parts and sec
 ## Out of scope
 
 Labels, comments, attachments, notifications, search and live updates. Sending email, email verification, password reset or change (a forgotten password locks the account out unless someone edits the database), account editing or deletion, ownership transfer, and any notion of a finished card.
-
-## Open questions
-
-- How should the board and drag and drop behave on a phone? (slice 6)
 
 ## Slices
 
