@@ -102,3 +102,15 @@ test('deleting a card asks first', async ({ page }) => {
   await dialog(page).getByRole('button', { name: 'Delete card' }).click();
   await expect(card(page, 'Write docs')).toHaveCount(0);
 });
+
+test('reloading or closing the tab with unsaved text asks first', async ({ page }) => {
+  await openBoard(page, { 'To do': [] });
+  await page.getByLabel('New card title').click();
+  await page.keyboard.type('Half typed');
+  const asked = page.waitForEvent('dialog');
+  await page.close({ runBeforeUnload: true });
+  const question = await asked;
+  expect(question.type()).toBe('beforeunload');
+  await question.dismiss();
+  await expect(page.getByLabel('New card title')).toHaveValue('Half typed');
+});
