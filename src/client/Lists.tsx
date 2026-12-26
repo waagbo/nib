@@ -1,6 +1,6 @@
 import { useState, type SubmitEvent } from "react";
 import { api, type List, type OpenBoard } from "./api";
-import { ListColumn } from "./ListColumn";
+import { BoardList } from "./BoardList";
 import { useAttempt } from "./useAttempt";
 
 interface Props {
@@ -45,7 +45,7 @@ export function Lists({ board, onChange }: Props) {
         {board.lists.length > 0 && (
           <ul aria-label="Lists">
             {board.lists.map((list, index) => (
-              <ListColumn
+              <BoardList
                 key={list.id}
                 list={list}
                 first={index === 0}

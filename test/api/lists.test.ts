@@ -246,6 +246,24 @@ describe("Lists are hidden from others", () => {
   });
 });
 
+test("changing Lists while being removed from the Board answers success or 404", async () => {
+  for (let round = 0; round < 20; round++) {
+    const people = await boardWithPeople(server);
+    const [a] = await addLists(people, "A", "B");
+    const { owner, member, path } = people;
+
+    const [added, moved, removed] = await Promise.all([
+      member.post(`${path}/lists`, { name: "C" }),
+      member.patch(`/api/lists/${a!.id}`, { position: 1 }),
+      owner.delete(`${path}/members/${member.user.id}`),
+    ]);
+
+    expect([201, 404]).toContain(added.status);
+    expect([200, 404]).toContain(moved.status);
+    expect(removed.status).toBe(204);
+  }
+});
+
 test("a restart keeps Lists in their order", async () => {
   const people = await boardWithPeople(server);
   const [, b] = await addLists(people, "A", "B");

@@ -20,6 +20,8 @@ export const memberBoards = `
 
 export const boardNotFound = () => new ApiError(404, "Board not found");
 
+export const listNotFound = () => new ApiError(404, "List not found");
+
 export function boardAccess(pool: pg.Pool) {
   const session = sessions(pool);
 
@@ -30,5 +32,23 @@ export function boardAccess(pool: pg.Pool) {
     const board = rows[0];
     if (!board) throw boardNotFound();
     return { board, user };
+  };
+}
+
+export function listAccess(pool: pg.Pool) {
+  const session = sessions(pool);
+
+  /** The List named in the address, for a Member of its Board. To anyone else it does not exist. */
+  return async function requireList(req: Request) {
+    const user = await session.requireUser(req);
+    const { rows } = await pool.query<{ id: number; boardId: number }>(
+      `select lists.id, lists.board_id as "boardId"
+         from lists join board_members on board_members.board_id = lists.board_id
+        where lists.id = $1 and board_members.user_id = $2`,
+      [idParam(req.params.id), user.id],
+    );
+    const list = rows[0];
+    if (!list) throw listNotFound();
+    return { list, user };
   };
 }

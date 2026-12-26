@@ -17,18 +17,18 @@ interface Props {
   onCancel: () => void;
 }
 
-export function ListColumn({ list, first, last, busy, onRename, onMove, onDelete, onCancel }: Props) {
+export function BoardList({ list, first, last, busy, onRename, onMove, onDelete, onCancel }: Props) {
   // The name being typed, or undefined when not renaming
   const [newName, setNewName] = useState<string>();
   const [menuOpen, setMenuOpen] = useState(false);
-  const column = useRef<HTMLLIElement>(null);
+  const item = useRef<HTMLLIElement>(null);
   const menuButton = useRef<HTMLButtonElement>(null);
 
   // The menu closes on Escape, and on a press or a move of the focus outside its List.
   useEffect(() => {
     if (!menuOpen) return;
     const leave = (event: Event) => {
-      if (!column.current?.contains(event.target as Node)) setMenuOpen(false);
+      if (!item.current?.contains(event.target as Node)) setMenuOpen(false);
     };
     const escape = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return;
@@ -61,7 +61,7 @@ export function ListColumn({ list, first, last, busy, onRename, onMove, onDelete
   }
 
   return (
-    <li className="list" ref={column}>
+    <li className="list" ref={item}>
       {newName === undefined ? (
         <div className="list-title">
           <h2>{list.name}</h2>
