@@ -105,6 +105,90 @@ test('a drag moves a card and does not open it', async ({ page }) => {
   await expect(dialog(page)).toBeVisible();
 });
 
+test('a drag in the same list, and a drop in place, do not open the card', async ({ page }) => {
+  await openBoard(page, { title: 'Write' }, { title: 'Send' });
+  const centre = async (title: string) => {
+    const box = (await card(page, title).boundingBox())!;
+    return [box.x + box.width / 2, box.y + box.height / 2] as const;
+  };
+  const [x, y] = await centre('Write');
+  const below = await centre('Send');
+
+  // Away, and back to the same place.
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + 40, y, { steps: 10 });
+  await page.mouse.move(x, y, { steps: 10 });
+  await page.mouse.up();
+  await expect(dialog(page)).toBeHidden();
+
+  const moved = page.waitForResponse((r) => r.url().endsWith('/move') && r.ok());
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(...below, { steps: 20 });
+  await page.mouse.up();
+  await moved;
+  await expect(list(page, 'To do').getByRole('listitem')).toHaveText(['Send', 'Write']);
+  await expect(dialog(page)).toBeHidden();
+});
+
+test('a failed deletion keeps the card open with the reason', async ({ page }) => {
+  await openBoard(page, { title: 'Write' });
+  await page.route('**/api/cards/*', (route) => route.fulfill({ status: 500, json: { error: 'something went wrong' } }));
+  await card(page, 'Write').click();
+  page.once('dialog', (confirm) => void confirm.accept());
+
+  await dialog(page).getByRole('button', { name: 'Delete card' }).click();
+
+  await expect(dialog(page).getByRole('alert')).toHaveText('something went wrong');
+  await expect(dialog(page).getByRole('button', { name: 'Delete card' })).toBeEnabled();
+  await expect(card(page, 'Write')).toBeVisible();
+});
+
+for (const action of ['Save', 'Delete card']) {
+  test(`after "${action}" fails for a card that is gone, the board does not show it`, async ({ page }) => {
+    await openBoard(page, { title: 'Write' });
+    await card(page, 'Write').click();
+    await dialog(page).getByLabel('Title').fill('Send');
+    // A different member deletes the card.
+    const board = await (await page.request.get(`/api/boards/${page.url().split('/').pop()}`)).json();
+    await page.request.delete(`/api/cards/${board.lists[0].cards[0].id}`);
+    page.once('dialog', (confirm) => void confirm.accept());
+
+    await dialog(page).getByRole('button', { name: action }).click();
+
+    await expect(dialog(page).getByRole('alert')).toHaveText('card not found');
+    await expect(page.getByRole('listitem')).toHaveCount(0);
+  });
+}
+
+test('Close and Escape do not discard a save in progress, so its failure shows', async ({ page }) => {
+  await openBoard(page, { title: 'Write' });
+  let fail = () => {};
+  const held = new Promise<void>((resolve) => (fail = resolve));
+  await page.route('**/api/cards/*', async (route) => {
+    await held;
+    await route.fulfill({ status: 500, json: { error: 'something went wrong' } });
+  });
+  await card(page, 'Write').click();
+  await dialog(page).getByLabel('Title').fill('Send');
+  await dialog(page).getByRole('button', { name: 'Save' }).click();
+
+  await expect(dialog(page).getByRole('button', { name: 'Close' })).toBeDisabled();
+  // A browser can let a second Escape close a dialog that refused the first one.
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  await expect(dialog(page)).toBeVisible();
+  fail();
+
+  await expect(dialog(page).getByRole('alert')).toHaveText('something went wrong');
+  await expect(dialog(page).getByLabel('Title')).toHaveValue('Send');
+  // After the answer, the member can close it again.
+  await page.keyboard.press('Escape');
+  await expect(dialog(page)).toBeHidden();
+});
+
 test('the browser asks before it deletes a card', async ({ page }) => {
   await openBoard(page, { title: 'Write' }, { title: 'Send' });
   await card(page, 'Write').click();

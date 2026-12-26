@@ -1,11 +1,11 @@
 import type { FastifyInstance } from 'fastify';
 import type pg from 'pg';
-import type { Board, Card, FullBoard, List, MoveBody, PatchCardBody, User } from '../shared/api.js';
+import type { Board, Card, CreateCardBody, FullBoard, List, MoveBody, PatchCardBody, User } from '../shared/api.js';
 import { findAsMember } from './access.js';
 import { cardColumns } from './columns.js';
 import { transaction } from './db.js';
 import { cleanText, stringBody } from './input.js';
-import { changeCard, deleteCard } from './cards.js';
+import { cardValues, changeCard, deleteCard } from './cards.js';
 import { moveCard } from './move.js';
 import { requireSession } from './sessions.js';
 
@@ -25,6 +25,8 @@ const patchCardBody = {
     dueDate: { type: ['string', 'null'] },
   },
 };
+
+const createCardBody = { ...patchCardBody, required: ['title'] };
 
 const boardColumns = 'boards.id, boards.name, boards.owner_id AS "ownerId"';
 
@@ -98,18 +100,18 @@ export function boardRoutes(app: FastifyInstance, pool: pg.Pool, now: () => Date
     },
   );
 
-  app.post<ById & { Body: { title: string } }>(
+  app.post<ById & { Body: CreateCardBody }>(
     '/api/lists/:id/cards',
-    { schema: { body: stringBody('title') } },
+    { schema: { body: createCardBody } },
     async (request, reply) => {
       const { id: listId, boardId } = await findAsMember(pool, 'list', request.params.id, request.user.id);
-      const title = cleanText(request.body.title, 'title', 200);
+      const { title, description = '', due_date = null } = cardValues(request.body);
       const card = await withBoardLock(pool, boardId, async (db) => {
         const { rows } = await db.query<Card>(
-          `INSERT INTO cards (list_id, title, position)
-           VALUES ($1, $2, (SELECT count(*) FROM cards WHERE list_id = $1))
+          `INSERT INTO cards (list_id, title, description, due_date, position)
+           VALUES ($1, $2, $3, $4, (SELECT count(*) FROM cards WHERE list_id = $1))
            RETURNING ${cardColumns}`,
-          [listId, title],
+          [listId, title, description, due_date],
         );
         return rows[0]!;
       });

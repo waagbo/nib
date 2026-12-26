@@ -63,6 +63,9 @@ export interface PatchCardBody {
   dueDate?: string | null;
 }
 
+/** A new card. It must have a title. */
+export type CreateCardBody = PatchCardBody & { title: string };
+
 export interface MoveBody {
   listId: number;
   position: number;

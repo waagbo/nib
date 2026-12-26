@@ -19,6 +19,8 @@ export function CardDialog({ card, listName, onChanged, onClose }: CardDialogPro
   const [description, setDescription] = useState(card.description);
   const [dueDate, setDueDate] = useState(card.dueDate ?? '');
   const [busy, setBusy] = useState(false);
+  /** True until the server answers. The dialog stays open, so that a failure is not lost. */
+  const pending = useRef(false);
   const [error, setError] = useState('');
 
   useEffect(() => {
@@ -26,16 +28,27 @@ export function CardDialog({ card, listName, onChanged, onClose }: CardDialogPro
   }, []);
 
   async function change(request: () => Promise<unknown>) {
+    pending.current = true;
     setBusy(true);
     setError('');
     try {
       await request();
     } catch (e) {
       setError(messageOf(e));
+      // The failure can mean that the board changed, for example that the card is gone.
+      await onChanged();
+      pending.current = false;
       return setBusy(false);
     }
     await onChanged();
+    pending.current = false;
     dialog.current?.close();
+  }
+
+  // Escape asks to cancel. A browser can close the dialog also after a refusal, so open it again.
+  function closed() {
+    if (pending.current) dialog.current?.showModal();
+    else onClose();
   }
 
   function save(event: FormEvent) {
@@ -55,7 +68,13 @@ export function CardDialog({ card, listName, onChanged, onClose }: CardDialogPro
   }
 
   return (
-    <dialog ref={dialog} className={styles.dialog} aria-label="Card" onClose={onClose}>
+    <dialog
+      ref={dialog}
+      className={styles.dialog}
+      aria-label="Card"
+      onCancel={(e) => pending.current && e.preventDefault()}
+      onClose={closed}
+    >
       {/* The server checks the lengths. `maxLength` counts some characters two times. */}
       <form className={styles.form} onSubmit={save}>
         {listName !== undefined && <p>In the list {listName}</p>}
@@ -77,7 +96,7 @@ export function CardDialog({ card, listName, onChanged, onClose }: CardDialogPro
         {error && <p role="alert">{error}</p>}
         <div className={styles.actions}>
           <button disabled={busy}>Save</button>
-          <button type="button" onClick={() => dialog.current!.close()}>
+          <button type="button" disabled={busy} onClick={() => dialog.current!.close()}>
             Close
           </button>
           <button type="button" className={styles.delete} disabled={busy} onClick={remove}>

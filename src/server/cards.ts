@@ -4,15 +4,18 @@ import { cardColumns } from './columns.js';
 import { HttpError } from './errors.js';
 import { checkDate, checkText, cleanText } from './input.js';
 
-/** Changes the fields that the body has. The caller must hold the board lock. */
-export async function changeCard(db: pg.PoolClient, cardId: number, body: PatchCardBody) {
-  const { title, description, dueDate } = body;
-  const columns = {
+/** Checks the fields that the body has, and gives the value of each column. An absent field is undefined. */
+export function cardValues({ title, description, dueDate }: PatchCardBody) {
+  return {
     title: title === undefined ? undefined : cleanText(title, 'title', 200),
     description: description === undefined ? undefined : checkText(description, 'description', 10_000),
     due_date: typeof dueDate === 'string' ? checkDate(dueDate, 'dueDate') : dueDate,
   };
-  const changes = Object.entries(columns).filter(([, value]) => value !== undefined);
+}
+
+/** Changes the fields that the body has. The caller must hold the board lock. */
+export async function changeCard(db: pg.PoolClient, cardId: number, body: PatchCardBody) {
+  const changes = Object.entries(cardValues(body)).filter(([, value]) => value !== undefined);
   const assignments = changes.map(([column], i) => `${column} = $${i + 2}`).join(', ');
   const { rows } = await db.query<Card>(
     changes.length

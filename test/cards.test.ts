@@ -161,6 +161,45 @@ describe('the limits of a card change', () => {
   });
 });
 
+describe('a new card with details', () => {
+  const characters = (count: number) => '\u{1F600}'.repeat(count);
+
+  it('has the title, the description and the due date from the request', async () => {
+    const { ada, list, load } = await boardWithCards();
+    const fields = { title: 'Write', description: ' Two pages. ', dueDate: '2027-03-01' };
+
+    const response = await ada.request('POST', `/api/lists/${list.id}/cards`, fields);
+
+    expect(response.status).toBe(201);
+    expect(response.body).toMatchObject(fields);
+    expect(await load()).toEqual([response.body]);
+  });
+
+  it.each([
+    ['description of no characters', { description: '' }, 201],
+    ['description of 10,000 characters', { description: characters(10_000) }, 201],
+    ['description of 10,001 characters', { description: characters(10_001) }, 400],
+    ['description that is null', { description: null }, 400],
+    ['description with a NUL character', { description: 'a\0b' }, 400],
+    ['due date that is null', { dueDate: null }, 201],
+    ['first date, 0001-01-01', { dueDate: '0001-01-01' }, 201],
+    ['date before the first date', { dueDate: '0000-12-31' }, 400],
+    ['last date, 9999-12-31', { dueDate: '9999-12-31' }, 201],
+    ['date after the last date', { dueDate: '10000-01-01' }, 400],
+    ['29 February of a leap year', { dueDate: '2028-02-29' }, 201],
+    ['29 February of a common year', { dueDate: '2027-02-29' }, 400],
+    ['date that is empty text', { dueDate: '' }, 400],
+    ['date that is a number', { dueDate: 20270301 }, 400],
+  ])('is answered for a %s', async (_label, fields, status) => {
+    const { ada, list, load } = await boardWithCards();
+
+    const response = await ada.request('POST', `/api/lists/${list.id}/cards`, { title: 'Write', ...fields });
+
+    expect(response.status).toBe(status);
+    expect(await load()).toEqual(status === 201 ? [expect.objectContaining(fields)] : []);
+  });
+});
+
 describe('access to a card', () => {
   it('gives 404 to a person who is not a member, and 401 without a session, and changes nothing', async () => {
     const { card, load } = await boardWithCards('Write');
@@ -214,6 +253,18 @@ describe('a deletion of a card', () => {
     expect((await load()).map(({ title, position }) => [title, position])).toEqual(
       expected.map((title, position) => [title, position]),
     );
+  });
+
+  it('leaves the cards of a different list as they are', async () => {
+    const { ada, board, cards } = await boardWithCards('A', 'B');
+    const doing = (await ada.request('POST', `/api/boards/${board.id}/lists`, { name: 'Doing' })).body;
+    for (const title of ['X', 'Y']) await ada.request('POST', `/api/lists/${doing.id}/cards`, { title });
+    const other = async () => (await ada.request('GET', `/api/boards/${board.id}`)).body.lists[1];
+    const before = await other();
+
+    await ada.request('DELETE', `/api/cards/${cards[0].id}`);
+
+    expect(await other()).toEqual(before);
   });
 
   it('gives 404 for a change, a move or a second deletion after it', async () => {
