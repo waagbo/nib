@@ -13,7 +13,13 @@ export type Change = (
  * One board and the way to change it. Changes are sent one after another, and the board is read again when the last
  * one is answered, whether or not it worked.
  */
-export function useBoard(id: number, refresh: number, notify: (message: string) => void) {
+export function useBoard(
+  id: number,
+  refresh: number,
+  notify: (message: string) => void,
+  /** For the message that has to outlast this screen. */
+  notifyApp: (message: string) => void,
+) {
   const [board, setBoard] = useState<BoardContents>();
   const queue = useRef<Promise<unknown>>(Promise.resolve());
   const pending = useRef(0);
@@ -33,13 +39,13 @@ export function useBoard(id: number, refresh: number, notify: (message: string) 
       if (!open.current || read !== reads.current) return;
       if (error instanceof ApiError && error.status === 404) {
         setLeaveGuard(null);
-        tell.current("That board is not available any more.");
+        notifyApp("That board is not available any more.");
         navigate("/", { force: true });
       } else if (!(error instanceof ApiError && error.status === 401)) {
         tell.current(messageOf(error));
       }
     }
-  }, [id]);
+  }, [id, notifyApp]);
 
   useEffect(() => {
     open.current = true;

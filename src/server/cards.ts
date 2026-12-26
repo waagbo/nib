@@ -5,7 +5,7 @@ import { onBoard } from "./access.js";
 import { requireLogin } from "./auth.js";
 import type { Db } from "./db.js";
 import { HttpError, notFound } from "./errors.js";
-import { date, id as anId, line, longText, object, type Body } from "./input.js";
+import { date, isId, line, longText, object, type Body } from "./input.js";
 import { closeGaps, end, place, position } from "./order.js";
 
 type Params = { id: string };
@@ -26,7 +26,7 @@ async function write(tx: pg.PoolClient, boardId: number, cardId: number, body: B
   if (body.assigneeId !== undefined) {
     if (body.assigneeId !== null) {
       const member =
-        Number.isInteger(body.assigneeId) &&
+        isId(body.assigneeId) &&
         (await tx.query("select 1 from members where board_id = $1 and user_id = $2", [boardId, body.assigneeId]))
           .rowCount;
       if (!member) throw new HttpError(400, "That person is not a member of the board");
@@ -68,7 +68,8 @@ export function cardRoutes(app: FastifyInstance, pool: pg.Pool) {
     onBoard(pool, request.user.id, "card", request.params.id, async ({ tx, board, id }) => {
       const body = object(request.body);
       const to = position(body.position);
-      const listId = anId(body.listId);
+      const listId = body.listId;
+      if (!isId(listId)) throw new HttpError(400, "Say which list the card goes to");
       const { rows } = await tx.query(
         `select l.board_id from lists l join members m on m.board_id = l.board_id
          where l.id = $1 and m.user_id = $2`,

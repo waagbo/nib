@@ -30,15 +30,12 @@ export function Members({ board, me, change, notice, onClose }: Props) {
     void change(() => api("DELETE", `${url}/${member.id}`));
   }
 
-  async function leave() {
+  function leave() {
     if (!confirm(`Leave "${board.name}"? You need a new invitation to come back.`)) return;
-    let left = false;
-    await change(async () => {
+    void change(async () => {
       await api("DELETE", `${url}/${me.id}`);
-      left = true;
       navigate("/");
     });
-    if (!left) onClose();
   }
 
   return (

@@ -21,10 +21,10 @@ read from `TEST_DATABASE_URL`, and is `postgres://postgres@127.0.0.1:5432/taskbo
 | Part | API | Browser | By hand | Not covered |
 | ---- | --- | ------- | ------- | ----------- |
 | Accounts | sign-up, login, logout, input rules, cookie, 30 days, limits, JSON only | log out and in, expired login keeps unsaved text, another person logging in | behind HTTPS | counts after a restart, many addresses at once |
-| Boards, lists, cards | create, rename, delete, invite, remove, leave, order, field rules, simultaneous moves | editing, questions before deleting, something deleted by someone else | | very large boards, two browsers saving the same card |
+| Boards, lists, cards | create, rename, delete, invite, remove, leave, order, field rules, simultaneous moves | editing, questions before deleting, something deleted by someone else, a board that goes away, failed leaving, a slow save or create | | very large boards, two browsers saving the same card, length limits of the fields with emoji |
 | Board access | owner and member rights, 404 to others | a removed member's next change | | |
 | Browser app | | drag by mouse, keyboard and touch, overdue by time zone, header, phone scrolling | real phones | other browsers than Chromium, screen readers, a server that does not answer |
-| PostgreSQL | dropped connections | | | an upgrade with a second migration run, a database that stays down |
+| PostgreSQL | dropped connections, idle and in the middle of a change | | | an upgrade with a second migration run, a database that stays down |
 
 ## Manual checks
 

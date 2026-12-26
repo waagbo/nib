@@ -34,12 +34,14 @@ export function newPassword(value: unknown): string {
   return password;
 }
 
+/** Whether a number could be an id in the database. */
+export const isId = (value: unknown): value is number =>
+  typeof value === "number" && Number.isInteger(value) && value >= 1 && value <= 2 ** 31 - 1;
+
 /** An id from the address. Anything else is something that does not exist. */
 export function id(value: unknown): number {
   const number = typeof value === "string" && /^\d{1,10}$/.test(value) ? Number(value) : value;
-  if (typeof number !== "number" || !Number.isInteger(number) || number < 1 || number > 2 ** 31 - 1) {
-    throw notFound();
-  }
+  if (!isId(number)) throw notFound();
   return number;
 }
 

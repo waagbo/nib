@@ -115,6 +115,13 @@ test("a card cannot move to another board", async () => {
   expect(await layout()).toEqual([["A", ["1"]]]);
 });
 
+test.each([undefined, null, "first"])("a move to the list %s is a bad request", async (listId) => {
+  const { member, addList, addCard } = await team();
+  const card = await addCard((await addList("A")).id, "1");
+
+  expect((await member.post(`/api/cards/${card.id}/move`, { listId, position: 0 })).status).toBe(400);
+});
+
 test("deleting a card closes the gap", async () => {
   const { member, addList, addCard, layout } = await team();
   const a = await addList("A");
@@ -165,6 +172,7 @@ test.each([
   ["a date in another form", { dueDate: "01.03.2027" }],
   ["the year 0", { dueDate: "0000-01-01" }],
   ["an assignee who is not a number", { assigneeId: "1" }],
+  ["an assignee number that no account can have", { assigneeId: 3_000_000_000 }],
 ])("a card with %s is refused", async (_, change) => {
   const { member, addList, addCard } = await team();
   const card = await addCard((await addList("A")).id, "Title");

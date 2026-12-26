@@ -22,7 +22,7 @@ export function BoardPage({ id, me, refresh, notify }: Props) {
     (message: string) => (showMembers ? setMembersError(message) : notify(message)),
     [showMembers, notify],
   );
-  const { board, change } = useBoard(id, refresh, report);
+  const { board, change } = useBoard(id, refresh, report, notify);
 
   const card = board && cardId !== undefined ? findCard(board.lists, cardId) : undefined;
   const cardGone = board !== undefined && cardId !== undefined && !card;

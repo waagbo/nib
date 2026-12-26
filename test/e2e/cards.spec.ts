@@ -277,3 +277,25 @@ test("a card deleted while your login had ended is reported when you are back", 
   await expect(page.getByText("already deleted")).toBeVisible();
   await expect(dialog(page)).toBeHidden();
 });
+
+test("nothing typed while a card is being saved is thrown away", async ({ page }) => {
+  await board(page, "Draft");
+  await card(page, "Draft").click();
+  let answer = () => {};
+  const held = new Promise<void>((resolve) => (answer = resolve));
+  await page.route("**/api/cards/*", async (route) => {
+    await held;
+    await route.continue();
+  });
+  await dialog(page).getByLabel("Title").fill("Saved");
+  await dialog(page).getByRole("button", { name: "Save" }).click();
+
+  // The fields wait for the answer, so nothing can be typed that saving would not send.
+  for (const field of ["Title", "Description", "Due date", "Assigned to"]) {
+    await expect(dialog(page).getByLabel(field)).toBeDisabled();
+  }
+  answer();
+
+  await expect(dialog(page)).toBeHidden();
+  await expect(card(page, "Saved")).toBeVisible();
+});

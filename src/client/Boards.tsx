@@ -8,6 +8,7 @@ import ui from "./ui.module.css";
 export function Boards({ refresh, notify }: { refresh: number; notify: (message: string) => void }) {
   const [boards, setBoards] = useState<Board[]>();
   const [name, setName] = useState("");
+  const [creating, setCreating] = useState(false);
 
   useEffect(() => {
     api<Board[]>("GET", "/api/boards").then(setBoards, (error) => notify(messageOf(error)));
@@ -15,6 +16,7 @@ export function Boards({ refresh, notify }: { refresh: number; notify: (message:
 
   async function create(event: FormEvent) {
     event.preventDefault();
+    setCreating(true);
     try {
       const board = await api<Board>("POST", "/api/boards", { name });
       setBoards((all) => [...(all ?? []), board]);
@@ -22,6 +24,7 @@ export function Boards({ refresh, notify }: { refresh: number; notify: (message:
     } catch (error) {
       notify(messageOf(error));
     }
+    setCreating(false);
   }
 
   return (
@@ -56,7 +59,9 @@ export function Boards({ refresh, notify }: { refresh: number; notify: (message:
           required
           maxLength={100}
         />
-        <button type="submit">Create board</button>
+        <button type="submit" disabled={creating}>
+          Create board
+        </button>
       </form>
     </div>
   );

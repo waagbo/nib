@@ -11,16 +11,22 @@ export type Db = pg.Pool | pg.PoolClient;
 /** Runs `work` in one transaction. */
 export async function transaction<T>(pool: pg.Pool, work: (tx: pg.PoolClient) => Promise<T>): Promise<T> {
   const tx = await pool.connect();
+  // The pool does not listen while a client is out. Unheard, a dropped connection would end the process.
+  let lost: Error | undefined;
+  const onError = (error: Error) => void (lost = error);
+  tx.on("error", onError);
   try {
     await tx.query("begin");
     const result = await work(tx);
     await tx.query("commit");
     return result;
   } catch (error) {
-    await tx.query("rollback");
+    // On a lost connection this fails too, and the first error is the one that tells why.
+    await tx.query("rollback").catch(onError);
     throw error;
   } finally {
-    tx.release();
+    tx.off("error", onError);
+    tx.release(lost);
   }
 }
 

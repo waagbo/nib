@@ -76,37 +76,40 @@ export function CardDialog({ card, members, change, onClose }: Props) {
   return (
     <Modal label="Card" onClose={close}>
       <form className={ui.stack} onSubmit={save}>
-        <label>
-          Title
-          <input value={shown.title} onChange={(e) => edit("title", e.target.value)} required maxLength={200} />
-        </label>
-        <label>
-          Description
-          <textarea
-            rows={8}
-            value={shown.description}
-            onChange={(e) => edit("description", e.target.value)}
-            maxLength={10_000}
-          />
-        </label>
-        <label>
-          Due date
-          <input type="date" value={shown.dueDate ?? ""} onChange={(e) => edit("dueDate", e.target.value || null)} />
-        </label>
-        <label>
-          Assigned to
-          <select
-            value={shown.assigneeId ?? ""}
-            onChange={(e) => edit("assigneeId", e.target.value ? Number(e.target.value) : null)}
-          >
-            <option value="">Nobody</option>
-            {members.map((member) => (
-              <option key={member.id} value={member.id}>
-                {member.name}
-              </option>
-            ))}
-          </select>
-        </label>
+        {/* What is typed during a save would not be sent, and would be lost when the card closes. */}
+        <fieldset className={ui.fields} disabled={saving}>
+          <label>
+            Title
+            <input value={shown.title} onChange={(e) => edit("title", e.target.value)} required maxLength={200} />
+          </label>
+          <label>
+            Description
+            <textarea
+              rows={8}
+              value={shown.description}
+              onChange={(e) => edit("description", e.target.value)}
+              maxLength={10_000}
+            />
+          </label>
+          <label>
+            Due date
+            <input type="date" value={shown.dueDate ?? ""} onChange={(e) => edit("dueDate", e.target.value || null)} />
+          </label>
+          <label>
+            Assigned to
+            <select
+              value={shown.assigneeId ?? ""}
+              onChange={(e) => edit("assigneeId", e.target.value ? Number(e.target.value) : null)}
+            >
+              <option value="">Nobody</option>
+              {members.map((member) => (
+                <option key={member.id} value={member.id}>
+                  {member.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        </fieldset>
         {error && (
           <p className={ui.error} role="alert">
             {error}

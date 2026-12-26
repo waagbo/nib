@@ -126,3 +126,52 @@ test("after a failed change, the board is read again", async ({ page }) => {
   await expect(page.getByText("Disk full")).toBeVisible();
   await expect(card(page, "one")).toBeVisible();
 });
+
+test("a board that goes away while its members are open is reported", async ({ page, browser }) => {
+  const { theirs } = await pair(page, browser);
+  await openMembers(theirs);
+  await openMembers(page);
+  page.once("dialog", (question) => question.accept());
+  await members(page).getByRole("button", { name: "Remove Mika" }).click();
+  await expect(members(page).getByText("Mika")).toBeHidden();
+
+  theirs.once("dialog", (question) => question.accept());
+  await members(theirs).getByRole("button", { name: "Leave board" }).click();
+
+  await expect(theirs.getByRole("heading", { name: "My boards" })).toBeVisible();
+  await expect(theirs.getByText("not available")).toBeVisible();
+});
+
+test("a member is told why leaving did not work", async ({ page, browser }) => {
+  const { theirs } = await pair(page, browser);
+  await openMembers(theirs);
+  await theirs.route("**/api/boards/*/members/*", (route) =>
+    route.fulfill({ status: 500, json: { error: "Disk full" } }),
+  );
+
+  const read = theirs.waitForResponse((res) => /\/api\/boards\/\d+$/.test(res.url()));
+  theirs.once("dialog", (question) => question.accept());
+  await members(theirs).getByRole("button", { name: "Leave board" }).click();
+  await read;
+
+  await expect(members(theirs).getByRole("alert")).toHaveText("Disk full");
+});
+
+test("pressing Create board twice makes one board", async ({ page }) => {
+  await signUp(page);
+  let answer = () => {};
+  const held = new Promise<void>((resolve) => (answer = resolve));
+  await page.route("**/api/boards", async (route) => {
+    if (route.request().method() === "POST") await held;
+    await route.continue();
+  });
+  await page.getByLabel("New board").fill("Once");
+
+  await page.getByRole("button", { name: "Create board" }).dblclick();
+  answer();
+  await expect(page.getByRole("link", { name: "Once" }).first()).toBeVisible();
+  await expect(page.getByLabel("New board")).toHaveValue("");
+  await page.reload();
+
+  await expect(page.getByRole("link", { name: "Once" })).toHaveCount(1);
+});
