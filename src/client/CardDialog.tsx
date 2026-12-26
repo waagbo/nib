@@ -63,7 +63,8 @@ export function CardDialog({ opened, card, members, state, onClose }: {
     setStatus("");
     setForm((now) => ({ ...now, typed: { ...now.typed, [key]: value } }));
   };
-  const close = () => (dirty ? setAsking(true) : onClose());
+  // A half-typed date reads as empty, so it does not show as a change.
+  const close = () => (dirty || date.current?.validity.badInput ? setAsking(true) : onClose());
 
   function save() {
     // A half-typed date reads as empty, which would clear the saved one.

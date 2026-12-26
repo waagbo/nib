@@ -296,3 +296,13 @@ test("a card cannot be told to delete while its save is still running", async ({
   await dialog(page, "Delete this card?").getByRole("button", { name: "Delete" }).click();
   await expect(card(page, "Plan")).toHaveCount(0);
 });
+
+test("a half-typed due date is not dropped without asking", async ({ page }) => {
+  await openBoard(page, { "To do": ["Plan"] });
+  await card(page, "Plan").click();
+  const box = dialog(page, "Card");
+  await box.getByLabel("Due date").focus();
+  await page.keyboard.type("12");
+  await box.getByRole("button", { name: "Close" }).click();
+  await expect(dialog(page, "Discard your changes?")).toBeVisible();
+});
