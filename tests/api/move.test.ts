@@ -19,6 +19,8 @@ describe('moving a card', () => {
     ['into another list', 'b', 1, 1, [['a', 'c'], ['x', 'b', 'y'], []]],
     ['to the end of another list', 'a', 1, 2, [['b', 'c'], ['x', 'y', 'a'], []]],
     ['into an empty list', 'b', 2, 0, [['a', 'c'], ['x', 'y'], ['b']]],
+    ['one past the end of its list', 'a', 0, 3, [['b', 'c', 'a'], ['x', 'y'], []]],
+    ['one past the end of another list', 'a', 1, 3, [['b', 'c'], ['x', 'y', 'a'], []]],
     ['past the end of its list', 'a', 0, 99, [['b', 'c', 'a'], ['x', 'y'], []]],
     ['past the end of another list', 'a', 1, 1e12, [['b', 'c'], ['x', 'y', 'a'], []]],
   ])('%s', async (_, title, list, position, expected) => {
@@ -48,6 +50,16 @@ describe('moving a card', () => {
     const answer = await ada.send('POST', `/api/cards/${board.cards.a}/move`, body);
     expect(answer).toMatchObject({ status: 400, body: { error: expect.any(String) } });
     expect(await titlesOn(ada, board.id)).toEqual([['a', 'b', 'c'], ['x', 'y'], []]);
+  });
+
+  it.each([
+    // The largest id there can be is looked up; the next number is refused by its form.
+    [2147483647, /not on this board/],
+    [2147483648, /listId/],
+  ])('refuses the list id %i', async (listId, message) => {
+    const board = await boardWith(ada, lists);
+    const answer = await ada.send('POST', `/api/cards/${board.cards.a}/move`, { listId, position: 0 });
+    expect(answer).toMatchObject({ status: 400, body: { error: expect.stringMatching(message) } });
   });
 
   it("refuses a list of another board, also one of the same user's", async () => {

@@ -5,13 +5,13 @@
  */
 import type { Board, Card, FullBoard, List, User } from '../shared/types.js';
 import type { Accounts } from './accounts.js';
-import type { Database, Sql } from './db.js';
+import type { Database, Sql, TimeBudget } from './db.js';
 import { badInput, notFound } from './errors.js';
 
-/** Who asks, and by when the database work for it must be done. */
+/** Who asks, and the database time the request has left. */
 export interface Actor {
   user: User;
-  deadline: number;
+  budget: TimeBudget;
 }
 
 const BOARD = 'b.id, b.name, b.owner_id AS "ownerId"';
@@ -25,16 +25,16 @@ export class Boards {
   ) {}
 
   /** The boards the actor is a member of. */
-  mine({ user, deadline }: Actor): Promise<Board[]> {
-    return this.db.transaction(deadline, (sql) =>
+  mine({ user, budget }: Actor): Promise<Board[]> {
+    return this.db.transaction(budget, (sql) =>
       sql<Board>(`SELECT ${BOARD} FROM boards b JOIN members m ON m.board_id = b.id WHERE m.user_id = $1 ORDER BY b.id`, [
         user.id,
       ]),
     );
   }
 
-  create({ user, deadline }: Actor, name: string): Promise<Board> {
-    return this.db.transaction(deadline, async (sql) => {
+  create({ user, budget }: Actor, name: string): Promise<Board> {
+    return this.db.transaction(budget, async (sql) => {
       const [board] = await sql<Board>(`INSERT INTO boards AS b (name, owner_id) VALUES ($1, $2) RETURNING ${BOARD}`, [
         name,
         user.id,
@@ -45,9 +45,9 @@ export class Boards {
   }
 
   /** The board with its members, lists and cards. */
-  read({ user, deadline }: Actor, boardId: number): Promise<FullBoard> {
+  read({ user, budget }: Actor, boardId: number): Promise<FullBoard> {
     return this.db.transaction(
-      deadline,
+      budget,
       async (sql) => {
         await requireMember(sql, boardId, user.id);
         const [board] = await sql<Board>(`SELECT ${BOARD} FROM boards b WHERE b.id = $1`, [boardId]);
@@ -139,15 +139,15 @@ export class Boards {
   }
 
   /** The board that a list or card is on. It never changes, so it may be read before the board is locked. */
-  private async boardOf({ deadline }: Actor, query: string, id: number): Promise<number> {
-    const [row] = await this.db.transaction(deadline, (sql) => sql<{ board_id: number }>(query, [id]));
+  private async boardOf({ budget }: Actor, query: string, id: number): Promise<number> {
+    const [row] = await this.db.transaction(budget, (sql) => sql<{ board_id: number }>(query, [id]));
     if (!row) throw notFound();
     return row.board_id;
   }
 
   /** Runs a change to a board that the actor is a member of. Changes to one board happen one at a time. */
-  private change<T>({ user, deadline }: Actor, boardId: number, work: (sql: Sql) => Promise<T>): Promise<T> {
-    return this.db.transaction(deadline, async (sql) => {
+  private change<T>({ user, budget }: Actor, boardId: number, work: (sql: Sql) => Promise<T>): Promise<T> {
+    return this.db.transaction(budget, async (sql) => {
       // The first check keeps a non-member from locking the board.
       await requireMember(sql, boardId, user.id);
       await sql('SELECT 1 FROM boards WHERE id = $1 FOR UPDATE', [boardId]);

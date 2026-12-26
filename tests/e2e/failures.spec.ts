@@ -99,6 +99,86 @@ test.describe('a create that fails keeps the typed text', () => {
   });
 });
 
+test.describe('an answer that cannot be read is a failure', () => {
+  const garbled = (route: Route, status: number) =>
+    route.fulfill({ status, contentType: 'application/json', body: '{"id":' });
+  const onPost = (status: number) => (route: Route) =>
+    route.request().method() === 'POST' ? garbled(route, status) : route.continue();
+
+  test('when loading', async ({ page }) => {
+    await signedUp(page);
+    await page.route('**/api/boards', (route) => garbled(route, 200));
+    await page.goto('/');
+    await expect(page.getByRole('alert')).toContainText('could not be read');
+    await page.unroute('**/api/boards');
+    await page.getByRole('button', { name: 'Try again' }).click();
+    await expect(page.getByText('No boards yet')).toBeVisible();
+  });
+
+  test('when creating a board', async ({ page }) => {
+    await signedUp(page);
+    await page.goto('/');
+    await expect(page.getByText('No boards yet')).toBeVisible();
+    await page.route('**/api/boards', onPost(201));
+    await page.getByLabel('New board').fill('Release');
+    await page.getByRole('button', { name: 'Create board' }).click();
+    await expect(page.getByRole('alert')).toContainText('could not be read');
+    await expect(page.getByLabel('New board')).toHaveValue('Release');
+  });
+
+  test('when creating a card', async ({ page }) => {
+    await openBoard(page, { 'To do': [] });
+    await page.route('**/api/lists/*/cards', onPost(201));
+    await page.getByLabel('New card').fill('Write');
+    await page.getByRole('button', { name: 'Add card' }).click();
+    await expect(page.getByRole('alert')).toContainText('could not be read');
+    await expect(page.getByLabel('New card')).toHaveValue('Write');
+  });
+
+  test('when its body stops half way, after 10 seconds', async ({ page }) => {
+    await signedUp(page);
+    // A route can only answer in one piece, so the half answer is made in the page.
+    await page.addInitScript(() => {
+      const send = window.fetch;
+      window.fetch = async (input, init) => {
+        if (input !== '/api/boards') return send(input, init);
+        const body = new ReadableStream({
+          start(stream) {
+            stream.enqueue(new TextEncoder().encode('[{'));
+            init?.signal?.addEventListener('abort', () => stream.error(init.signal!.reason));
+          },
+        });
+        return new Response(body, { status: 200 });
+      };
+    });
+    await page.goto('/');
+    await expect(page.getByRole('alert')).toContainText('did not answer in time', { timeout: 15_000 });
+  });
+});
+
+test('a failed sign-up keeps what was typed', async ({ page }) => {
+  await page.route('**/api/signup', down);
+  await page.goto('/');
+  await page.getByRole('button', { name: 'New here? Sign up' }).click();
+  await page.getByLabel('Name').fill('Grace');
+  await page.getByLabel('Email').fill('grace@example.test');
+  await page.getByLabel('Password').fill('correct horse');
+  await page.getByRole('button', { name: 'Sign up', exact: true }).click();
+  await expect(page.getByRole('alert')).toContainText('The database cannot be reached.');
+  await expect(page.getByLabel('Name')).toHaveValue('Grace');
+  await expect(page.getByLabel('Email')).toHaveValue('grace@example.test');
+  await expect(page.getByLabel('Password')).toHaveValue('correct horse');
+});
+
+test('a failed log out says that the user is still logged in', async ({ page }) => {
+  await openBoard(page, {});
+  await page.route('**/api/logout', down);
+  await page.getByRole('button', { name: 'Log out' }).click();
+  await expect(page.getByRole('alert')).toContainText('You are still logged in.');
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Work' })).toBeVisible();
+});
+
 test.describe('a move that fails', () => {
   test('puts the card back, and then shows what the server has', async ({ page }) => {
     const board = await openBoard(page, { 'To do': ['alpha'], Done: [] });

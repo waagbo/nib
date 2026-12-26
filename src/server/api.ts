@@ -3,13 +3,13 @@ import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from 'fastify';
 import type { User } from '../shared/types.js';
 import { SESSION_DAYS, type Accounts, type SignedIn } from './accounts.js';
 import type { Actor, Boards } from './boards.js';
-import { DATABASE_TIMEOUT_MS } from './db.js';
+import { timeBudget, type TimeBudget } from './db.js';
 import { AppError, badInput, notFound } from './errors.js';
 
 declare module 'fastify' {
   interface FastifyRequest {
-    /** When this request's database work must be done. */
-    deadline: number;
+    /** The database time this request has left. */
+    budget: TimeBudget;
     /** Set on every route that is not public. */
     user: User;
     token: string;
@@ -21,7 +21,7 @@ declare module 'fastify' {
 
 const COOKIE = 'session';
 
-const strings = (...names: string[]) => ({
+const stringBody = (...names: string[]) => ({
   body: {
     type: 'object',
     required: names,
@@ -34,10 +34,10 @@ const MAX_ID = 2 ** 31 - 1;
 
 export const api: FastifyPluginAsync<{ accounts: Accounts; boards: Boards }> = async (app, { accounts, boards }) => {
   app.addHook('onRequest', async (request) => {
-    request.deadline = Date.now() + DATABASE_TIMEOUT_MS;
+    request.budget = timeBudget();
     if (request.routeOptions.config.public) return;
     const token = request.cookies[COOKIE];
-    const user = token ? await accounts.userFor(request.deadline, token) : undefined;
+    const user = token ? await accounts.userFor(request.budget, token) : undefined;
     if (!user) throw new AppError(401, 'You are not logged in');
     request.user = user;
     request.token = token!;
@@ -56,39 +56,39 @@ export const api: FastifyPluginAsync<{ accounts: Accounts; boards: Boards }> = a
 
   app.post<{ Body: { name: string; email: string; password: string } }>(
     '/signup',
-    { config: { public: true }, schema: strings('name', 'email', 'password') },
+    { config: { public: true }, schema: stringBody('name', 'email', 'password') },
     async (request, reply) => {
       const { password } = request.body;
       const name = text(request.body.name, 'Name', 100);
       const email = emailAddress(request.body.email);
       if ([...password].length < 8) throw badInput('The password needs at least 8 characters');
       reply.code(201);
-      return signIn(request, reply, await accounts.signUp(request.deadline, name, email, password));
+      return signIn(request, reply, await accounts.signUp(request.budget, name, email, password));
     },
   );
 
   app.post<{ Body: { email: string; password: string } }>(
     '/login',
-    { config: { public: true }, schema: strings('email', 'password') },
+    { config: { public: true }, schema: stringBody('email', 'password') },
     async (request, reply) => {
       const email = emailAddress(request.body.email);
-      return signIn(request, reply, await accounts.logIn(request.deadline, email, request.body.password));
+      return signIn(request, reply, await accounts.logIn(request.budget, email, request.body.password));
     },
   );
 
   app.post('/logout', async (request, reply) => {
-    await accounts.logOut(request.deadline, request.token);
+    await accounts.logOut(request.budget, request.token);
     reply.clearCookie(COOKIE, cookieOptions(request));
     return reply.code(204).send();
   });
 
   app.get('/me', async (request) => request.user);
 
-  const actor = ({ user, deadline }: FastifyRequest): Actor => ({ user, deadline });
+  const actor = ({ user, budget }: FastifyRequest): Actor => ({ user, budget });
 
   app.get('/boards', async (request) => boards.mine(actor(request)));
 
-  app.post<{ Body: { name: string } }>('/boards', { schema: strings('name') }, async (request, reply) => {
+  app.post<{ Body: { name: string } }>('/boards', { schema: stringBody('name') }, async (request, reply) => {
     reply.code(201);
     return boards.create(actor(request), text(request.body.name, 'Name', 100));
   });
@@ -99,7 +99,7 @@ export const api: FastifyPluginAsync<{ accounts: Accounts; boards: Boards }> = a
 
   app.post<{ Params: { id: string }; Body: { name: string } }>(
     '/boards/:id/lists',
-    { schema: strings('name') },
+    { schema: stringBody('name') },
     async (request, reply) => {
       reply.code(201);
       return boards.addList(actor(request), pathId(request.params.id), text(request.body.name, 'Name', 100));
@@ -108,7 +108,7 @@ export const api: FastifyPluginAsync<{ accounts: Accounts; boards: Boards }> = a
 
   app.post<{ Params: { id: string }; Body: { title: string } }>(
     '/lists/:id/cards',
-    { schema: strings('title') },
+    { schema: stringBody('title') },
     async (request, reply) => {
       reply.code(201);
       return boards.addCard(actor(request), pathId(request.params.id), text(request.body.title, 'Title', 200));

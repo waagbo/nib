@@ -3,7 +3,16 @@ import pg from 'pg';
 import { unavailable } from './errors.js';
 
 /** How long one request may spend on database work. */
-export const DATABASE_TIMEOUT_MS = 5000;
+const DATABASE_TIMEOUT_MS = 5000;
+
+/** What is left of that time for one request. Time between its transactions does not count. */
+export interface TimeBudget {
+  msLeft: number;
+}
+
+export const timeBudget = (): TimeBudget => ({ msLeft: DATABASE_TIMEOUT_MS });
+
+const UNDEFINED_TABLE = '42P01';
 
 export type Sql = <Row extends pg.QueryResultRow>(text: string, values?: unknown[]) => Promise<Row[]>;
 
@@ -36,12 +45,27 @@ export class Database {
 
   /**
    * Runs `work` in one transaction, which is rolled back unless `work` succeeds.
-   * Gives up with a 503 at `deadline`, or when the database cannot be reached.
+   * Gives up with a 503 when `budget` is used up, or when the database cannot be reached.
    * A `snapshot` transaction only reads, and sees one state of the database throughout.
    */
-  async transaction<T>(deadline: number, work: (sql: Sql) => Promise<T>, mode?: 'snapshot'): Promise<T> {
-    await before(deadline, this.prepare());
-    return this.run(deadline, mode === 'snapshot' ? 'BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY' : 'BEGIN', work);
+  async transaction<T>(budget: TimeBudget, work: (sql: Sql) => Promise<T>, mode?: 'snapshot'): Promise<T> {
+    const started = Date.now();
+    const deadline = started + budget.msLeft;
+    const begin = mode === 'snapshot' ? 'BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY' : 'BEGIN';
+    const attempt = async () => {
+      await withDeadline(deadline, this.prepare());
+      return this.run(deadline, begin, work);
+    };
+    try {
+      return await attempt().catch((error: unknown) => {
+        // The database was emptied since it was prepared. Nothing was committed, so try once more.
+        if (!(error instanceof pg.DatabaseError && error.code === UNDEFINED_TABLE)) throw error;
+        this.prepared = undefined;
+        return attempt();
+      });
+    } finally {
+      budget.msLeft -= Date.now() - started;
+    }
   }
 
   close(): Promise<void> {
@@ -52,7 +76,7 @@ export class Database {
     const connecting = this.pool.connect();
     let client: pg.PoolClient;
     try {
-      client = await before(deadline, connecting);
+      client = await withDeadline(deadline, connecting);
     } catch (error) {
       connecting.then(
         (late) => late.release(),
@@ -71,7 +95,7 @@ export class Database {
 
     let broken = false;
     try {
-      return await before(
+      return await withDeadline(
         deadline,
         (async () => {
           await sql(begin);
@@ -97,7 +121,7 @@ function isOutage(error: unknown): boolean {
   return /^(08|28|3D|53|57|58)|^(25006|40001|40P01|55P03)$/.test(error.code ?? '');
 }
 
-function before<T>(deadline: number, promise: Promise<T>): Promise<T> {
+function withDeadline<T>(deadline: number, promise: Promise<T>): Promise<T> {
   return new Promise((resolve, reject) => {
     const timer = setTimeout(() => reject(unavailable(new Error('database timeout'))), Math.max(0, deadline - Date.now()));
     promise.then(resolve, reject).finally(() => clearTimeout(timer));

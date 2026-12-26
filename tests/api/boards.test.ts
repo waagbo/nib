@@ -78,6 +78,7 @@ describe('boards, lists and cards', () => {
     const post = async (path: string, body: object) => (await ada.send('POST', path, body)).status;
     expect(await post('/api/boards', { name: 'b'.repeat(100) })).toBe(201);
     expect(await post('/api/boards', { name: 'b'.repeat(101) })).toBe(400);
+    expect(await post(`/api/boards/${board.id}/lists`, { name: 'l'.repeat(100) })).toBe(201);
     expect(await post(`/api/boards/${board.id}/lists`, { name: 'l'.repeat(101) })).toBe(400);
     expect(await post(`/api/lists/${board.lists[0]}/cards`, { title: '😀'.repeat(200) })).toBe(201);
     expect(await post(`/api/lists/${board.lists[0]}/cards`, { title: 't'.repeat(201) })).toBe(400);
@@ -105,7 +106,7 @@ describe('a user who is not a member', () => {
     expect(await titlesOn(ada, board.id)).toEqual([['secret'], []]);
   });
 
-  it.each(['999999999', '99999999999999', 'abc', '-1', '1.5'])('gets 404 for the board id %s', async (id) => {
+  it.each(['999999999', '2147483647', '2147483648', '99999999999999', 'abc', '-1', '1.5'])('gets 404 for the board id %s', async (id) => {
     const ada = await signedUp(app.url);
     expect((await ada.send('GET', `/api/boards/${id}`)).status).toBe(404);
   });

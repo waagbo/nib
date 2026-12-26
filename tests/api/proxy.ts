@@ -5,7 +5,7 @@ export async function databaseProxy(databaseUrl: string) {
   const target = new URL(databaseUrl);
   const sockets = new Set<net.Socket>();
   let state: 'up' | 'down' | 'silent' = 'up';
-  let cutOn: string | undefined;
+  let cut: { before: string; after: string | undefined } | undefined;
 
   const dropAll = () => sockets.forEach((socket) => socket.destroy());
 
@@ -22,11 +22,14 @@ export async function databaseProxy(databaseUrl: string) {
       });
     }
     client.on('data', (chunk) => {
-      if (cutOn && chunk.includes(cutOn)) {
-        cutOn = undefined;
+      if (cut?.after && chunk.includes(cut.after)) cut.after = undefined;
+      else if (cut && !cut.after && chunk.includes(cut.before)) {
+        cut = undefined;
         client.destroy();
         upstream.destroy();
-      } else if (state === 'up') upstream.write(chunk);
+        return;
+      }
+      if (state === 'up') upstream.write(chunk);
     });
     upstream.on('data', (chunk) => {
       if (state === 'up') client.write(chunk);
@@ -53,13 +56,16 @@ export async function databaseProxy(databaseUrl: string) {
     silent() {
       state = 'silent';
     },
-    /** Loses the connection just before a query that contains `text` reaches the database. */
-    cutBefore(text: string) {
-      cutOn = text;
+    /**
+     * Loses the connection just before a query that contains `before` reaches the database.
+     * With `after`, only queries that follow one containing `after` count.
+     */
+    cutBefore(before: string, after?: string) {
+      cut = { before, after };
     },
     /** True while a `cutBefore` has not happened yet. */
     get waitingToCut() {
-      return cutOn !== undefined;
+      return cut !== undefined;
     },
     close() {
       dropAll();

@@ -58,12 +58,12 @@ export function Lists({ lists, saving, onMove, onAddCard, children }: Props) {
     >
       <div className="lists">
         {lists.map((list) => (
-          <Column key={list.id} list={list} onAddCard={(title) => onAddCard(list.id, title)}>
+          <ListSection key={list.id} list={list} onAddCard={(title) => onAddCard(list.id, title)}>
             {order[listKey(list.id)]?.map((id, index) => {
               const card = cards.get(id);
               return card && <CardItem key={id} card={card} listId={list.id} index={index} disabled={saving} />;
             })}
-          </Column>
+          </ListSection>
         ))}
         {children}
       </div>
@@ -71,9 +71,9 @@ export function Lists({ lists, saving, onMove, onAddCard, children }: Props) {
   );
 }
 
-function Column(props: { list: ListWithCards; onAddCard: (title: string) => Promise<void>; children: ReactNode }) {
+function ListSection(props: { list: ListWithCards; onAddCard: (title: string) => Promise<void>; children: ReactNode }) {
   const { list } = props;
-  // The whole column takes a drop, so that an empty list can. A card under the pointer counts first.
+  // The whole list takes a drop, so that an empty list can. A card under the pointer counts first.
   const { ref } = useDroppable({
     id: listKey(list.id),
     type: 'list',

@@ -33,17 +33,17 @@ test('the server prepares an empty database, and starting it again keeps the dat
   const database = await freshDatabase();
   const env = { DATABASE_URL: database.url, PORT: '3188' };
   const api = await request.newContext({ baseURL: 'http://127.0.0.1:3188' });
-  const account = { name: 'Ada', email: newEmail(), password: 'correct horse' };
+  const ada = { name: 'Ada', email: newEmail(), password: 'correct horse' };
   const listening = (server: ReturnType<typeof npmStart>) => expect.poll(server.output).toContain('is listening');
   let server = npmStart(env);
   try {
     await listening(server);
-    expect((await api.post('/api/signup', { data: account })).status()).toBe(201);
+    expect((await api.post('/api/signup', { data: ada })).status()).toBe(201);
     await stop(server.child);
 
     server = npmStart(env);
     await listening(server);
-    expect((await api.post('/api/login', { data: account })).status()).toBe(200);
+    expect((await api.post('/api/login', { data: ada })).status()).toBe(200);
     expect((await api.get('/api/me')).status()).toBe(200);
   } finally {
     await stop(server.child);

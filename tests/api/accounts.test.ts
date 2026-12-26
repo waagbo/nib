@@ -1,6 +1,5 @@
-import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { testDatabaseUrl } from '../database.js';
+import { query, testDatabaseUrl } from '../database.js';
 import { newEmail, signedUp, startApp, visitor } from './helpers.js';
 
 let app: Awaited<ReturnType<typeof startApp>>;
@@ -63,11 +62,40 @@ describe('sign up, log in, log out', () => {
   it('refuses an expired session', async () => {
     const ada = await signedUp(app.url);
     // Nothing in the API moves the clock, so the test ages the session in the database.
-    const db = new pg.Client({ connectionString: testDatabaseUrl });
-    await db.connect();
-    await db.query(`UPDATE sessions SET expires_at = now() - interval '1 second' WHERE user_id = $1`, [ada.id]);
-    await db.end();
+    await ageSession(ada.id, '30 days 1 second');
     expect((await ada.send('GET', '/api/me')).status).toBe(401);
+  });
+
+  it('keeps a session for 30 days', async () => {
+    const ada = await signedUp(app.url);
+    const [session] = await query(
+      testDatabaseUrl,
+      'SELECT extract(epoch FROM expires_at - now())::float AS seconds FROM sessions WHERE user_id = $1',
+      [ada.id],
+    );
+    expect(session.seconds).toBeGreaterThan(30 * 86_400 - 60);
+    expect(session.seconds).toBeLessThanOrEqual(30 * 86_400);
+    await ageSession(ada.id, '29 days 23 hours 59 minutes');
+    expect((await ada.send('GET', '/api/me')).status).toBe(200);
+  });
+
+  it('accepts a name of 100 characters', async () => {
+    const answer = await visitor(app.url).send('POST', '/api/signup', {
+      name: 'a'.repeat(100),
+      email: newEmail(),
+      password: 'correct horse',
+    });
+    expect(answer.status).toBe(201);
+  });
+
+  it.each([
+    [254, 201],
+    [255, 400],
+  ])('answers an email of %i characters with %i', async (length, status) => {
+    const unique = newEmail();
+    const email = 'a'.repeat(length - unique.length) + unique;
+    const answer = await visitor(app.url).send('POST', '/api/signup', { name: 'Ada', email, password: 'correct horse' });
+    expect(answer.status).toBe(status);
   });
 
   it.each([
@@ -88,6 +116,14 @@ describe('sign up, log in, log out', () => {
     expect(answer).toMatchObject({ status: 400, body: { error: expect.any(String) } });
   });
 });
+
+/** Makes the sessions of a user as if this much time had passed. */
+async function ageSession(userId: number, interval: string) {
+  await query(testDatabaseUrl, 'UPDATE sessions SET expires_at = expires_at - $2::interval WHERE user_id = $1', [
+    userId,
+    interval,
+  ]);
+}
 
 describe('without a session', () => {
   it.each([

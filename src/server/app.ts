@@ -14,11 +14,20 @@ export interface AppOptions {
 }
 
 const PREPARE_RETRY_MS = 1000;
+/** How long a whole request, body included, may take to arrive. As long as the browser waits. */
+const REQUEST_TIMEOUT_MS = 10_000;
 
 export function buildApp({ databaseUrl, webRoot }: AppOptions): FastifyInstance {
   const app = Fastify({
     ajv: { customOptions: { coerceTypes: false, removeAdditional: false } },
     forceCloseConnections: true,
+    requestTimeout: REQUEST_TIMEOUT_MS,
+    http: {
+      // Node swaps the two limits when this one is the longer, and its default is 60 seconds.
+      headersTimeout: REQUEST_TIMEOUT_MS,
+      // Node looks for overdue requests only this often; its default is 30 seconds.
+      connectionsCheckingInterval: 1000,
+    },
   });
   const db = new Database(databaseUrl);
 

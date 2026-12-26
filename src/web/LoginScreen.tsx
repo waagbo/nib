@@ -69,7 +69,7 @@ export function LoginScreen({ sessionEnded, onLogin }: { sessionEnded: boolean; 
           setError(undefined);
         }}
       >
-        {signingUp ? 'Have an account? Log in' : 'New here? Sign up'}
+        {signingUp ? 'Already signed up? Log in' : 'New here? Sign up'}
       </button>
     </main>
   );

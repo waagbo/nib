@@ -2,7 +2,7 @@
 import { createHash, randomBytes, scrypt, timingSafeEqual, type ScryptOptions } from 'node:crypto';
 import pg from 'pg';
 import type { User } from '../shared/types.js';
-import type { Database, Sql } from './db.js';
+import type { Database, Sql, TimeBudget } from './db.js';
 import { AppError } from './errors.js';
 
 export const SESSION_DAYS = 30;
@@ -15,10 +15,10 @@ export interface SignedIn {
 export class Accounts {
   constructor(private readonly db: Database) {}
 
-  async signUp(deadline: number, name: string, email: string, password: string): Promise<SignedIn> {
+  async signUp(budget: TimeBudget, name: string, email: string, password: string): Promise<SignedIn> {
     const passwordHash = await hashPassword(password);
     try {
-      return await this.db.transaction(deadline, async (sql) => {
+      return await this.db.transaction(budget, async (sql) => {
         const [user] = await sql<User>(
           'INSERT INTO users (name, email, password_hash) VALUES ($1, $2, $3) RETURNING id, name, email',
           [name, email, passwordHash],
@@ -33,8 +33,8 @@ export class Accounts {
     }
   }
 
-  async logIn(deadline: number, email: string, password: string): Promise<SignedIn> {
-    const [found] = await this.db.transaction(deadline, (sql) =>
+  async logIn(budget: TimeBudget, email: string, password: string): Promise<SignedIn> {
+    const [found] = await this.db.transaction(budget, (sql) =>
       sql<User & { password_hash: string }>(
         'SELECT id, name, email, password_hash FROM users WHERE lower(email) = lower($1)',
         [email],
@@ -43,13 +43,13 @@ export class Accounts {
     // An unknown email costs as much time as a wrong password.
     const matches = await verifyPassword(password, found?.password_hash ?? (await unknownUserHash));
     if (!found || !matches) throw new AppError(401, 'Wrong email or password');
-    const token = await this.db.transaction(deadline, (sql) => startSession(sql, found.id));
+    const token = await this.db.transaction(budget, (sql) => startSession(sql, found.id));
     return { user: { id: found.id, name: found.name, email: found.email }, token };
   }
 
   /** The user of a live session, or undefined. */
-  async userFor(deadline: number, token: string): Promise<User | undefined> {
-    const [user] = await this.db.transaction(deadline, (sql) =>
+  async userFor(budget: TimeBudget, token: string): Promise<User | undefined> {
+    const [user] = await this.db.transaction(budget, (sql) =>
       sql<User>(
         `SELECT u.id, u.name, u.email FROM sessions s JOIN users u ON u.id = s.user_id
          WHERE s.token_hash = $1 AND s.expires_at > now()`,
@@ -59,8 +59,8 @@ export class Accounts {
     return user;
   }
 
-  async logOut(deadline: number, token: string): Promise<void> {
-    await this.db.transaction(deadline, (sql) => sql('DELETE FROM sessions WHERE token_hash = $1', [hashToken(token)]));
+  async logOut(budget: TimeBudget, token: string): Promise<void> {
+    await this.db.transaction(budget, (sql) => sql('DELETE FROM sessions WHERE token_hash = $1', [hashToken(token)]));
   }
 
   /** For other modules, inside their own transaction. */

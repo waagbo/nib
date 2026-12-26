@@ -1,19 +1,11 @@
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { freshDatabase } from '../database.js';
+import { freshDatabase, query } from '../database.js';
 import { boardWith, newEmail, signedUp, startApp, titlesOn, visitor } from './helpers.js';
 import { databaseProxy } from './proxy.js';
 
 const unavailable = { status: 503, body: { error: expect.any(String) } };
-const account = () => ({ name: 'Ada', email: newEmail(), password: 'correct horse' });
-
-async function query(databaseUrl: string, sql: string) {
-  const client = new pg.Client({ connectionString: databaseUrl });
-  await client.connect();
-  const { rows } = await client.query(sql);
-  await client.end();
-  return rows;
-}
+const newUser = () => ({ name: 'Ada', email: newEmail(), password: 'correct horse' });
 
 let database: Awaited<ReturnType<typeof freshDatabase>>;
 let proxy: Awaited<ReturnType<typeof databaseProxy>>;
@@ -34,8 +26,8 @@ describe('a database that is down at startup', () => {
     const app = await startApp(proxy.url);
     try {
       const ada = visitor(app.url);
-      expect(await ada.send('POST', '/api/signup', account())).toMatchObject(unavailable);
-      expect(await ada.send('POST', '/api/login', account())).toMatchObject(unavailable);
+      expect(await ada.send('POST', '/api/signup', newUser())).toMatchObject(unavailable);
+      expect(await ada.send('POST', '/api/login', newUser())).toMatchObject(unavailable);
 
       proxy.up();
       // The tables appear without any request asking for them.
@@ -46,7 +38,7 @@ describe('a database that is down at startup', () => {
         },
         { timeout: 4000, interval: 100 },
       );
-      expect((await ada.send('POST', '/api/signup', account())).status).toBe(201);
+      expect((await ada.send('POST', '/api/signup', newUser())).status).toBe(201);
     } finally {
       await app.close();
     }
@@ -74,28 +66,59 @@ describe('a database that fails later', () => {
     expect(await titlesOn(ada, board.id)).toEqual([['a'], []]);
   });
 
-  it.each(['SET list_id', 'COMMIT'])('writes nothing of a move when the connection is lost before %s', async (at) => {
+  it.each([
+    ['the last update', 'SET list_id', undefined],
+    ['the commit', 'COMMIT', 'SET list_id'],
+  ])('writes nothing of a move when the connection is lost before %s', async (_, before, after) => {
     const ada = await signedUp(app.url);
     const board = await boardWith(ada, { 'To do': ['a', 'b', 'c'], Done: ['x'] });
-    const move = () => ada.send('POST', `/api/cards/${board.cards.a}/move`, { listId: board.lists[1], position: 0 });
-    if (at === 'COMMIT') {
-      // The session check commits first; cut the commit that follows the move's update.
-      const lock = await holdBoard(database.url, board.id);
-      const answer = move();
-      await lock.waiter();
-      proxy.cutBefore('COMMIT');
-      await lock.release();
-      expect(await answer).toMatchObject(unavailable);
-    } else {
-      proxy.cutBefore(at);
-      expect(await move()).toMatchObject(unavailable);
-    }
+    proxy.cutBefore(before, after);
+    const answer = await ada.send('POST', `/api/cards/${board.cards.a}/move`, { listId: board.lists[1], position: 0 });
+    expect(answer).toMatchObject(unavailable);
     expect(proxy.waitingToCut).toBe(false);
     expect(await titlesOn(ada, board.id)).toEqual([['a', 'b', 'c'], ['x']]);
   });
 
+  it.each([
+    ['between the board and its first member', 'INSERT INTO members', undefined],
+    ['before the commit', 'COMMIT', 'INSERT INTO members'],
+  ])('writes nothing of a new board when the connection is lost %s', async (_, before, after) => {
+    const ada = await signedUp(app.url);
+    const count = async () => (await query(database.url, 'SELECT count(*)::int AS n FROM boards'))[0].n;
+    const boards = await count();
+    proxy.cutBefore(before, after);
+    expect(await ada.send('POST', '/api/boards', { name: 'Half' })).toMatchObject(unavailable);
+    expect(proxy.waitingToCut).toBe(false);
+    // A board without a member would not show in the API.
+    expect(await count()).toBe(boards);
+  });
+
+  it.each([
+    ['COMMIT', 'INSERT INTO lists'],
+    ['INSERT INTO lists', undefined],
+  ])('writes nothing of a new list when the connection is lost before %s', async (before, after) => {
+    const ada = await signedUp(app.url);
+    const board = await boardWith(ada, { 'To do': [] });
+    proxy.cutBefore(before, after);
+    expect(await ada.send('POST', `/api/boards/${board.id}/lists`, { name: 'Done' })).toMatchObject(unavailable);
+    expect(proxy.waitingToCut).toBe(false);
+    expect(await titlesOn(ada, board.id)).toEqual([[]]);
+  });
+
+  it.each([
+    ['COMMIT', 'INSERT INTO cards'],
+    ['INSERT INTO cards', undefined],
+  ])('writes nothing of a new card when the connection is lost before %s', async (before, after) => {
+    const ada = await signedUp(app.url);
+    const board = await boardWith(ada, { 'To do': ['a'] });
+    proxy.cutBefore(before, after);
+    expect(await ada.send('POST', `/api/lists/${board.lists[0]}/cards`, { title: 'b' })).toMatchObject(unavailable);
+    expect(proxy.waitingToCut).toBe(false);
+    expect(await titlesOn(ada, board.id)).toEqual([['a']]);
+  });
+
   it('writes nothing of a sign-up when the connection is lost half way', async () => {
-    const body = account();
+    const body = newUser();
     proxy.cutBefore('INSERT INTO sessions');
     expect(await visitor(app.url).send('POST', '/api/signup', body)).toMatchObject(unavailable);
     expect((await visitor(app.url).send('POST', '/api/signup', body)).status).toBe(201);
@@ -133,15 +156,32 @@ async function holdBoard(databaseUrl: string, boardId: number) {
   await client.query('BEGIN');
   await client.query('SELECT 1 FROM boards WHERE id = $1 FOR UPDATE', [boardId]);
   return {
-    /** Resolves when another connection waits for the board. */
-    waiter: () =>
-      vi.waitFor(async () => {
-        const [row] = await query(databaseUrl, `SELECT count(*)::int AS n FROM pg_locks WHERE NOT granted`);
-        expect(row.n).toBeGreaterThan(0);
-      }),
     async release() {
       await client.query('ROLLBACK');
       await client.end();
     },
   };
 }
+
+describe('a database that is recreated empty while the server runs', () => {
+  it('gets its tables again, without a restart', async () => {
+    const lost = await freshDatabase();
+    const app = await startApp(lost.url);
+    try {
+      const ada = await signedUp(app.url);
+      await lost.recreate();
+      const statuses: number[] = [];
+      await vi.waitFor(async () => {
+        const answer = await visitor(app.url).send('POST', '/api/signup', newUser());
+        statuses.push(answer.status);
+        expect(answer.status).toBe(201);
+      });
+      expect(statuses.filter((status) => status !== 201 && status !== 503)).toEqual([]);
+      // The old session went with the data.
+      expect((await ada.send('GET', '/api/me')).status).toBe(401);
+    } finally {
+      await app.close();
+      await lost.drop();
+    }
+  });
+});

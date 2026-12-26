@@ -3,7 +3,7 @@
 const TIMEOUT_MS = 10_000;
 
 export class ApiError extends Error {
-  /** `status` is 0 when there was no answer. */
+  /** `status` is 0 when there was no complete answer. */
   constructor(
     readonly status: number,
     message: string,
@@ -31,9 +31,17 @@ export async function request<T>(method: 'GET' | 'POST', path: string, body?: un
       body: body === undefined ? undefined : JSON.stringify(body),
       signal: controller.signal,
     });
-    answer = response.status === 204 ? undefined : await response.json().catch(() => undefined);
-  } catch {
-    throw new ApiError(0, controller.signal.aborted ? 'The server did not answer in time.' : 'The server cannot be reached.');
+    if (response.status !== 204) {
+      answer = await response.json().catch((error: unknown) => {
+        // An error answer need not be JSON; its status says enough. A success has to arrive whole.
+        if (!response.ok && !controller.signal.aborted) return undefined;
+        throw error;
+      });
+    }
+  } catch (error) {
+    if (controller.signal.aborted) throw new ApiError(0, 'The server did not answer in time.');
+    if (error instanceof SyntaxError) throw new ApiError(0, 'The answer of the server could not be read.');
+    throw new ApiError(0, 'The server cannot be reached.');
   } finally {
     clearTimeout(timer);
   }
