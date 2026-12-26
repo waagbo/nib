@@ -49,6 +49,8 @@ The app described in `docs/design.md`: boards with lists and cards that members 
 
 **Cards.** Found in slice 3: a description takes 10,000 characters, a title 500. A mouse drags after 5 px of movement, so a click opens the card. On a keyboard Enter opens and Space picks up. Cancel and Escape discard edits without asking. An open card has no address of its own.
 
+**Managing.** Found in slice 4: lists are moved with "Move left" and "Move right" buttons, not dragged. List and board changes show once the server answers. Names and titles are trimmed before their length limits apply.
+
 **Test seams.** See `docs/testing.md`.
 
 - The HTTP API, the main seam: Vitest calling the server in-process against a real PostgreSQL. Covers permissions, validation, order and transactions.
@@ -62,6 +64,8 @@ Labels, comments, attachments, notifications, search, live updates, password res
 
 - How should dragging feel on a phone (scroll versus drag), and is a "move to…" menu also needed? Slice 5 decides.
 - What should the screens look like? Slice 5.
+
+- Should removing a member and leaving a board ask for confirmation? Both act at once today, and unassign cards. Slice 5.
 
 ## Slices
 
@@ -91,12 +95,15 @@ Labels, comments, attachments, notifications, search, live updates, password res
   - An edit sends only the changed fields
   - `POST /api/lists/:id/cards` also takes the optional fields (slice 1 accepts only `title`)
   - Deleting asks for confirmation
-- [ ] **4. Managing lists and boards**: members rename, reorder and delete lists, and the owner renames and deletes boards.
+- [x] **4. Managing lists and boards**: members rename, reorder and delete lists, and the owner renames and deletes boards.
   - A member renames a list (`PATCH /api/lists/:id` with `name`, at most 100 characters, not blank) and moves it (`position`, past the end means last), on desktop and phone, and the order survives a reload
   - `DELETE /api/lists/:id` answers 204, takes its cards with it and closes the gap, after a confirmation in the web app
   - The owner renames and deletes a board (`PATCH` and `DELETE /api/boards/:id`), deletion after a confirmation; it is gone from everyone's My boards
   - An outsider gets 404 on each of these, a signed-out request 401
   - A member who is not the owner gets 403 on renaming or deleting a board
 - [ ] **5. Look and phone polish**: the four screens look tidy and work well on a phone.
-  - The look is agreed with the user (by hand)
+  - The look of log in / sign up, My boards, board (with its members and list menus) and card is agreed with the user (by hand)
+  - On a phone, the board's title, members and invite form leave most of the screen to the lists
+  - Form errors are worded for people (a blank sign-up name now shows the server's pattern message)
+  - On a real phone, tapping a card, the date picker, the card with the keyboard up and the back gesture work (by hand)
   - Scrolling and dragging on a real phone feel right, and the "move to…" question is decided (by hand)
