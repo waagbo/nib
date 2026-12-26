@@ -6,11 +6,13 @@ type Props = {
   onDone: (user: User) => void
   /** Set when a login ran out: the same person logs in again. */
   email?: string
+  /** What went wrong before the form was shown. */
+  problem?: string
 }
 
-export function AuthForm({ onDone, email }: Props) {
+export function AuthForm({ onDone, email, problem = '' }: Props) {
   const [signingUp, setSigningUp] = useState(false)
-  const [error, setError] = useState('')
+  const [error, setError] = useState(problem)
   const [busy, setBusy] = useState(false)
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -34,7 +36,7 @@ export function AuthForm({ onDone, email }: Props) {
         {signingUp && (
           <label>
             Name
-            <input name="name" autoComplete="name" maxLength={100} required />
+            <input name="name" autoComplete="name" required />
           </label>
         )}
         <label>

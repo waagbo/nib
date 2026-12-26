@@ -63,8 +63,10 @@ export function authRoutes(app: FastifyInstance, pool: pg.Pool) {
     const body = valid.bodyOf(request.body)
     const email = valid.email(body.email)
     const password = valid.givenPassword(body.password)
+    // The database says which spellings are one account, and it does not agree with toLowerCase().
+    const folded = await pool.query('SELECT lower($1) AS email', [email])
     // Only failures count: a right password takes its attempt back.
-    const succeeded = failedLogins.attempt(`${request.ip} ${email.toLowerCase()}`)
+    const succeeded = failedLogins.attempt(`${request.ip} ${folded.rows[0].email}`)
     const found = await pool.query('SELECT id, name, email, password_hash FROM users WHERE lower(email) = lower($1)', [
       email,
     ])

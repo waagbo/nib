@@ -117,3 +117,54 @@ test('unsaved text in a card survives an expired login', async ({ browser }) => 
   await dialog(page).getByRole('button', { name: 'Save' }).click()
   expect((await saved).status()).toBe(200)
 })
+
+test('text is never cut short: the limits count characters, and a text over them is refused', async ({ browser }) => {
+  const { page } = await signUp(browser)
+  await withCard(page)
+
+  // 200 characters, though a text field counts each of these as two.
+  const title = '🚀'.repeat(200)
+  await card(page, 'Draft').click()
+  await dialog(page).getByLabel('Title').fill(title)
+  await dialog(page).getByRole('button', { name: 'Save' }).click()
+  await expect(dialog(page)).toBeHidden()
+  await expect(titles(page, 'To do')).toHaveText([title])
+
+  await card(page, title).click()
+  const long = 'a'.repeat(10_001)
+  await dialog(page).getByLabel('Description').fill(long)
+  await dialog(page).getByRole('button', { name: 'Save' }).click()
+  await expect(dialog(page).getByRole('alert')).toHaveText('Description can have up to 10,000 characters')
+  await expect(dialog(page).getByLabel('Description')).toHaveValue(long)
+})
+
+test('when the person just chosen has left the board, the card says so and can still be saved', async ({ browser }) => {
+  const { page } = await signUp(browser, 'Ada')
+  const bob = await signUp(browser, 'Bob')
+  await withCard(page)
+  await page.getByRole('button', { name: /^Members/ }).click()
+  await page.getByLabel('Email to invite').fill(bob.email)
+  await page.getByRole('button', { name: 'Invite' }).click()
+  await expect(page.getByRole('dialog', { name: 'Members' })).toContainText(bob.email)
+  await page.getByRole('dialog', { name: 'Members' }).getByRole('button', { name: 'Close' }).click()
+
+  await card(page, 'Draft').click()
+  await dialog(page).getByLabel('Description').fill('Precious words')
+  await dialog(page).getByLabel('Assigned to').selectOption({ label: 'Bob' })
+
+  await bob.page.reload()
+  await bob.page.getByRole('link', { name: 'Launch' }).click()
+  await bob.page.getByRole('button', { name: /^Members/ }).click()
+  bob.page.once('dialog', (question) => question.accept())
+  await bob.page.getByRole('button', { name: 'Leave board' }).click()
+  await expect(bob.page.getByRole('heading', { name: 'My boards' })).toBeVisible()
+
+  await dialog(page).getByRole('button', { name: 'Save' }).click()
+  await expect(dialog(page).getByRole('alert')).toHaveText('Only a member of the board can be assigned')
+  await expect(dialog(page).getByLabel('Assigned to')).toHaveValue('')
+  // What is shown is what is saved: nobody, and the text.
+  const request = page.waitForRequest((r) => r.method() === 'PATCH')
+  await dialog(page).getByRole('button', { name: 'Save' }).click()
+  expect((await request).postDataJSON()).toEqual({ description: 'Precious words' })
+  await expect(dialog(page)).toBeHidden()
+})

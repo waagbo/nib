@@ -43,7 +43,7 @@ export function Boards({ go, logins }: { go: (to: string) => void; logins: numbe
         ))}
       </ul>
       {boards?.length === 0 && <p>You have no boards yet. Make the first one below.</p>}
-      <AddForm label="Board name" button="Create board" maxLength={100} onAdd={create} />
+      <AddForm label="Board name" button="Create board" onAdd={create} />
     </main>
   )
 }

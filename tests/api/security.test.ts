@@ -97,6 +97,14 @@ describe('limits', () => {
     expect((await attacker.post('/api/login', wrong(other.user.email))).status).toBe(401)
   })
 
+  test('spelling the email another way that the database reads as the same does not start a new count', async () => {
+    await client(app).post('/api/signup', { ...account, email: 'iris@example.org' })
+    const attacker = client(app, '198.51.100.7')
+    for (let i = 0; i < 10; i++) await attacker.post('/api/login', wrong('iris@example.org'))
+    // A capital I with a dot is "i" to PostgreSQL, so this is the same account.
+    expect((await attacker.post('/api/login', wrong('İris@example.org'))).status).toBe(429)
+  })
+
   test('attempts made at the same moment are all counted', async () => {
     const ada = await signedUp(app)
     const attacker = client(app, '198.51.100.3')

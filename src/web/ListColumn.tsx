@@ -75,7 +75,6 @@ export function ListColumn({ list, index, count, board, change, onOpen }: Props)
         label={`New card in ${list.name}`}
         button="Add card"
         placeholder="New card"
-        maxLength={200}
         onAdd={(title) => change(() => api('POST', `/api/lists/${list.id}/cards`, { title }))}
       />
     </section>

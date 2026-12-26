@@ -48,7 +48,6 @@ export function MembersDialog({ board, user, change, error, onLeave, onClose }: 
           <AddForm
             label="Email to invite"
             button="Invite"
-            maxLength={254}
             onAdd={(email) => change(() => api('POST', `/api/boards/${board.id}/members`, { email }))}
           />
         )}

@@ -36,6 +36,8 @@ test('cards are dragged to another place in the same list, also with the keyboar
   const told = page.locator('[id^=DndLiveRegion]')
   await page.keyboard.press('Space')
   await expect(told).toContainText(/picked up|moved over/i)
+  // dnd-kit starts to listen for the next key a timer's turn after it picks up. This one is queued behind.
+  await page.evaluate(() => new Promise((resolve) => setTimeout(resolve)))
   await page.keyboard.press('ArrowDown')
   const second = (await card(page, 'one').getAttribute('data-id'))!
   await expect(told).toContainText(`over droppable area ${second}`)

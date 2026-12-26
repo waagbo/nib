@@ -65,17 +65,20 @@ export function boardRoutes(app: FastifyInstance, pool: pg.Pool) {
   })
 
   app.post<{ Params: Params }>('/api/boards/:id/members', async (request, reply) => {
-    const board = await memberBoard(pool, id(request.params.id), request.user.id)
-    mustOwn(board, request.user.id)
-    const email = valid.email(valid.bodyOf(request.body).email)
-    const found = await pool.query('SELECT id, name, email FROM users WHERE lower(email) = lower($1)', [email])
-    const user = found.rows[0]
-    if (!user) throw new HttpError(400, 'No account has that email. Ask them to sign up first.')
-    const added = await pool.query('INSERT INTO members (board_id, user_id) VALUES ($1, $2) ON CONFLICT DO NOTHING', [
-      board.id,
-      user.id,
-    ])
-    if (!added.rowCount) throw new HttpError(409, `${user.name} is already a member`)
+    const user = await transaction(pool, async (db) => {
+      const board = await memberBoard(db, id(request.params.id), request.user.id, { lock: true })
+      mustOwn(board, request.user.id)
+      const email = valid.email(valid.bodyOf(request.body).email)
+      const found = await db.query('SELECT id, name, email FROM users WHERE lower(email) = lower($1)', [email])
+      const user = found.rows[0]
+      if (!user) throw new HttpError(400, 'No account has that email. Ask them to sign up first.')
+      const added = await db.query('INSERT INTO members (board_id, user_id) VALUES ($1, $2) ON CONFLICT DO NOTHING', [
+        board.id,
+        user.id,
+      ])
+      if (!added.rowCount) throw new HttpError(409, `${user.name} is already a member`)
+      return user
+    })
     reply.status(201)
     return user
   })

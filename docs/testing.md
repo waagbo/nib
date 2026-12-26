@@ -19,10 +19,10 @@ API and browser tests need PostgreSQL in `TEST_DATABASE_URL` or `DATABASE_URL`. 
 
 | Part | API | Browser | By hand | Not covered |
 | ---- | --- | ------- | ------- | ----------- |
-| Accounts | sign-up, login, logout, cookie flags, 30-day end, input rules, both limits, spoofed address | sign-up, login, logout, wrong password, expired login | HTTPS behind the host | sign-up limit running out after an hour; counts after a restart |
-| Boards | create, rename, delete, invite, remove, leave, owner only, 404 for others | the same actions and their questions, board taken away mid-edit | | two owners' actions at once, such as deleting a board while inviting |
-| Boards: lists and cards | add, edit, move, delete, order, field limits, assignee cleared, moves at once | rename and reorder lists, edit and delete cards, unsaved text, deleted by someone else, overdue | | two people saving the same card at once; very large boards |
-| Web app | | drag by mouse, keyboard and touch, swipe, edge scrolling, narrow header | real phone, other browsers | screen reader use; lost network; server errors |
+| Accounts | sign-up, login, logout, cookie flags, 30-day end, input rules, both limits, other spellings of an email, spoofed address | sign-up, login, logout, wrong password, expired login and what it leaves on screen, server unreachable at start | HTTPS behind the host | sign-up limit running out after an hour; counts after a restart |
+| Boards | create, rename, delete, invite, remove, leave, owner only, 404 for others, inviting while the board is deleted | the same actions and their questions, board taken away mid-edit, Back after a board is gone, failed deletion | | renaming a board while it is deleted |
+| Boards: lists and cards | add, edit, move, delete, order, field limits, assignee cleared, moves at once | rename and reorder lists, edit and delete cards, unsaved text, deleted by someone else, chosen assignee leaves, emoji and too-long text in a card, overdue | | two people saving the same card at once; very large boards; emoji in names, in the browser |
+| Web app | | drag by mouse, keyboard and touch, swipe, edge scrolling, narrow header | real phone, other browsers | screen reader use; dragging to another list with the keyboard; lost network during drag or save; server errors |
 | Web files | | reload at a board's address | | |
 | Database | tables created on an empty database | | | updating a database with data; database down |
 

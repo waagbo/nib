@@ -20,7 +20,6 @@ export function Name(props: {
     <form className={styles.form} onSubmit={submit}>
       <input
         aria-label={props.label}
-        maxLength={100}
         autoFocus
         value={draft}
         onChange={(event) => setDraft(event.target.value)}

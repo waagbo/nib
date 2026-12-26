@@ -109,6 +109,21 @@ describe('members', () => {
     expect((await bob.delete(`${url}/members/${ada.user.id}`)).status).toBe(403)
   })
 
+  test('an invitation sent while the board is being deleted gets an ordinary answer', async () => {
+    const ada = await signedUp(app)
+    const bob = await signedUp(app, 'Bob')
+    // Which one gets there first varies, so it is tried a number of times.
+    for (let i = 0; i < 30; i++) {
+      const url = `/api/boards/${(await boardOf(ada)).id}`
+      const [deleted, invited] = await Promise.all([
+        ada.delete(url),
+        ada.post(`${url}/members`, { email: bob.user.email }),
+      ])
+      expect(deleted.status).toBe(204)
+      expect([201, 404]).toContain(invited.status)
+    }
+  })
+
   test('the owner removes a member, who then has no access', async () => {
     const { ada, bob, url } = await team()
     expect((await ada.delete(`${url}/members/${bob.user.id}`)).status).toBe(204)

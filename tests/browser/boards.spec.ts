@@ -182,3 +182,24 @@ test('unsaved text stays on screen when the whole board is taken away', async ({
   await open.getByRole('button', { name: 'Close' }).click()
   await expect(bob.page.getByRole('heading', { name: 'My boards' })).toBeVisible()
 })
+
+test('Back does not return to a board that is gone', async ({ browser }) => {
+  const { page } = await signUp(browser)
+  const gone = page.getByRole('alert')
+
+  // An address of a board that does not exist.
+  await page.goto('/boards/999999')
+  await expect(gone).toHaveText('That board no longer exists, or you are no longer a member of it.')
+  await page.goBack()
+  await expect(page.getByRole('heading', { name: 'My boards' })).toBeVisible()
+  await expect(gone).toHaveCount(0)
+
+  // A board this person has just deleted.
+  await createBoard(page)
+  page.once('dialog', (question) => question.accept())
+  await page.getByRole('button', { name: 'Delete board' }).click()
+  await expect(page.getByRole('heading', { name: 'My boards' })).toBeVisible()
+  await page.goBack()
+  await expect(page).toHaveURL(/\/$/)
+  await expect(gone).toHaveCount(0)
+})

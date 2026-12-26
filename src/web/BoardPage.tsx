@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { AddForm } from './AddForm'
-import { api, ApiError, type Card, messageOf, type User } from './api'
+import { api, ApiError, type Card, type User } from './api'
 import styles from './BoardPage.module.css'
 import { CardDialog } from './CardDialog'
 import { Lists } from './Lists'
@@ -9,19 +9,18 @@ import { Name } from './Name'
 import { hasUnsaved } from './unsaved'
 import { useBoard } from './useBoard'
 
-type Props = { id: number; user: User; go: (to: string, message?: string) => void; logins: number }
+type Props = { id: number; user: User; go: (to: string, message?: string, replace?: boolean) => void; logins: number }
 
 export function BoardPage({ id, user, go, logins }: Props) {
-  const { board, error, lost, change, clearError } = useBoard(id, logins)
+  const { board, error, lost, change, report, clearError } = useBoard(id, logins)
   const [openId, setOpenId] = useState<number>()
   // The open card as last seen, so it stays on screen if someone else deletes it.
   const seen = useRef<Card>(undefined)
   const [showMembers, setShowMembers] = useState(false)
-  const [failure, setFailure] = useState('')
   // Back to the front page, but not while that would throw away what someone has written.
   useEffect(() => {
     if (lost && (openId === undefined || !hasUnsaved())) {
-      go('/', 'That board no longer exists, or you are no longer a member of it.')
+      go('/', 'That board no longer exists, or you are no longer a member of it.', true)
     }
   }, [lost, openId, go])
 
@@ -37,10 +36,10 @@ export function BoardPage({ id, user, go, logins }: Props) {
   async function quit(path: string) {
     try {
       await api('DELETE', path)
-      go('/')
+      go('/', '', true)
     } catch (error) {
-      if (error instanceof ApiError && error.status === 404) go('/', 'That board was already gone.')
-      else setFailure(messageOf(error))
+      if (error instanceof ApiError && error.status === 404) go('/', 'That board was already gone.', true)
+      else report(error)
     }
   }
 
@@ -84,9 +83,9 @@ export function BoardPage({ id, user, go, logins }: Props) {
           Members ({board.members.length})
         </button>
       </div>
-      {(failure || error) && (
+      {error && (
         <p role="alert" className={styles.error}>
-          {failure || error}
+          {error}
         </p>
       )}
       <Lists
@@ -101,7 +100,6 @@ export function BoardPage({ id, user, go, logins }: Props) {
           <AddForm
             label="New list name"
             button="Add list"
-            maxLength={100}
             onAdd={(name) => change(() => api('POST', `/api/boards/${board.id}/lists`, { name }))}
           />
         </div>
@@ -111,7 +109,7 @@ export function BoardPage({ id, user, go, logins }: Props) {
           board={board}
           user={user}
           change={change}
-          error={failure || error}
+          error={error}
           onLeave={leave}
           onClose={() => setShowMembers(false)}
         />

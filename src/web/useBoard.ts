@@ -13,6 +13,12 @@ export function useBoard(id: number, logins: number) {
   const queue = useRef(Promise.resolve(true))
   const waiting = useRef(0)
 
+  /** Shows why a request failed. It stays until a change works. */
+  const report = useCallback((failure: unknown) => {
+    // 401 is the app's business: it asks for the password.
+    if (!(failure instanceof ApiError && failure.status === 401)) setError(messageOf(failure))
+  }, [])
+
   const reload = useCallback(async () => {
     try {
       const fresh = await api<Board>('GET', `/api/boards/${id}`)
@@ -21,12 +27,11 @@ export function useBoard(id: number, logins: number) {
     } catch (failure) {
       if (failure instanceof ApiError && failure.status === 404) {
         setLost(true)
-      } else if (!(failure instanceof ApiError && failure.status === 401)) {
-        // 401 is the app's business: it asks for the password.
-        setError(messageOf(failure))
+      } else {
+        report(failure)
       }
     }
-  }, [id])
+  }, [id, report])
 
   useEffect(() => {
     reload()
@@ -44,9 +49,11 @@ export function useBoard(id: number, logins: number) {
           worked = true
           setError('')
         } catch (failure) {
-          const status = failure instanceof ApiError ? failure.status : 0
-          if (status === 404) setError('That was already deleted. The board has been reloaded.')
-          else if (status !== 401) setError(messageOf(failure))
+          if (failure instanceof ApiError && failure.status === 404) {
+            setError('That was already deleted. The board has been reloaded.')
+          } else {
+            report(failure)
+          }
         }
         waiting.current--
         await reload()
@@ -54,12 +61,12 @@ export function useBoard(id: number, logins: number) {
       })
       return queue.current
     },
-    [reload],
+    [reload, report],
   )
 
   const clearError = useCallback(() => setError(''), [])
 
-  return { board, error, lost, change, clearError }
+  return { board, error, lost, change, report, clearError }
 }
 
 export type Change = ReturnType<typeof useBoard>['change']

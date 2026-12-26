@@ -21,8 +21,13 @@ export function CardDialog({ card, gone, board, change, error, onClose }: Props)
   // Only what this person changed. It is all that is sent, and it survives the board being read again.
   const [edits, setEdits] = useState<Edits>({})
   const [busy, setBusy] = useState(false)
-  const shown = { ...card, ...edits }
-  const dirty = Object.keys(edits).length > 0
+  // Someone chosen who has since left the board is no longer a choice.
+  const changes = { ...edits }
+  if (changes.assigneeId != null && !board.members.some((member) => member.id === changes.assigneeId)) {
+    delete changes.assigneeId
+  }
+  const shown = { ...card, ...changes }
+  const dirty = Object.keys(changes).length > 0
   useUnsaved(dirty)
 
   function edit<K extends keyof Edits>(field: K, value: Card[K]) {
@@ -45,7 +50,7 @@ export function CardDialog({ card, gone, board, change, error, onClose }: Props)
 
   function save(event: FormEvent) {
     event.preventDefault()
-    if (dirty && !gone) send(() => api('PATCH', `/api/cards/${card.id}`, edits))
+    if (dirty && !gone) send(() => api('PATCH', `/api/cards/${card.id}`, changes))
   }
 
   function remove() {
@@ -62,13 +67,12 @@ export function CardDialog({ card, gone, board, change, error, onClose }: Props)
         <fieldset disabled={busy} className={styles.fields}>
           <label>
             Title
-            <input value={shown.title} maxLength={200} onChange={(e) => edit('title', e.target.value)} />
+            <input value={shown.title} onChange={(e) => edit('title', e.target.value)} />
           </label>
           <label>
             Description
             <textarea
               rows={8}
-              maxLength={10000}
               value={shown.description}
               onChange={(e) => edit('description', e.target.value)}
             />

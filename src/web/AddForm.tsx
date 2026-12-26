@@ -7,7 +7,6 @@ export function AddForm(props: {
   button: string
   /** Shown in the empty field, when the label is too long for it. */
   placeholder?: string
-  maxLength: number
   onAdd: (text: string) => Promise<boolean>
 }) {
   const [text, setText] = useState('')
@@ -27,7 +26,6 @@ export function AddForm(props: {
       <input
         aria-label={props.label}
         placeholder={props.placeholder ?? props.label}
-        maxLength={props.maxLength}
         value={text}
         onChange={(event) => setText(event.target.value)}
       />

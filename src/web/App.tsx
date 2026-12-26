@@ -33,8 +33,9 @@ export function App() {
     return () => removeEventListener('popstate', back)
   }, [])
 
-  const go = useCallback((to: string, message = '') => {
-    history.pushState(null, '', to)
+  // `replace` is for leaving a page that is gone, so that Back does not return to it.
+  const go = useCallback((to: string, message = '', replace = false) => {
+    history[replace ? 'replaceState' : 'pushState'](null, '', to)
     setPath(to)
     setNotice(message)
   }, [])
@@ -50,7 +51,17 @@ export function App() {
   }
 
   if (user === undefined) return null
-  if (user === null) return <AuthForm onDone={setUser} />
+  if (user === null) {
+    return (
+      <AuthForm
+        problem={notice}
+        onDone={(someone) => {
+          setNotice('')
+          setUser(someone)
+        }}
+      />
+    )
+  }
 
   const boardId = /^\/boards\/(\d+)$/.exec(path)?.[1]
   return (
