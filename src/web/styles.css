@@ -71,4 +71,21 @@ label { display: grid; gap: 0.25rem; font-weight: 600; }
 .board-title form { width: 100%; max-width: 32rem; margin: 1rem 0; grid-template-columns: 1fr 1fr; }
 .board-title label { grid-column: 1 / -1; }
 button.danger { color: var(--danger); }
+.members { max-width: 32rem; margin-top: 1.5rem; }
+.members h2 { font-size: 1.125rem; }
+.members ul { list-style: none; margin: 0 0 1rem; padding: 0; display: grid; gap: 0.5rem; }
+.members li {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 44px;
+  padding: 0.5rem 0.75rem;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.person { min-width: 0; margin-right: auto; overflow-wrap: anywhere; }
+.email { display: block; color: var(--muted); font-size: 0.875rem; }
+.owner { color: var(--muted); font-size: 0.875rem; font-weight: 600; }
+.members form, .members .error { margin-bottom: 0.75rem; }
 .status { text-align: center; padding: 2rem; }

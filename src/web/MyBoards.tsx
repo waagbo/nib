@@ -1,15 +1,21 @@
-import { useState, type FormEvent } from 'react'
-import { Link, useNavigate } from 'react-router'
+import { useEffect, useState, type FormEvent } from 'react'
+import { Link, useLocation, useNavigate } from 'react-router'
 import type { Board } from '../shared/api'
 import { api, messageFor } from './api'
 import { useLoad } from './useLoad'
 
 export function MyBoards() {
   const { data: boards, failure } = useLoad<Board[]>('/boards')
+  const notice = useNotice()
 
   return (
     <div className="page">
       <h1>My boards</h1>
+      {notice && (
+        <p className="notice" role="status">
+          {notice}
+        </p>
+      )}
       {failure ? (
         <p className="error" role="alert">
           {messageFor(failure)}
@@ -34,6 +40,19 @@ export function MyBoards() {
       )}
     </div>
   )
+}
+
+/** A message left by the screen that sent the User here. Shown once, not again after a reload. */
+function useNotice() {
+  const location = useLocation()
+  const navigate = useNavigate()
+  const [notice] = useState(() => (location.state as { notice?: string } | null)?.notice)
+
+  useEffect(() => {
+    if (location.state) navigate(location.pathname, { replace: true })
+  }, [location, navigate])
+
+  return notice
 }
 
 function NewBoard() {

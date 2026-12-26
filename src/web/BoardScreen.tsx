@@ -2,6 +2,8 @@ import { useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import type { Board, BoardContents, User } from '../shared/api'
 import { api, isNotFound, messageFor } from './api'
+import { Members } from './Members'
+import { useChange } from './useChange'
 import { useLoad } from './useLoad'
 
 export function BoardScreen({ user }: { user: User }) {
@@ -14,27 +16,25 @@ function OpenBoard({ path, user }: { path: string; user: User }) {
   const { data: board, setData: setBoard, failure } = useLoad<BoardContents>(path)
   const navigate = useNavigate()
   const [renaming, setRenaming] = useState(false)
-  const [gone, setGone] = useState(false)
-  const [error, setError] = useState<string>()
-  const [busy, setBusy] = useState(false)
+  const { change, busy, error, clearError } = useChange(checkStillThere)
 
-  /** Makes a change to the Board, and says whether it worked. */
-  async function change(request: () => Promise<void>) {
-    setBusy(true)
-    setError(undefined)
+  /**
+   * Something was not there. Reloads the Board, or if that has gone too (say this
+   * User has been removed) goes to "My boards". Says whether the Board remains.
+   */
+  async function checkStillThere() {
     try {
-      await request()
-      return true
+      setBoard(await api<BoardContents>('GET', path))
     } catch (failed) {
-      if (isNotFound(failed)) setGone(true)
-      else setError(messageFor(failed))
-      return false
-    } finally {
-      setBusy(false)
+      if (isNotFound(failed)) {
+        await navigate('/', { replace: true, state: { notice: 'That board is no longer available to you.' } })
+        return false
+      }
     }
+    return true
   }
 
-  if (gone || isNotFound(failure)) {
+  if (isNotFound(failure)) {
     return (
       <div className="page">
         <h1>Board not found</h1>
@@ -92,7 +92,7 @@ function OpenBoard({ path, user }: { path: string; user: User }) {
               disabled={busy}
               onClick={() => {
                 setRenaming(false)
-                setError(undefined)
+                clearError()
               }}
             >
               Cancel
@@ -105,7 +105,7 @@ function OpenBoard({ path, user }: { path: string; user: User }) {
               type="button"
               onClick={() => {
                 setRenaming(true)
-                setError(undefined)
+                clearError()
               }}
             >
               Rename
@@ -123,6 +123,13 @@ function OpenBoard({ path, user }: { path: string; user: User }) {
           {error}
         </p>
       )}
+      <Members
+        path={path}
+        board={board}
+        user={user}
+        onMembers={(update) => setBoard((current) => current && { ...current, members: update(current.members) })}
+        checkStillThere={checkStillThere}
+      />
     </>
   )
 }

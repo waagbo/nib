@@ -14,15 +14,17 @@ const boardsOfMember = `
 
 const readName = (body: unknown) => readTrimmed(readBody(body), 'name', LIMITS.name)
 
-type BoardParams = { Params: { id: string } }
+export type BoardParams = { Params: { id: string } }
+
+/** Whether an address could name a row: anything else, or too big for an integer column, cannot. */
+export const isId = (text: string) => /^[1-9]\d{0,8}$/.test(text)
 
 /**
  * The Board, if the User is a Member of it. Otherwise 404, the same as for a
  * Board that does not exist, so that nobody can probe for other teams' Boards.
  */
-async function findBoard(pool: pg.Pool, id: string, userId: number): Promise<Board> {
-  // Anything else, or too big for an integer column, is no Board's id.
-  if (/^[1-9]\d{0,8}$/.test(id)) {
+export async function findBoard(pool: pg.Pool, id: string, userId: number): Promise<Board> {
+  if (isId(id)) {
     const { rows } = await pool.query<Board>(
       `${boardsOfMember} AND boards.id = $2`,
       [userId, id],
@@ -32,7 +34,7 @@ async function findBoard(pool: pg.Pool, id: string, userId: number): Promise<Boa
   throw boardNotFound()
 }
 
-const boardNotFound = () => new HttpError(404, 'board not found')
+export const boardNotFound = () => new HttpError(404, 'board not found')
 
 export function boardRoutes(api: FastifyInstance, pool: pg.Pool) {
   api.get('/boards', async (request) => {

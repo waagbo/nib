@@ -1,10 +1,9 @@
-import { randomUUID } from 'node:crypto'
-import pg from 'pg'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import type { Board, User } from '../../src/shared/api.js'
 import { startTestServer } from '../support/server.js'
+import { boardSetup } from '../support/users.js'
 
 let server: Awaited<ReturnType<typeof startTestServer>>
+const { signedUp, adasBoard } = boardSetup(() => server)
 
 beforeAll(async () => {
   server = await startTestServer()
@@ -12,17 +11,6 @@ beforeAll(async () => {
 afterAll(async () => {
   await server?.stop()
 })
-
-/** A new User, logged in. */
-async function signedUp(name = 'Ada') {
-  const client = server.client()
-  const { body } = await client.post('/api/signup', {
-    name,
-    email: `${randomUUID()}@example.com`,
-    password: 'correct horse',
-  })
-  return Object.assign(client, { user: body as User })
-}
 
 describe('creating a Board', () => {
   it('answers 201 with the Board, and makes the User its Owner', async () => {
@@ -53,14 +41,6 @@ describe('my Boards', () => {
     expect((await (await signedUp()).get('/api/boards')).body).toEqual([])
   })
 })
-
-/** Ada's new Board, and a User who is not a Member of it. */
-async function adasBoard() {
-  const ada = await signedUp()
-  const stranger = await signedUp('Mallory')
-  const board = (await ada.post('/api/boards', { name: 'Launch' })).body as Board
-  return { ada, stranger, board }
-}
 
 describe('opening a Board', () => {
   it('answers 200 with the Board, its Members, the Owner among them, and its Lists', async () => {
@@ -135,14 +115,6 @@ describe('a Board name', () => {
   })
 })
 
-/** Puts a User on a Board directly. Use an Invite instead once the API has one. */
-async function addMember(boardId: number, userId: number) {
-  const client = new pg.Client({ connectionString: server.databaseUrl })
-  await client.connect()
-  await client.query('INSERT INTO board_members (board_id, user_id) VALUES ($1, $2)', [boardId, userId])
-  await client.end()
-}
-
 describe('deleting a Board', () => {
   it('answers 204, after which it is gone', async () => {
     const { ada, board } = await adasBoard()
@@ -163,7 +135,7 @@ describe('deleting a Board', () => {
 
   it('answers 403 to a Member who is not the Owner, and keeps the Board', async () => {
     const { ada, stranger: grace, board } = await adasBoard()
-    await addMember(board.id, grace.user.id)
+    await ada.post(`/api/boards/${board.id}/members`, { email: grace.user.email })
 
     const deleted = await grace.delete(`/api/boards/${board.id}`)
 
