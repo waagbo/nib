@@ -1,6 +1,6 @@
 # Architecture
 
-Taskboard is a shared board app: a web app in the browser talks JSON to one Node.js server, which also delivers it and keeps everything in PostgreSQL. Editing cards and managing boards and lists are not built yet. See [the design](design.md) and [ADR 0001](adr/0001-tech-stack.md).
+Taskboard is a shared board app: a web app in the browser talks JSON to one Node.js server, which also delivers it and keeps everything in PostgreSQL. Managing boards and lists is not built yet. See [the design](design.md) and [ADR 0001](adr/0001-tech-stack.md).
 
 ![Architecture](architecture/architecture.drawio.svg)
 
@@ -22,7 +22,7 @@ Taskboard is a shared board app: a web app in the browser talks JSON to one Node
 
 ![Security](architecture/security.drawio.svg)
 
-- **Access**: anyone may sign up, and log in; a user may create boards; a member may see a board, add lists and cards, move cards, and leave; only the owner may invite and remove members. Non-members get 404. Editing and deleting lists and cards, and the owner alone renaming and deleting the board, are planned.
+- **Access**: anyone may sign up, and log in; a user may create boards; a member may see a board, add lists, add, edit, move and delete cards, and leave; only the owner may invite and remove members. Non-members get 404. Renaming, reordering and deleting lists, and the owner alone renaming and deleting the board, are planned.
 - **Identity**: email and password, then a server-side session in an `HttpOnly`, `SameSite=Lax` cookie, `Secure` in production, ending 30 days after last use or at logout. Failed logins and sign-ups are rate limited per client address. Emails are not verified, see [ADR 0002](adr/0002-invites-trust-unverified-emails.md).
 - **Sensitive data**: passwords, kept only as salted `scrypt` hashes; session IDs; names and emails, seen by fellow board members.
 - **Secrets**: `DATABASE_URL`, read from the server's environment.

@@ -9,16 +9,16 @@ On a new machine, run `npm install` and `npx playwright install --with-deps chro
 | Type | Command | Runs | Catches | Fakes |
 | ---- | ------- | ---- | ------- | ----- |
 | API (Vitest) | `npm run test:api`; one file: `npx vitest run tests/api/move.test.ts` | by hand | rules, permissions, ordering, input edges | the network: requests are injected into the server |
-| Browser (Playwright) | `npm run test:e2e`; needs ports 3000, 3100 and 3101 free | by hand | dragging, the screens, the built app and its startup settings | failed requests, where a test forces one |
+| Browser (Playwright) | `npm run test:e2e`; needs ports 3000, 3100 and 3101 free | by hand | dragging, the screens, the built app and its startup settings | failed or held requests, where a test forces one; the browser's clock and time zone, for overdue cards |
 
 ## Coverage
 
 | Part | API | Browser | By hand | Not covered |
 | ---- | --- | ------- | ------- | ----------- |
-| Web app | | dragging, reload after a failure, retry, log in, sign up, log out, return to log in on 401, invite, remove, leave, losing access | looks | a move still animating at log out, phone width, touch, keyboard dragging, browsers other than Chromium |
+| Web app | | dragging, reload after a failure, retry, log in, sign up, log out, return to log in on 401, invite, remove, leave, losing access, the card dialog, overdue marking, form length limits | looks | a move still animating at log out, phone width, touch, keyboard dragging, Enter during a keyboard drag, browsers other than Chromium |
 | Server | error answers, hidden 500s, body limit, serving the web app, preparing tables | `PORT`, `DATABASE_URL`, rate limit and proxy settings, `npm start` | | database going away, a failing migration |
-| Accounts | sign-up, login, logout, expiry, rate limits, forwarded addresses, email and password limits, `Secure` cookie | cookie in production and development | | memory use of the rate limit counters |
-| Boards | who sees what, invite, remove, leave, owner-only actions, adding, moving, ids, changes at the same moment, removal during a change | a move that survives a reload | | unassigning through a real assignment (cards cannot be assigned yet), very large boards and member lists |
+| Accounts | sign-up, login, logout, expiry, rate limits, forwarded addresses, name, email and password limits, `Secure` cookie | cookie in production and development | | memory use of the rate limit counters |
+| Boards | who sees what, invite, remove, leave, owner-only actions, adding, editing, moving, deleting, assigning, unassigning on removal, length limits, ids, changes at the same moment, removal during a change | a move, edit and delete that survive a reload | | emoji at a form's length limit, very large boards and member lists |
 
 ## Manual checks
 
