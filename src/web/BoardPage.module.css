@@ -1,0 +1,10 @@
+.name {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.members {
+  color: #5b6576;
+}
+.newList {
+  flex: 0 0 17rem;
+}

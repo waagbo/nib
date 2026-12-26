@@ -1,0 +1,17 @@
+.auth {
+  max-width: 22rem;
+  margin: 0 auto;
+  padding: 1rem;
+}
+.auth form,
+.auth label {
+  display: flex;
+  flex-direction: column;
+}
+.auth form {
+  gap: 0.75rem;
+}
+.auth [role='alert'] {
+  margin: 0;
+  color: #a1180f;
+}

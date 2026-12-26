@@ -1,0 +1,17 @@
+.boards {
+  max-width: 32rem;
+  margin: 0 auto;
+}
+.boards ul {
+  list-style: none;
+  padding: 0;
+}
+.boards li a {
+  display: block;
+  margin-bottom: 0.5rem;
+  padding: 0.75rem;
+  background: #fff;
+  border: 1px solid #d9dde3;
+  border-radius: 6px;
+  overflow-wrap: anywhere;
+}

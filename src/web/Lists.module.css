@@ -1,0 +1,47 @@
+.lists {
+  display: flex;
+  gap: 0.75rem;
+  align-items: flex-start;
+  overflow-x: auto;
+  padding-bottom: 1rem;
+}
+.list {
+  flex: 0 0 17rem;
+  padding: 0.75rem;
+  background: #e6e9ee;
+  border-radius: 8px;
+}
+.list h2 {
+  margin: 0 0 0.5rem;
+  font-size: 1rem;
+  overflow-wrap: anywhere;
+}
+.list ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.card {
+  margin-bottom: 0.5rem;
+  padding: 0.75rem;
+  background: #fff;
+  border-radius: 6px;
+  box-shadow: 0 1px 2px #0003;
+  overflow-wrap: anywhere;
+  cursor: grab;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.placeholder {
+  opacity: 0.4;
+}
+.lifted {
+  box-shadow: 0 6px 16px #0004;
+  cursor: grabbing;
+}
+.empty {
+  margin: 0 0 0.5rem;
+  color: #5b6576;
+}

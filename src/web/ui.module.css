@@ -1,0 +1,25 @@
+.note {
+  color: #5b6576;
+}
+.failure {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: center;
+  margin: 0.75rem 0;
+  color: #a1180f;
+}
+.add {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+.add input {
+  flex: 1;
+  min-width: 0;
+}
+.error {
+  flex-basis: 100%;
+  margin: 0;
+  color: #a1180f;
+}
