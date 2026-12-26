@@ -1,0 +1,50 @@
+import { useEffect, useState } from 'react';
+import type { User } from '../shared/api';
+import { api, message, RequestError, setSignedOutHandler } from './api';
+import styles from './App.module.css';
+import { Link, navigate, usePath } from './router';
+import { AuthScreen } from './screens/AuthScreen';
+import { BoardScreen } from './screens/BoardScreen';
+import { BoardsScreen } from './screens/BoardsScreen';
+
+export function App() {
+  /** `undefined` until the server has said whether someone is logged in. */
+  const [user, setUser] = useState<User | null>();
+  const [error, setError] = useState('');
+  const path = usePath();
+
+  useEffect(() => {
+    setSignedOutHandler(() => setUser(null));
+    api<User>('GET', '/api/me').then(setUser, (failure) => {
+      if (failure instanceof RequestError && failure.status === 401) setUser(null);
+      else setError(message(failure));
+    });
+  }, []);
+
+  if (error) return <p role="alert">{error}</p>;
+  if (user === undefined) return null;
+  if (user === null) return <AuthScreen onLoggedIn={setUser} />;
+
+  async function logOut() {
+    try {
+      await api('POST', '/api/logout');
+      navigate('/');
+      setUser(null);
+    } catch (failure) {
+      setError(message(failure));
+    }
+  }
+
+  const boardId = /^\/boards\/([^/]+)$/.exec(path)?.[1];
+
+  return (
+    <div className={styles.app}>
+      <header className={styles.header}>
+        <Link to="/">My boards</Link>
+        <span className={styles.user}>{user.name}</span>
+        <button onClick={logOut}>Log out</button>
+      </header>
+      <main className={styles.main}>{boardId ? <BoardScreen key={boardId} boardId={boardId} /> : <BoardsScreen />}</main>
+    </div>
+  );
+}

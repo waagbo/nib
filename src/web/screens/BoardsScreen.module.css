@@ -1,0 +1,19 @@
+.screen {
+  max-width: 40rem;
+  height: 100%;
+  overflow: auto;
+  margin: 0 auto;
+  padding: 1rem;
+}
+.boards {
+  list-style: none;
+  padding: 0;
+}
+.board {
+  display: block;
+  margin-bottom: 0.5rem;
+  padding: 1rem;
+  border-radius: 6px;
+  background: #fff;
+  overflow-wrap: anywhere;
+}

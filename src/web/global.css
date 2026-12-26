@@ -1,0 +1,28 @@
+* {
+  box-sizing: border-box;
+}
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+body {
+  font-family: system-ui, sans-serif;
+  background: #f4f5f7;
+  color: #172b4d;
+}
+/* 16px keeps iOS from zooming in on a focused field. */
+input,
+button {
+  font: inherit;
+  font-size: 16px;
+  padding: 0.5rem 0.75rem;
+}
+input {
+  width: 100%;
+  min-width: 0;
+}
+[role='alert'] {
+  color: #ae2a19;
+}

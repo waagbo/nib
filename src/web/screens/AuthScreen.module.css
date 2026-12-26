@@ -1,0 +1,22 @@
+.screen {
+  max-width: 22rem;
+  margin: 0 auto;
+  padding: 1rem;
+}
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+.form label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+.switch {
+  margin-top: 1rem;
+  border: 0;
+  background: none;
+  color: #0055cc;
+  text-decoration: underline;
+}

@@ -1,0 +1,9 @@
+.form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.form input {
+  flex: 1;
+  width: 8rem;
+}
