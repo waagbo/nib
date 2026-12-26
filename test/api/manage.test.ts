@@ -1,8 +1,5 @@
-import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { addMember, makeBoard, signUp, startTestApp, titles, type TestApp } from './helpers.ts';
-
-const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+import { addMember, inTurn, makeBoard, signUp, startTestApp, titles, type TestApp } from './helpers.ts';
 
 let app: TestApp;
 beforeAll(async () => {
@@ -177,20 +174,13 @@ describe('renaming, reordering and deleting a list', () => {
     ['a second deletion', (ada: any, board: any) => ada.delete(`/api/lists/${board.lists.a}`)],
   ])('answers 404 to %s that waited for the list to be deleted', async (_what, late) => {
     const { ada, board, order } = await setUp();
-    // Holds the board, so that both requests queue for it in the order they were sent.
-    const holder = new pg.Client({ connectionString: app.schema.url });
-    await holder.connect();
-    await holder.query('BEGIN');
-    await holder.query('SELECT 1 FROM boards WHERE id = $1 FOR UPDATE', [board.id]);
-    const first = ada.delete(`/api/lists/${board.lists.a}`);
-    await sleep(200);
-    const second = late(ada, board);
-    await sleep(200);
-    await holder.query('COMMIT');
-    await holder.end();
-
-    expect((await first).status).toBe(204);
-    expect((await second).status).toBe(404);
+    const [first, second] = await inTurn(
+      app,
+      board.id,
+      () => ada.delete(`/api/lists/${board.lists.a}`),
+      () => late(ada, board),
+    );
+    expect([first.status, second.status]).toEqual([204, 404]);
     expect(await order()).toEqual(['b', 'c']);
   });
 });

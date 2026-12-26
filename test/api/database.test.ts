@@ -112,12 +112,13 @@ describe('a deletion that fails part of the way', () => {
     ['of a list, when closing the gap fails', 'UPDATE ON lists', 'lists'],
     ['of a list, when deleting its cards fails', 'DELETE ON cards', 'lists'],
     ['of a board, when deleting its cards fails', 'DELETE ON cards', 'boards'],
+    ['of a card, when closing the gap fails', 'UPDATE ON cards', 'cards'],
   ] as const)('%s, leaves everything as it was', async (_what, event, kind) => {
     const ada = await signUp(app);
     const board = await makeBoard(ada, { todo: ['a', 'b'], done: ['x'] });
     await app.schema.query(`CREATE TRIGGER fail BEFORE ${event} FOR EACH ROW EXECUTE FUNCTION fail()`);
 
-    const id = kind === 'boards' ? board.id : board.lists.todo;
+    const id = { boards: board.id, lists: board.lists.todo, cards: board.cards.a }[kind];
     expect((await ada.delete(`/api/${kind}/${id}`)).status).toBe(500);
     expect(await titles(ada, board.id)).toEqual({ todo: ['a', 'b'], done: ['x'] });
   });

@@ -1,3 +1,4 @@
+import pg from 'pg';
 import { startApp, type AppConfig } from '../../src/server/app.ts';
 import { createTestSchema } from '../database.ts';
 import { startProxy } from '../proxy.ts';
@@ -94,6 +95,32 @@ export async function titles(client: Client, boardId: number) {
       return [list.name, list.cards.map((card: any) => card.title)];
     }),
   );
+}
+
+type Answer = Awaited<ReturnType<Client['request']>>;
+
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/**
+ * Sends two requests that both have to wait for the board, and lets them go on in the
+ * order they were sent.
+ */
+export async function inTurn(app: TestApp, boardId: number, first: () => unknown, second: () => unknown) {
+  // Holds the board, so that both requests queue for it.
+  const holder = new pg.Client({ connectionString: app.schema.url });
+  await holder.connect();
+  try {
+    await holder.query('BEGIN');
+    await holder.query('SELECT 1 FROM boards WHERE id = $1 FOR UPDATE', [boardId]);
+    const sooner = first();
+    await sleep(200);
+    const later = second();
+    await sleep(200);
+    await holder.query('COMMIT');
+    return (await Promise.all([sooner, later])) as [Answer, Answer];
+  } finally {
+    await holder.end();
+  }
 }
 
 /** Inviting is not built yet, so a second member is put in the database directly. */

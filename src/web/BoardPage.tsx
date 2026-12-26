@@ -227,7 +227,7 @@ export function BoardPage({ id, cardId, userId }: Props) {
           onMove={move}
           onMoveList={moveList}
           onCancel={() => void reload()}
-          openCard={(openedId) => navigate(`/boards/${id}/cards/${openedId}`, true)}
+          openCard={(openedId) => navigate(`/boards/${id}/cards/${openedId}`, { opened: true })}
           addCard={(listId, title) =>
             change(
               'POST',

@@ -1,7 +1,7 @@
 import { type FormEvent, type ReactNode, useEffect, useRef, useState } from 'react';
 import { ApiError } from './api.ts';
 import styles from './CardDialog.module.css';
-import { keepDraft, readDraft } from './drafts.ts';
+import { type Draft, keepDraft, readDraft } from './drafts.ts';
 import { closeTo, useUnsaved } from './router.tsx';
 import type { Card } from './types.ts';
 
@@ -12,8 +12,7 @@ export interface CardChanges {
   dueDate?: string | null;
 }
 
-/** The fields as they are typed; an empty due date is none. */
-type Fields = { title: string; description: string; dueDate: string };
+type Fields = Required<Draft>;
 type Field = keyof Fields;
 
 const LABELS: Record<Field, string> = { title: 'Title', description: 'Description', dueDate: 'Due date' };
@@ -22,6 +21,20 @@ const fieldsOf = (card: Card): Fields => ({
   description: card.description,
   dueDate: card.dueDate ?? '',
 });
+
+/** Titles are trimmed by the server, so spaces around one change nothing. */
+const same = (field: Field, typed: string, saved: string) => (field === 'title' ? typed.trim() : typed) === saved;
+
+/** What was kept for this card, without what it has by now. */
+function restore(userId: number, cardId: number, card: Card | undefined): Draft {
+  const draft = readDraft(userId, cardId);
+  if (!card) return draft;
+  const saved = fieldsOf(card);
+  for (const field of Object.keys(draft) as Field[]) {
+    if (same(field, draft[field]!, saved[field])) delete draft[field];
+  }
+  return draft;
+}
 
 interface Props {
   userId: number;
@@ -41,39 +54,46 @@ export function CardDialog({ userId, boardId, cardId, card, boardGone, save, rem
   const saved = known.current && fieldsOf(known.current);
 
   // Only what the user has changed; every other field shows the card as it is now.
-  const [edits, setEdits] = useState<Partial<Fields>>(() => {
-    const description = readDraft(userId, cardId);
-    return description === undefined || description === card?.description ? {} : { description };
-  });
+  const [edits, setEdits] = useState<Draft>(() => restore(userId, cardId, card));
   const [busy, setBusy] = useState<'save' | 'delete'>();
   const [error, setError] = useState('');
   const [notFound, setNotFound] = useState(false);
   // A save that failed may still have reached the server, so what is there may be either.
   const unsure = useRef(new Set<Field>());
-  const deleted = useRef(false);
+  const sending = useRef(false);
+  /** Deleted here, so that nothing of it is left to keep. */
+  const removed = useRef(false);
+  const dateField = useRef<HTMLInputElement>(null);
   const mounted = useRef(true);
   useEffect(() => {
     mounted.current = true;
     return () => void (mounted.current = false);
   }, []);
 
-  /** Titles are trimmed by the server, so spaces around one change nothing. */
   const differs = (field: Field) => {
     const value = edits[field];
     if (value === undefined) return false;
-    if (!saved || unsure.current.has(field)) return true;
-    return (field === 'title' ? value.trim() : value) !== saved[field];
+    return !saved || unsure.current.has(field) || !same(field, value, saved[field]);
   };
   const changed = (Object.keys(edits) as Field[]).filter(differs);
+  /** A date with only some of it typed: the field gives no value for it. */
+  const halfDate = () => dateField.current?.validity.badInput ?? false;
 
-  const draft = differs('description') ? edits.description : undefined;
-  useEffect(() => keepDraft(userId, cardId, draft), [userId, cardId, draft]);
+  // After every render: whether a date is half typed is known only to the field.
+  useEffect(() => {
+    const kept = removed.current ? [] : changed.filter((field) => field !== 'dueDate' || !halfDate());
+    keepDraft(userId, cardId, Object.fromEntries(kept.map((field) => [field, edits[field]])));
+  });
 
-  useUnsaved(
-    () => !deleted.current && changed.length > 0,
-    'Discard what you have changed on this card and not saved?',
-    () => keepDraft(userId, cardId, undefined),
-  );
+  useUnsaved({
+    sending: () => sending.current,
+    unsaved: () => !removed.current && (changed.length > 0 || halfDate()),
+    question: 'Discard what you have changed on this card and not saved?',
+    discard: () => {
+      removed.current = true;
+      keepDraft(userId, cardId, {});
+    },
+  });
 
   const close = () => {
     if (busy) return;
@@ -90,6 +110,7 @@ export function CardDialog({ userId, boardId, cardId, card, boardGone, save, rem
 
   /** Runs a save or a deletion, and shows how it failed. */
   async function attempt(what: 'save' | 'delete', act: () => Promise<void>) {
+    sending.current = true;
     setBusy(what);
     setError('');
     try {
@@ -100,6 +121,8 @@ export function CardDialog({ userId, boardId, cardId, card, boardGone, save, rem
       else setError((failure as Error).message);
       setBusy(undefined);
       return false;
+    } finally {
+      sending.current = false;
     }
   }
 
@@ -128,12 +151,9 @@ export function CardDialog({ userId, boardId, cardId, card, boardGone, save, rem
 
   async function deleteCard() {
     if (!window.confirm(`Delete the card “${saved!.title}”? This cannot be undone.`)) return;
-    deleted.current = true;
-    if (!(await attempt('delete', remove))) {
-      deleted.current = false;
-      return;
-    }
-    keepDraft(userId, cardId, undefined);
+    if (!(await attempt('delete', remove))) return;
+    removed.current = true;
+    keepDraft(userId, cardId, {});
     // Not when "back" has closed it already, which would leave the board too.
     if (mounted.current) closeTo(`/boards/${boardId}`);
   }
@@ -193,7 +213,7 @@ export function CardDialog({ userId, boardId, cardId, card, boardGone, save, rem
         </label>
         <label>
           {LABELS.dueDate}
-          <input type="date" max="9999-12-31" {...input('dueDate')} />
+          <input ref={dateField} type="date" max="9999-12-31" {...input('dueDate')} />
         </label>
         {error && (
           <p role="alert" className={styles.error}>

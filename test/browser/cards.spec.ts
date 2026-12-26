@@ -396,7 +396,7 @@ test('a board deleted while a card has unsaved text says so, and keeps the text'
   await expect(description(page)).toHaveValue('typed text');
 });
 
-test('unsaved description text is there again after the session expired, for the same user only', async ({ page }) => {
+test('unsaved fields are there again after the session expired, for the same user only', async ({ page }) => {
   const board = await open(page, { todo: ['one'] });
   const other = newEmail();
   await page.request.post('/api/signup', { data: { name: 'Bo', email: other, password: PASSWORD } });
@@ -417,13 +417,16 @@ test('unsaved description text is there again after the session expired, for the
 
   await openCard(page, 'one');
   const url = page.url();
+  await title(page).fill('typed title');
   await description(page).fill('typed text');
+  await dueDate(page).fill('2999-03-01');
   await expire(() => press(page, 'Save'));
 
   // Another user, who may open the same card, does not get it.
   await logIn(other);
   await expect(title(page)).toHaveValue('one');
   await expect(description(page)).toHaveValue('');
+  await expect(dueDate(page)).toHaveValue('');
   await expect(unsaved(page)).toHaveCount(0);
 
   await expire(() => returnToTab(page));
@@ -431,13 +434,28 @@ test('unsaved description text is there again after the session expired, for the
   await page.reload();
   await logIn(board.user.email);
   await expect(page).toHaveURL(url);
-  await expect(description(page)).toHaveValue('typed text');
-  await expect(unsaved(page)).toBeVisible();
-  expect((await stored(page, board.id))[0].description).toBe('');
+  const typed = async () => {
+    await expect(title(page)).toHaveValue('typed title');
+    await expect(description(page)).toHaveValue('typed text');
+    await expect(dueDate(page)).toHaveValue('2999-03-01');
+    await expect(unsaved(page)).toBeVisible();
+  };
+  await typed();
+  expect((await stored(page, board.id))[0]).toMatchObject({ title: 'one', description: '', dueDate: null });
+
+  // A reload that the user goes through with keeps them too.
+  const asked = answer(page, true);
+  await page.evaluate(() => location.reload());
+  await asked;
+  await typed();
 
   await press(page, 'Save');
   await expect(unsaved(page)).toHaveCount(0);
-  expect((await stored(page, board.id))[0].description).toBe('typed text');
+  expect((await stored(page, board.id))[0]).toMatchObject({
+    title: 'typed title',
+    description: 'typed text',
+    dueDate: '2999-03-01',
+  });
   // Saved, it is kept no longer.
   expect(await page.evaluate(() => sessionStorage.length)).toBe(0);
 });
@@ -456,4 +474,207 @@ test('a field set back after a refused save is not sent again', async ({ page })
   await page.request.patch(`/api/cards/${id}`, { data: { title: 'from elsewhere' } });
   await returnToTab(page);
   await expect(title(page)).toHaveValue('from elsewhere');
+});
+
+/** A date with only its month typed, which the field gives no value for. */
+async function typeHalfADate(page: Page) {
+  await dueDate(page).focus();
+  await page.keyboard.type('12');
+  expect(await dueDate(page).evaluate((field: HTMLInputElement) => field.validity.badInput)).toBe(true);
+}
+
+test('a half-typed due date counts as unsaved', async ({ page }) => {
+  await open(page, { todo: ['one'] });
+  await openCard(page, 'one');
+  await typeHalfADate(page);
+  for (const close of [() => press(page, 'Close'), () => page.keyboard.press('Escape'), () => page.goBack()]) {
+    const asked = answer(page, false);
+    await close();
+    expect(await asked).toBe(DISCARD);
+    await expect(dialog(page)).toBeVisible();
+  }
+});
+
+test('a date that is half cleared is not kept as a removal of the date', async ({ page }) => {
+  const board = await open(page, { todo: ['one'] });
+  const [{ id }] = await stored(page, board.id);
+  await page.request.patch(`/api/cards/${id}`, { data: { dueDate: '2999-03-01' } });
+  await page.reload();
+  await openCard(page, 'one');
+  await dueDate(page).focus();
+  await page.keyboard.press('Delete');
+  await expect(dueDate(page)).toHaveValue('');
+  const asked = answer(page, true);
+  await page.evaluate(() => location.reload());
+  await asked;
+  await expect(dueDate(page)).toHaveValue('2999-03-01');
+});
+
+for (const [what, method] of [
+  ['save', 'PATCH'],
+  ['deletion', 'DELETE'],
+] as const) {
+  test(`"back" waits for a ${what} that is being sent, so that its failure is told`, async ({ page }) => {
+    const board = await open(page, { todo: ['one'] });
+    await openCard(page, 'one');
+    let release = () => {};
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    await page.route('**/api/cards/*', async (route) => {
+      await gate;
+      await unavailable(route);
+    });
+    const questions: string[] = [];
+    page.on('dialog', (asked) => (questions.push(asked.message()), asked.accept()));
+    if (method === 'PATCH') {
+      await title(page).fill('new');
+      await press(page, 'Save');
+    } else {
+      await press(page, 'Delete card');
+    }
+    await page.goBack();
+    await expect(page).toHaveURL(/\/cards\/\d+$/);
+    await page.goBack();
+    await expect(page).toHaveURL(/\/cards\/\d+$/);
+    release();
+    await expect(dialog(page).getByRole('alert')).toContainText('The database is not available');
+    expect(questions.filter((q) => q.startsWith('Discard'))).toEqual([]);
+
+    // Once it has been answered, "back" leaves as before.
+    await page.goBack();
+    await expect(page).toHaveURL(new RegExp(`/boards/${board.id}$`));
+  });
+}
+
+test('a double click on Close does not leave the board', async ({ page }) => {
+  const board = await open(page, { todo: ['one'] });
+  await openCard(page, 'one');
+  await dialog(page).getByRole('button', { name: 'Close' }).dblclick();
+  await page.waitForTimeout(500);
+  await expect(page).toHaveURL(new RegExp(`/boards/${board.id}$`));
+  await expect(list(page, 'todo')).toBeVisible();
+});
+
+test('a new "#" in the address asks nothing, and "back" goes on working', async ({ page }) => {
+  const board = await open(page, { todo: ['one'] });
+  await openCard(page, 'one');
+  await title(page).fill('typed');
+  let discard = false;
+  const questions: string[] = [];
+  page.on('dialog', (asked) => {
+    questions.push(asked.message());
+    void (discard ? asked.accept() : asked.dismiss());
+  });
+
+  await page.evaluate(() => (location.hash = 'x'));
+  await page.waitForTimeout(300);
+  expect(questions).toEqual([]);
+  // Back from the "#" to the card itself, which loses nothing.
+  await page.goBack();
+  await expect(page).toHaveURL(/\/cards\/\d+$/);
+  expect(questions).toEqual([]);
+
+  // Back to the board is asked about, every time.
+  for (const times of [1, 2]) {
+    await page.goBack();
+    await expect.poll(() => questions.length).toBe(times);
+    await expect(page).toHaveURL(/\/cards\/\d+$/);
+    await expect(title(page)).toHaveValue('typed');
+  }
+
+  // Closing from an entry with a "#" still leads to the board.
+  await page.evaluate(() => (location.hash = 'y'));
+  discard = true;
+  await press(page, 'Close');
+  await expect(dialog(page)).toHaveCount(0);
+  await expect(page).toHaveURL(new RegExp(`/boards/${board.id}$`));
+});
+
+test.describe('due dates, for a viewer behind UTC', () => {
+  test.use({ timezoneId: 'America/Los_Angeles' });
+
+  test('are the day that was chosen, and not overdue until it has passed', async ({ page }) => {
+    // Nine in the evening on 1 March in Los Angeles, when it is already 2 March in UTC.
+    await page.clock.install({ time: new Date('2027-03-02T05:00:00Z') });
+    await signedUp(page);
+    const board = await makeBoard(page, { todo: [] });
+    await page.request.post(`/api/lists/${board.lists.todo}/cards`, { data: { title: 'a', dueDate: '2027-03-01' } });
+    await page.goto(`/boards/${board.id}`);
+    await expect(cardsOn(page, 'todo')).toHaveText(['aDue 1 Mar 2027']);
+    await openCard(page, 'a');
+    await expect(dueDate(page)).toHaveValue('2027-03-01');
+  });
+});
+
+test('closing asks when only the date has changed', async ({ page }) => {
+  await open(page, { todo: ['one'] });
+  await openCard(page, 'one');
+  await dueDate(page).fill('2999-03-01');
+  const asked = answer(page, false);
+  await press(page, 'Close');
+  expect(await asked).toBe(DISCARD);
+  await expect(dueDate(page)).toHaveValue('2999-03-01');
+});
+
+for (const [method, busy] of [
+  ['PATCH', 'Saving…'],
+  ['DELETE', 'Deleting…'],
+] as const) {
+  test(`the fields and buttons are locked while ${busy.slice(0, -1).toLowerCase()}`, async ({ page }) => {
+    await open(page, { todo: ['one'] });
+    await openCard(page, 'one');
+    // Held for good: only what shows meanwhile matters.
+    await page.route('**/api/cards/*', () => {});
+    if (method === 'PATCH') {
+      await title(page).fill('new');
+      await press(page, 'Save');
+    } else {
+      void answer(page, true);
+      await press(page, 'Delete card');
+    }
+    for (const field of [title(page), description(page), dueDate(page)]) {
+      await expect(field).not.toBeEditable();
+    }
+    const buttons = dialog(page).getByRole('button');
+    await expect(buttons).toHaveCount(3);
+    for (const button of await buttons.all()) await expect(button).toBeDisabled();
+    await expect(dialog(page).getByRole('button', { name: busy })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(dialog(page)).toBeVisible();
+  });
+}
+
+test('a save that never answers is given up, and keeps the text', async ({ page }) => {
+  test.setTimeout(45_000);
+  await open(page, { todo: ['one'] });
+  await openCard(page, 'one');
+  await page.route('**/api/cards/*', () => {});
+  await description(page).fill('typed text');
+  await press(page, 'Save');
+  await expect(dialog(page).getByRole('alert')).toHaveText('The server did not answer in time', { timeout: 20_000 });
+  await expect(description(page)).toHaveValue('typed text');
+  await expect(description(page)).toBeEditable();
+  await expect(unsaved(page)).toBeVisible();
+});
+
+test('a card address shows the card once the board has loaded, also after a failure', async ({ page }) => {
+  const board = await open(page, { todo: ['one'] });
+  const [{ id }] = await stored(page, board.id);
+  let release = () => {};
+  const gate = new Promise<void>((resolve) => (release = resolve));
+  await page.route('**/api/boards/*', async (route) => {
+    await gate;
+    await unavailable(route);
+  });
+  await page.goto(`/boards/${board.id}/cards/${id}`);
+  await expect(page.getByText('Loading…')).toBeVisible();
+  await expect(dialog(page)).toHaveCount(0);
+
+  release();
+  await expect(page.getByRole('alert')).toContainText('The database is not available');
+  // Not knowing is no reason to say that the card is gone.
+  await expect(dialog(page)).toHaveCount(0);
+
+  await page.unroute('**/api/boards/*');
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await expect(title(page)).toHaveValue('one');
 });

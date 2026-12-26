@@ -1,6 +1,5 @@
-import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { addMember, makeBoard, signUp, startTestApp, titles, type TestApp } from './helpers.ts';
+import { addMember, inTurn, makeBoard, signUp, startTestApp, titles, type TestApp } from './helpers.ts';
 
 let app: TestApp;
 beforeAll(async () => {
@@ -135,8 +134,6 @@ describe('deleting a card', () => {
 });
 
 describe('a change that waited for another', () => {
-  const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-
   it.each([
     ['a change after the card was deleted', 'card', (ada: any, id: number) => ada.patch(`/api/cards/${id}`, { title: 'late' })],
     ['a second deletion', 'card', (ada: any, id: number) => ada.delete(`/api/cards/${id}`)],
@@ -144,36 +141,24 @@ describe('a change that waited for another', () => {
     ['a deletion after its list was deleted', 'list', (ada: any, id: number) => ada.delete(`/api/cards/${id}`)],
   ])('answers 404 to %s', async (_what, first, late) => {
     const { ada, board } = await setUp();
-    // Holds the board, so that both requests queue for it in the order they were sent.
-    const holder = new pg.Client({ connectionString: app.schema.url });
-    await holder.connect();
-    await holder.query('BEGIN');
-    await holder.query('SELECT 1 FROM boards WHERE id = $1 FOR UPDATE', [board.id]);
-    const deletion = ada.delete(first === 'card' ? `/api/cards/${board.cards.a}` : `/api/lists/${board.lists.todo}`);
-    await sleep(200);
-    const second = late(ada, board.cards.a!);
-    await sleep(200);
-    await holder.query('COMMIT');
-    await holder.end();
-
-    expect((await deletion).status).toBe(204);
-    expect((await second).status).toBe(404);
+    const [deletion, second] = await inTurn(
+      app,
+      board.id,
+      () => ada.delete(first === 'card' ? `/api/cards/${board.cards.a}` : `/api/lists/${board.lists.todo}`),
+      () => late(ada, board.cards.a!),
+    );
+    expect([deletion.status, second.status]).toEqual([204, 404]);
   });
 
   it('deletes a card from the list it was moved to while waiting', async () => {
     const { ada, board } = await setUp();
-    const holder = new pg.Client({ connectionString: app.schema.url });
-    await holder.connect();
-    await holder.query('BEGIN');
-    await holder.query('SELECT 1 FROM boards WHERE id = $1 FOR UPDATE', [board.id]);
-    const move = ada.post(`/api/cards/${board.cards.a}/move`, { listId: board.lists.done, position: 0 });
-    await sleep(200);
-    const deletion = ada.delete(`/api/cards/${board.cards.a}`);
-    await sleep(200);
-    await holder.query('COMMIT');
-    await holder.end();
-
-    expect([(await move).status, (await deletion).status]).toEqual([200, 204]);
+    const [move, deletion] = await inTurn(
+      app,
+      board.id,
+      () => ada.post(`/api/cards/${board.cards.a}/move`, { listId: board.lists.done, position: 0 }),
+      () => ada.delete(`/api/cards/${board.cards.a}`),
+    );
+    expect([move.status, deletion.status]).toEqual([200, 204]);
     expect(await titles(ada, board.id)).toEqual({ todo: ['b', 'c'], done: ['x'] });
   });
 });

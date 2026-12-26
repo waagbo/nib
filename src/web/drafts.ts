@@ -1,26 +1,32 @@
 /*
- * A description that is not saved yet, kept so that it is still there after the session
- * has expired and the same user has logged in again. It is kept for that user only, in
- * this tab only, and goes when the tab is closed.
+ * The fields of a card that are not saved yet, kept so that they are still there after the
+ * session has expired and the same user has logged in again. Kept for that user only, in
+ * this tab only, and gone when the tab is closed.
  */
+
+const FIELDS = ['title', 'description', 'dueDate'] as const;
+
+/** Fields as they are typed; an empty due date is none. */
+export type Draft = Partial<Record<(typeof FIELDS)[number], string>>;
 
 const key = (userId: number, cardId: number) => `taskboard:draft:${userId}:${cardId}`;
 
 // A browser may refuse to store anything; the card must work all the same.
 
-export function readDraft(userId: number, cardId: number) {
+export function readDraft(userId: number, cardId: number): Draft {
   try {
-    return sessionStorage.getItem(key(userId, cardId)) ?? undefined;
+    const kept = JSON.parse(sessionStorage.getItem(key(userId, cardId)) ?? '{}');
+    return Object.fromEntries(FIELDS.flatMap((field) => (typeof kept[field] === 'string' ? [[field, kept[field]]] : [])));
   } catch {
-    return undefined;
+    return {};
   }
 }
 
-/** Keeps the text, or forgets it when there is none. */
-export function keepDraft(userId: number, cardId: number, text: string | undefined) {
+/** Keeps the fields, or forgets the draft when there are none. */
+export function keepDraft(userId: number, cardId: number, draft: Draft) {
   try {
-    if (text === undefined) sessionStorage.removeItem(key(userId, cardId));
-    else sessionStorage.setItem(key(userId, cardId), text);
+    if (Object.keys(draft).length === 0) sessionStorage.removeItem(key(userId, cardId));
+    else sessionStorage.setItem(key(userId, cardId), JSON.stringify(draft));
   } catch {
     // Kept on the screen only.
   }
