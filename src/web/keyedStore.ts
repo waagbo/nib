@@ -3,11 +3,16 @@ export function createKeyedStore<Key, Value>(empty: Value) {
   const items = new Map<Key, Value>();
   const listeners = new Set<() => void>();
   const get = (key: Key) => items.get(key) ?? empty;
+  const changed = () => listeners.forEach((listener) => listener());
   return {
     get,
     update(key: Key, change: Partial<Value>) {
       items.set(key, { ...get(key), ...change });
-      listeners.forEach((listener) => listener());
+      changed();
+    },
+    clear() {
+      items.clear();
+      changed();
     },
     values: () => [...items.values()],
     subscribe(listener: () => void) {

@@ -7,7 +7,7 @@ test("sign-up shows why it failed and keeps what was typed", async ({ page }) =>
   const email = newEmail();
   await signUp(page, email);
   await page.context().clearCookies();
-  await page.goto("/");
+  await page.goto("/signup");
 
   await page.getByRole("button", { name: "Sign up" }).click();
   await expect(page.getByRole("alert")).toHaveText("name is required");
@@ -34,7 +34,7 @@ test("the app says it is loading, shows a failure and tries again", async ({ pag
   await expect(page.getByRole("alert")).toContainText("The database is not available");
   await me.release();
   await page.getByRole("button", { name: "Try again" }).click();
-  await expect(page.getByRole("heading", { name: "Sign up" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Log in" })).toBeVisible();
 });
 
 test("my boards says it is loading, shows a failure and tries again", async ({ page }) => {

@@ -12,8 +12,21 @@ export class ApiError extends Error {
 
 const timeoutMs = 20_000;
 
+/** Counts logins and logouts, so that a late answer is not taken for the new session's. */
+let session = 0;
+let sessionEnded = () => {};
+
+export const newSession = () => void session++;
+
+/** Calls `listener` when the server says that nobody is logged in. */
+export function onSessionEnd(listener: () => void) {
+  sessionEnded = listener;
+  return () => void (sessionEnded = () => {});
+}
+
 export async function api<Result>(method: "GET" | "POST", path: string, body?: unknown): Promise<Result> {
   const changes = method !== "GET";
+  const asked = session;
   const abort = new AbortController();
   // Not `AbortSignal.timeout`, which a test's fake clock cannot move.
   const timer = setTimeout(() => abort.abort(), timeoutMs);
@@ -26,13 +39,15 @@ export async function api<Result>(method: "GET" | "POST", path: string, body?: u
       body: body === undefined ? undefined : JSON.stringify(body),
       signal: abort.signal,
     });
-    data = await response.json();
+    data = response.status === 204 ? undefined : await response.json();
   } catch {
     throw new ApiError(0, "Cannot reach the server.", changes);
   } finally {
     clearTimeout(timer);
   }
   if (!response.ok) {
+    // On login, 401 means a wrong password.
+    if (response.status === 401 && path !== "/api/login" && asked === session) sessionEnded();
     const { error, maybeSaved } = data as { error?: string; maybeSaved?: boolean };
     // Our 503 says so itself when it does not know. Other server errors cannot.
     const unknown = maybeSaved === true || (response.status >= 500 && response.status !== 503);

@@ -21,7 +21,7 @@ export { expect };
 export const newEmail = () => `${randomUUID()}@example.com`;
 
 export async function signUp(page: Page, email = newEmail()) {
-  await page.goto("/");
+  await page.goto("/signup");
   await page.getByLabel("Name").fill("Ada");
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password").fill("correct horse");
@@ -88,3 +88,6 @@ export async function hold(page: Page, url: string, method: string) {
     },
   };
 }
+
+/** Ends the page's session on the server, as 30 days without use would. */
+export const endSession = (page: Page) => page.request.post("/api/logout");

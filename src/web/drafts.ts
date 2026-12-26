@@ -20,7 +20,16 @@ export interface Draft {
 
 const drafts = createKeyedStore<string, Draft>({ value: "", saving: false, error: "" });
 
-holdUnsaved(() => drafts.values().some((draft) => draft.value.trim() !== ""));
+/** Raised when the drafts are dropped, so that a save still under way says nothing more. */
+let dropped = 0;
+
+holdUnsaved({
+  has: () => drafts.values().some((draft) => draft.value.trim() !== ""),
+  drop() {
+    dropped++;
+    drafts.clear();
+  },
+});
 
 export function useDraft(key: string, save: (value: string) => Promise<unknown>) {
   const draft = useSyncExternalStore(drafts.subscribe, () => drafts.get(key));
@@ -29,9 +38,11 @@ export function useDraft(key: string, save: (value: string) => Promise<unknown>)
     const { value, saving, outcome } = drafts.get(key);
     if (saving) return;
     const number = (outcome?.number ?? 0) + 1;
+    const mine = dropped;
     drafts.update(key, { saving: true, error: "" });
     try {
       const result = await save(value);
+      if (mine !== dropped) return;
       // What was typed during the save stays.
       const current = drafts.get(key).value;
       drafts.update(key, {
@@ -40,6 +51,7 @@ export function useDraft(key: string, save: (value: string) => Promise<unknown>)
         outcome: { number, maybeSaved: false, result },
       });
     } catch (failure) {
+      if (mine !== dropped) return;
       const { message, maybeSaved } = failure as ApiError;
       drafts.update(key, {
         saving: false,

@@ -11,14 +11,22 @@ body {
 }
 header {
   display: flex;
-  justify-content: space-between;
+  align-items: center;
   gap: 1rem;
   padding: 0.75rem 1rem;
   background: #fff;
   border-bottom: 1px solid #dde0e6;
 }
-header a {
+header a,
+header button {
   white-space: nowrap;
+}
+header span {
+  margin-left: auto;
+  min-width: 0;
+}
+.notice {
+  margin: 0.75rem 1rem 0;
 }
 main {
   padding: 0 1rem 1rem;

@@ -3,7 +3,7 @@ import { card, cards, drag, expect, handle, list, moveAnswered, newEmail, openBo
 test("a user signs up, creates a board, adds lists and a card, drags it, and finds it after a reload", async ({
   page,
 }) => {
-  await page.goto("/");
+  await page.goto("/signup");
   await page.getByLabel("Name").fill("Ada");
   await page.getByLabel("Email").fill(newEmail());
   await page.getByLabel("Password").fill("correct horse");

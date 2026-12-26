@@ -43,7 +43,7 @@ test("a new card whose reply is lost may have been saved: it shows, and the text
 
 test("a sign-up whose reply is lost says that the account may exist", async ({ page }) => {
   await page.route("**/api/signup", loseReply);
-  await page.goto("/");
+  await page.goto("/signup");
   await page.getByLabel("Name").fill("Ada");
   await page.getByLabel("Email").fill(newEmail());
   await page.getByLabel("Password").fill("correct horse");

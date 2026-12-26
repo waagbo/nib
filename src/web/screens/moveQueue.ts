@@ -21,7 +21,10 @@ const boards = createKeyedStore<number, Moves>({ pending: [], error: "" });
 const screens = new Map<number, (saved?: Move) => void>();
 const sending = new Set<number>();
 
-holdUnsaved(() => boards.values().some((moves) => moves.pending.length > 0));
+holdUnsaved({
+  has: () => boards.values().some((moves) => moves.pending.length > 0),
+  drop: boards.clear,
+});
 
 export const { subscribe } = boards;
 export const movesOf = boards.get;
@@ -48,10 +51,13 @@ async function send(boardId: number) {
     const body: MoveCardBody = { listId: move.listId, position: move.position };
     try {
       await api("POST", `/api/cards/${move.cardId}/move`, body);
+      // Dropped meanwhile, by a logout: there is nothing left to report to.
+      if (movesOf(boardId).pending[0] !== move) continue;
       // In one go, so that the screen never shows the card in its old place.
       screens.get(boardId)?.(move);
       boards.update(boardId, { pending: movesOf(boardId).pending.slice(1) });
     } catch (failure) {
+      if (movesOf(boardId).pending[0] !== move) continue;
       // The later moves were placed as if this one had worked, so they go too.
       const error = describe(failure as ApiError, move, movesOf(boardId).pending.slice(1));
       screens.get(boardId)?.();
