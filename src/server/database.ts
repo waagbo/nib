@@ -50,6 +50,9 @@ const migrations = [
     UNIQUE (list_id, position) DEFERRABLE INITIALLY DEFERRED
   );
   `,
+  `
+  ALTER TABLE cards ADD COLUMN assignee_id integer REFERENCES users ON DELETE SET NULL;
+  `,
 ];
 
 export async function openDatabase(connectionString: string): Promise<pg.Pool> {

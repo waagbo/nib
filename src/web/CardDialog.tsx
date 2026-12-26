@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import type { Card, CardChanges } from "./api.js";
+import type { Card, CardChanges, User } from "./api.js";
 
 interface Props {
   card: Card;
   listName: string;
+  /** Who the Card can be assigned to: the Members of the Board. */
+  members: User[];
   busy: boolean;
   /** Why the last change was not saved, if it was not. */
   error: string;
@@ -13,15 +15,19 @@ interface Props {
 }
 
 /** A Card opened on top of the Board. Nothing changes until Save. */
-export function CardDialog({ card, listName, busy, error, onSave, onDelete, onClose }: Props) {
+export function CardDialog({ card, listName, members, busy, error, onSave, onDelete, onClose }: Props) {
   // As they were when the Card was opened: what differs from these is what was edited.
-  const [from] = useState({ title: card.title, description: card.description, dueDate: card.dueDate ?? "" });
+  const [from] = useState({ title: card.title, description: card.description, dueDate: card.dueDate ?? "", assigneeId: card.assigneeId });
   const [to, setTo] = useState(from);
   const [dateError, setDateError] = useState("");
   const dialog = useRef<HTMLDialogElement>(null);
   const date = useRef<HTMLInputElement>(null);
   const errorRef = useRef<HTMLParagraphElement>(null);
   const shownError = dateError || error;
+
+  // Someone chosen here may since have left the Board. Then what the Card has is shown, and they are not sent.
+  const isChoice = (id: number | null) => id === null || members.some((member) => member.id === id);
+  const assigneeId = isChoice(to.assigneeId) ? to.assigneeId : card.assigneeId;
 
   useEffect(() => {
     const element = dialog.current!;
@@ -43,6 +49,7 @@ export function CardDialog({ card, listName, busy, error, onSave, onDelete, onCl
     if (to.title !== from.title) changes.title = to.title;
     if (to.description !== from.description) changes.description = to.description;
     if (to.dueDate !== from.dueDate) changes.dueDate = to.dueDate || null;
+    if (to.assigneeId !== from.assigneeId && isChoice(to.assigneeId)) changes.assigneeId = to.assigneeId;
     if (Object.keys(changes).length) onSave(changes);
     else onClose();
   }
@@ -77,6 +84,23 @@ export function CardDialog({ card, listName, busy, error, onSave, onDelete, onCl
         <label>
           Description
           <textarea rows={6} value={to.description} onChange={(e) => setTo({ ...to, description: e.target.value })} />
+        </label>
+        <label>
+          Assignee
+          <select
+            value={assigneeId ?? ""}
+            onChange={(e) => setTo({ ...to, assigneeId: e.target.value ? Number(e.target.value) : null })}
+          >
+            <option value="">Unassigned</option>
+            {members.map((member) => (
+              <option key={member.id} value={member.id}>
+                {/* Two people can have the same name. */}
+                {members.some((other) => other.id !== member.id && other.name === member.name)
+                  ? `${member.name} (${member.email})`
+                  : member.name}
+              </option>
+            ))}
+          </select>
         </label>
         <div className="due">
           <label>

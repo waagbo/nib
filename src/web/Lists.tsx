@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import type { ListWithCards } from "./api.js";
+import type { ListWithCards, User } from "./api.js";
 import { formatDate, useToday } from "./dates.js";
 import { cardHref } from "./route.js";
 
 interface Props {
   boardId: number;
   lists: ListWithCards[];
+  members: User[];
   busy: boolean;
   /** Each of these answers whether the change was saved. */
   onAdd: (name: string) => Promise<boolean>;
@@ -16,7 +17,7 @@ interface Props {
 }
 
 /** The Lists of a Board side by side, and a way to add one. */
-export function Lists({ boardId, lists, busy, onAdd, onRename, onMove, onDelete, onAddCard }: Props) {
+export function Lists({ boardId, lists, members, busy, onAdd, onRename, onMove, onDelete, onAddCard }: Props) {
   const [name, setName] = useState("");
   const today = useToday();
 
@@ -33,6 +34,7 @@ export function Lists({ boardId, lists, busy, onAdd, onRename, onMove, onDelete,
           key={list.id}
           boardId={boardId}
           list={list}
+          members={members}
           today={today}
           first={index === 0}
           last={index === lists.length - 1}
@@ -59,6 +61,7 @@ export function Lists({ boardId, lists, busy, onAdd, onRename, onMove, onDelete,
 interface ListViewProps {
   boardId: number;
   list: ListWithCards;
+  members: User[];
   today: string;
   first: boolean;
   last: boolean;
@@ -70,7 +73,7 @@ interface ListViewProps {
   onAddCard: (title: string) => Promise<boolean>;
 }
 
-function ListView({ boardId, list, today, first, last, busy, onRename, onMove, onDelete, onAddCard }: ListViewProps) {
+function ListView({ boardId, list, members, today, first, last, busy, onRename, onMove, onDelete, onAddCard }: ListViewProps) {
   /** The title of the Card being added. */
   const [title, setTitle] = useState("");
   const [menuOpen, setMenuOpen] = useState(false);
@@ -160,6 +163,7 @@ function ListView({ boardId, list, today, first, last, busy, onRename, onMove, o
       <ul className="cards">
         {list.cards.map((card) => {
           const overdue = card.dueDate !== null && card.dueDate < today;
+          const assignee = members.find((member) => member.id === card.assigneeId);
           return (
             <li key={card.id}>
               <a className={overdue ? "card overdue" : "card"} href={cardHref(boardId, card.id)}>
@@ -170,6 +174,7 @@ function ListView({ boardId, list, today, first, last, busy, onRename, onMove, o
                     {formatDate(card.dueDate)}
                   </small>
                 )}
+                {assignee && <small className="assignee">{assignee.name}</small>}
               </a>
             </li>
           );

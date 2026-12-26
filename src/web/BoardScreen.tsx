@@ -91,6 +91,8 @@ export function BoardScreen({ boardId, cardId, user }: { boardId: string; cardId
         await change();
       } catch (error) {
         if (error instanceof ApiError && error.status === 404) close();
+        // A refused Assignee has stopped being a Member: fetch who the Members are now.
+        if (error instanceof ApiError && error.status === 400) await reload();
         throw error;
       }
       close();
@@ -201,6 +203,7 @@ export function BoardScreen({ boardId, cardId, user }: { boardId: string; cardId
           <Lists
             boardId={board.id}
             lists={board.lists}
+            members={board.members}
             busy={busy}
             onAdd={(name) => saveAndReload("The list was not added.", () => api.addList(boardId, name))}
             onRename={(list, name) => saveAndReload("The new name was not saved.", () => api.changeList(list.id, { name }))}
@@ -213,6 +216,7 @@ export function BoardScreen({ boardId, cardId, user }: { boardId: string; cardId
               key={open.card.id}
               card={open.card}
               listName={open.list.name}
+              members={board.members}
               busy={busy}
               error={saveError}
               // The message names the Card: after Back, it can show beside another one.

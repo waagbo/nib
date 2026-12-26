@@ -218,3 +218,59 @@ describe("the card routes", () => {
     expect(added.status).toBe(201);
   });
 });
+
+describe("assigning a Card", () => {
+  /** A List on a Board with its Owner, Ada, and one other Member, Bob. */
+  async function shared() {
+    const setup = await listWithCards();
+    const { body: ada } = await setup.user.request("GET", "/api/me");
+    const { user: member, body: bob } = await signUp(server, "Bob");
+    await setup.user.request("POST", `${setup.path}/members`, { email: bob.email });
+    return { ...setup, ada, member, bob };
+  }
+
+  it.each(["ada", "bob"] as const)("gives it to a Member (%s) when it is added", async (who) => {
+    const setup = await shared();
+
+    const added = await setup.user.request("POST", setup.add, { title: "Print", assigneeId: setup[who].id });
+
+    expect(added).toMatchObject({ status: 201, body: { assigneeId: setup[who].id } });
+    expect(await setup.shown()).toEqual([added.body]);
+  });
+
+  it("can be changed and cleared, and stays when other fields are edited", async () => {
+    const { user, member, add, ada, bob, shown } = await shared();
+    const { body: card } = await user.request("POST", add, { title: "Print" });
+    const url = `/api/cards/${card.id}`;
+
+    for (const [body, assigneeId] of [
+      [{ assigneeId: bob.id }, bob.id],
+      [{ title: "Post" }, bob.id],
+      [{ assigneeId: ada.id }, ada.id],
+      [{ assigneeId: null }, null],
+    ] as const) {
+      expect(await member.request("PATCH", url, body)).toMatchObject({ status: 200, body: { assigneeId } });
+      expect(await shown()).toMatchObject([{ assigneeId }]);
+    }
+  });
+
+  it.each([
+    ["a User who is not a Member", "eve"],
+    ["nobody's id", 999999999],
+    ["an id too large to be one", 2147483648],
+    ["an id that is not a whole number", 1.5],
+    ["an id sent as text", "text"],
+  ])("answers 400 to %s, and changes nothing", async (_, who) => {
+    const { user, add, bob, shown } = await shared();
+    const { body: eve } = await signUp(server, "Eve");
+    const assigneeId = who === "eve" ? eve.id : who === "text" ? String(bob.id) : who;
+    const { body: card } = await user.request("POST", add, { title: "Print", assigneeId: bob.id });
+
+    const added = await user.request("POST", add, { title: "Post", assigneeId });
+    const changed = await user.request("PATCH", `/api/cards/${card.id}`, { title: "Post", assigneeId });
+
+    expect(added).toMatchObject({ status: 400, body: error });
+    expect(changed).toMatchObject({ status: 400, body: error });
+    expect(await shown()).toEqual([card]);
+  });
+});

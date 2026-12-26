@@ -7,7 +7,7 @@ import type { User } from "../server/sessions.js";
 
 export type { Board, Card, List, User };
 
-export type CardChanges = Partial<Pick<Card, "title" | "description" | "dueDate">>;
+export type CardChanges = Partial<Pick<Card, "title" | "description" | "dueDate" | "assigneeId">>;
 
 export interface ListWithCards extends List {
   cards: Card[];

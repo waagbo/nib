@@ -1,7 +1,8 @@
 import type { FastifyInstance } from "fastify";
 import type pg from "pg";
 import { boardColumns, boardNotFound, boardsOf, idFrom, requireMember, requireOwner, type Board } from "./access.js";
-import { cardsOn } from "./cards.js";
+import { cardsOn, unassign } from "./cards.js";
+import { transaction } from "./database.js";
 import { HttpError } from "./errors.js";
 import { emailField, nameField } from "./input.js";
 import { listsOf } from "./lists.js";
@@ -91,10 +92,14 @@ export function boardRoutes(app: FastifyInstance, pool: pg.Pool) {
     const requireAccess = userId === user.id ? requireMember : requireOwner;
     const board = await requireAccess(pool, user, request.params.id);
     if (userId === board.ownerId) throw new HttpError(400, "The owner cannot leave the board");
-    const removed =
-      userId !== undefined &&
-      (await pool.query("DELETE FROM board_members WHERE board_id = $1 AND user_id = $2", [board.id, userId])).rowCount;
-    if (!removed) throw new HttpError(404, "They are not a member of this board");
+    const notMember = () => new HttpError(404, "They are not a member of this board");
+    if (userId === undefined) throw notMember();
+    // Together, so that no Card is ever left assigned to someone without access.
+    await transaction(pool, async (client) => {
+      const { rowCount } = await client.query("DELETE FROM board_members WHERE board_id = $1 AND user_id = $2", [board.id, userId]);
+      if (!rowCount) throw notMember();
+      await unassign(client, board.id, userId);
+    });
     return reply.code(204).send();
   });
 }

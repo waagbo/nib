@@ -58,6 +58,20 @@ export async function requireOwner(pool: pg.Pool | pg.PoolClient, user: User, bo
   return board;
 }
 
+/**
+ * Answers 400 unless this User is a Member of the Board a List is on. Until the transaction ends
+ * they cannot stop being one, so that a Card is never left assigned to someone without access.
+ */
+export async function requireAssignee(client: pg.PoolClient, listId: number, userId: number): Promise<void> {
+  const { rowCount } = await client.query(
+    `SELECT 1 FROM board_members JOIN lists ON lists.board_id = board_members.board_id
+     WHERE lists.id = $1 AND board_members.user_id = $2
+     FOR KEY SHARE OF board_members`,
+    [listId, userId],
+  );
+  if (!rowCount) throw new HttpError(400, "The assignee must be a member of the board");
+}
+
 /** The Board a List is on, for a Member of that Board. */
 export async function requireListMember(pool: pg.Pool, user: User, listId: string): Promise<{ id: number; boardId: number }> {
   const id = idFrom(listId);

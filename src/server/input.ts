@@ -44,6 +44,17 @@ export function dueDateField(body: unknown): string | null {
   return value;
 }
 
+/** Reads a Card's Assignee: a User's id, or null for none. Or answers 400. */
+export function assigneeIdField(body: unknown): number | null {
+  const value = field(body, "assigneeId");
+  if (value === null) return null;
+  // Anything PostgreSQL could not hold as an id belongs to nobody.
+  if (typeof value !== "number" || !Number.isInteger(value) || value < 1 || value > 2147483647) {
+    throw new HttpError(400, "The assignee must be a member of the board, or null");
+  }
+  return value;
+}
+
 /** A field of a JSON body, whatever its type. Undefined when it is not there. */
 export function field(body: unknown, name: string): unknown {
   return typeof body === "object" && body !== null ? (body as Record<string, unknown>)[name] : undefined;

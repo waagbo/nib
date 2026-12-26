@@ -22,6 +22,14 @@ async function lock(client: pg.PoolClient, order: Order, parentId: number): Prom
   return rowCount === 1;
 }
 
+/**
+ * Takes a turn at the order of the Cards in every List on the Board, for a change to Cards across
+ * them. Without it, that change and a renumbering could each wait for a Card the other holds.
+ */
+export async function lockCardsOn(client: pg.PoolClient, boardId: number): Promise<void> {
+  await client.query(`SELECT 1 FROM lists WHERE board_id = $1 ORDER BY id FOR NO KEY UPDATE`, [boardId]);
+}
+
 async function count(client: pg.PoolClient, order: Order, parentId: number): Promise<number> {
   const { rows } = await client.query<{ count: number }>(
     `SELECT count(*)::integer AS count FROM ${order.table} WHERE ${order.parentColumn} = $1`,

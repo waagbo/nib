@@ -168,3 +168,58 @@ describe("the member routes", () => {
     expect((await owner.request("GET", path)).body.members).toEqual([ada, bob]);
   });
 });
+
+describe("the Cards of a Member who goes", () => {
+  type Visitor = Awaited<ReturnType<typeof signUp>>["user"];
+
+  /** A List on the Board with a Card for each of these Assignees, and how to read their Assignees. */
+  async function cardsFor(owner: Visitor, path: string, assignees: (number | null)[]) {
+    const { body: list } = await owner.request("POST", `${path}/lists`, { name: "To do" });
+    for (const assigneeId of assignees) {
+      expect((await owner.request("POST", `/api/lists/${list.id}/cards`, { title: "Print", assigneeId })).status).toBe(201);
+    }
+    return async () =>
+      (await owner.request("GET", path)).body.lists.flatMap((list: { cards: { assigneeId: number | null }[] }) =>
+        list.cards.map((card) => card.assigneeId),
+      );
+  }
+
+  it.each(["the Owner removes them", "they leave"])("become unassigned on that Board only when %s", async (how) => {
+    const { owner, ada, member, bob, path, members } = await sharedBoard();
+    const { body: other } = await owner.request("POST", "/api/boards", { name: "Other" });
+    await owner.request("POST", `/api/boards/${other.id}/members`, { email: bob.email });
+    const here = await cardsFor(owner, path, [bob.id, ada.id, null, bob.id]);
+    const alsoHere = await cardsFor(owner, path, []);
+    const there = await cardsFor(owner, `/api/boards/${other.id}`, [bob.id]);
+
+    const gone = await (how === "they leave" ? member : owner).request("DELETE", `${members}/${bob.id}`);
+
+    expect(gone.status).toBe(204);
+    expect(await here()).toEqual([null, ada.id, null, null]);
+    expect(await alsoHere()).toEqual([null, ada.id, null, null]);
+    expect(await there()).toEqual([bob.id]);
+
+    await owner.request("POST", members, { email: bob.email });
+    expect(await here()).toEqual([null, ada.id, null, null]);
+  });
+
+  it("are not left to them by a change made at the same time", async () => {
+    for (let round = 0; round < 10; round++) {
+      const { owner, bob, path, members } = await sharedBoard();
+      const read = await cardsFor(owner, path, [null]);
+      const { body: board } = await owner.request("GET", path);
+      const list = board.lists[0];
+
+      const [removed, changed, added] = await Promise.all([
+        owner.request("DELETE", `${members}/${bob.id}`),
+        owner.request("PATCH", `/api/cards/${list.cards[0].id}`, { assigneeId: bob.id }),
+        owner.request("POST", `/api/lists/${list.id}/cards`, { title: "Post", assigneeId: bob.id }),
+      ]);
+
+      expect(removed.status).toBe(204);
+      expect([200, 400]).toContain(changed.status);
+      expect([201, 400]).toContain(added.status);
+      expect((await read()).filter((assigneeId: number | null) => assigneeId !== null)).toEqual([]);
+    }
+  });
+});

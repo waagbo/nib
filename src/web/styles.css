@@ -20,16 +20,23 @@ body {
 
 /* 16px inputs stop phones from zooming in on focus. */
 input,
+select,
 button {
   font: inherit;
   border-radius: 6px;
   min-height: 2.75rem;
 }
 
-input {
+input,
+select {
   width: 100%;
   padding: 0 0.75rem;
   border: 1px solid var(--line);
+}
+
+select {
+  background: var(--surface);
+  color: inherit;
 }
 
 button {
@@ -359,12 +366,23 @@ textarea {
   border-color: var(--accent);
 }
 
+.card .assignee {
+  align-self: flex-start;
+  max-width: 100%;
+  margin-top: 0.25rem;
+  padding: 0 0.5rem;
+  border-radius: 6px;
+  background: #e5ecfb;
+  color: var(--accent);
+  font-weight: 600;
+}
+
 .card.overdue {
   border-color: #b3261e;
   border-left-width: 5px;
 }
 
-.card.overdue small {
+.card.overdue small:not(.assignee) {
   color: #9b1c13;
   font-weight: 700;
 }
