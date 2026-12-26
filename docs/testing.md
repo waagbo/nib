@@ -15,10 +15,10 @@ On a new machine, run `npm install` and `npx playwright install --with-deps chro
 
 | Part | API | Browser | By hand | Not covered |
 | ---- | --- | ------- | ------- | ----------- |
-| Web app | | dragging, reload after a failure, retry, log in, sign up, log out, return to log in on 401 | looks | a move still animating at log out, phone width, touch, keyboard dragging, browsers other than Chromium |
+| Web app | | dragging, reload after a failure, retry, log in, sign up, log out, return to log in on 401, invite, remove, leave, losing access | looks | a move still animating at log out, phone width, touch, keyboard dragging, browsers other than Chromium |
 | Server | error answers, hidden 500s, body limit, serving the web app, preparing tables | `PORT`, `DATABASE_URL`, rate limit and proxy settings, `npm start` | | database going away, a failing migration |
 | Accounts | sign-up, login, logout, expiry, rate limits, forwarded addresses, email and password limits, `Secure` cookie | cookie in production and development | | memory use of the rate limit counters |
-| Boards | who sees what, adding, moving, ids, changes at the same moment | a move that survives a reload | | a second member (no invites yet), very large boards |
+| Boards | who sees what, invite, remove, leave, owner-only actions, adding, moving, ids, changes at the same moment, removal during a change | a move that survives a reload | | unassigning through a real assignment (cards cannot be assigned yet), very large boards and member lists |
 
 ## Manual checks
 

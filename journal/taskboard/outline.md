@@ -21,6 +21,8 @@ The stack is in [ADR 0001](../../docs/adr/0001-tech-stack.md), the parts and sec
 - A member may leave a board. The owner can neither leave nor be removed, only delete the board.
 - A removed or departed member's cards become unassigned.
 - Not signed in: 401. Signed in but not a member: 404 for the board, its lists and its cards, the same as for something that does not exist. A member attempting an owner-only action: 403.
+- Inviting someone already a member answers 409, as does the owner leaving or being removed.
+- A change to lists or cards checks membership again after locking the board, so a removal cannot be overtaken.
 
 ### Identity
 
@@ -77,7 +79,7 @@ Labels, comments, attachments, notifications, search and live updates. Sending e
   - The web app offers both log in and sign up, has a log out control, and returns to these when the session ends
   - My boards can be retried when it fails to load
   - The server must not be exposed publicly before this slice lands
-- [ ] **3. Share a board**: the owner invites people who have signed up, and they work on the board together.
+- [x] **3. Share a board**: the owner invites people who have signed up, and they work on the board together.
   - `POST /api/boards/:id/members` lets the owner invite by email, in any letter case: 201 with the user, and the board appears on their My boards. An unknown email answers 404 "no user with that email"; inviting someone already a member is refused and changes nothing
   - `DELETE /api/boards/:id/members/:userId` answers 204: the owner removes a member, or a member leaves. The owner can neither leave nor be removed. Someone who is not a member of the board cannot be removed (404)
   - A member does everything with lists and cards; a member attempting to invite or to remove someone else gets 403, a non-member 404
@@ -85,9 +87,12 @@ Labels, comments, attachments, notifications, search and live updates. Sending e
   - The board shows its members with name and email; the owner has invite and remove controls, others a leave control
   - The web app copes with losing access to the board that is open
 - [ ] **4. Work on a card**: a member opens a card over the board, edits every field, and deletes it.
-  - Title, description, due date and one assignee, who must be a member
-  - The card on the board shows title, due date (clearly marked when overdue) and assignee
-  - Removing or leaving unassigns that person's cards
+  - `PATCH /api/cards/:id` changes any of title, description, due date and assignee, and `POST /api/lists/:id/cards` accepts the same fields; an assignee who is not a member is refused, also when removed at the same moment
+  - `DELETE /api/cards/:id` answers 204, and the other cards of the list are renumbered from 0
+  - A card opens over the board showing every field, and saves or deletes
+  - The card on the board shows title, due date (clearly marked from the day after, on the viewer's calendar) and assignee
+  - Removing or leaving unassigns that person's cards, shown by a test that assigns through the API
+  - Length limits on names, titles and descriptions are enforced (numbers to be decided first, see Open questions)
 - [ ] **5. Manage boards and lists**: the owner renames and deletes boards; members rename, reorder and delete lists.
   - Deleting a list deletes its cards, and deleting a board deletes everything on it
   - Reordered lists keep their order after a reload
