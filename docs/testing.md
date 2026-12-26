@@ -19,11 +19,11 @@ The tests need PostgreSQL. They use `TEST_DATABASE_URL`, or else `DATABASE_URL`,
 | Part | API | Browser | By hand | Not covered |
 | ---- | --- | ------- | ------- | ----------- |
 | Users | sign-up, login, logout, input limits, session cookie, expired session, `TRUST_PROXY` cookie | sign-up, login, logout, failed requests, long password | | limits on attempts (not built), removal of expired sessions |
-| Boards | create, read, add, move, member check, simultaneous moves | create, add, reload on return to the tab | | very large boards, invites (not built) |
+| Boards | create, read, add, move, rename, delete, list order, member and owner checks, simultaneous changes | create, add, rename, delete, delete questions, things deleted elsewhere, reload on return to the tab | | very large boards, invites (not built), a list that a tab-return reload removes while the user types its new name |
 | HTTP API | 401, other origins, body type | | | a body over the size limit |
 | Web app | | loading, empty and failed states, typed text, failed and slow moves, expired session | real phone | closing the page with moves not yet sent, other browsers than Chromium |
-| Drag and drop | | mouse, touch, keyboard, swipe to scroll, scroll speed at the screen edge | real phone | scroll speed at the top and bottom edges, and at any edge on desktop |
-| PostgreSQL | down at start, dropped, stalled, slow query, error, second start | | start of the built server | a lost answer to `COMMIT` |
+| Drag and drop | | cards and lists by mouse, touch and keyboard, swipe to scroll, scroll speed at the screen edge | real phone | scroll speed at the top and bottom edges, and at any edge on desktop |
+| PostgreSQL | down at start, dropped, stalled, slow query, error, failed deletion, second start | | start of the built server | a lost answer to `COMMIT` |
 | Server process | | start of the built server | `PORT` not set | `SIGINT` and `SIGTERM` |
 
 ## Manual checks
@@ -39,7 +39,9 @@ When: a change to drag and drop or to the board layout.
 5. Swipe across the cards, sideways and up. The screen must scroll, and no card must move.
 6. Press and hold a card until it lifts. Drag it to a different place in the list.
 7. Drag a card to a list that is off the screen. Hold it near the edge. The lists must scroll, and you must be able to stop on the list.
-8. Reload the page. The cards must be where you put them.
+8. Swipe across the name of a list. The lists must scroll, and no list must move.
+9. Press and hold the name of a list until it lifts. Drag it to a different place.
+10. Reload the page. The cards and lists must be where you put them.
 
 ### Start of the built server
 

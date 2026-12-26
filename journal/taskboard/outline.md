@@ -36,6 +36,9 @@ The [architecture and security](../../docs/architecture.md), the [tech stack](..
 - Names and titles are trimmed, and lengths count characters (code points). Ids are whole numbers.
 - Names are required, up to 100 characters. Card titles are required, up to 200. Descriptions are plain text, up to 10,000. Invalid input gives 400.
 - Positions are whole numbers from 0 without gaps. A position past the end means the end; a negative or fractional one gives 400. Changes to the order of one board run one at a time, each in one transaction.
+- Renames and every change of order take the board lock, and look up the list again after taking it. A list or board deleted elsewhere says so, and names what was not saved.
+- A browser field sets no `maxLength` for names and titles (it counts UTF-16 units). The server's 400 message enforces the limit, and the typed text stays.
+- A list is dragged by its name. Delete asks with the browser's own dialog.
 - A card cannot move to another board. An assignee must be a member (400). Removing a member unassigns their cards on that board in the same transaction.
 - Deletes are permanent. The last save wins. A change sends only the fields the user changed.
 - Boards are listed oldest first. A new board has no lists.
@@ -85,7 +88,7 @@ Labels, comments, attachments, notifications, search, live updates, email verifi
   - An expired session sends the user to the login screen.
   - The README says how to run the app and its tests.
   - Dragging with a finger on a real phone works, and the lists still scroll (by hand). **Skipped on a real phone.** The user accepted a check on an emulated phone (390 px, touch) for now: swipe, press and hold, order after a reload, and drops on the second and third list. The steps for a real phone are in [the testing document](../../docs/testing.md).
-- [ ] **2. Manage boards and lists**: rename and delete a board; rename, reorder and delete lists.
+- [x] **2. Manage boards and lists**: rename and delete a board; rename, reorder and delete lists.
   - `PATCH` and `DELETE` on boards and lists answer as the design's API table says. A name follows the rules for new names.
   - `PATCH /api/lists/:id` takes `name`, `position` or both. A position past the end means the end; a negative or fractional one gives 400. Positions stay without gaps, also with simultaneous reorders, additions and deletions.
   - Deleting a list or board deletes what is on it, in one transaction.
@@ -99,6 +102,8 @@ Labels, comments, attachments, notifications, search, live updates, email verifi
   - The board shows the due date and clearly marks an overdue card.
   - When the session expires while a description has unsaved text, the login screen shows, and after the same user logs in the text is there again, not yet saved. Another user who logs in does not see it.
   - A failed save keeps the text. Closing with unsaved text or deleting asks first. A card that no longer exists says so.
+  - `PATCH` and `DELETE` on a card answer as the design's API table says, with 404 for a non-member and 401 without a session. They take the board lock and look up the card again, and deleting leaves positions without gaps.
+  - By keyboard, Enter opens a card and Space picks it up to drag (today both pick it up). A click or tap opens it, and a drag does not.
 - [ ] **4. Members**: invite, remove and leave, with owner-only actions, and assign a card.
   - The access rules above hold, including 403 for owner-only actions by a member.
   - A card shows who has it. Removing a member unassigns their cards, under the same board lock as moves.
