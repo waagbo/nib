@@ -61,6 +61,8 @@ The web app described in [the design](../../docs/design.md). Users sign up, make
 
 - A public deployment sits behind a proxy that provides HTTPS. With the optional `TRUST_PROXY=1`, the server trusts exactly one proxy for the protocol and the visitor's address.
 - Rate limits per address: 10 failed logins per email in 15 minutes, 100 login attempts in 15 minutes, 10 sign-ups an hour, 30 member additions an hour. Counts are in memory.
+- An IPv6 address counts together with its /64 network. Windows slide. Sign-ups and member additions count every well-formed request, also a refused or failed one. A login counts as failed until it succeeds or the server fails.
+- A client that escapes every emoji as `\u` pairs can exceed 64 KB with a description of the maximum length, and gets 413. The web app does not do this.
 - Caps: 50 boards owned per user; 50 lists, 1,000 cards and 50 members per board; 64 KB per request body.
 - User text is always shown as plain text, and the server sends a strict Content Security Policy.
 
@@ -114,17 +116,18 @@ Labels, comments, attachments, notifications, search, live updates, email of any
   - Only the owner renames or deletes a board. Deleting a list or a board deletes what is on it, after a confirmation.
   - The new list order is the same after a reload, with no gaps in positions.
   - A failed change keeps the typed name and shows what the server has. A lost answer is not reported as a certain failure (`outcomeUnknown`), and unsaved names are guarded as on a card (`guardBack`).
-- [ ] **5. Ready for the public internet**: the app withstands casual abuse by strangers. Do not deploy publicly before this slice.
+- [x] **5. Ready for the public internet**: the app withstands casual abuse by strangers. Do not deploy publicly before this slice.
   - `TRUST_PROXY`, the `Secure` cookie, the rate limits, the caps, the body limit, the 415 answer and the Content Security Policy work as under Decisions.
   - Without `TRUST_PROXY`, a forged forwarding header does not change which address is counted.
   - The browser tests run with `TRUST_PROXY=1` and give each test its own address.
   - Drag and drop still works under the Content Security Policy: `dnd-kit` adds a `<style>` element, which needs its `nonce` option.
   - The UI shows a clear message for a rate limit or a full cap, and keeps the typed text.
-  - A description of the maximum length still fits in the body limit, also with the worst JSON escaping.
+  - A description of the maximum length still fits in the body limit, as `JSON.stringify` writes it.
   - The README says how to run the app and its tests, and how to deploy it behind a proxy. It says to stop the server by running `node dist/server/main.js` directly or signalling the process group: SIGTERM to `npm start` alone leaves it running.
 - [ ] **6. Phone and look**: the board is pleasant to use on a phone and on a computer.
   - The small list buttons are large enough to tap.
   - On a narrow screen, lists scroll sideways, and press-and-hold starts a drag while a swipe still scrolls.
   - Opening a card on a phone does not cover it with the keyboard at once.
   - Dragging works on a real phone, and so do the date field and "Clear date". (by hand)
+  - Under the Content Security Policy, a touch drag works with no violation. Web fonts, `data:` images and inline styles are blocked, and a new static file must be in `/assets/`.
   - The design looks tidy and pleasant. (by hand)
