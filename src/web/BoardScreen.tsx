@@ -23,6 +23,12 @@ import { navigate } from './navigation.js';
 import { useBoard } from './useBoard.js';
 import { useToday } from './useToday.js';
 
+/**
+ * By touch, a drag near an edge scrolls slower than the library's 28 pixels a frame,
+ * which crosses a phone's screen before the finger can be drawn back.
+ */
+const touchScrolling = matchMedia('(pointer: coarse)').matches ? { maxPixelScroll: 12 } : undefined;
+
 export function BoardScreen({ boardId, onSignedOut }: { boardId: number; onSignedOut: () => void }) {
   const { board, me, missing, error, loadFailed, change, retry } = useBoard(boardId, onSignedOut);
   const [openCardId, setOpenCardId] = useState<number>();
@@ -157,7 +163,7 @@ export function BoardScreen({ boardId, onSignedOut }: { boardId: number; onSigne
             <h1 className={styles.title}>{board.name}</h1>
           )}
           <Members board={board} me={me} onInvite={invite} onRemove={remove} onLeave={() => leave(me.id)} />
-          <DragDropContext onDragEnd={drop}>
+          <DragDropContext onDragEnd={drop} autoScrollerOptions={touchScrolling}>
             <div className={styles.lists}>
               <Droppable droppableId="lists" type={listDrag.type} direction="horizontal">
                 {(droppable) => (

@@ -5,3 +5,9 @@
 .nav:hover { text-decoration: underline; }
 .logOut { margin-left: auto; padding: 0.3rem 0.7rem; background: none; border: 1px solid var(--line); color: inherit; }
 .error { margin: 0.75rem 1.25rem 0; }
+.brand, .nav, .logOut { white-space: nowrap; }
+/* As in BoardScreen.module.css: on a phone the whole page scrolls. */
+@media (max-width: 40rem), (max-height: 30rem) {
+  .page { height: auto; min-height: 100dvh; }
+  .header { gap: 1rem; padding: 0.5rem 0.75rem; }
+}

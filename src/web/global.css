@@ -35,6 +35,10 @@ button {
   color: #fff;
   cursor: pointer;
 }
+/* Big enough for a finger. */
+@media (pointer: coarse) {
+  button { min-height: 2.75rem; min-width: 2.75rem; }
+}
 button:disabled { opacity: 0.5; cursor: default; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 [role='alert'] {

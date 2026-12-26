@@ -6,9 +6,9 @@
 .lists { flex: 1; min-height: 0; overflow: auto; display: flex; align-items: flex-start; padding-bottom: 1.25rem; }
 .listRow { display: flex; align-items: flex-start; }
 /* A margin, not a gap, so that the drag and drop library measures the space. */
-.listSlot { flex: 0 0 18rem; margin-right: 1rem; }
+.listSlot { flex: 0 0 min(18rem, 100vw - 4.5rem); margin-right: 1rem; }
 .list, .newList { padding: 0.75rem; border-radius: 12px; }
-.newList { flex: 0 0 18rem; }
+.newList { flex: 0 0 min(18rem, 100vw - 4.5rem); }
 .listName { flex: 1; min-width: 0; border-radius: 4px; }
 .list { display: flex; flex-direction: column; gap: 0.5rem; background: #e7eaf1; }
 .list h2 { padding: 0 0.25rem; overflow-wrap: anywhere; }
@@ -23,3 +23,22 @@
 .overdue { border-color: var(--danger); background: var(--danger-ground); color: var(--danger); font-weight: 600; }
 .assignee { margin-left: auto; }
 .dragging { box-shadow: 0 8px 20px rgb(29 36 51 / 20%); }
+/* A finger held on these picks them up, and must not select their text. */
+@media (pointer: coarse) {
+  .card, .listName { -webkit-user-select: none; user-select: none; }
+}
+/*
+ * A phone, held either way: the page scrolls up and down, so that the lists can have
+ * the whole screen. They still scroll sideways in their own container.
+ */
+@media (max-width: 40rem), (max-height: 30rem) {
+  .screen { flex: 1 0 auto; padding: 0.75rem 0 0; }
+  .screen > :not(.lists, dialog) { margin-inline: 0.75rem; }
+  /*
+   * Out to both edges: dragging scrolls only while what is dragged is over this container.
+   * No negative margin to get there, which the library would take off again.
+   */
+  .lists { flex: 1 0 auto; padding-inline: 0.25rem; }
+  /* In sight however far down the change was made. */
+  .error { position: sticky; top: 0.5rem; z-index: 1; }
+}
