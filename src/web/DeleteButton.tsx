@@ -29,7 +29,7 @@ export function DeleteButton({ button, label, question, onDelete }: DeleteButton
 
   return (
     <>
-      <button type="button" aria-label={label} disabled={busy} onClick={remove}>
+      <button type="button" data-danger aria-label={label} disabled={busy} onClick={remove}>
         {button}
       </button>
       {error && <p role="alert">{error}</p>}

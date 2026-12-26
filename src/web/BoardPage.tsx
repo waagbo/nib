@@ -1,4 +1,13 @@
-import { DndContext, DragOverlay, PointerSensor, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core';
+import {
+  DndContext,
+  DragOverlay,
+  KeyboardSensor,
+  MouseSensor,
+  TouchSensor,
+  useSensor,
+  useSensors,
+  type DragEndEvent,
+} from '@dnd-kit/core';
 import { useState } from 'react';
 import type { Card, User } from '../shared/api';
 import { AddForm } from './AddForm';
@@ -13,7 +22,7 @@ import { Rename } from './Rename';
 import { navigate } from './router';
 import { saveName } from './saveName';
 import styles from './BoardPage.module.css';
-import { collisionDetection, moveForDrop } from './drag';
+import { collisionDetection, keyboardCoordinates, moveForDrop } from './drag';
 import { useBoard } from './useBoard';
 import { useToday } from './useToday';
 
@@ -22,8 +31,17 @@ export function BoardPage({ boardId, user }: { boardId: number; user: User }) {
   const today = useToday();
   /** The card as it was when the member opened it. */
   const [opened, setOpened] = useState<Card>();
-  // A click is not a drag.
-  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }));
+  const sensors = useSensors(
+    // A click is not a drag.
+    useSensor(MouseSensor, { activationConstraint: { distance: 5 } }),
+    // A tap is not a drag, and a swipe scrolls. A finger must hold the card to pick it up.
+    useSensor(TouchSensor, { activationConstraint: { delay: 250, tolerance: 8 } }),
+    // Enter stays free to open the card.
+    useSensor(KeyboardSensor, {
+      coordinateGetter: board && keyboardCoordinates(board),
+      keyboardCodes: { start: ['Space'], cancel: ['Escape'], end: ['Space', 'Enter', 'Tab'] },
+    }),
+  );
 
   const [draggedId, setDraggedId] = useState<number>();
 
@@ -66,6 +84,8 @@ export function BoardPage({ boardId, user }: { boardId: number; user: User }) {
       <Members board={board} user={user} onChange={load} />
       <DndContext
         sensors={sensors}
+        // The default speed goes past a list on a phone before the finger can leave the edge.
+        autoScroll={{ acceleration: 3 }}
         collisionDetection={collisionDetection}
         onDragStart={({ active }) => setDraggedId(Number(active.id))}
         onDragCancel={() => setDraggedId(undefined)}

@@ -49,14 +49,19 @@ export function Members({ board, user, onChange }: MembersProps) {
       <ul>
         {board.members.map((member) => (
           <li key={member.id}>
-            {member.name} ({member.email}){member.id === board.ownerId && ', owner'}
+            <span>
+              {member.name} ({member.email}){member.id === board.ownerId && ', owner'}
+            </span>
             {isOwner && member.id !== user.id && (
-              <>
-                {' '}
-                <button type="button" disabled={busy} aria-label={`Remove ${member.name}`} onClick={() => remove(member)}>
-                  Remove
-                </button>
-              </>
+              <button
+                type="button"
+                data-danger
+                disabled={busy}
+                aria-label={`Remove ${member.name}`}
+                onClick={() => remove(member)}
+              >
+                Remove
+              </button>
             )}
           </li>
         ))}
@@ -79,7 +84,7 @@ export function Members({ board, user, onChange }: MembersProps) {
           }}
         />
       ) : (
-        <button type="button" disabled={busy} onClick={leave}>
+        <button type="button" data-danger disabled={busy} onClick={leave}>
           Leave board
         </button>
       )}

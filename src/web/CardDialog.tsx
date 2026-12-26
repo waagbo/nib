@@ -125,7 +125,7 @@ export function CardDialog({ card, members, listName, onChanged, onClose }: Card
           <button type="button" disabled={busy} onClick={() => dialog.current!.close()}>
             Close
           </button>
-          <button type="button" className={styles.delete} disabled={busy} onClick={remove}>
+          <button type="button" data-danger className={styles.delete} disabled={busy} onClick={remove}>
             Delete card
           </button>
         </div>

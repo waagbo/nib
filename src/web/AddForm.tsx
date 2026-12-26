@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import styles from './AddForm.module.css';
 import { messageOf } from './api';
 
 /** One text field and a button, to make a board, a list or a card, or to invite a user. */
@@ -26,10 +27,10 @@ export function AddForm(props: {
   }
 
   return (
-    <form onSubmit={submit}>
+    <form className={styles.form} onSubmit={submit}>
       <label>
         {props.label} <input type={props.type} value={value} onChange={(e) => setValue(e.target.value)} required />
-      </label>{' '}
+      </label>
       <button disabled={busy}>{props.button}</button>
       {error && <p role="alert">{error}</p>}
     </form>

@@ -26,7 +26,7 @@ export function AccountPage({ onLogin }: { onLogin: (user: User) => void }) {
   }
 
   return (
-    <main>
+    <main className={styles.page}>
       <h1>{action}</h1>
       <form className={styles.form} onSubmit={submit}>
         {signingUp && (

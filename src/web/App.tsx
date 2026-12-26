@@ -43,7 +43,8 @@ export function App() {
   return (
     <>
       <header>
-        <Link to="/">My boards</Link> · {user.name}{' '}
+        <Link to="/">My boards</Link>
+        <span>{user.name}</span>
         <button type="button" onClick={logOut}>
           Log out
         </button>

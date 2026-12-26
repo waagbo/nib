@@ -1,0 +1,19 @@
+/* The field and the button are on one line where there is room. */
+.form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.5rem;
+  max-width: 24rem;
+}
+
+.form label {
+  display: grid;
+  flex: 1 1 10rem;
+  gap: 0.25rem;
+}
+
+.form [role='alert'] {
+  width: 100%;
+  margin: 0;
+}
