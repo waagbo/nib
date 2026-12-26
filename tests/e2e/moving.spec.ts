@@ -177,3 +177,45 @@ test("moving a card someone else deleted says so and reloads", async ({ page }) 
   await expect(page.getByRole("alert")).toContainText("deleted");
   await expect(card(page, "a")).toHaveCount(0);
 });
+
+test("after renaming with the keyboard, the focus is back on the rename button", async ({ page }) => {
+  await openBoard(page, { "To do": [] });
+  for (const [button, field] of [["Rename board", "Board name"], ["Rename list To do", "List name"]]) {
+    const opener = page.getByRole("button", { name: button });
+    // Unchanged and cancelled.
+    await opener.press("Enter");
+    await page.keyboard.press("Escape");
+    await expect(opener).toBeFocused();
+    // Changed and discarded.
+    await opener.press("Enter");
+    await page.keyboard.type("no");
+    await page.keyboard.press("Escape");
+    await dialog(page, "Discard your changes?").getByRole("button", { name: "Discard changes" }).press("Enter");
+    await expect(opener).toBeFocused();
+    // Saved unchanged.
+    await opener.press("Enter");
+    await page.getByLabel(field, { exact: true }).press("Enter");
+    await expect(opener).toBeFocused();
+  }
+  await page.getByRole("button", { name: "Rename board" }).press("Enter");
+  await page.keyboard.type("Renamed");
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("button", { name: "Rename board" })).toBeFocused();
+});
+
+test("after deleting with the keyboard, the focus stays on the screen", async ({ page }) => {
+  await openBoard(page, { "To do": ["a"] });
+  const heading = page.getByRole("heading", { name: "Work" });
+  await card(page, "a").press("Enter");
+  await dialog(page, "Card").getByRole("button", { name: "Delete card" }).press("Enter");
+  await dialog(page, "Delete this card?").getByRole("button", { name: "Delete" }).press("Enter");
+  await expect(card(page, "a")).toHaveCount(0);
+  await expect(heading).toBeFocused();
+  await page.getByRole("button", { name: "Delete list To do" }).press("Enter");
+  await dialog(page, /Delete the list/).getByRole("button", { name: "Delete" }).press("Enter");
+  await expect(list(page, "To do")).toHaveCount(0);
+  await expect(heading).toBeFocused();
+  await page.getByRole("button", { name: "Delete board" }).press("Enter");
+  await dialog(page, /Delete the board/).getByRole("button", { name: "Delete" }).press("Enter");
+  await expect(page.getByRole("heading", { name: "My boards" })).toBeFocused();
+});

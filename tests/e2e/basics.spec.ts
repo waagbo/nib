@@ -139,6 +139,7 @@ test("the owner invites and removes; a member leaves", async ({ page, browser })
   await expect(box.getByRole("listitem").filter({ hasText: "Linus" })).toBeVisible();
   await box.getByRole("button", { name: "Remove Linus" }).click();
   await expect(box.getByRole("listitem").filter({ hasText: "Linus" })).toHaveCount(0);
+  await expect(box.getByRole("heading", { name: "Members" })).toBeFocused();
 
   await grace.page.goto(`/boards/${board.id}`);
   await expect(grace.page.getByRole("button", { name: "Delete board" })).toHaveCount(0);

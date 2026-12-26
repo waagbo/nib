@@ -4,6 +4,17 @@ import { useUnsaved } from "./drafts.js";
 import { notify } from "./notices.js";
 import styles from "./ui.module.css";
 
+/** For after what had the focus is gone: puts it on the heading of what is on top. */
+export function focusIfLost() {
+  setTimeout(() => {
+    if (document.activeElement === document.body) {
+      // Not one selector for both: that finds the screen's heading first, which a dialog makes inert.
+      const heading = document.querySelector<HTMLElement>("dialog[open] h2") ?? document.querySelector<HTMLElement>("main h1");
+      heading?.focus();
+    }
+  });
+}
+
 /** A dialog that takes the focus, closes with Escape and gives the focus back. */
 export function Modal({ label, onClose, children, className = "" }: {
   label: string;
@@ -21,7 +32,7 @@ export function Modal({ label, onClose, children, className = "" }: {
       // After the screen has caught up: what opened the dialog may be gone.
       setTimeout(() => {
         if (opener?.isConnected && opener !== document.body) opener.focus();
-        else document.querySelector<HTMLElement>("dialog[open] h2, main h1")?.focus();
+        else focusIfLost();
       });
     };
   }, [opener]);
@@ -61,17 +72,34 @@ export function Confirm({ question, action, cancel = "Cancel", onConfirm, onCanc
   );
 }
 
+/**
+ * The ref for a button that a form takes the place of. When the form closes and
+ * the focus went with it, the button gets the focus.
+ */
+export function useFocusBack(open: boolean) {
+  const button = useRef<HTMLButtonElement>(null);
+  const wasOpen = useRef(open);
+  useEffect(() => {
+    if (wasOpen.current && !open && document.activeElement === document.body) button.current?.focus();
+    wasOpen.current = open;
+  }, [open]);
+  return button;
+}
+
 /** A button that asks before it deletes. */
-export function DeleteButton({ label, name, question, onDelete }: {
+export function DeleteButton({ label, name, question, disabled, onDelete }: {
   label: string;
   name?: string;
   question: string;
+  /** While another request of the same form runs, which would swallow this one. */
+  disabled?: boolean;
   onDelete(): void;
 }) {
   const [asking, setAsking] = useState(false);
   return (
     <>
-      <button type="button" className="quiet" aria-label={name} onClick={() => setAsking(true)}>{label}</button>
+      <button type="button" className="quiet" aria-label={name} disabled={disabled}
+        onClick={() => setAsking(true)}>{label}</button>
       {asking && (
         <Confirm question={question} action="Delete" onCancel={() => setAsking(false)}
           onConfirm={() => { setAsking(false); onDelete(); }} />
@@ -156,7 +184,13 @@ export function RenameForm({ label, initial, onSave, onError, onDone }: {
   onError(error: unknown): unknown;
   onDone(): void;
 }) {
-  const [value, setValue] = useState(initial);
+  const [form, setForm] = useState({ initial, value: initial });
+  // A name someone else changed reaches a field the user has not typed in.
+  if (form.initial !== initial) {
+    setForm({ initial, value: form.value === form.initial ? initial : form.value });
+  }
+  const { value } = form;
+  const setValue = (next: string) => setForm((now) => ({ ...now, value: next }));
   const [asking, setAsking] = useState(false);
   const { busy, error, submit } = useSubmit(onError);
   const changed = value !== initial;

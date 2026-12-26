@@ -8,7 +8,7 @@ import { localToday } from "./CardFace.js";
 import { findCard } from "./moves.js";
 import { Members } from "./Members.js";
 import { useBoard } from "./useBoard.js";
-import { AddForm, DeleteButton, LoadState, RenameForm, useSubmit } from "./ui.js";
+import { AddForm, DeleteButton, focusIfLost, LoadState, RenameForm, useFocusBack, useSubmit } from "./ui.js";
 
 function useToday() {
   const [today, setToday] = useState(localToday);
@@ -23,6 +23,7 @@ export function BoardScreen({ boardId, user, epoch }: { boardId: number; user: U
   const state = useBoard(boardId, epoch);
   const { board, reload, recover, loadError } = state;
   const [renaming, setRenaming] = useState(false);
+  const renameButton = useFocusBack(renaming);
   const [showMembers, setShowMembers] = useState(false);
   const [open, setOpen] = useState<Card | null>(null);
   const { error, submit } = useSubmit(recover);
@@ -48,7 +49,7 @@ export function BoardScreen({ boardId, user, epoch }: { boardId: number; user: U
         ) : (
           <>
             <h1 tabIndex={-1}>{board.name}</h1>
-            <button type="button" onClick={() => setRenaming(true)}>Rename board</button>
+            <button type="button" ref={renameButton} onClick={() => setRenaming(true)}>Rename board</button>
           </>
         )}
         <button type="button" onClick={() => { setShowMembers(true); void reload(); }}>Members</button>
@@ -57,6 +58,7 @@ export function BoardScreen({ boardId, user, epoch }: { boardId: number; user: U
             onDelete={() => submit(async () => {
               await api("DELETE", `/api/boards/${board.id}`);
               state.leave();
+              focusIfLost();
             })} />
         )}
       </div>

@@ -233,3 +233,66 @@ test("a list of boards that cannot be refreshed says so", async ({ page }) => {
   await page.getByRole("button", { name: "Create board" }).click();
   await expect(page.getByRole("alert")).toContainText("unavailable");
 });
+
+test("a field that was cleared and not saved is guarded too", async ({ page }) => {
+  const { cardIds, board } = await openBoard(page, { "To do": ["Plan"] });
+  await api(page, "patch", `/api/cards/${cardIds.Plan}`, { description: "keep or not" });
+  await page.goto("/");
+  await page.getByRole("link", { name: board.name }).click();
+  await card(page, "Plan").click();
+  const box = dialog(page, "Card");
+  await box.getByLabel("Description").fill("");
+  let asked = 0;
+  page.on("dialog", (d) => { asked++; void d.dismiss(); });
+  await page.goBack();
+  await expect.poll(() => asked).toBe(1);
+  await expect(box.getByLabel("Description")).toHaveValue("");
+});
+
+test("unsaved card changes that lose their screen are shown in words", async ({ page, browser }) => {
+  const { board } = await openBoard(page, { "To do": ["Plan"] });
+  const grace = await teammate(browser, page, board.id);
+  await grace.page.goto(`/boards/${board.id}`);
+  await card(grace.page, "Plan").click();
+  const box = dialog(grace.page, "Card");
+  await box.getByLabel("Assigned to").selectOption("Ada");
+  await box.getByLabel("Due date").fill("2027-03-01");
+  await api(page, "delete", `/api/boards/${board.id}/members/${grace.user.id}`);
+  await box.getByRole("button", { name: "Save" }).click();
+  await expect(grace.page.getByRole("alert").filter({ hasText: "Not saved" }))
+    .toContainText("Due date: 2027-03-01 · Assigned to: Ada");
+  await grace.close();
+});
+
+for (const [what, rename, field] of [
+  ["board", "Rename board", "Board name"], ["list", "Rename list To do", "List name"],
+] as const) {
+  test(`an untouched ${what} rename form does not undo another person's rename`, async ({ page, browser }) => {
+    const { board, listIds } = await openBoard(page, { "To do": [] });
+    const grace = await teammate(browser, page, board.id);
+    await page.getByRole("button", { name: rename }).click();
+    const url = what === "board" ? `/api/boards/${board.id}` : `/api/lists/${listIds["To do"]}`;
+    await api(grace.page, "patch", url, { name: "Grace's name" });
+    // Anything that loads the board again brings the new name.
+    await page.getByRole("button", { name: "Members" }).click();
+    await dialog(page, "Members").getByRole("button", { name: "Close" }).click();
+    await expect(page.getByLabel(field, { exact: true })).toHaveValue("Grace's name");
+    await page.getByLabel(field, { exact: true }).press("Enter");
+    await expect(page.getByRole("heading", { name: "Grace's name" })).toBeVisible();
+    await grace.close();
+  });
+}
+
+test("a card cannot be told to delete while its save is still running", async ({ page }) => {
+  await openBoard(page, { "To do": ["Plan"] });
+  const release = await hold(page, "**/api/cards/*", "PATCH");
+  await card(page, "Plan").click();
+  const box = dialog(page, "Card");
+  await box.getByLabel("Description").fill("words");
+  await box.getByRole("button", { name: "Save" }).click();
+  await expect(box.getByRole("button", { name: "Delete card" })).toBeDisabled();
+  release();
+  await box.getByRole("button", { name: "Delete card" }).click();
+  await dialog(page, "Delete this card?").getByRole("button", { name: "Delete" }).click();
+  await expect(card(page, "Plan")).toHaveCount(0);
+});

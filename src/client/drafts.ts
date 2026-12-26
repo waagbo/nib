@@ -4,7 +4,7 @@ import { notify } from "./notices.js";
 interface Draft { text: string | null; discarded: boolean }
 const drafts = new Set<Draft>();
 
-const unsaved = () => [...drafts].filter((draft) => draft.text && !draft.discarded);
+const unsaved = () => [...drafts].filter((draft) => draft.text !== null && !draft.discarded);
 export const hasUnsaved = () => unsaved().length > 0;
 export const discardUnsaved = () => drafts.forEach((draft) => (draft.discarded = true));
 export const mayDiscard = () => !hasUnsaved() || window.confirm("Discard what you have typed?");

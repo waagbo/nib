@@ -1,7 +1,7 @@
 import type { BoardDetail, User } from "../shared/types.js";
 import { api } from "./api.js";
 import type { BoardState } from "./useBoard.js";
-import { AddForm, Modal, useSubmit } from "./ui.js";
+import { AddForm, focusIfLost, Modal, useSubmit } from "./ui.js";
 import styles from "./ui.module.css";
 
 export function Members({ board, user, state, onClose }: {
@@ -25,6 +25,7 @@ export function Members({ board, user, state, onClose }: {
                 onClick={() => submit(async () => {
                   await api("DELETE", `${url}/${member.id}`);
                   await state.reload();
+                  focusIfLost();
                 })}>
                 Remove
               </button>

@@ -3,11 +3,14 @@ import type { Card, User } from "../shared/types.js";
 import { api } from "./api.js";
 import { useUnsaved } from "./drafts.js";
 import type { BoardState } from "./useBoard.js";
-import { Confirm, DeleteButton, Modal, useSubmit } from "./ui.js";
+import { Confirm, DeleteButton, focusIfLost, Modal, useSubmit } from "./ui.js";
 import styles from "./ui.module.css";
 
 interface Fields { title: string; description: string; dueDate: string; assigneeId: string }
 const KEYS = ["title", "description", "dueDate", "assigneeId"] as const;
+const LABELS: Record<keyof Fields, string> = {
+  title: "Title", description: "Description", dueDate: "Due date", assigneeId: "Assigned to",
+};
 
 const fieldsOf = (card: Card): Fields => ({
   title: card.title,
@@ -42,7 +45,14 @@ export function CardDialog({ opened, card, members, state, onClose }: {
   const changed = KEYS.filter((key) => form.typed[key] !== form.saved[key]);
   const dirty = changed.length > 0;
   const gone = !card;
-  const discard = useUnsaved(dirty ? changed.map((key) => form.typed[key]).join(" · ") : null);
+  /** A field's value as the user sees it, for showing what was not saved. */
+  const shown = (key: keyof Fields) => {
+    const value = form.typed[key];
+    if (key !== "assigneeId") return value || "(cleared)";
+    if (!value) return "Nobody";
+    return members.find((member) => String(member.id) === value)?.name ?? "No longer a member";
+  };
+  const discard = useUnsaved(dirty ? changed.map((key) => `${LABELS[key]}: ${shown(key)}`).join(" · ") : null);
 
   const latest = card && JSON.stringify(fieldsOf(card));
   useEffect(() => {
@@ -84,16 +94,16 @@ export function CardDialog({ opened, card, members, state, onClose }: {
             Someone else deleted this card. What you typed is still here, so you can copy it.
           </p>
         )}
-        <label htmlFor={`${id}t`}>Title</label>
+        <label htmlFor={`${id}t`}>{LABELS.title}</label>
         <input id={`${id}t`} value={form.typed.title} autoFocus autoComplete="off"
           onChange={(e) => set("title", e.target.value)} />
-        <label htmlFor={`${id}d`}>Description</label>
+        <label htmlFor={`${id}d`}>{LABELS.description}</label>
         <textarea id={`${id}d`} rows={8} value={form.typed.description}
           onChange={(e) => set("description", e.target.value)} />
-        <label htmlFor={`${id}u`}>Due date</label>
+        <label htmlFor={`${id}u`}>{LABELS.dueDate}</label>
         <input id={`${id}u`} ref={date} type="date" value={form.typed.dueDate}
           onChange={(e) => set("dueDate", e.target.value)} />
-        <label htmlFor={`${id}a`}>Assigned to</label>
+        <label htmlFor={`${id}a`}>{LABELS.assigneeId}</label>
         <select id={`${id}a`} value={form.typed.assigneeId} onChange={(e) => set("assigneeId", e.target.value)}>
           <option value="">Nobody</option>
           {members.map((member) => <option key={member.id} value={member.id}>{member.name}</option>)}
@@ -105,11 +115,11 @@ export function CardDialog({ opened, card, members, state, onClose }: {
         <p role="status">{status}</p>
         <div className={styles.row}>
           {!gone && (
-            <DeleteButton label="Delete card" question="Delete this card?" onDelete={() => submit(async () => {
+            <DeleteButton label="Delete card" question="Delete this card?" disabled={busy} onDelete={() => submit(async () => {
               await api("DELETE", `/api/cards/${opened.id}`);
               discard();
               onClose();
-              void state.reload();
+              void state.reload().then(focusIfLost);
             })} />
           )}
           <button type="button" onClick={close}>Close</button>

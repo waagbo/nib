@@ -14,7 +14,7 @@ import { CardFace } from "./CardFace.js";
 import { findCard, withCardAt, withListAt } from "./moves.js";
 import { keyOf, useMoving, type Item, type Moving } from "./useMoving.js";
 import type { BoardState } from "./useBoard.js";
-import { AddForm, DeleteButton, RenameForm, useSubmit } from "./ui.js";
+import { AddForm, DeleteButton, focusIfLost, RenameForm, useFocusBack, useSubmit } from "./ui.js";
 
 /** A list is dropped among lists; a card on a card, or past the last card of a list. */
 const collisions: CollisionDetection = (args) => {
@@ -138,6 +138,7 @@ export function BoardLists({ state, today, onOpen, children }: {
 
 function BoardList({ list, members, today, state, moving, onOpen }: Shared & { list: ListWithCards }) {
   const [renaming, setRenaming] = useState(false);
+  const renameButton = useFocusBack(renaming);
   const { error, submit } = useSubmit(state.recover);
   const sortable = useSortable({ id: `list-${list.id}`, data: { kind: "list", id: list.id, listId: list.id } });
   return (
@@ -157,13 +158,14 @@ function BoardList({ list, members, today, state, moving, onOpen }: Shared & { l
             <h2 {...sortable.listeners}>{list.name}</h2>
             <button type="button" className={`quiet ${styles.handle}`} aria-label={`Move list ${list.name}`}
               {...moving.handle({ kind: "list", id: list.id })}>⠿</button>
-            <button type="button" className="quiet" aria-label={`Rename list ${list.name}`}
+            <button type="button" ref={renameButton} className="quiet" aria-label={`Rename list ${list.name}`}
               onClick={() => setRenaming(true)}>Rename</button>
             <DeleteButton label="Delete" name={`Delete list ${list.name}`}
               question={`Delete the list “${list.name}” and its cards?`}
               onDelete={() => submit(async () => {
                 await api("DELETE", `/api/lists/${list.id}`);
                 await state.reload();
+                focusIfLost();
               })} />
           </>
         )}
