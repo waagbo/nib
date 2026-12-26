@@ -29,6 +29,14 @@ export async function cardsOn(pool: pg.Pool, boardId: number) {
   return rows;
 }
 
+/** Moves up the Cards after a place that one has left. To be done with the Board locked. */
+async function closeGap(client: pg.PoolClient, listId: number, position: number) {
+  await client.query("update cards set position = position - 1 where list_id = $1 and position > $2", [
+    listId,
+    position,
+  ]);
+}
+
 /** Takes a User off all of a Board's Cards. To be done with the Board locked, as they stop being a Member. */
 export async function unassign(client: pg.PoolClient, boardId: number, userId: number) {
   await client.query(
@@ -115,10 +123,7 @@ export function cardRoutes(pool: pg.Pool) {
       );
       const target = Math.min(position, counted[0]!.others);
       // The Cards after it close up, then those from its new place on make room.
-      await client.query("update cards set position = position - 1 where list_id = $1 and position > $2", [
-        card.listId,
-        card.position,
-      ]);
+      await closeGap(client, card.listId, card.position);
       await client.query(
         "update cards set position = position + 1 where list_id = $1 and position >= $2 and id <> $3",
         [listId, target, id],
@@ -144,10 +149,7 @@ export function cardRoutes(pool: pg.Pool) {
       );
       // Deleted since it was looked up.
       if (!rows[0]) throw cardNotFound();
-      await client.query("update cards set position = position - 1 where list_id = $1 and position > $2", [
-        rows[0].listId,
-        rows[0].position,
-      ]);
+      await closeGap(client, rows[0].listId, rows[0].position);
     });
     res.status(204).end();
   });

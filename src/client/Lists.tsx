@@ -23,7 +23,11 @@ interface Props {
 export function Lists({ board, onChange, onCardSaved, onCardMoved }: Props) {
   const [openId, setOpenId] = useState<number>();
   const moves = useCardMoves(board.lists, onCardMoved, onChange);
-  const drag = useCardDrag(moves.lists, moves.move);
+  const drag = useCardDrag(moves.lists, (cardId, listId, position) => {
+    // An earlier complaint must not stand in the way of hearing how this goes.
+    setError("");
+    void moves.move(cardId, listId, position);
+  });
   const today = useToday();
   // Gone when the Card, or its List, is no longer on the Board.
   const open = moves.lists.flatMap((list) => list.cards).find((card) => card.id === openId);
@@ -32,13 +36,13 @@ export function Lists({ board, onChange, onCardSaved, onCardMoved }: Props) {
   const { error, setError, busy, attempt } = useAttempt();
 
   // A failed move is told on the open Card, if there is one, and otherwise here.
-  const failure = error || (open ? "" : moves.error);
+  const shownError = error || (open ? "" : moves.error);
   const alert = useRef<HTMLParagraphElement>(null);
   // It may be scrolled out of view on a small screen.
   useEffect(() => {
     // Braces, since some browsers answer a promise, which React would take for a cleanup.
     alert.current?.scrollIntoView({ block: "nearest" });
-  }, [failure]);
+  }, [shownError]);
 
   function openCard(card: Card) {
     moves.clearError();
@@ -58,6 +62,7 @@ export function Lists({ board, onChange, onCardSaved, onCardMoved }: Props) {
 
   function add(event: SubmitEvent) {
     event.preventDefault();
+    moves.clearError();
     attempt(async () => {
       await api("POST", `/boards/${board.id}/lists`, { name });
       // Unless the next name has been typed in the meantime.
@@ -68,6 +73,7 @@ export function Lists({ board, onChange, onCardSaved, onCardMoved }: Props) {
 
   /** Changes one List, then shows what the server now has. */
   function change(method: "PATCH" | "DELETE", list: List, body?: object, done?: () => void) {
+    moves.clearError();
     attempt(async () => {
       await api(method, `/lists/${list.id}`, body);
       done?.();
@@ -77,9 +83,9 @@ export function Lists({ board, onChange, onCardSaved, onCardMoved }: Props) {
 
   return (
     <section className="lists">
-      {failure && (
+      {shownError && (
         <p className="error" role="alert" ref={alert}>
-          {failure}
+          {shownError}
         </p>
       )}
       <div className="list-row">

@@ -12,7 +12,7 @@ const cards = (page: Page, list: string) => page.getByRole("list", { name: `Card
 const card = (page: Page, title: string) =>
   page.getByRole("list", { name: /^Cards in / }).getByRole("button", { name: title, exact: true });
 /** A List as a whole, by its name. */
-const column = (page: Page, name: string) =>
+const wholeList = (page: Page, name: string) =>
   page
     .getByRole("list", { name: "Lists" })
     .locator(":scope > li")
@@ -94,7 +94,7 @@ test("a Member drags Cards within and between Lists, including an empty one", as
   await expect(cards(page, "Doing")).toHaveCount(2);
 
   done = moved(page);
-  await dragWithMouse(page, card(page, "B"), column(page, "Done"));
+  await dragWithMouse(page, card(page, "B"), wholeList(page, "Done"));
   await done;
   await expectOrder(page, { "To do": ["A"], Done: ["B"] });
 
@@ -145,7 +145,7 @@ test("a failed move is reported and the true order shown", async ({ page }) => {
   await dragWithMouse(page, card(page, "A"), card(page, "C"));
 
   await expect(page.getByRole("alert")).toHaveText("Card not moved: List not found");
-  await expect(column(page, "Doing")).toBeHidden();
+  await expect(wholeList(page, "Doing")).toBeHidden();
   await expectOrder(page, { "To do": ["A", "B"] });
 
   await page.route(/\/move$/, (route) => route.abort());
@@ -159,6 +159,77 @@ test("a failed move is reported and the true order shown", async ({ page }) => {
   await move(page).click();
   await expect(dialog(page).getByRole("alert")).toContainText("Card not moved: Could not reach the server");
   await expect(toPosition(page)).toHaveValue("0");
+});
+
+/** Picks a Card up with the mouse and takes it through these points, without letting go. */
+async function carry(page: Page, from: Locator, ...through: { x: number; y: number }[]) {
+  await still(from);
+  const start = await middle(from);
+  await page.mouse.move(start.x, start.y);
+  await page.mouse.down();
+  for (const point of through) await page.mouse.move(point.x, point.y, { steps: 15 });
+}
+
+test("releasing away from the Lists moves nothing, and between two it lands where it is shown", async ({ page }) => {
+  await boardWith(page, "edsger@example.com", { "To do": ["A", "B"], Doing: ["C"], Done: [] });
+  let moves = 0;
+  page.on("request", (request) => request.url().endsWith("/move") && moves++);
+  const doing = (await wholeList(page, "Doing").boundingBox())!;
+  const done = (await wholeList(page, "Done").boundingBox())!;
+  const x = doing.x + doing.width / 2;
+
+  // Far below, and above, having passed over a List on the way.
+  for (const y of [doing.y + 450, doing.y - 60]) {
+    await carry(page, card(page, "A"), await middle(card(page, "C")), { x, y });
+    await expect(cards(page, "Doing")).toHaveText(["C"]);
+    await page.mouse.up();
+    await expectOrder(page, { "To do": ["A", "B"], Doing: ["C"] });
+  }
+  expect(moves).toBe(0);
+
+  // In the space between two Lists.
+  const between = { x: (doing.x + doing.width + done.x) / 2, y: doing.y + 70 };
+  await carry(page, card(page, "A"), await middle(card(page, "C")), between);
+  const request = moved(page);
+  await page.mouse.up();
+  await request;
+  await page.reload();
+  await expect(cards(page, "To do")).toHaveText(["B"]);
+  await expect(cards(page, "Doing")).toHaveCount(2);
+});
+
+test("a failed move is told even while an earlier complaint is showing", async ({ page }) => {
+  await boardWith(page, "barbara@example.com", { "To do": ["A", "B"] });
+  await page.getByRole("button", { name: "Add list" }).click();
+  await expect(page.getByRole("alert")).toHaveText("Enter a name for the list");
+  await page.route(/\/move$/, (route) => route.abort());
+
+  await dragWithMouse(page, card(page, "A"), card(page, "B"));
+
+  await expect(page.getByRole("alert")).toContainText("Card not moved");
+});
+
+test("an open Card cannot be moved again while the first move waits for an edit to save", async ({ page }) => {
+  await boardWith(page, "donald@example.com", { "To do": ["A", "B"] });
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route(/\/cards\/\d+$/, async (route) => {
+    await held;
+    await route.continue();
+  });
+  await card(page, "A").click();
+  await dialog(page).getByLabel("Title").fill("Renamed");
+  await toPosition(page).selectOption({ label: "2" });
+
+  await move(page).click();
+
+  await expect(move(page)).toBeDisabled();
+  const done = moved(page);
+  release();
+  await done;
+  await expect(move(page)).toBeEnabled();
+  await dialog(page).getByRole("button", { name: "Close" }).click();
+  await expectOrder(page, { "To do": ["B", "Renamed"] });
 });
 
 test.describe("on a phone-sized touch screen", () => {
@@ -218,7 +289,7 @@ test.describe("on a phone-sized touch screen", () => {
     await expect(dialog(page)).toBeHidden();
 
     // The empty List only peeks in from the right.
-    const beside = (await column(page, "Doing").boundingBox())!;
+    const beside = (await wholeList(page, "Doing").boundingBox())!;
     const from = await middle(card(page, "Card 2"));
     done = moved(page);
     await pressAndDrag(from, { x: beside.x + 20, y: from.y });
@@ -232,7 +303,7 @@ test.describe("on a phone-sized touch screen", () => {
     const right = await middle(card(page, "Card 3"));
     await swipe(right, { x: right.x - 120, y: right.y });
     await expect
-      .poll(() => column(page, "To do").evaluate((list) => list.getBoundingClientRect().left))
+      .poll(() => wholeList(page, "To do").evaluate((list) => list.getBoundingClientRect().left))
       .toBeLessThan(0);
     expect(moves).toBe(2);
   });

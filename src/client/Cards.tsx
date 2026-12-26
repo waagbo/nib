@@ -1,6 +1,6 @@
 import { SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { useState, type ReactNode, type SubmitEvent } from "react";
+import { useState, type SubmitEvent } from "react";
 import { api, type Card, type List, type User } from "./api";
 import { cardClass, CardFace } from "./CardFace";
 import { useToday } from "./dueDate";
@@ -39,9 +39,14 @@ export function Cards({ list, members, moving, onOpen, onChange }: Props) {
         {list.cards.length > 0 && (
           <ul className="cards" aria-label={`Cards in ${list.name}`}>
             {list.cards.map((card) => (
-              <SortableCard key={card.id} card={card} today={today} moving={moving} onOpen={onOpen}>
-                <CardFace card={card} members={members} today={today} />
-              </SortableCard>
+              <SortableCard
+                key={card.id}
+                card={card}
+                members={members}
+                today={today}
+                moving={moving}
+                onOpen={onOpen}
+              />
             ))}
           </ul>
         )}
@@ -68,14 +73,14 @@ export function Cards({ list, members, moving, onOpen, onChange }: Props) {
 
 interface SortableCardProps {
   card: Card;
+  members: User[];
   today: string;
   moving: boolean;
   onOpen: (card: Card) => void;
-  children: ReactNode;
 }
 
 /** A Card on the Board, which opens when clicked and moves when dragged. */
-function SortableCard({ card, today, moving, onOpen, children }: SortableCardProps) {
+function SortableCard({ card, members, today, moving, onOpen }: SortableCardProps) {
   const { setNodeRef, listeners, transform, transition, isDragging } = useSortable({
     id: card.id,
     data: { listId: card.listId },
@@ -88,7 +93,7 @@ function SortableCard({ card, today, moving, onOpen, children }: SortableCardPro
       style={{ transform: CSS.Translate.toString(transform), transition }}
     >
       <button type="button" className={cardClass(card, today)} data-card={card.id} {...listeners} onClick={() => onOpen(card)}>
-        {children}
+        <CardFace card={card} members={members} today={today} />
       </button>
     </li>
   );

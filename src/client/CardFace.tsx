@@ -9,7 +9,7 @@ interface Props {
   today: string;
 }
 
-export const isOverdue = (card: Card, today: string) => card.dueDate !== null && card.dueDate < today;
+const isOverdue = (card: Card, today: string) => card.dueDate !== null && card.dueDate < today;
 
 export const cardClass = (card: Card, today: string) => (isOverdue(card, today) ? "card overdue" : "card");
 

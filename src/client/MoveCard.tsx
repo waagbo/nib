@@ -17,9 +17,9 @@ export function MoveCard({ card, lists, moving, onMove }: Props) {
   const list = lists.find((each) => each.id === (picked?.listId ?? card.listId));
   // A picked List can be deleted meanwhile.
   const target = list ?? lists.find((each) => each.id === card.listId)!;
-  const others = (of: List) => of.cards.filter((each) => each.id !== card.id).length;
-  const usual = (of: List) => (of.id === card.listId ? card.position : others(of));
-  const position = picked && picked.listId === target.id ? Math.min(picked.position, others(target)) : usual(target);
+  const otherCards = (of: List) => of.cards.filter((each) => each.id !== card.id).length;
+  const defaultPosition = (of: List) => (of.id === card.listId ? card.position : otherCards(of));
+  const position = picked && picked.listId === target.id ? Math.min(picked.position, otherCards(target)) : defaultPosition(target);
 
   return (
     <fieldset className="move-card">
@@ -30,7 +30,7 @@ export function MoveCard({ card, lists, moving, onMove }: Props) {
           value={target.id}
           onChange={(e) => {
             const chosen = lists.find((each) => each.id === Number(e.target.value))!;
-            setPicked({ listId: chosen.id, position: usual(chosen) });
+            setPicked({ listId: chosen.id, position: defaultPosition(chosen) });
           }}
         >
           {lists.map((each) => (
@@ -43,7 +43,7 @@ export function MoveCard({ card, lists, moving, onMove }: Props) {
       <label>
         Position
         <select value={position} onChange={(e) => setPicked({ listId: target.id, position: Number(e.target.value) })}>
-          {Array.from({ length: others(target) + 1 }, (_, index) => (
+          {Array.from({ length: otherCards(target) + 1 }, (_, index) => (
             <option key={index} value={index}>
               {index + 1}
             </option>

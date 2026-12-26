@@ -54,6 +54,8 @@ export function CardDialog({ card, members, lists, moving, moveError, onMove, on
   const [errors, setErrors] = useState<Partial<Record<Field, string>>>({});
   const [deleteError, setDeleteError] = useState("");
   const [deleting, setDeleting] = useState(false);
+  // Whether a move is waiting for fields to be saved first.
+  const [moveWaiting, setMoveWaiting] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
   const dueInput = useRef<HTMLInputElement>(null);
   // What the server has, as far as this dialog knows.
@@ -186,7 +188,9 @@ export function CardDialog({ card, members, lists, moving, moveError, onMove, on
 
   /** After any field still being saved, so that the two do not cross. */
   async function move(listId: number, position: number) {
+    setMoveWaiting(true);
     await queue.current;
+    setMoveWaiting(false);
     onMove(listId, position);
   }
 
@@ -274,7 +278,7 @@ export function CardDialog({ card, members, lists, moving, moveError, onMove, on
           Clear due date
         </button>
       </div>
-      <MoveCard card={card} lists={lists} moving={moving} onMove={move} />
+      <MoveCard card={card} lists={lists} moving={moving || moveWaiting} onMove={move} />
       <div className="card-actions end">
         <button type="button" className="quiet danger" onClick={remove} disabled={deleting}>
           Delete card
