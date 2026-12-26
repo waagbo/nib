@@ -1,0 +1,145 @@
+import { expect, type Locator, type Page } from '@playwright/test';
+import { card, cardsIn, list, openBoard, post, signedUp, test } from './helpers.js';
+
+/** A small phone, worked with a finger. */
+test.use({ viewport: { width: 360, height: 740 }, hasTouch: true, isMobile: true });
+
+/** What a finger needs to hit a control without hitting its neighbour, in CSS pixels. */
+const TAP_SIZE = 44;
+
+/** The controls on the screen that are too small to tap, with their size. */
+const tooSmall = (page: Page) =>
+  page.locator('button:visible, [role=button]:visible, input:visible, select:visible, textarea:visible, a:visible').evaluateAll(
+    (controls, size) =>
+      controls.flatMap((control) => {
+        const { width, height } = control.getBoundingClientRect();
+        const name = control.getAttribute('aria-label') ?? control.textContent;
+        return width < size || height < size ? [`${name}: ${Math.round(width)}×${Math.round(height)}`] : [];
+      }),
+    TAP_SIZE,
+  );
+
+test('the buttons, links and fields of a board are large enough to tap', async ({ page }) => {
+  await openBoard(page, { 'To do': ['alpha'], Done: [] });
+  await expect(page.getByRole('button', { name: 'Move list To do right' })).toBeVisible();
+  expect(await tooSmall(page)).toEqual([]);
+
+  await page.getByRole('button', { name: 'alpha' }).tap();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  expect(await tooSmall(page)).toEqual([]);
+});
+
+test('the log-in screen and My boards are large enough to tap', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: 'Log in' })).toBeVisible();
+  expect(await tooSmall(page)).toEqual([]);
+
+  await signedUp(page);
+  await post(page, '/api/boards', { name: 'W' });
+  await page.goto('/');
+  await expect(page.getByRole('link', { name: 'W', exact: true })).toBeVisible();
+  expect(await tooSmall(page)).toEqual([]);
+});
+
+test('opening a card does not bring up the keyboard', async ({ page }) => {
+  await openBoard(page, { 'To do': ['alpha'] });
+  await page.getByRole('button', { name: 'alpha' }).tap();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toBeVisible();
+  // The keyboard comes up for a text field with the focus. The dialog keeps it instead, so that
+  // Escape and a screen reader still start there.
+  await expect(dialog).toBeFocused();
+
+  await dialog.getByLabel('Title').tap();
+  await expect(dialog.getByLabel('Title')).toBeFocused();
+});
+
+/** A finger on the screen, as the browser gets it: it can scroll, unlike events made in the page. */
+async function finger(page: Page) {
+  const session = await page.context().newCDPSession(page);
+  const send = (type: 'touchStart' | 'touchMove' | 'touchEnd', point?: { x: number; y: number }) =>
+    session.send('Input.dispatchTouchEvent', { type, touchPoints: point ? [point] : [] });
+  return {
+    down: (point: { x: number; y: number }) => send('touchStart', point),
+    async move(from: { x: number; y: number }, to: { x: number; y: number }, steps = 20) {
+      for (let step = 1; step <= steps; step++) {
+        const at = (start: number, end: number) => start + ((end - start) * step) / steps;
+        await send('touchMove', { x: at(from.x, to.x), y: at(from.y, to.y) });
+        await page.waitForTimeout(16);
+      }
+    },
+    up: () => send('touchEnd'),
+  };
+}
+
+const middle = async (locator: Locator) => {
+  const box = (await locator.boundingBox())!;
+  return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+};
+
+/** How far the lists are scrolled sideways. */
+const scrolled = (page: Page) => page.locator('.lists').evaluate((lists) => lists.scrollLeft);
+
+/** What the Content Security Policy refuses from now on. */
+async function violations(page: Page) {
+  const found: string[] = [];
+  await page.exposeFunction('refused', (what: string) => found.push(what));
+  await page.addInitScript(() =>
+    addEventListener('securitypolicyviolation', (event) =>
+      (window as unknown as { refused: (what: string) => void }).refused(
+        `${event.violatedDirective} ${event.blockedURI}`,
+      ),
+    ),
+  );
+  return found;
+}
+
+test('on a narrow screen the lists scroll sideways, and the page does not', async ({ page }) => {
+  const long = 'Antidisestablishmentarianism'.repeat(3);
+  await openBoard(page, { [long]: [long], Doing: [], Done: [] });
+
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
+  // The next list shows at the edge, so that it can be seen that there is more.
+  const next = (await list(page, 'Doing').boundingBox())!;
+  expect(next.x).toBeLessThan(360 - 16);
+});
+
+test('a swipe over a card scrolls the lists and leaves the card', async ({ page }) => {
+  await openBoard(page, { 'To do': ['alpha'], Doing: [], Done: [] });
+  const moves: string[] = [];
+  page.on('request', (request) => request.url().endsWith('/move') && moves.push(request.url()));
+  const touch = await finger(page);
+  const from = await middle(card(page, 'alpha'));
+  const to = { x: from.x - 130, y: from.y };
+
+  await touch.down(from);
+  await touch.move(from, to, 8);
+  await touch.up();
+
+  await expect.poll(() => scrolled(page)).toBeGreaterThan(50);
+  await expect(cardsIn(page, 'To do')).toHaveText(['alpha']);
+  expect(moves).toEqual([]);
+});
+
+test('press and hold drags a card to another list, within the Content Security Policy', async ({ page }) => {
+  const refused = await violations(page);
+  await openBoard(page, { 'To do': ['alpha'], Doing: ['bravo'] });
+  const touch = await finger(page);
+  const from = await middle(card(page, 'alpha'));
+  // The edge of the next list is on the screen; a finger there is over that list.
+  const bravo = (await card(page, 'bravo').boundingBox())!;
+  const to = { x: bravo.x + 20, y: bravo.y + bravo.height / 2 };
+  const saved = page.waitForResponse((response) => response.url().endsWith('/move'));
+
+  await touch.down(from);
+  await page.waitForTimeout(400);
+  await touch.move(from, to);
+  await page.waitForTimeout(150);
+  await touch.up();
+
+  expect((await saved).status()).toBe(200);
+  await expect(cardsIn(page, 'Doing')).toContainText(['alpha']);
+  await page.reload();
+  await expect(cardsIn(page, 'Doing')).toContainText(['alpha']);
+  expect(refused).toEqual([]);
+});

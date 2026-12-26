@@ -10,9 +10,11 @@ interface Options {
   /** True while there is something unsaved. */
   dirty: boolean;
   onClose: () => void;
+  /** True when a touch screen should not bring up the keyboard as the dialog opens. */
+  calmOnTouch?: boolean;
 }
 
-export function useModalDialog({ thing, busy, dirty, onClose }: Options) {
+export function useModalDialog({ thing, busy, dirty, onClose, calmOnTouch = false }: Options) {
   const ref = useRef<HTMLDialogElement>(null);
   /** False once the dialog is gone, while a request of it still runs. */
   const open = useRef(true);
@@ -20,13 +22,17 @@ export function useModalDialog({ thing, busy, dirty, onClose }: Options) {
   useLayoutEffect(() => {
     open.current = true;
     const element = ref.current!;
-    if (!element.open) element.showModal();
+    if (!element.open) {
+      element.showModal();
+      // The first field would get the focus, and a phone would put its keyboard over half of the dialog.
+      if (calmOnTouch && matchMedia('(pointer: coarse)').matches) element.focus();
+    }
     return () => {
       open.current = false;
       // Gives the focus back to where it was.
       element.close();
     };
-  }, []);
+  }, [calmOnTouch]);
 
   /** Asks before something would be lost from view. */
   function mayClose(): boolean {
@@ -53,6 +59,8 @@ export function useModalDialog({ thing, busy, dirty, onClose }: Options) {
 
   const dialogProps = {
     ref,
+    // So that the dialog itself can take the focus.
+    tabIndex: -1,
     // Escape is taken here, before the browser closes the dialog by itself.
     onKeyDown: (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return;

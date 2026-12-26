@@ -43,7 +43,13 @@ export function CardDialog(props: Props) {
   const dirty = changed.length > 0;
   const edit = (change: Partial<CardFields>) => setDraft((current) => ({ ...current, ...change }));
 
-  const { open, close, dialogProps } = useModalDialog({ thing: 'card', busy, dirty, onClose: props.onClose });
+  const { open, close, dialogProps } = useModalDialog({
+    thing: 'card',
+    busy,
+    dirty,
+    onClose: props.onClose,
+    calmOnTouch: true,
+  });
 
   async function run(change: Change, work: () => Promise<void>) {
     setBusy(change);

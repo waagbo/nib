@@ -1,7 +1,13 @@
 :root {
   font-family: system-ui, sans-serif;
+  line-height: 1.4;
   color: #1f2933;
   background: #f7f8fa;
+  color-scheme: light;
+  --accent: #1d5fd1;
+  --line: #dde1e7;
+  --muted: #5b6472;
+  --danger: #a4161a;
 }
 
 * {
@@ -19,11 +25,21 @@ header {
   gap: 1rem;
   padding: 0.75rem 1rem;
   background: #fff;
-  border-bottom: 1px solid #dde1e7;
+  border-bottom: 1px solid var(--line);
+}
+
+a {
+  color: var(--accent);
+}
+
+header .who {
+  color: var(--muted);
+  overflow-wrap: anywhere;
 }
 
 header h1 {
-  flex: 1;
+  /* Room for a short title on one line; on a narrow screen the rest of the header moves down instead. */
+  flex: 1 1 8rem;
   margin: 0;
   font-size: 1.25rem;
   overflow-wrap: anywhere;
@@ -43,14 +59,55 @@ button {
   border-radius: 6px;
 }
 
+input,
+textarea,
+select {
+  background-color: #fff;
+  color: inherit;
+}
+
 button {
   background: #fff;
+  color: inherit;
   cursor: pointer;
 }
 
+/* The button that sends a form: the one without a type. */
+button:not([type]) {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+
+button:disabled {
+  opacity: 0.5;
+}
+
+@media (hover: hover) {
+  button:not(:disabled, [aria-disabled='true']):hover {
+    filter: brightness(0.95);
+  }
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
 .login {
-  max-width: 22rem;
-  margin: 3rem auto;
+  max-width: 24rem;
+  margin: 2rem auto;
+}
+
+.login h1 {
+  margin-top: 0;
+}
+
+.login .switch {
+  border-color: transparent;
+  background: none;
+  color: var(--accent);
+  padding-left: 0;
 }
 
 .login form,
@@ -80,7 +137,7 @@ header .notice {
 }
 
 .error {
-  color: #a4161a;
+  color: var(--danger);
 }
 
 div.error {
@@ -105,8 +162,31 @@ div.error {
   margin: 0;
 }
 
+.boards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(14rem, 100%), 1fr));
+  gap: 0.75rem;
+  list-style: none;
+  padding: 0;
+}
+
+.boards li {
+  display: flex;
+}
+
 .boards a {
+  flex: 1;
+  padding: 1rem;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  font-weight: 600;
+  text-decoration: none;
   overflow-wrap: anywhere;
+}
+
+main > .add {
+  max-width: 34rem;
 }
 
 .members {
@@ -136,7 +216,7 @@ div.error {
 
 .members .email,
 .members .role {
-  color: #6b7280;
+  color: var(--muted);
 }
 
 .lists {
@@ -150,7 +230,7 @@ div.error {
 .list {
   flex: 0 0 17rem;
   padding: 0.75rem;
-  background: #eceff3;
+  background: #e9ecf1;
   border-radius: 10px;
 }
 
@@ -170,14 +250,16 @@ div.error {
 .card {
   margin-bottom: 0.5rem;
   background: #fff;
-  border: 1px solid #dde1e7;
+  border: 1px solid var(--line);
   border-radius: 8px;
+  box-shadow: 0 1px 2px rgb(31 41 51 / 8%);
   overflow-wrap: anywhere;
   white-space: pre-wrap;
 }
 
 .card .handle {
   padding: 0.6rem 0.75rem;
+  border-radius: 8px;
   cursor: grab;
 }
 
@@ -186,7 +268,7 @@ div.error {
 }
 
 .empty {
-  color: #6b7280;
+  color: var(--muted);
 }
 
 .card .meta {
@@ -194,19 +276,30 @@ div.error {
   flex-wrap: wrap;
   gap: 0.25rem 0.75rem;
   margin-top: 0.35rem;
-  color: #6b7280;
+  color: var(--muted);
   font-size: 0.85rem;
 }
 
 .card .overdue {
-  color: #a4161a;
+  color: var(--danger);
   font-weight: 600;
 }
 
 .popup {
   width: min(32rem, calc(100% - 2rem));
+  padding: 1.25rem;
   border: 1px solid #c3cad5;
   border-radius: 10px;
+  color: inherit;
+}
+
+.popup::backdrop {
+  background: rgb(31 41 51 / 45%);
+}
+
+/* It takes the focus only to keep it from the fields. */
+.popup:focus {
+  outline: none;
 }
 
 .popup h2 {
@@ -258,11 +351,11 @@ div.error {
 
 .list-actions .delete {
   margin-left: auto;
-  color: #a4161a;
+  color: var(--danger);
 }
 
 .board-actions .delete {
-  color: #a4161a;
+  color: var(--danger);
 }
 
 button:disabled,
@@ -276,5 +369,41 @@ button[aria-disabled='true'] {
 
 .popup .delete {
   margin-left: auto;
-  color: #a4161a;
+  color: var(--danger);
+}
+
+/* A finger needs more room than a mouse pointer. */
+@media (pointer: coarse) {
+  button,
+  input,
+  select,
+  textarea {
+    min-height: 2.75rem;
+    min-width: 2.75rem;
+  }
+
+  header a,
+  .boards a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+    min-width: 2.75rem;
+  }
+
+  .card .handle {
+    min-height: 2.75rem;
+    /* A press and hold picks the card up; it must not select its text or open the phone's menu. */
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+
+  /* Safari on a phone draws an empty date field with no width of its own. */
+  input[type='date'] {
+    min-width: 10rem;
+  }
+
+  .list-actions {
+    gap: 0.5rem;
+  }
 }
