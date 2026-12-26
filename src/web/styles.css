@@ -23,6 +23,7 @@ body {
 
 /* 16px keeps phones from zooming in on a focused field. */
 input,
+textarea,
 button {
   font: inherit;
   font-size: 1rem;
@@ -30,7 +31,8 @@ button {
   min-height: 2.75rem;
 }
 
-input {
+input,
+textarea {
   width: 100%;
   padding: 0.5rem 0.75rem;
   border: 1px solid var(--line);
@@ -244,4 +246,50 @@ a {
 
 .actions {
   grid-template-columns: 1fr 1fr;
+}
+
+.cards {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+button.card {
+  width: 100%;
+  text-align: left;
+  background: var(--surface);
+  border-color: var(--line);
+  color: var(--ink);
+}
+
+.card-dialog {
+  width: min(36rem, calc(100% - 2rem));
+  padding: 1.25rem;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.card-dialog::backdrop {
+  background: rgb(31 41 51 / 0.5);
+}
+
+.card-dialog form {
+  display: grid;
+  gap: 1rem;
+}
+
+.card-dialog textarea {
+  resize: vertical;
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.buttons .danger {
+  margin-left: auto;
 }

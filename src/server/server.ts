@@ -6,6 +6,7 @@ import Fastify, { type FastifyError, type FastifyReply } from "fastify";
 import pg from "pg";
 import { authRoutes } from "./auth.js";
 import { boardRoutes } from "./boards.js";
+import { cardRoutes } from "./cards.js";
 import { listRoutes } from "./lists.js";
 import { migrate } from "./migrate.js";
 import { sessions } from "./sessions.js";
@@ -49,6 +50,7 @@ export async function startServer({ databaseUrl, port, now = () => new Date() }:
     authRoutes(app, pool, sessionStore);
     boardRoutes(app, pool, sessionStore);
     listRoutes(app, pool, sessionStore);
+    cardRoutes(app, pool, sessionStore);
     // The built user interface. Absent when only the API has been built, as in tests.
     if (existsSync(webRoot)) await app.register(fastifyStatic, { root: webRoot });
     await app.listen({ port, host: "0.0.0.0" });

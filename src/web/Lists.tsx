@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react";
-import { api, type BoardDetails, type List } from "./api.js";
+import { api, type BoardDetails, type Card, type List } from "./api.js";
+import { CardDialog } from "./CardDialog.js";
 import { useBoardChange } from "./useBoardChange.js";
 
 interface Props {
@@ -13,6 +14,9 @@ interface Props {
 export function Lists({ board, reload, fail, disabled }: Props) {
   const { change, problem, busy } = useBoardChange(reload, fail);
   const [name, setName] = useState("");
+  // The open Card, as it was when opened.
+  const [opened, setOpened] = useState<Card>();
+  const current = board.lists.flatMap((list) => list.cards).find((card) => card.id === opened?.id);
 
   async function add(event: FormEvent) {
     event.preventDefault();
@@ -34,6 +38,7 @@ export function Lists({ board, reload, fail, disabled }: Props) {
             isLast={index === board.lists.length - 1}
             change={change}
             disabled={busy || disabled}
+            onOpen={setOpened}
           />
         ))}
         <form className="list" onSubmit={add}>
@@ -41,6 +46,15 @@ export function Lists({ board, reload, fail, disabled }: Props) {
           <button disabled={busy || disabled}>Add list</button>
         </form>
       </div>
+      {opened && (
+        <CardDialog
+          key={opened.id}
+          card={current ?? opened}
+          reload={reload}
+          fail={fail}
+          onClose={() => setOpened(undefined)}
+        />
+      )}
     </section>
   );
 }
@@ -50,12 +64,19 @@ interface PanelProps {
   isLast: boolean;
   change: (request: () => Promise<unknown>) => Promise<boolean>;
   disabled: boolean;
+  onOpen: (card: Card) => void;
 }
 
-function ListPanel({ list, isLast, change, disabled }: PanelProps) {
+function ListPanel({ list, isLast, change, disabled, onOpen }: PanelProps) {
   const path = `/api/lists/${list.id}`;
   // The new name while renaming, otherwise undefined.
   const [draft, setDraft] = useState<string>();
+  const [title, setTitle] = useState("");
+
+  async function addCard(event: FormEvent) {
+    event.preventDefault();
+    if (await change(() => api("POST", `${path}/cards`, { title }))) setTitle("");
+  }
 
   async function rename(event: FormEvent) {
     event.preventDefault();
@@ -108,6 +129,26 @@ function ListPanel({ list, isLast, change, disabled }: PanelProps) {
           </div>
         </>
       )}
+      {list.cards.length > 0 && (
+        <ul className="cards">
+          {list.cards.map((card) => (
+            <li key={card.id}>
+              <button className="card" onClick={() => onOpen(card)}>
+                {card.title}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <form onSubmit={addCard}>
+        <input
+          value={title}
+          onChange={(e) => setTitle(e.target.value)}
+          aria-label={`New card title in ${list.name}`}
+          placeholder="New card title"
+        />
+        <button disabled={disabled}>Add card</button>
+      </form>
     </div>
   );
 }

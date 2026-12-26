@@ -21,6 +21,13 @@ export function requiredText(value: unknown, label: string) {
   return storable(value, label);
 }
 
+/** A Card's description: plain text, at most 10,000 characters. */
+export function description(value: unknown) {
+  if (typeof value !== "string") throw new HttpError(400, "Description must be text");
+  if ([...value].length > 10_000) throw new HttpError(400, "Description can be at most 10,000 characters");
+  return storable(value, "Description");
+}
+
 /** A place in an order, counting from 0. It may be past the end. */
 export function position(value: unknown) {
   if (typeof value !== "number" || !Number.isInteger(value) || value < 0) {

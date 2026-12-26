@@ -1,5 +1,6 @@
 import type { FastifyRequest } from "fastify";
 import type pg from "pg";
+import { transaction } from "./db.js";
 import { HttpError } from "./errors.js";
 import type { SessionStore } from "./sessions.js";
 
@@ -34,4 +35,28 @@ export async function requireBoard(request: FastifyRequest<BoardRequest>, pool: 
   );
   if (!rows[0]) throw boardNotFound();
   return { user, board: rows[0] };
+}
+
+/**
+ * Runs `work` as the only change to the order of this Board's Lists and Cards, for a User who is still
+ * a Member. Everything that sets positions goes through here, which is what keeps them contiguous.
+ */
+export function changingBoard<T>(
+  pool: pg.Pool,
+  boardId: number,
+  userId: number,
+  notFound: () => HttpError,
+  work: (client: pg.PoolClient) => Promise<T>,
+) {
+  return transaction(pool, async (client) => {
+    // Changes to one Board's order take turns here.
+    await client.query("SELECT FROM boards WHERE id = $1 FOR NO KEY UPDATE", [boardId]);
+    // The Board may be gone or the User removed since we looked. The lock holds off a removal.
+    const { rowCount } = await client.query(
+      "SELECT FROM board_members WHERE board_id = $1 AND user_id = $2 FOR KEY SHARE",
+      [boardId, userId],
+    );
+    if (!rowCount) throw notFound();
+    return work(client);
+  });
 }
