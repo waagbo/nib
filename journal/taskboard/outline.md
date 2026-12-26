@@ -25,7 +25,7 @@ The [architecture and security](../../docs/architecture.md), the [tech stack](..
 
 ### Accounts and sessions
 
-- Emails are trimmed and unique ignoring case (sign-up with a used one gives 409). Passwords have 8 to 200 characters. A wrong email and a wrong password give the same 401.
+- Emails are trimmed and unique ignoring case (sign-up with a used one gives 409). An email has one `@`, no spaces and at most 254 characters. Passwords have 8 to 200 characters. A wrong email and a wrong password give the same 401.
 - A session lasts 30 days. Only a hash of its token is stored. Logout ends that session.
 - The cookie is HttpOnly and SameSite=Lax, and Secure over HTTPS. The server refuses a changing request from another origin, and a body that is not JSON.
 - `TRUST_PROXY`, optional and off by default, makes the server believe a reverse proxy about HTTPS and client addresses.
@@ -33,6 +33,7 @@ The [architecture and security](../../docs/architecture.md), the [tech stack](..
 
 ### Data
 
+- Names and titles are trimmed, and lengths count characters (code points). Ids are whole numbers.
 - Names are required, up to 100 characters. Card titles are required, up to 200. Descriptions are plain text, up to 10,000. Invalid input gives 400.
 - Positions are whole numbers from 0 without gaps. A position past the end means the end; a negative or fractional one gives 400. Changes to the order of one board run one at a time, each in one transaction.
 - A card cannot move to another board. An assignee must be a member (400). Removing a member unassigns their cards on that board in the same transaction.
@@ -46,6 +47,7 @@ The [architecture and security](../../docs/architecture.md), the [tech stack](..
 
 ### Screens
 
+- Cards can be dragged by mouse, by touch and by keyboard.
 - English. Each card has its own URL. The board reloads its data when the user returns to the tab.
 - Lists scroll sideways on a phone, where press and hold starts a drag.
 - A card is overdue from the day after its due date in the viewer's time zone, in every list.
@@ -65,6 +67,7 @@ Labels, comments, attachments, notifications, search, live updates, email verifi
 
 ## Open questions
 
+- When a session expires while the user edits a description, is the unsaved text kept through the new login? Today the login screen replaces the page and typed text is lost. Slice 3.
 - What do the colours, spacing and phone layout look like? Slice 6, with the user, on the working app.
 
 ## Slices
@@ -81,21 +84,28 @@ Labels, comments, attachments, notifications, search, live updates, email verifi
   - Each screen shows a loading state, an empty state and a failed-request state with a way to retry. Typed text survives a failed save. A failed or timed-out move reloads the board and says so.
   - An expired session sends the user to the login screen.
   - The README says how to run the app and its tests.
-  - Dragging with a finger on a real phone works, and the lists still scroll (by hand).
+  - Dragging with a finger on a real phone works, and the lists still scroll (by hand). The steps are in [the testing document](../../docs/testing.md). All other criteria of this slice are proven.
 - [ ] **2. Manage boards and lists**: rename and delete a board; rename, reorder and delete lists.
-  - Requests answer as the design says. Deleting a list or board deletes what is on it.
-  - The UI asks before it deletes, and keeps the typed name when a save fails.
-  - A user who is not a member gets 404.
+  - `PATCH` and `DELETE` on boards and lists answer as the design's API table says. A name follows the rules for new names.
+  - `PATCH /api/lists/:id` takes `name`, `position` or both. A position past the end means the end; a negative or fractional one gives 400. Positions stay without gaps, also with simultaneous reorders, additions and deletions.
+  - Deleting a list or board deletes what is on it, in one transaction.
+  - A user who is not a member gets 404. Without a session each request gets 401. Only the owner renames or deletes the board (403 for another member).
+  - A list is reordered by mouse, touch and keyboard, and the order is the same after a reload. A swipe still scrolls.
+  - The UI asks before it deletes, and keeps the typed name when a save fails. A failed reorder reloads the board and says so.
+  - A board deleted while it is open says that it does not exist.
 - [ ] **3. Card details**: open a card on top of the board, edit its title, description and due date, and delete it.
   - The card has its own URL; reload and the back button work.
+  - `POST /api/lists/:id/cards` takes the other fields too (slice 1 refuses them with 400), except the assignee until slice 4.
   - The board shows the due date and clearly marks an overdue card.
   - A failed save keeps the text. Closing with unsaved text or deleting asks first. A card that no longer exists says so.
 - [ ] **4. Members**: invite, remove and leave, with owner-only actions, and assign a card.
   - The access rules above hold, including 403 for owner-only actions by a member.
-  - A card shows who has it. Removing a member unassigns their cards.
+  - A card shows who has it. Removing a member unassigns their cards, under the same board lock as moves.
+  - Tests invite through the API, in place of the direct database insert in `addMember`.
   - The UI asks before removing or leaving. A removed user with the board open is told they have no access.
 - [ ] **5. Abuse limits**: rate limits on sign-up and login.
   - The limits above give 429 with a clear message, and the typed email stays.
   - With `TRUST_PROXY` off, forwarded headers do not change the counted address.
 - [ ] **6. Look and phone layout**: the app looks tidy and is pleasant to use, also on a phone.
   - The user approves colours, spacing and phone layout on the running app (by hand).
+  - To look at: a list is only as tall as its cards, so a card dropped below a short list goes back. The lists scroll fast when a card is held at the edge of a phone screen.

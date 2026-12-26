@@ -1,0 +1,50 @@
+# Testing
+
+Run `npm test` before a merge. The type check, the API tests and the browser tests must pass.
+
+![Testing](testing/testing.drawio.svg)
+
+The tests need PostgreSQL. They use `TEST_DATABASE_URL`, or else `DATABASE_URL`, and remove their schemas afterwards. Before the first browser test, run `npx playwright install chromium`.
+
+## Test types
+
+| Type | Command | Runs | Catches | Fakes |
+| ---- | ------- | ---- | ------- | ----- |
+| Type check | `npm run typecheck` | by hand | type errors | nothing |
+| API | `npm run test:api` | by hand | errors in rules, access, order and database failures | a TCP proxy breaks the database connection |
+| Browser | `npm run test:browser` | by hand, on desktop and a phone-sized touch screen | errors in screens and drag and drop | a phone, some server answers |
+
+## Coverage
+
+| Part | API | Browser | By hand | Not covered |
+| ---- | --- | ------- | ------- | ----------- |
+| Users | sign-up, login, logout, input limits, session cookie, expired session, `TRUST_PROXY` cookie | sign-up, login, logout, failed requests, long password | | limits on attempts (not built), removal of expired sessions |
+| Boards | create, read, add, move, member check, simultaneous moves | create, add, reload on return to the tab | | very large boards, invites (not built) |
+| HTTP API | 401, other origins, body type | | | a body over the size limit |
+| Web app | | loading, empty and failed states, typed text, failed and slow moves, expired session | real phone | closing the page with moves not yet sent, other browsers than Chromium |
+| Drag and drop | | mouse, touch, keyboard, swipe to scroll | real phone | scroll speed at the screen edge |
+| PostgreSQL | down at start, dropped, stalled, slow query, error, second start | | start of the built server | a lost answer to `COMMIT` |
+| Server process | | start of the built server | `PORT` not set | `SIGINT` and `SIGTERM` |
+
+## Manual checks
+
+### Drag and drop on a real phone
+
+When: a change to drag and drop or to the board layout.
+
+1. On a computer on the same network as the phone, run `npm install` and `npm run build`.
+2. Run `DATABASE_URL=<address> npm start`.
+3. On the phone, open `http://<IP address of the computer>:3000`.
+4. Sign up. Make a board with three lists and sufficient cards to scroll.
+5. Swipe across the cards, sideways and up. The screen must scroll, and no card must move.
+6. Press and hold a card until it lifts. Drag it to a different place in the list.
+7. Drag a card to a list that is off the screen. Hold it near the edge. The lists must scroll, and you must be able to stop on the list.
+8. Reload the page. The cards must be where you put them.
+
+### Start of the built server
+
+When: a change to the start of the server.
+
+1. Run `npm run build`.
+2. Run `DATABASE_URL=<address> npm start` without `PORT`. Open `http://localhost:3000`. The app must show.
+3. Stop the server with Ctrl+C, then start it again. It must start on the prepared database.
