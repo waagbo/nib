@@ -1,3 +1,4 @@
+import { password } from "./password.js";
 import { apiClient } from "./client.js";
 import type { TestServer } from "./server.js";
 
@@ -7,7 +8,7 @@ let signups = 0;
 export async function newUser(server: TestServer, name = "Ada Lovelace") {
   const client = apiClient(() => server.url);
   const email = `user${++signups}@example.com`;
-  const signup = await client.post("/api/signup", { name, email, password: "analytical" });
+  const signup = await client.post("/api/signup", { name, email, password });
   return Object.assign(client, { user: signup.body as { id: number; name: string; email: string } });
 }
 

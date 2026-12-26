@@ -72,17 +72,30 @@ export function boardRoutes(pool: pg.Pool) {
   });
 
   router.post("/boards/:id/members", async (req, res) => {
-    const { board } = await requireBoard(req);
+    const { board, user } = await requireBoard(req);
     const email = textField(req.body, "email").trim();
     if (!email) throw new ApiError(400, "Enter an email address");
     const { rows } = await pool.query<User>("select id, name, email from users where lower(email) = lower($1)", [email]);
     const added = rows[0];
     if (!added) throw new ApiError(404, "No user with that email");
-    const { rowCount } = await pool.query(
-      "insert into board_members (board_id, user_id) values ($1, $2) on conflict do nothing",
-      [board.id, added.id],
+    // One statement, so that someone removed or a Board deleted since it was looked up cannot
+    // have anyone added. It locks the Board and then the membership, in the order that deleting
+    // a Board does, so that the two cannot deadlock.
+    const { rows: results } = await pool.query<{ allowed: boolean; inserted: boolean }>(
+      `with board as (
+         select id from boards where id = $1 for key share
+       ), adder as (
+         select board_id from board_members
+          where board_id = (select id from board) and user_id = $2 for share
+       ), membership as (
+         insert into board_members (board_id, user_id) select board_id, $3 from adder
+         on conflict do nothing returning 1
+       )
+       select exists (select 1 from adder) as allowed, exists (select 1 from membership) as inserted`,
+      [board.id, user.id, added.id],
     );
-    if (!rowCount) throw new ApiError(409, "That user is already a member");
+    if (!results[0]!.allowed) throw notFound();
+    if (!results[0]!.inserted) throw new ApiError(409, "That user is already a member");
     res.status(201).json(added);
   });
 

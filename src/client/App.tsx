@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { navigate, usePath } from "./address";
+import { boardIdIn, navigate, usePath } from "./address";
 import { api, onLoginEnded, type User } from "./api";
 import { AuthScreen } from "./AuthScreen";
 import { BoardScreen } from "./BoardScreen";
@@ -12,7 +12,7 @@ export function App() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const path = usePath();
-  const boardId = /^\/boards\/(\d+)\/?$/.exec(path)?.[1];
+  const boardId = boardIdIn(path);
 
   const leaveMissingBoard = useCallback((message: string) => {
     setNotice(message);

@@ -1,6 +1,7 @@
 import { useState, type SubmitEvent } from "react";
-import { isAt, navigate } from "./address";
-import { api, type OpenBoard, type User } from "./api";
+import { leaveBoardScreen } from "./address";
+import { api, RequestError, type OpenBoard, type User } from "./api";
+import { useAttempt } from "./useAttempt";
 
 interface Props {
   board: OpenBoard;
@@ -11,20 +12,8 @@ interface Props {
 
 export function Members({ board, user, onChange }: Props) {
   const [email, setEmail] = useState("");
-  const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
+  const { error, busy, attempt } = useAttempt();
   const isOwner = board.ownerId === user.id;
-
-  async function attempt(action: () => Promise<void>) {
-    setError("");
-    setBusy(true);
-    try {
-      await action();
-    } catch (failure) {
-      setError((failure as Error).message);
-    }
-    setBusy(false);
-  }
 
   function add(event: SubmitEvent) {
     event.preventDefault();
@@ -38,7 +27,13 @@ export function Members({ board, user, onChange }: Props) {
   function remove(member: User) {
     if (!window.confirm(`Remove ${member.name} from the board “${board.name}”?`)) return;
     attempt(async () => {
-      await api("DELETE", `/boards/${board.id}/members/${member.id}`);
+      try {
+        await api("DELETE", `/boards/${board.id}/members/${member.id}`);
+      } catch (failure) {
+        // They have gone already, so the list on screen is out of date.
+        if (failure instanceof RequestError && failure.status === 404) await onChange();
+        throw failure;
+      }
       await onChange();
     });
   }
@@ -47,8 +42,7 @@ export function Members({ board, user, onChange }: Props) {
     if (!window.confirm(`Leave the board “${board.name}”? A member would have to add you again.`)) return;
     attempt(async () => {
       await api("DELETE", `/boards/${board.id}/members/${user.id}`);
-      // Replaced, so that Back does not return to the Board that was left.
-      if (isAt(`/boards/${board.id}`)) navigate("/", { replace: true });
+      leaveBoardScreen(board.id);
     });
   }
 

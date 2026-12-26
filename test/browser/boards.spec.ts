@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { addMember, createBoard, members, overflow, password, signUp } from "../support/browser.js";
+import { addMember, createBoard, heading, members, overflow, password, signUp } from "../support/browser.js";
 import { startTestServer, type TestServer } from "../support/server.js";
 
 let server: TestServer;
@@ -8,7 +8,6 @@ test.beforeAll(async () => {
 });
 test.afterAll(() => server?.close());
 
-const heading = (page: Page, name: string) => page.getByRole("heading", { name, exact: true });
 const noBoards = (page: Page) => page.getByText("You have no boards yet");
 
 test("a User creates a Board, opens it again, renames it and deletes it", async ({ page }) => {

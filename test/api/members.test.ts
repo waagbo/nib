@@ -144,3 +144,21 @@ describe("the Members of a Board are hidden from others", () => {
     expect((await send(visitor, people)).status).toBe(401);
   });
 });
+
+test("adding a Member while the Board is being deleted answers 201 or 404", async () => {
+  const owner = await newUser(server);
+  const alan = await newUser(server, "Alan Turing");
+
+  for (let round = 0; round < 40; round++) {
+    const board = (await owner.post("/api/boards", { name: "Brief" })).body;
+    const path = `/api/boards/${board.id}`;
+
+    const [added, deleted] = await Promise.all([
+      owner.post(`${path}/members`, { email: alan.user.email }),
+      owner.delete(path),
+    ]);
+
+    expect([201, 404]).toContain(added.status);
+    expect(deleted.status).toBe(204);
+  }
+});

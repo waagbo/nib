@@ -1,5 +1,5 @@
 import { expect, test, type Browser, type Page } from "@playwright/test";
-import { addMember, createBoard, members, overflow, signUp } from "../support/browser.js";
+import { addMember, createBoard, heading, members, overflow, signUp } from "../support/browser.js";
 import { startTestServer, type TestServer } from "../support/server.js";
 
 let server: TestServer;
@@ -8,7 +8,6 @@ test.beforeAll(async () => {
 });
 test.afterAll(() => server?.close());
 
-const heading = (page: Page, name: string) => page.getByRole("heading", { name, exact: true });
 const row = (page: Page, name: string) => members(page).getByRole("listitem").filter({ hasText: name });
 
 /** A second browser, logged in as a new User. */
@@ -100,4 +99,41 @@ test("Members with long names and emails fit a phone", async ({ page, browser })
 
   await expect(page.getByRole("button", { name: `Remove ${long}` })).toBeInViewport();
   expect(await overflow(page)).toBeLessThanOrEqual(0);
+});
+
+test("leaving from a Board address with a trailing slash also lands on My boards", async ({ page, browser }) => {
+  const grace = await otherUser(browser, "slash@example.com", "Grace Hopper");
+  await signUp(page, server.url, "slash-owner@example.com");
+  await createBoard(page, "Slash");
+  await addMember(page, "slash@example.com");
+  await expect(row(page, "Grace Hopper")).toBeVisible();
+  await grace.reload();
+  await grace.getByRole("link", { name: "Slash" }).click();
+  await grace.goto(`${grace.url()}/`);
+
+  grace.once("dialog", (dialog) => dialog.accept());
+  await grace.getByRole("button", { name: "Leave board" }).click();
+
+  await expect(heading(grace, "My boards")).toBeVisible();
+  await grace.context().close();
+});
+
+test("removing a Member who has already left says so and shows who is left", async ({ page, browser }) => {
+  const grace = await otherUser(browser, "gone@example.com", "Grace Hopper");
+  await signUp(page, server.url, "gone-owner@example.com");
+  await createBoard(page, "Gone");
+  await addMember(page, "gone@example.com");
+  await expect(row(page, "Grace Hopper")).toBeVisible();
+  await grace.reload();
+  await grace.getByRole("link", { name: "Gone" }).click();
+  grace.once("dialog", (dialog) => dialog.accept());
+  await grace.getByRole("button", { name: "Leave board" }).click();
+  await expect(heading(grace, "My boards")).toBeVisible();
+  await grace.context().close();
+
+  page.once("dialog", (dialog) => dialog.accept());
+  await page.getByRole("button", { name: "Remove Grace Hopper" }).click();
+
+  await expect(page.getByRole("alert")).toHaveText("That user is not a member");
+  await expect(members(page).getByRole("listitem")).toHaveCount(1);
 });

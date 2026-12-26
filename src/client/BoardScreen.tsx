@@ -1,7 +1,8 @@
 import { useEffect, useState, type SubmitEvent } from "react";
-import { isAt, navigate } from "./address";
+import { leaveBoardScreen } from "./address";
 import { api, type Board, type OpenBoard, type User } from "./api";
 import { Members } from "./Members";
+import { useAttempt } from "./useAttempt";
 
 interface Props {
   id: string;
@@ -15,8 +16,7 @@ export function BoardScreen({ id, user, onMissing }: Props) {
   const [board, setBoard] = useState<OpenBoard>();
   // The name being typed, or undefined when not renaming
   const [newName, setNewName] = useState<string>();
-  const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
+  const { error, setError, busy, attempt } = useAttempt();
 
   useEffect(() => {
     // An answer that arrives after the User has moved on is ignored.
@@ -32,21 +32,12 @@ export function BoardScreen({ id, user, onMissing }: Props) {
     return () => {
       current = false;
     };
-  }, [id, onMissing]);
+  }, [id, onMissing, setError]);
 
-  async function reload() {
-    setBoard(await api<OpenBoard>("GET", `/boards/${id}`));
-  }
-
-  async function attempt(action: () => Promise<void>) {
-    setError("");
-    setBusy(true);
-    try {
-      await action();
-    } catch (failure) {
-      setError((failure as Error).message);
-    }
-    setBusy(false);
+  // Only the Members are taken, so that a slow answer cannot bring back an old name.
+  async function reloadMembers() {
+    const { members } = await api<OpenBoard>("GET", `/boards/${id}`);
+    setBoard((current) => current && { ...current, members });
   }
 
   function rename(event: SubmitEvent) {
@@ -62,8 +53,7 @@ export function BoardScreen({ id, user, onMissing }: Props) {
     if (!window.confirm(`Delete the board “${name}”? This cannot be undone.`)) return;
     attempt(async () => {
       await api("DELETE", `/boards/${id}`);
-      // Replaced, so that Back does not return to the deleted Board.
-      if (isAt(`/boards/${id}`)) navigate("/", { replace: true });
+      leaveBoardScreen(Number(id));
     });
   }
 
@@ -110,7 +100,7 @@ export function BoardScreen({ id, user, onMissing }: Props) {
               </button>
             </form>
           )}
-          <Members board={board} user={user} onChange={reload} />
+          <Members board={board} user={user} onChange={reloadMembers} />
           <p className="muted">This board has no lists yet.</p>
         </>
       )}

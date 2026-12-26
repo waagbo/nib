@@ -19,6 +19,9 @@ export function usePath() {
 /** Whether the User is still at `path`, for moving them on only if they have not moved themselves. */
 export const isAt = (path: string) => window.location.pathname === path;
 
+/** The id of the Board whose screen `path` is the address of, if it is one. */
+export const boardIdIn = (path: string) => /^\/boards\/(\d+)\/?$/.exec(path)?.[1];
+
 export function navigate(path: string, { replace = false } = {}) {
   window.history[replace ? "replaceState" : "pushState"](null, "", path);
   for (const listener of listeners) listener();
@@ -36,4 +39,10 @@ export function Link({ to, className, children }: { to: string; className?: stri
       {children}
     </a>
   );
+}
+
+/** Moves a User who is still on a Board that is no longer theirs to My boards. */
+export function leaveBoardScreen(id: number) {
+  // Replaced, so that Back does not return to that Board.
+  if (Number(boardIdIn(window.location.pathname)) === id) navigate("/", { replace: true });
 }

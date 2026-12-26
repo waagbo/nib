@@ -1,6 +1,8 @@
 import { expect, type Page } from "@playwright/test";
 
-export const password = "analytical";
+import { password } from "./password.js";
+
+export { password };
 
 export async function signUp(page: Page, url: string, email: string, name = "Ada Lovelace") {
   await page.goto(url);
@@ -14,10 +16,12 @@ export async function signUp(page: Page, url: string, email: string, name = "Ada
 /** How far the page scrolls sideways, which on a phone it should not. */
 export const overflow = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
 
+export const heading = (page: Page, name: string) => page.getByRole("heading", { name, exact: true });
+
 export async function createBoard(page: Page, name: string) {
   await page.getByLabel("New board name").fill(name);
   await page.getByRole("button", { name: "Create board" }).click();
-  await expect(page.getByRole("heading", { name, exact: true })).toBeVisible();
+  await expect(heading(page, name)).toBeVisible();
 }
 
 /** The list of Members on the Board screen. */
