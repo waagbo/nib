@@ -473,3 +473,138 @@ test('a failed removal shows the error, and an ended session shows the login scr
   await expect(page.getByRole('button', { name: 'Log in' })).toBeVisible();
   await close();
 });
+
+/** The names of the Lists, from left to right. */
+const listNames = (page: Page) => page.getByRole('heading', { level: 2 }).filter({ hasNotText: 'Members' });
+const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
+
+async function addList(page: Page, name: string) {
+  await page.getByLabel('New list').fill(name);
+  await button(page, 'Add list').click();
+  await expect(list(page, name)).toBeVisible();
+}
+
+/** Answers the next confirmation, and gives its message. */
+function answerConfirm(page: Page, accept: boolean) {
+  return new Promise<string>((resolve) => {
+    page.once('dialog', async (confirmation) => {
+      resolve(confirmation.message());
+      await (accept ? confirmation.accept() : confirmation.dismiss());
+    });
+  });
+}
+
+test('a Member renames Lists and moves them left and right', async ({ page }) => {
+  await boardPage(page, 'lists@example.com');
+  await addList(page, 'Doing');
+  await addList(page, 'Done');
+  await expect(button(page, 'Move list To do left')).toBeDisabled();
+  await expect(button(page, 'Move list Done right')).toBeDisabled();
+
+  await button(page, 'Move list Done left').click();
+  await expect(listNames(page)).toHaveText(['To do', 'Done', 'Doing']);
+  await button(page, 'Move list To do right').click();
+  await expect(listNames(page)).toHaveText(['Done', 'To do', 'Doing']);
+
+  await button(page, 'Rename list To do').click();
+  const name = page.getByLabel('List name');
+  await expect(name).toBeFocused();
+  await expect(name).toHaveValue('To do');
+  await expect(name).toHaveAttribute('maxlength', '100');
+  await name.fill('Thrown away');
+  await name.press('Escape');
+  await expect(name).toHaveCount(0);
+  await expect(button(page, 'Rename list To do')).toBeFocused();
+
+  await button(page, 'Rename list To do').click();
+  await name.fill('  ');
+  await name.press('Enter');
+  await expect(page.getByRole('alert')).toHaveText('The name cannot be blank.');
+  await name.fill('Backlog');
+  await button(page, 'Save').click();
+  await expect(name).toHaveCount(0);
+  await page.reload();
+  await expect(listNames(page)).toHaveText(['Done', 'Backlog', 'Doing']);
+  await expect(cardsIn(page, 'Backlog')).toHaveText(['Card A', 'Card B']);
+});
+
+test('the screen asks before it deletes a List that has Cards', async ({ page }) => {
+  await boardPage(page, 'delete-list@example.com');
+  await addList(page, 'Empty');
+  // No confirmation for an empty List. A confirmation here would get "Cancel".
+  await button(page, 'Delete list Empty').click();
+  await expect(list(page, 'Empty')).toHaveCount(0);
+
+  const refused = answerConfirm(page, false);
+  await button(page, 'Delete list To do').click();
+  expect(await refused).toBe('Delete the list "To do" and its cards?');
+  await page.reload();
+  await expect(cardsIn(page, 'To do')).toHaveText(['Card A', 'Card B']);
+
+  const accepted = answerConfirm(page, true);
+  await button(page, 'Delete list To do').click();
+  await accepted;
+  await expect(list(page, 'To do')).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'B', exact: true })).toBeVisible();
+  await expect(list(page, 'To do')).toHaveCount(0);
+});
+
+test('the Owner renames and deletes a Board, and a Member has no controls for that', async ({ page, browser }) => {
+  const { other, email, close } = await ownerAndUser(page, browser, 'Ray');
+  await invite(page, email);
+  await expect(members(page).getByRole('listitem')).toHaveCount(2);
+  await other.goto(new URL(page.url()).pathname);
+  await expect(button(other, 'Rename list To do')).toBeVisible();
+  await expect(button(other, 'Rename board')).toHaveCount(0);
+  await expect(button(other, 'Delete board')).toHaveCount(0);
+
+  await button(page, 'Rename board').click();
+  await expect(page.getByLabel('Board name')).toHaveAttribute('maxlength', '100');
+  await page.getByLabel('Board name').fill('Launch');
+  await button(page, 'Save').click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Launch');
+  await page.reload();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Launch');
+
+  const refused = answerConfirm(page, false);
+  await button(page, 'Delete board').click();
+  expect(await refused).toBe('Delete the board "Launch" with its lists and cards?');
+  await page.reload();
+  await expect(card(page, 'Card A')).toBeVisible();
+
+  const accepted = answerConfirm(page, true);
+  await button(page, 'Delete board').click();
+  await accepted;
+  await expect(page.getByRole('heading', { name: 'My boards' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Launch' })).toHaveCount(0);
+  await close();
+});
+
+test('a failed change of a List or a Board shows the error there', async ({ page }) => {
+  await boardPage(page, 'failed-manage@example.com');
+  await page.route(/\/api\/(lists|boards)\/\d+$/, (route) => (route.request().method() === 'GET'
+    ? route.continue()
+    : route.fulfill({ status: 500, json: { error: 'something went wrong' } })));
+
+  await button(page, 'Rename board').click();
+  await page.getByLabel('Board name').fill('New name');
+  await button(page, 'Save').click();
+  await expect(page.getByRole('alert')).toHaveText('something went wrong');
+  await expect(page.getByLabel('Board name')).toHaveValue('New name');
+  await button(page, 'Cancel').click();
+  await expect(page.getByRole('alert')).toHaveCount(0);
+
+  const accepted = answerConfirm(page, true);
+  await button(page, 'Delete list To do').click();
+  await accepted;
+  await expect(list(page, 'To do').getByRole('alert')).toHaveText('something went wrong');
+  await expect(button(page, 'Delete list To do')).toBeEnabled();
+
+  await page.context().clearCookies();
+  await page.unroute(/\/api\/(lists|boards)\/\d+$/);
+  const again = answerConfirm(page, true);
+  await button(page, 'Delete list To do').click();
+  await again;
+  await expect(page.getByRole('button', { name: 'Log in' })).toBeVisible();
+});

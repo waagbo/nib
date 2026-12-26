@@ -11,6 +11,7 @@ import { api, ApiError, type Card, type CardChanges, type FullBoard, type List, 
 import { CardDialog } from './CardDialog.tsx';
 import { CardFace } from './CardFace.tsx';
 import { Members } from './Members.tsx';
+import { NameBar } from './NameBar.tsx';
 import { NewItem } from './NewItem.tsx';
 
 // Cards and Lists have different number ranges. A prefix keeps their drag identifiers apart.
@@ -27,7 +28,7 @@ const listAt = (lists: List[], key: string) =>
 export function BoardScreen({ id, user, onLeft, onError }: {
   id: string;
   user: User;
-  /** The User is no longer a Member of this Board. */
+  /** The User is no longer a Member of this Board, or the Board is deleted. */
   onLeft: () => void;
   onError: (error: unknown) => void;
 }) {
@@ -97,6 +98,18 @@ export function BoardScreen({ id, user, onLeft, onError }: {
     else await load();
   }
 
+  /** A change of the Board or of a List. The caller shows the error. */
+  async function manage(method: 'PATCH' | 'DELETE', path: string, body?: object) {
+    await api(method, path, body);
+    await load();
+  }
+
+  async function deleteBoard() {
+    if (!confirm(`Delete the board "${board!.name}" with its lists and cards?`)) return;
+    await api('DELETE', `/boards/${id}`);
+    onLeft();
+  }
+
   /** While the drag is over a different List, shows the Card in that List. */
   function dragOver({ active, over }: DragOverEvent) {
     if (!over) return;
@@ -159,7 +172,12 @@ export function BoardScreen({ id, user, onLeft, onError }: {
 
   return (
     <main className="board">
-      <h1>{board.name}</h1>
+      <NameBar heading="h1" name={board.name} onError={onError}
+        controls={board.ownerId !== user.id ? undefined : {
+          kind: 'board',
+          onRename: (name) => manage('PATCH', `/boards/${board.id}`, { name }),
+          actions: [{ text: 'Delete', label: 'Delete board', danger: true, run: deleteBoard }],
+        }} />
       <Members board={board} user={user} onInvite={invite} onRemove={removeMember} onError={onError} />
       <DndContext
         sensors={sensors}
@@ -177,6 +195,10 @@ export function BoardScreen({ id, user, onLeft, onError }: {
         <div className="lists">
           {board.lists.map((list) => (
             <ListColumn key={list.id} list={list} members={board.members}
+              isLast={list.position === board.lists.length - 1}
+              onChange={(changes) => manage('PATCH', `/lists/${list.id}`, changes)}
+              onDelete={() => manage('DELETE', `/lists/${list.id}`)}
+              onError={onError}
               onOpen={(card) => setOpened(card)}
               onPress={() => { wasDragged.current = false; }}
               wasDragged={() => wasDragged.current}
@@ -206,15 +228,41 @@ interface OpenHandlers {
   wasDragged: () => boolean;
 }
 
-function ListColumn({ list, members, onAdd, ...openHandlers }: OpenHandlers & {
+function ListColumn({ list, members, isLast, onAdd, onChange, onDelete, onError, ...openHandlers }: OpenHandlers & {
   list: List;
   members: User[];
+  isLast: boolean;
   onAdd: (title: string) => Promise<void>;
+  onChange: (changes: { name?: string; position?: number }) => Promise<void>;
+  onDelete: () => Promise<void>;
+  onError: (error: unknown) => void;
 }) {
   const { setNodeRef } = useDroppable({ id: listKey(list.id) });
   return (
     <section className="list" aria-label={list.name}>
-      <h2>{list.name}</h2>
+      <NameBar heading="h2" name={list.name} onError={onError}
+        controls={{
+          kind: 'list',
+          of: list.name,
+          onRename: (name) => onChange({ name }),
+          actions: [
+            {
+              text: '←', label: `Move list ${list.name} left`, disabled: list.position === 0,
+              run: () => onChange({ position: list.position - 1 }),
+            },
+            {
+              text: '→', label: `Move list ${list.name} right`, disabled: isLast,
+              run: () => onChange({ position: list.position + 1 }),
+            },
+            {
+              text: 'Delete', label: `Delete list ${list.name}`, danger: true,
+              run: async () => {
+                if (list.cards.length > 0 && !confirm(`Delete the list "${list.name}" and its cards?`)) return;
+                await onDelete();
+              },
+            },
+          ],
+        }} />
       <SortableContext items={list.cards.map((c) => cardKey(c.id))} strategy={verticalListSortingStrategy}>
         <ul ref={setNodeRef}>
           {list.cards.map((card) => <CardItem key={card.id} card={card} members={members} {...openHandlers} />)}

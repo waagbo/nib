@@ -54,6 +54,17 @@ header span { margin-left: auto; color: var(--muted); }
 .members .new-item { margin-top: .5rem; }
 .members [role='alert'] { margin: .5rem 0; }
 
+.name-bar { margin-bottom: .5rem; }
+.name-bar h1, .name-bar h2 { margin: 0; overflow-wrap: anywhere; }
+.name-bar form { display: flex; flex-wrap: wrap; gap: .25rem; }
+.name-bar input { flex: 1 1 100%; }
+.name-bar [role='alert'] { margin: .5rem 0 0; }
+.board > .name-bar { max-width: 30rem; margin: .9rem 0; }
+.name-actions { display: flex; flex-wrap: wrap; gap: .25rem; align-items: center; }
+.name-actions button { padding: .25rem .4rem; font-size: .85rem; }
+.name-actions button.danger { margin: 0; }
+.list .name-actions button.danger { margin-left: auto; }
+
 .card-dialog { width: min(32rem, calc(100% - 2rem)); padding: 1rem; border: 0; border-radius: 10px; color: inherit; box-shadow: 0 8px 30px rgb(0 0 0 / .25); }
 .card-dialog::backdrop { background: rgb(0 0 0 / .4); }
 .card-dialog form, .card-dialog label { display: flex; flex-direction: column; gap: .25rem; }
