@@ -5,6 +5,7 @@ import { SESSION_DAYS, type Accounts, type SignedIn } from './accounts.js';
 import type { Actor, Boards } from './boards.js';
 import { timeBudget, type TimeBudget } from './db.js';
 import { AppError, badInput, notFound } from './errors.js';
+import { addressKey, rateLimits } from './limits.js';
 
 declare module 'fastify' {
   interface FastifyRequest {
@@ -42,6 +43,9 @@ const CARD_FIELDS = {
 type CardBody = Partial<CardFields>;
 
 export const api: FastifyPluginAsync<{ accounts: Accounts; boards: Boards }> = async (app, { accounts, boards }) => {
+  const limits = rateLimits();
+  const addressOf = (request: FastifyRequest) => addressKey(request.ip, request.socket.remoteAddress ?? '');
+
   app.addHook('onRequest', async (request) => {
     request.budget = timeBudget();
     if (request.routeOptions.config.public) return;
@@ -71,6 +75,8 @@ export const api: FastifyPluginAsync<{ accounts: Accounts; boards: Boards }> = a
       const name = text(request.body.name, 'Name', 100);
       const email = emailAddress(request.body.email);
       if ([...password].length < 8) throw badInput('The password needs at least 8 characters');
+      // Also a taken email counts: it tells that somebody has signed up with it.
+      limits.signUps.take(addressOf(request));
       reply.code(201);
       return signIn(request, reply, await accounts.signUp(request.budget, name, email, password));
     },
@@ -81,7 +87,18 @@ export const api: FastifyPluginAsync<{ accounts: Accounts; boards: Boards }> = a
     { config: { public: true }, schema: stringBody('email', 'password') },
     async (request, reply) => {
       const email = emailAddress(request.body.email);
-      return signIn(request, reply, await accounts.logIn(request.budget, email, request.body.password));
+      const address = addressOf(request);
+      limits.loginAttempts.take(address);
+      // Counted as a failure until it is seen not to be, or guesses sent at once would all get through.
+      const notFailed = limits.failedLogins.take(address, await accounts.emailKey(request.budget, email));
+      try {
+        const signedIn = await accounts.logIn(request.budget, email, request.body.password);
+        notFailed();
+        return signIn(request, reply, signedIn);
+      } catch (error) {
+        if (!(error instanceof AppError && error.status === 401)) notFailed();
+        throw error;
+      }
     },
   );
 
@@ -121,8 +138,11 @@ export const api: FastifyPluginAsync<{ accounts: Accounts; boards: Boards }> = a
     '/boards/:id/members',
     { schema: stringBody('email') },
     async (request, reply) => {
+      const email = emailAddress(request.body.email);
+      // Counted whatever comes of it: each answer may tell who has signed up.
+      limits.memberAdditions.take(addressOf(request));
       reply.code(201);
-      return boards.addMember(actor(request), pathId(request.params.id), emailAddress(request.body.email));
+      return boards.addMember(actor(request), pathId(request.params.id), email);
     },
   );
 

@@ -1,19 +1,5 @@
-import { expect, test, type Page, type Route } from '@playwright/test';
-import {
-  answerNextQuestion,
-  card,
-  cardsIn,
-  down,
-  drag,
-  holdBack,
-  list,
-  loseAnswer,
-  member,
-  moveByDrag,
-  openBoard,
-  otherUser,
-  post,
-} from './helpers.js';
+import { expect, type Page, type Route } from '@playwright/test';
+import { answerNextQuestion, card, cardsIn, down, drag, holdBack, list, loseAnswer, member, moveByDrag, openBoard, otherUser, post, test } from './helpers.js';
 
 const CARD = '**/api/cards/*';
 

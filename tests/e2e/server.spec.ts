@@ -1,10 +1,11 @@
 import { spawn, type ChildProcess } from 'node:child_process';
 import { once } from 'node:events';
 import { expect, request, test } from '@playwright/test';
-import { freshDatabase } from '../database.js';
-import { newEmail } from './helpers.js';
+import { freshDatabase, testDatabaseUrl } from '../database.js';
+import { newAddress, newEmail } from './helpers.js';
 
-// These start servers of their own, on their own ports.
+// These start servers of their own, on their own port, so one after the other.
+test.describe.configure({ mode: 'serial' });
 function npmStart(env: Record<string, string>) {
   const { DATABASE_URL: _, PORT: __, ...rest } = process.env;
   // A process group, so that stopping npm also stops the server it started.
@@ -27,6 +28,34 @@ test('npm start without DATABASE_URL stops with a message', async () => {
   const [code] = await once(server.child, 'close');
   expect(code).toBe(1);
   expect(server.output()).toContain('DATABASE_URL is not set');
+});
+
+test('npm start with a TRUST_PROXY that means nothing stops with a message', async () => {
+  const server = npmStart({ DATABASE_URL: testDatabaseUrl, PORT: '3188', TRUST_PROXY: 'yes' });
+  const [code] = await once(server.child, 'close');
+  expect(code).toBe(1);
+  expect(server.output()).toContain('TRUST_PROXY must be 1');
+});
+
+test('the session cookie is Secure over HTTPS as a trusted proxy tells it, and only then', async () => {
+  const signUp = async (baseURL: string, extraHTTPHeaders: Record<string, string>) => {
+    const api = await request.newContext({ baseURL, extraHTTPHeaders });
+    const answer = await api.post('/api/signup', { data: { name: 'Ada', email: newEmail(), password: 'correct horse' } });
+    expect(answer.status()).toBe(201);
+    await api.dispose();
+    return answer.headers()['set-cookie']!;
+  };
+  const headers = { 'x-forwarded-proto': 'https', 'x-forwarded-for': newAddress() };
+  // The shared server is started with TRUST_PROXY=1.
+  expect(await signUp(test.info().project.use.baseURL!, headers)).toContain('; Secure');
+
+  const server = npmStart({ DATABASE_URL: testDatabaseUrl, PORT: '3188' });
+  try {
+    await expect.poll(server.output).toContain('is listening');
+    expect(await signUp('http://127.0.0.1:3188', headers)).not.toContain('Secure');
+  } finally {
+    await stop(server.child);
+  }
 });
 
 test('the server prepares an empty database, and starting it again keeps the data', async () => {

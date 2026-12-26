@@ -4,11 +4,14 @@ export class AppError extends Error {
     readonly status: number,
     message: string,
     options?: ErrorOptions,
+    readonly headers: Record<string, string> = {},
   ) {
     super(message, options);
   }
 }
 
+export const tooMany = (message: string, retryAfterSeconds: number) =>
+  new AppError(429, message, undefined, { 'retry-after': String(retryAfterSeconds) });
 export const badInput = (message: string) => new AppError(400, message);
 export const notFound = (message = 'Not found') => new AppError(404, message);
 export const forbidden = (message: string) => new AppError(403, message);

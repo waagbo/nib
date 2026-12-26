@@ -1,5 +1,5 @@
-import { expect, test } from '@playwright/test';
-import { card, cardsIn, list, moveByDrag, newEmail, openBoard } from './helpers.js';
+import { expect } from '@playwright/test';
+import { card, cardsIn, list, moveByDrag, newEmail, openBoard, test } from './helpers.js';
 
 test('a new user makes a board and moves a card to the other list', async ({ page }) => {
   await page.goto('/');

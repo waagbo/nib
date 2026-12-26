@@ -33,6 +33,15 @@ export class Accounts {
     }
   }
 
+  /**
+   * One name for all spellings of an email that are the same account. The database says which those are:
+   * its `lower` and JavaScript's do not agree on every letter.
+   */
+  async emailKey(budget: TimeBudget, email: string): Promise<string> {
+    const [row] = await this.db.transaction(budget, (sql) => sql<{ key: string }>('SELECT lower($1) AS key', [email]));
+    return row!.key;
+  }
+
   async logIn(budget: TimeBudget, email: string, password: string): Promise<SignedIn> {
     const [found] = await this.db.transaction(budget, (sql) =>
       sql<User & { password_hash: string }>(

@@ -3,8 +3,13 @@ import { CollisionPriority } from '@dnd-kit/abstract';
 import { move } from '@dnd-kit/helpers';
 import { DragDropProvider, useDroppable } from '@dnd-kit/react';
 import { useSortable } from '@dnd-kit/react/sortable';
-import { KeyboardSensor, PointerActivationConstraints, PointerSensor } from '@dnd-kit/dom';
-import { useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
+import {
+  KeyboardSensor,
+  PointerActivationConstraints,
+  PointerSensor,
+  StyleInjector,
+} from '@dnd-kit/dom';
+import { useLayoutEffect, useRef, useState, type ComponentProps, type MouseEvent, type ReactNode } from 'react';
 import type { Card, ListWithCards, User } from '../shared/types.js';
 import { AddForm } from './components.js';
 import { formatDay, useToday } from './days.js';
@@ -16,6 +21,13 @@ type Order = Record<string, number[]>;
 const listKey = (listId: number) => `list-${listId}`;
 const orderOf = (lists: ListWithCards[]): Order =>
   Object.fromEntries(lists.map((list) => [listKey(list.id), list.cards.map((card) => card.id)]));
+
+// Drag and drop adds a `<style>` element, which the Content Security Policy lets in only with this nonce.
+const nonce = document.querySelector<HTMLMetaElement>('meta[name="csp-nonce"]')?.content;
+const PLUGINS: ComponentProps<typeof DragDropProvider>['plugins'] = (defaults) => [
+  ...defaults,
+  StyleInjector.configure({ nonce }),
+];
 
 // A press that does not move is a click, which opens the card. Enter opens it too, so only Space picks it up.
 const SENSORS = [
@@ -78,6 +90,7 @@ export function Lists(props: Props) {
 
   return (
     <DragDropProvider
+      plugins={PLUGINS}
       sensors={SENSORS}
       onDragStart={() => {
         latest.current = orderOf(lists);

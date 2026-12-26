@@ -1,5 +1,16 @@
-import { randomUUID } from 'node:crypto';
-import { expect, type Browser, type Locator, type Page, type Route } from '@playwright/test';
+import { randomBytes, randomUUID } from 'node:crypto';
+import { expect, test as base, type Browser, type Locator, type Page, type Route } from '@playwright/test';
+
+/** An address that no other test has, as the proxy in front of the server would report it. */
+export const newAddress = () => `10.${[...randomBytes(3)].join('.')}`;
+
+/**
+ * Each test is a visitor of its own, also in the browsers it opens itself. So the rate limits, which count
+ * per address, hold for the tests as they do for anyone.
+ */
+export const test = base.extend({
+  extraHTTPHeaders: async ({}, use) => use({ 'x-forwarded-for': newAddress() }),
+});
 
 export const newEmail = () => `${randomUUID()}@example.test`;
 

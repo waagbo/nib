@@ -1,21 +1,5 @@
-import { expect, test, type Browser, type Page, type Route } from '@playwright/test';
-import {
-  answerNextQuestion,
-  card,
-  cardsIn,
-  down,
-  drag,
-  holdBack,
-  list,
-  loseAnswer,
-  member,
-  members,
-  moveByDrag,
-  newEmail,
-  openBoard,
-  otherUser,
-  post,
-} from './helpers.js';
+import { expect, type Browser, type Page, type Route } from '@playwright/test';
+import { answerNextQuestion, card, cardsIn, down, drag, holdBack, list, loseAnswer, member, members, moveByDrag, newEmail, openBoard, otherUser, post, test } from './helpers.js';
 
 async function invite(page: Page, email: string) {
   await page.getByLabel('Email of the new member').fill(email);

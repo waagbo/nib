@@ -14,6 +14,12 @@ export interface Actor {
   budget: TimeBudget;
 }
 
+/** How much there can be of each. The members of a board include its owner. */
+const MAX_BOARDS_OWNED = 50;
+const MAX_LISTS = 50;
+const MAX_CARDS = 1000;
+const MAX_MEMBERS = 50;
+
 const BOARD = 'b.id, b.name, b.owner_id AS "ownerId"';
 const CARD = `c.id, c.list_id AS "listId", c.title, c.description, to_char(c.due_date, 'YYYY-MM-DD') AS "dueDate",
   c.assignee_id AS "assigneeId", c.position`;
@@ -41,6 +47,11 @@ export class Boards {
 
   create({ user, budget }: Actor, name: string): Promise<Board> {
     return this.db.transaction(budget, async (sql) => {
+      // One creation of a user at a time, or all of those sent at once would find room.
+      await sql(`SELECT pg_advisory_xact_lock(hashtext('taskboard:create-board'), $1)`, [user.id]);
+      await requireRoom(sql, 'SELECT count(*)::int AS count FROM boards WHERE owner_id = $1', user.id, MAX_BOARDS_OWNED,
+        'You can own at most 50 boards.',
+      );
       const [board] = await sql<Board>(`INSERT INTO boards AS b (name, owner_id) VALUES ($1, $2) RETURNING ${BOARD}`, [
         name,
         user.id,
@@ -108,6 +119,10 @@ export class Boards {
         [boardId, user.id],
       );
       if (added.length === 0) throw conflict('That user is already a member');
+      // Counted with the new one, which is rolled back when it is one too many.
+      await requireRoom(sql, 'SELECT count(*)::int AS count FROM members WHERE board_id = $1', boardId, MAX_MEMBERS + 1,
+        'A board can have at most 50 members.',
+      );
       return user;
     });
   }
@@ -135,6 +150,9 @@ export class Boards {
   /** Adds a list at the end of the board. */
   addList(actor: Actor, boardId: number, name: string): Promise<List> {
     return this.change(actor, boardId, async (sql) => {
+      await requireRoom(sql, 'SELECT count(*)::int AS count FROM lists WHERE board_id = $1', boardId, MAX_LISTS,
+        'A board can have at most 50 lists.',
+      );
       const [list] = await sql<List>(
         `INSERT INTO lists (board_id, name, position)
          SELECT $1, $2, count(*) FROM lists WHERE board_id = $1
@@ -194,6 +212,13 @@ export class Boards {
     return this.change(actor, boardId, async (sql) => {
       const { title, description = '', dueDate = null, assigneeId = null } = fields;
       if (assigneeId !== null) await requireAssignable(sql, boardId, assigneeId);
+      await requireRoom(
+        sql,
+        'SELECT count(*)::int AS count FROM cards c JOIN lists l ON l.id = c.list_id WHERE l.board_id = $1',
+        boardId,
+        MAX_CARDS,
+        'A board can have at most 1,000 cards.',
+      );
       const [card] = await sql<Card>(
         `INSERT INTO cards AS c (list_id, title, description, due_date, assignee_id, position)
          SELECT l.id, $2, $3, $4, $5, (SELECT count(*) FROM cards WHERE list_id = l.id) FROM lists l WHERE l.id = $1
@@ -294,6 +319,12 @@ export class Boards {
       return work(sql);
     });
   }
+}
+
+/** Refuses with a 409 when `query` already counts `max`. Only holds under a lock that keeps others from adding. */
+async function requireRoom(sql: Sql, query: string, id: number, max: number, refusal: string): Promise<void> {
+  const [row] = await sql<{ count: number }>(query, [id]);
+  if (row!.count >= max) throw conflict(refusal);
 }
 
 async function isMember(sql: Sql, boardId: number, userId: number): Promise<boolean> {

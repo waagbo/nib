@@ -1,5 +1,5 @@
-import { expect, test, type Page, type Route } from '@playwright/test';
-import { card, cardsIn, down, drag, holdBack, list, loseAnswer, openBoard, post, signedUp } from './helpers.js';
+import { expect, type Page, type Route } from '@playwright/test';
+import { card, cardsIn, down, drag, holdBack, list, loseAnswer, openBoard, post, signedUp, test } from './helpers.js';
 
 const logInScreen = (page: Page) => page.getByRole('heading', { name: 'Log in' });
 

@@ -3,26 +3,38 @@ import { expect } from 'vitest';
 import { buildApp } from '../../src/server/app.js';
 import { testDatabaseUrl } from '../database.js';
 
-export async function startApp(databaseUrl = testDatabaseUrl) {
-  const app = buildApp({ databaseUrl });
+/** By default the server is behind a proxy, so that each visitor can have an address of their own. */
+export async function startApp(databaseUrl = testDatabaseUrl, { trustProxy = true, webRoot }: { trustProxy?: boolean; webRoot?: string } = {}) {
+  const app = buildApp({ databaseUrl, trustProxy, webRoot });
   const url = await app.listen({ port: 0, host: '127.0.0.1' });
   return { url, close: () => app.close() };
 }
 
-/** An HTTP client that keeps its cookie, as one browser does. */
-export function visitor(url: string) {
+let addresses = 0;
+
+/** An address that no other visitor of this test file has. Rate limits are counted per address. */
+export function newAddress() {
+  const n = ++addresses;
+  return `10.${(n >> 16) & 255}.${(n >> 8) & 255}.${n & 255}`;
+}
+
+/** An HTTP client that keeps its cookie, as one browser at one address does. */
+export function visitor(url: string, address = newAddress()) {
   let cookie = '';
   return {
+    address,
     get cookie() {
       return cookie;
     },
     set cookie(value: string) {
       cookie = value;
     },
-    async send(method: string, path: string, body?: unknown) {
-      const headers: Record<string, string> = {};
+    /** A string body is sent as it is. `extra` headers replace the usual ones. */
+    async send(method: string, path: string, body?: unknown, extra: Record<string, string> = {}) {
+      const headers: Record<string, string> = { 'x-forwarded-for': this.address };
       if (cookie) headers.cookie = cookie;
       if (body !== undefined) headers['content-type'] = 'application/json';
+      Object.assign(headers, extra);
       const response = await fetch(url + path, {
         method,
         headers,
@@ -31,7 +43,7 @@ export function visitor(url: string) {
       const setCookie = response.headers.get('set-cookie');
       if (setCookie) cookie = setCookie.split(';')[0]!;
       const text = await response.text();
-      return { status: response.status, body: text ? JSON.parse(text) : undefined, setCookie };
+      return { status: response.status, body: text ? JSON.parse(text) : undefined, setCookie, headers: response.headers };
     },
   };
 }
@@ -40,8 +52,8 @@ export type Visitor = ReturnType<typeof visitor>;
 
 export const newEmail = () => `${randomUUID()}@example.test`;
 
-export async function signedUp(url: string, name = 'Ada') {
-  const user = visitor(url);
+export async function signedUp(url: string, name = 'Ada', address?: string) {
+  const user = visitor(url, address);
   const email = newEmail();
   const answer = await user.send('POST', '/api/signup', { name, email, password: 'correct horse' });
   expect(answer.status).toBe(201);

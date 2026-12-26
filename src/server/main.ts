@@ -8,7 +8,18 @@ if (!databaseUrl) {
 }
 const port = Number(process.env.PORT || 3000);
 
-const app = buildApp({ databaseUrl, webRoot: fileURLToPath(new URL('../web', import.meta.url)) });
+// A misspelt value would silently count every visitor as the proxy, so it is refused.
+const trustProxy = process.env.TRUST_PROXY ?? '';
+if (!['', '0', '1'].includes(trustProxy)) {
+  console.error('TRUST_PROXY must be 1 behind a proxy, or 0 or not set without one.');
+  process.exit(1);
+}
+
+const app = buildApp({
+  databaseUrl,
+  webRoot: fileURLToPath(new URL('../web', import.meta.url)),
+  trustProxy: trustProxy === '1',
+});
 const address = await app.listen({ port, host: '0.0.0.0' });
 console.log(`Taskboard is listening on ${address}`);
 
