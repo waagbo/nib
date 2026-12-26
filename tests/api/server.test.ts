@@ -46,6 +46,20 @@ describe('starting the server', () => {
     }
   });
 
+  it('takes the login limit from LOGIN_ATTEMPT_LIMIT', async () => {
+    const server = start({ LOGIN_ATTEMPT_LIMIT: '1' });
+    const base = await server.listening;
+    const login = async () =>
+      (await fetch(`${base}/api/login`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ email: 'nobody@example.com', password: 'wrong horse' }),
+      })).status;
+    expect([await login(), await login()]).toEqual([401, 429]);
+    server.child.kill('SIGTERM');
+    await server.exit;
+  });
+
   it.each([
     ['no DATABASE_URL', { DATABASE_URL: undefined }, /DATABASE_URL is not set/],
     ['a database that refuses', { DATABASE_URL: 'postgres://u:secretword@127.0.0.1:1/x' }, /Cannot reach the database/],
