@@ -92,7 +92,7 @@ When every slice the run took is built, report what was built, the branch it is 
 
 When no slice remains, say the outline is complete and ask how to land the branch. The issue closes when its work lands: close a local one in a commit on this branch, any other as below.
 
-- **Pull request**, written with the Skill tool's "nib:pr". Keep the worktree, because review fixes happen there. The first `/nib:implement` after the merge removes it, and closes the issue if it is still open and no slice remains.
+- **Pull request**, written with the Skill tool's "nib:pr". Keep the worktree, because review fixes happen there. The first `/nib:implement` or `/nib:vibe` after the merge removes it, and closes the issue if it is still open and no slice remains.
 - **Merge** into the branch it was cut from. Then close the issue, switch the session back to the main checkout and remove the worktree.
 
 To remove a worktree, run `git worktree remove <path>`, then delete its branch: `git branch -d` after a merge, `git branch -D` after a merged pull request, whose squashed commits `-d` does not recognise. Delete the branch on the remote too, once the remote holds the merge. Leave a worktree in place, and tell the user, when git refuses because it holds uncommitted work or when a running session has it locked. A lock whose session has ended is stale: clear it with `git worktree unlock`.
