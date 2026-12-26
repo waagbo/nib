@@ -58,6 +58,9 @@ export async function drag(page: Page, from: Locator, to: Locator) {
 export const moved = (page: Page) =>
   page.waitForResponse((response) => response.url().endsWith('/move') && response.ok());
 
+export const listsSaved = (page: Page) =>
+  page.waitForResponse((response) => response.request().method() === 'PATCH' && response.ok());
+
 export async function boardWithTwoLists(page: Page) {
   await page.goto('/');
   await signUp(page);

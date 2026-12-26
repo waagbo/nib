@@ -1,5 +1,5 @@
 import { expect, test, type Browser, type Page, type Route } from '@playwright/test';
-import { addCard, addList, boardWithTwoLists, cards, createBoard, drag, list, newEmail, signUp } from './board-page.js';
+import { addCard, addList, boardWithTwoLists, cards, createBoard, drag, list, listsSaved, newEmail, signUp } from './board-page.js';
 
 const boardTitle = (page: Page) => page.getByRole('heading', { level: 1 });
 const listNames = (page: Page) => page.getByRole('heading', { level: 2 });
@@ -9,9 +9,6 @@ const cancel = (page: Page) => confirmation(page).getByRole('button', { name: 'C
 const press = (page: Page, name: string) => page.getByRole('button', { name, exact: true }).click();
 const lost = (page: Page) => page.getByText('This board does not exist, or you are not a member of it.');
 const boardId = (page: Page) => page.url().split('/').pop();
-
-const listsSaved = (page: Page) =>
-  page.waitForResponse((response) => response.request().method() === 'PATCH' && response.ok());
 
 /** Someone else on the page's board, in a browser of their own, looking at it. */
 async function invited(page: Page, browser: Browser) {

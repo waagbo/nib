@@ -3,12 +3,13 @@
 .message { padding: 1.5rem 1.25rem; }
 .error { margin: 0 0 1rem; }
 /* The one scroll container around the lists: drag and drop does not support nested ones. */
-.lists { flex: 1; min-height: 0; overflow: auto; display: flex; align-items: flex-start; padding-bottom: 1.25rem; }
+/* The next list shows at the edge of a narrow screen. */
+.lists { --list-width: min(18rem, 100vw - 4.5rem); flex: 1; min-height: 0; overflow: auto; display: flex; align-items: flex-start; padding-bottom: 1.25rem; }
 .listRow { display: flex; align-items: flex-start; }
 /* A margin, not a gap, so that the drag and drop library measures the space. */
-.listSlot { flex: 0 0 min(18rem, 100vw - 4.5rem); margin-right: 1rem; }
+.listSlot { flex: 0 0 var(--list-width); margin-right: 1rem; }
 .list, .newList { padding: 0.75rem; border-radius: 12px; }
-.newList { flex: 0 0 min(18rem, 100vw - 4.5rem); }
+.newList { flex: 0 0 var(--list-width); }
 .listName { flex: 1; min-width: 0; border-radius: 4px; }
 .list { display: flex; flex-direction: column; gap: 0.5rem; background: #e7eaf1; }
 .list h2 { padding: 0 0.25rem; overflow-wrap: anywhere; }
@@ -26,12 +27,16 @@
 /* A finger held on these picks them up, and must not select their text. */
 @media (pointer: coarse) {
   .card, .listName { -webkit-user-select: none; user-select: none; }
+  /* A list is dragged by this, so it is as tall as the buttons beside it. */
+  .listName { display: flex; align-items: center; min-height: 2.75rem; }
+  .card { min-height: 2.75rem; }
 }
 /*
- * A phone, held either way: the page scrolls up and down, so that the lists can have
+ * A narrow screen, or a phone held sideways (with a mouse, a short window keeps its
+ * sideways scrollbar in sight): the page scrolls up and down, so that the lists can have
  * the whole screen. They still scroll sideways in their own container.
  */
-@media (max-width: 40rem), (max-height: 30rem) {
+@media (max-width: 40rem), (max-height: 30rem) and (pointer: coarse) {
   .screen { flex: 1 0 auto; padding: 0.75rem 0 0; }
   .screen > :not(.lists, dialog) { margin-inline: 0.75rem; }
   /*

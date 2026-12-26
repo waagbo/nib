@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { addCard, addList, boardWithTwoLists, cards, list, moved, newEmail, signUp } from './board-page.js';
+import { addCard, addList, boardWithTwoLists, cards, list, listsSaved, moved, newEmail, signUp } from './board-page.js';
 import { centre, pickUp, swipe } from './touch.js';
 
 const size = { width: 360, height: 640 };
@@ -7,10 +7,14 @@ const phone = { viewport: size, hasTouch: true, isMobile: true };
 test.use(phone);
 
 const listNames = (page: Page) => page.getByRole('heading', { level: 2 });
+const lists = (page: Page) => page.locator('[class*="_lists_"]');
+const height = async (locator: Locator) => (await locator.boundingBox())!.height;
+/** What a finger takes hold of to drag a list. */
+const handle = (page: Page) => listNames(page).first().locator('..');
+/** Whether the board scrolls as one page, as on a phone, and not inside the lists. */
+const pageScrolls = (page: Page) => page.evaluate(() => document.documentElement.scrollHeight > innerHeight);
 const scrolled = (page: Page) =>
-  page.evaluate(() => ({ down: scrollY, across: document.querySelector('[class*="_lists_"]')!.scrollLeft }));
-const listsSaved = (page: Page) =>
-  page.waitForResponse((response) => response.request().method() === 'PATCH' && response.ok());
+  lists(page).evaluate((element) => ({ down: scrollY, across: element.scrollLeft }));
 const press = (page: Page, name: string) => page.getByRole('button', { name, exact: true }).tap();
 const confirm = (page: Page) => page.getByRole('dialog', { name: /^Delete / }).getByRole('button', { name: 'Delete' }).tap();
 
@@ -30,6 +34,52 @@ test('the page does not spill sideways, and the header stays on one line', async
   expect(header.height).toBeLessThan(75);
   // The next list shows at the edge, as a sign that there is more.
   expect((await list(page, 'Done').boundingBox())!.x).toBeLessThan(size.width - 16);
+});
+
+test('the narrowest phones keep the header on one line and show the next list', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await boardWithTwoLists(page);
+
+  expect(await height(page.getByRole('banner'))).toBeLessThan(75);
+  expect((await list(page, 'Done').boundingBox())!.x).toBeLessThan(320 - 16);
+});
+
+test('buttons and list names are big enough for a finger, and holding them selects nothing', async ({ page }) => {
+  await boardWithTwoLists(page);
+  await addCard(page, 'To do', 'Write notes');
+
+  for (const button of await page.getByRole('button').all()) expect(await height(button)).toBeGreaterThanOrEqual(44);
+  expect(await height(handle(page))).toBeGreaterThanOrEqual(44);
+  await expect(handle(page)).toHaveCSS('user-select', 'none');
+  await expect(cards(page, 'To do').getByRole('button')).toHaveCSS('user-select', 'none');
+});
+
+// The last width and height that get the phone layout, and the first that do not.
+for (const [width, tall, asPhone] of [
+  [640, 800, true],
+  [641, 800, false],
+  [900, 480, true],
+  [900, 481, false],
+] as const) {
+  test(`a touch screen of ${width} by ${tall} ${asPhone ? 'scrolls as one page' : 'scrolls inside the lists'}`, async ({ page }) => {
+    await page.setViewportSize({ width, height: tall });
+    await boardWithTwoLists(page);
+    for (let i = 1; i <= 12; i++) await addCard(page, 'To do', `Card ${i}`);
+
+    expect(await pageScrolls(page)).toBe(asPhone);
+  });
+}
+
+test.describe('with a mouse', () => {
+  test.use({ viewport: { width: 1000, height: 440 }, hasTouch: false, isMobile: false });
+
+  test('a short window keeps its sideways scrollbar in sight, and its small controls', async ({ page }) => {
+    await boardWithTwoLists(page);
+    for (let i = 1; i <= 12; i++) await addCard(page, 'To do', `Card ${i}`);
+
+    expect(await pageScrolls(page)).toBe(false);
+    expect(await height(page.getByRole('button', { name: 'Rename list To do' }))).toBeLessThan(44);
+  });
 });
 
 test('the lists scroll up to take the whole screen', async ({ page }) => {
@@ -64,7 +114,7 @@ test('a card is dragged by touch to another list, and stays there', async ({ pag
   await boardWithTwoLists(page);
   await addList(page, 'Later');
   await addCard(page, 'To do', 'Write notes');
-  await page.evaluate(() => document.querySelector('[class*="_lists_"]')!.scrollTo(0, 0));
+  await lists(page).evaluate((element) => element.scrollTo(0, 0));
   const target = list(page, 'Later').getByRole('list');
 
   const saved = moved(page);
@@ -136,10 +186,15 @@ test('cards are added, edited and deleted by tapping', async ({ page }) => {
   const dialog = page.getByRole('dialog', { name: 'Card' });
   await dialog.getByLabel('Title').fill('Write the notes');
   await dialog.getByLabel('Due date').fill('2030-03-01');
+  await dialog.getByLabel('Description').fill('For the spring');
+  await dialog.getByLabel('Assignee').selectOption({ index: 1 });
   await dialog.getByRole('button', { name: 'Save' }).tap();
   await expect(cards(page, 'To do')).toContainText(['Write the notes']);
 
+  await expect(cards(page, 'To do')).toContainText(['Ada']);
+
   await cards(page, 'To do').getByText('Write the notes').tap();
+  await expect(dialog.getByLabel('Description')).toHaveValue('For the spring');
   await dialog.getByRole('button', { name: 'Delete card' }).tap();
   await confirm(page);
   await expect(cards(page, 'To do')).toHaveCount(0);
@@ -158,6 +213,11 @@ test('lists and the board are renamed and deleted by tapping', async ({ page }) 
   await press(page, 'Save');
   await expect(listNames(page)).toHaveText(['Doing', 'Done']);
 
+  await press(page, 'Rename list Done');
+  await press(page, 'Cancel');
+  await press(page, 'Delete list Doing');
+  await press(page, 'Cancel');
+  await expect(listNames(page)).toHaveText(['Doing', 'Done']);
   await press(page, 'Delete list Doing');
   await confirm(page);
   await expect(listNames(page)).toHaveText(['Done']);
@@ -188,4 +248,6 @@ test('a member is invited and removed, and another leaves, by tapping', async ({
   await other.goto(page.url());
   await press(other, 'Leave board');
   await expect(other.getByRole('heading', { name: 'My boards' })).toBeVisible();
+  await press(other, 'Log out');
+  await expect(other.getByRole('button', { name: 'Log in' })).toBeVisible();
 });
