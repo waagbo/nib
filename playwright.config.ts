@@ -8,7 +8,8 @@ export default defineConfig({
   webServer: {
     command: 'node tests/e2e/server.mjs',
     url: `http://localhost:${port}`,
-    env: { PORT: String(port) },
+    // Every test signs up, all from one address.
+    env: { PORT: String(port), SIGNUP_LIMIT: '1000' },
     gracefulShutdown: { signal: 'SIGTERM', timeout: 10_000 },
   },
 });

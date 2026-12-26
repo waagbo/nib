@@ -26,7 +26,7 @@ async function request<T>(method: string, url: string, body?: unknown): Promise<
 
 export const api = {
   get: <T,>(url: string) => request<T>('GET', url),
-  post: <T,>(url: string, body: unknown) => request<T>('POST', url, body),
+  post: <T,>(url: string, body?: unknown) => request<T>('POST', url, body),
 };
 
 export const messageOf = (failure: unknown) => (failure instanceof ApiError ? failure.message : 'something went wrong');

@@ -87,7 +87,7 @@ test('a board is hidden from the signed-out and from non-members', async ({ page
 
   const other = await (await browser.newContext()).newPage();
   await other.goto(page.url());
-  await expect(other.getByRole('button', { name: 'Sign up' })).toBeVisible();
+  await expect(other.getByRole('button', { name: 'Log in' })).toBeVisible();
   await signUp(other);
 
   await expect(other.getByText('This board does not exist')).toBeVisible();

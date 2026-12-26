@@ -4,6 +4,7 @@ import Fastify, { type FastifyError, type FastifyInstance, type FastifyReply } f
 import { accounts } from './accounts.js';
 import { boards } from './boards.js';
 import type { Sql } from './db.js';
+import { DEFAULT_RATE_LIMITS, type RateLimits } from './rate-limit.js';
 
 export interface AppOptions {
   sql: Sql;
@@ -11,10 +12,20 @@ export interface AppOptions {
   secureCookies?: boolean;
   /** The directory of the built web app, served for every path outside `/api`. */
   webRoot?: string;
+  /** The clock that sessions and rate limits go by. */
+  now?: () => Date;
+  /** Any not given are the defaults. */
+  rateLimits?: Partial<RateLimits>;
+  /**
+   * The addresses or CIDR ranges of the proxies in front of the server, separated
+   * by commas. Their `X-Forwarded-For` says where a request came from.
+   */
+  trustProxy?: string;
 }
 
-export async function buildApp({ sql, secureCookies = false, webRoot }: AppOptions): Promise<FastifyInstance> {
+export async function buildApp({ sql, secureCookies = false, webRoot, now = () => new Date(), rateLimits, trustProxy }: AppOptions): Promise<FastifyInstance> {
   const app = Fastify({
+    trustProxy: trustProxy || false,
     // Report a wrong type rather than converting it.
     ajv: { customOptions: { coerceTypes: false } },
     // Errors found before routing, such as a malformed URL.
@@ -39,7 +50,7 @@ export async function buildApp({ sql, secureCookies = false, webRoot }: AppOptio
   });
 
   await app.register(cookie);
-  boards(app, sql, accounts(app, sql, secureCookies));
+  boards(app, sql, await accounts(app, sql, { secureCookies, now, rateLimits: { ...DEFAULT_RATE_LIMITS, ...rateLimits } }));
 
   return app;
 }

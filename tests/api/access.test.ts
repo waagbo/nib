@@ -15,7 +15,7 @@ beforeAll(async () => {
   ids = { board: board.id, list: list.id, card: card.id };
 });
 
-// Every board, list and card request. Add new routes here.
+// Every board, list and card request, then the others that need a session. Add new routes here.
 type Ids = typeof ids;
 const requests: [string, 'GET' | 'POST', (ids: Ids) => string, (ids: Ids) => object | undefined][] = [
   ['get a board', 'GET', (i) => `/api/boards/${i.board}`, () => undefined],
@@ -24,6 +24,7 @@ const requests: [string, 'GET' | 'POST', (ids: Ids) => string, (ids: Ids) => obj
   ['move a card', 'POST', (i) => `/api/cards/${i.card}/move`, (i) => ({ listId: i.list, position: 0 })],
 ];
 const collection: typeof requests = [
+  ['ask who I am', 'GET', () => '/api/me', () => undefined],
   ['list my boards', 'GET', () => '/api/boards', () => undefined],
   ['create a board', 'POST', () => '/api/boards', () => ({ name: 'New' })],
 ];

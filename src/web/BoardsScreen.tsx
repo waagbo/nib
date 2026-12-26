@@ -9,11 +9,20 @@ export function BoardsScreen({ onSignedOut }: { onSignedOut: () => void }) {
   const [boards, setBoards] = useState<Board[]>();
   const [error, setError] = useState<string>();
 
+  const [loadFailed, setLoadFailed] = useState(false);
+
   const fail = (failure: unknown) => report(failure, onSignedOut, setError);
 
-  useEffect(() => {
-    api.get<Board[]>('/api/boards').then(setBoards, fail);
-  }, []);
+  function load() {
+    setError(undefined);
+    setLoadFailed(false);
+    api.get<Board[]>('/api/boards').then(setBoards, (failure) => {
+      setLoadFailed(true);
+      fail(failure);
+    });
+  }
+
+  useEffect(load, []);
 
   async function create(name: string) {
     try {
@@ -29,7 +38,17 @@ export function BoardsScreen({ onSignedOut }: { onSignedOut: () => void }) {
   return (
     <main className={styles.screen}>
       <h1>My boards</h1>
-      {error && <p role="alert">{error}</p>}
+      {error && (
+        <div role="alert">
+          {error}
+          {loadFailed && (
+            <>
+              {' '}
+              — your boards could not be loaded. <button onClick={load}>Try again</button>
+            </>
+          )}
+        </div>
+      )}
       {boards && (
         <>
           {boards.length === 0 && <p>You have no boards yet. Name one to get started.</p>}

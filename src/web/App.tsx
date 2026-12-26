@@ -1,17 +1,31 @@
 import { useState } from 'react';
+import { api, report } from './api.js';
 import styles from './App.module.css';
+import { AuthScreen } from './AuthScreen.js';
 import { BoardScreen } from './BoardScreen.js';
 import { BoardsScreen } from './BoardsScreen.js';
-import { Link, usePath } from './navigation.js';
-import { SignUpScreen } from './SignUpScreen.js';
+import { Link, navigate, usePath } from './navigation.js';
 
 export function App() {
   const path = usePath();
-  // Set by the first request that answers 401.
+  // Set by logging out, and by the first request that answers 401.
   const [signedOut, setSignedOut] = useState(false);
+  const [logOutError, setLogOutError] = useState<string>();
   const signOut = () => setSignedOut(true);
 
-  if (signedOut) return <SignUpScreen onSignedUp={() => setSignedOut(false)} />;
+  async function logOut() {
+    setLogOutError(undefined);
+    try {
+      await api.post('/api/logout');
+      // Whoever logs in next starts from their own boards.
+      navigate('/');
+      signOut();
+    } catch (failure) {
+      report(failure, signOut, setLogOutError);
+    }
+  }
+
+  if (signedOut) return <AuthScreen onSignedIn={() => setSignedOut(false)} />;
 
   const boardId = /^\/boards\/(\d+)$/.exec(path)?.[1];
   return (
@@ -21,7 +35,15 @@ export function App() {
         <Link to="/" className={styles.nav}>
           My boards
         </Link>
+        <button className={styles.logOut} onClick={logOut}>
+          Log out
+        </button>
       </header>
+      {logOutError && (
+        <p role="alert" className={styles.error}>
+          {logOutError}
+        </p>
+      )}
       {boardId ? (
         <BoardScreen key={boardId} boardId={Number(boardId)} onSignedOut={signOut} />
       ) : (

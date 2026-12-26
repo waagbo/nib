@@ -1,14 +1,14 @@
 import { expect, test, type Route } from '@playwright/test';
 import { addCard, addCardElsewhere, boardWithTwoLists, cards, drag, list } from './board-page.js';
 
-test('a change answered 401 returns to sign-up', async ({ page }) => {
+test('a change answered 401 returns to log in', async ({ page }) => {
   await boardWithTwoLists(page);
   await page.context().clearCookies();
 
   await list(page, 'To do').getByLabel('Card title').fill('Write notes');
   await list(page, 'To do').getByLabel('Card title').press('Enter');
 
-  await expect(page.getByRole('button', { name: 'Sign up' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Log in' })).toBeVisible();
 });
 
 test('changes are sent one at a time, in order, and a failure reloads only after the last', async ({ page }) => {

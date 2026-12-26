@@ -18,6 +18,11 @@ function start(settings: Record<string, string>) {
   delete env.DATABASE_URL;
   delete env.PORT;
   delete env.NODE_ENV;
+  delete env.TRUST_PROXY;
+  delete env.SIGNUP_LIMIT;
+  delete env.SIGNUP_WINDOW_SECONDS;
+  delete env.LOGIN_LIMIT;
+  delete env.LOGIN_WINDOW_SECONDS;
   const server = spawn(process.execPath, ['dist/server/main.js'], { env: { ...env, ...settings } });
   let output = '';
   server.stdout.on('data', (chunk) => (output += chunk));
@@ -69,6 +74,55 @@ for (const [mode, secure] of [['production', true], ['development', false]] as c
 
       expect(response.status()).toBe(201);
       expect(response.headers()['set-cookie']?.includes('; Secure')).toBe(secure);
+    } finally {
+      await app.stop();
+    }
+  });
+}
+
+test('takes the rate limits and the trusted proxy from the environment', async ({ request }) => {
+  const app = start({
+    DATABASE_URL: schema.url,
+    PORT: '3101',
+    TRUST_PROXY: 'loopback',
+    SIGNUP_LIMIT: '1',
+    SIGNUP_WINDOW_SECONDS: '600',
+    LOGIN_LIMIT: '2',
+    LOGIN_WINDOW_SECONDS: '600',
+  });
+  try {
+    await app.listening();
+    // 127.0.0.1, not localhost, so that the server surely sees a loopback address it listens on.
+    const post = async (path: string, email: string, from: string) => {
+      const response = await request.post(`http://127.0.0.1:3101/api/${path}`, {
+        data: { name: 'Ada', email, password: 'wrong horse' },
+        headers: { 'x-forwarded-for': from },
+      });
+      return response.status();
+    };
+
+    expect(await post('signup', 'first@example.com', '198.51.100.1')).toBe(201);
+    expect(await post('signup', 'second@example.com', '198.51.100.1')).toBe(429);
+    expect(await post('signup', 'second@example.com', '198.51.100.2')).toBe(201);
+    const logins = [];
+    for (let i = 0; i < 3; i++) logins.push(await post('login', 'nobody@example.com', '198.51.100.1'));
+    expect(logins).toEqual([401, 401, 429]);
+  } finally {
+    await app.stop();
+  }
+});
+
+for (const [name, value] of [
+  ['LOGIN_LIMIT', 'ten'],
+  ['SIGNUP_WINDOW_SECONDS', '0'],
+  ['TRUST_PROXY', 'true'],
+] as const) {
+  test(`exits with an explanation when ${name} is ${value}`, async () => {
+    const app = start({ DATABASE_URL: schema.url, PORT: '3101', [name]: value });
+
+    try {
+      await expect.poll(() => app.server.exitCode, { timeout: 10_000 }).toBe(1);
+      expect(app.output()).toContain(name);
     } finally {
       await app.stop();
     }

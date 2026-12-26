@@ -1,11 +1,17 @@
 import { afterAll, beforeAll } from 'vitest';
 import type { FastifyInstance } from 'fastify';
-import { buildApp } from '../../src/server/app.js';
+import { buildApp, type AppOptions } from '../../src/server/app.js';
 import { connect, migrate, type Sql } from '../../src/server/db.js';
 import { createTestSchema } from '../database.js';
 
+/** Where a request comes from, and what it says about itself. */
+export interface From {
+  address?: string;
+  headers?: Record<string, string>;
+}
+
 /** Runs the server against its own schema for the duration of a test file. */
-export function useApp(options: { secureCookies?: boolean; webRoot?: string } = {}) {
+export function useApp(options: Omit<AppOptions, 'sql'> = {}) {
   let app: FastifyInstance;
   let sql: Sql;
   let drop: () => Promise<void>;
@@ -15,7 +21,8 @@ export function useApp(options: { secureCookies?: boolean; webRoot?: string } = 
     drop = schema.drop;
     sql = connect(schema.url);
     await migrate(sql);
-    app = await buildApp({ sql, ...options });
+    // Test files sign up more people from one address than the limit allows.
+    app = await buildApp({ sql, rateLimits: { signup: { max: 1000, windowSeconds: 3600 } }, ...options });
   });
 
   afterAll(async () => {
@@ -25,11 +32,12 @@ export function useApp(options: { secureCookies?: boolean; webRoot?: string } = 
   });
 
   type Method = 'GET' | 'POST' | 'PATCH' | 'DELETE';
-  async function request(method: Method, url: string, body?: unknown, cookie?: string) {
+  async function request(method: Method, url: string, body?: unknown, cookie?: string, from: From = {}) {
     const response = await app.inject({
       method,
       url,
-      headers: cookie ? { cookie } : {},
+      headers: { ...from.headers, ...(cookie ? { cookie } : {}) },
+      ...(from.address ? { remoteAddress: from.address } : {}),
       ...(body === undefined ? {} : { payload: body as object }),
     });
     return {

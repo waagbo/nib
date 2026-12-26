@@ -3,3 +3,5 @@
 .brand { font-weight: 700; }
 .nav { color: var(--accent); text-decoration: none; }
 .nav:hover { text-decoration: underline; }
+.logOut { margin-left: auto; padding: 0.3rem 0.7rem; background: none; border: 1px solid var(--line); color: inherit; }
+.error { margin: 0.75rem 1.25rem 0; }

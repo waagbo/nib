@@ -4,7 +4,15 @@ import { expect, type Locator, type Page } from '@playwright/test';
 
 export const newEmail = () => `${randomBytes(6).toString('hex')}@example.com`;
 
+export async function logIn(page: Page, email: string) {
+  await page.getByLabel('Email').fill(email);
+  await page.getByLabel('Password').fill('correct horse');
+  await page.getByRole('button', { name: 'Log in' }).click();
+}
+
+/** From the log in screen, which is what the signed-out see. */
 export async function signUp(page: Page, email = newEmail()) {
+  await page.getByRole('button', { name: 'Create an account' }).click();
   await page.getByLabel('Name', { exact: true }).fill('Ada');
   await page.getByLabel('Email').fill(email);
   await page.getByLabel('Password').fill('correct horse');
