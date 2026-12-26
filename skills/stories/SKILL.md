@@ -25,7 +25,7 @@ As a <type of user>, I want <what they do>, so that <why it is important to them
 
 | Criterion | Built | Tests |
 | --------- | ----- | ----- |
-| <What the user sees when it works> | yes | Unit: `<test name>`; Integration: `<test name>` |
+| <What the user sees when it works> | yes | Unit: `<test name>`, Integration: `<test name>` |
 | <...> | yes | by hand: [<check>](testing.md#<check>) |
 | <...> | no | none |
 ```
