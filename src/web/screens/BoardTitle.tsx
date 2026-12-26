@@ -9,9 +9,12 @@ interface Props {
   onRename: (name: string) => Promise<void>;
   onDelete: () => Promise<void>;
   onNameDiscarded: (typed: string) => void;
+  /** The button for this shows on a phone only, where the screen is small. */
+  menuOpen: boolean;
+  onToggleMenu: () => void;
 }
 
-export function BoardTitle({ name, owns, onRename, onDelete, onNameDiscarded }: Props) {
+export function BoardTitle({ name, owns, onRename, onDelete, onNameDiscarded, menuOpen, onToggleMenu }: Props) {
   const [renaming, setRenaming] = useState(false);
   const [busy, setBusy] = useState(false);
 
@@ -39,15 +42,18 @@ export function BoardTitle({ name, owns, onRename, onDelete, onNameDiscarded }: 
       ) : (
         <div className={styles.titleBar}>
           <h1 className={styles.name}>{name}</h1>
+          <button className={styles.menuToggle} aria-label="Board menu" aria-expanded={menuOpen} onClick={onToggleMenu}>
+            ☰
+          </button>
           {owns && (
-            <>
+            <div className={`${styles.boardActions} ${styles.inMenu}`}>
               <button disabled={busy} onClick={() => setRenaming(true)}>
                 Rename board
               </button>
               <button disabled={busy} className={styles.delete} onClick={remove}>
                 Delete board
               </button>
-            </>
+            </div>
           )}
         </div>
       )}

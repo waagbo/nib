@@ -1,5 +1,5 @@
 import { expect, test, type Browser, type Locator, type Page } from '@playwright/test';
-import { addCard, addList, card, centre, createBoard, drag, dragWithoutWaiting, failure, list, signUp, titles, touch } from '../support/board.js';
+import { addCard, addList, card, centre, createBoard, drag, dragWithoutWaiting, failure, list, signUp, titles, touch, openBoardMenu } from '../support/board.js';
 
 async function boardWithCard(page: Page) {
   await signUp(page);
@@ -239,6 +239,7 @@ test('assigning someone who has left says so, reloads the board and keeps what w
   await other.close();
   const invited = await (await page.request.post(`/api/boards/${api.boardId}/members`, { data: { email: bo.email } })).json();
   await page.reload();
+  await openBoardMenu(page);
   await open(page, hasTouch);
   await title(page).fill('Rewrite');
   await assignee(page).selectOption({ label: 'Bo' });
@@ -462,6 +463,7 @@ test('a saved card shows an assignee who joined after the board was loaded', asy
   await save(page).click();
 
   await expect(card(page, 'Rewrite')).toContainText('Bo');
+  await openBoardMenu(page);
   await expect(page.getByRole('region', { name: 'Members' })).toContainText('Bo');
   await bo.context.close();
 });

@@ -23,3 +23,12 @@
   flex: 1;
   min-height: 0;
 }
+
+.header a {
+  color: var(--accent-dark);
+  font-weight: 600;
+  text-decoration: none;
+}
+.header button {
+  padding: 0.25rem 0.75rem;
+}

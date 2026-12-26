@@ -19,6 +19,13 @@ export async function createBoard(page: Page, name: string) {
   await expect(page.getByRole('heading', { name })).toBeVisible();
 }
 
+/** Shows the board's members and actions, which a phone keeps in a menu. Does nothing elsewhere. */
+export async function openBoardMenu(page: Page) {
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  const menu = page.getByRole('button', { name: 'Board menu' });
+  if ((await menu.isVisible()) && (await menu.getAttribute('aria-expanded')) === 'false') await menu.click();
+}
+
 export const list = (page: Page, name: string) => page.getByRole('region', { name, exact: true });
 export const card = (page: Page, title: string) => page.getByTestId('card').filter({ hasText: title });
 export const titles = (page: Page, listName: string) => list(page, listName).getByTestId('card');

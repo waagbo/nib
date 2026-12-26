@@ -1,5 +1,5 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
-import { addCard, addList, card, createBoard, failure, signUp, titles } from '../support/board.js';
+import { addCard, addList, card, createBoard, failure, signUp, titles, openBoardMenu } from '../support/board.js';
 
 const members = (page: Page) => page.getByRole('region', { name: 'Members' });
 const member = (page: Page, name: string) => members(page).getByRole('listitem').filter({ hasText: name });
@@ -14,6 +14,7 @@ async function twoUsers(page: Page, browser: Browser) {
   await signUp(page);
   await createBoard(page, 'Shared');
   await addList(page, 'To do');
+  await openBoardMenu(page);
   const other = await browser.newPage();
   const bo = await signUp(other, 'Bo');
   return { other, bo };
@@ -26,6 +27,7 @@ async function sharedBoard(page: Page, browser: Browser) {
   await expect(member(page, 'Bo')).toBeVisible();
   await other.goto(page.url());
   await expect(other.getByRole('heading', { name: 'Shared' })).toBeVisible();
+  await openBoardMenu(other);
   return { other, bo };
 }
 
@@ -46,6 +48,7 @@ test('the owner invites by email, and the invited member can work on the board',
   await other.getByRole('link', { name: 'My boards' }).click();
   await other.reload();
   await other.getByRole('link', { name: 'Shared' }).click();
+  await openBoardMenu(other);
   await addCard(other, 'To do', 'From Bo');
   await expect(member(other, 'Ada')).toBeVisible();
   await expect(member(other, 'Bo')).toBeVisible();
@@ -54,6 +57,7 @@ test('the owner invites by email, and the invited member can work on the board',
   await expect(other.getByRole('button', { name: /^Remove/ })).toHaveCount(0);
 
   await page.reload();
+  await openBoardMenu(page);
   await expect(titles(page, 'To do')).toHaveText(['From Bo']);
   await expect(members(page).getByRole('listitem')).toHaveCount(2);
   await other.close();
@@ -65,6 +69,7 @@ test('the owner removes a member, who finds the board gone', async ({ page, brow
   await page.getByRole('button', { name: 'Remove Bo' }).click();
 
   await expect(members(page).getByRole('listitem')).toHaveCount(1);
+  await openBoardMenu(page);
   // Bo's screen is from before, and learns of it on the next change.
   await other.getByLabel('New list name').fill('Too late');
   await other.getByRole('button', { name: 'Add list' }).click();
@@ -83,6 +88,7 @@ test('a member leaves, and lands on My boards without the board', async ({ page,
   await expect(other.getByRole('heading', { name: 'My boards' })).toBeVisible();
   await expect(other.getByRole('link', { name: 'Shared' })).toHaveCount(0);
   await page.reload();
+  await openBoardMenu(page);
   await expect(members(page).getByRole('listitem')).toHaveCount(1);
   await other.close();
 });
@@ -196,6 +202,7 @@ test('many members leave room for the lists on screen', async ({ page }) => {
   }
 
   await page.reload();
+  await openBoardMenu(page);
 
   await expect(members(page).getByRole('listitem')).toHaveCount(13);
   await expect(card(page, 'Still here')).toBeInViewport();
@@ -205,6 +212,7 @@ test('many members leave room for the lists on screen', async ({ page }) => {
 test('an invite answered "board not found" shows that the board is gone', async ({ page }) => {
   await signUp(page);
   await createBoard(page, 'Gone');
+  await openBoardMenu(page);
   const gone = { status: 404, json: { error: 'board not found' } };
   await page.route('**/api/boards/**', (route) => route.fulfill(gone));
 
@@ -217,6 +225,7 @@ test('an invite answered "board not found" shows that the board is gone', async 
 test('members are in the same order right after an invite as after a reload', async ({ page, browser }) => {
   await signUp(page);
   await createBoard(page, 'Ordered');
+  await openBoardMenu(page);
   // Names that code point order and alphabetical order place differently.
   for (const name of ['zed', 'Émile', 'bo', 'Cy']) {
     const other = await browser.newPage();
@@ -230,6 +239,7 @@ test('members are in the same order right after an invite as after a reload', as
 
   await expect(names).toHaveText(inOrder);
   await page.reload();
+  await openBoardMenu(page);
   await expect(names).toHaveText(inOrder);
 });
 
@@ -258,6 +268,7 @@ test('leaving does not pull someone back who has gone elsewhere meanwhile', asyn
   const elsewhere = other.url();
   await other.getByRole('link', { name: 'My boards' }).click();
   await other.getByRole('link', { name: 'Shared' }).click();
+  await openBoardMenu(other);
   let answer = () => {};
   const held = new Promise<void>((resolve) => (answer = resolve));
   await other.route('**/members/*', async (route) => {

@@ -24,14 +24,6 @@
   flex-direction: column;
   gap: 0.25rem;
 }
-/* 16px keeps iOS from zooming in on a focused field. */
-.fields textarea,
-.fields select {
-  font: inherit;
-  font-size: 16px;
-  width: 100%;
-  padding: 0.5rem 0.75rem;
-}
 .fields textarea {
   resize: vertical;
 }
@@ -51,4 +43,10 @@
 .delete {
   margin-left: auto;
   color: #ae2a19;
+}
+/* Near the top on a phone, so that the keyboard comes up under the card and not over it. */
+@media (max-width: 40rem) {
+  .dialog {
+    margin-top: 0.5rem;
+  }
 }

@@ -24,7 +24,7 @@
   flex: 0 0 min(17rem, 80vw);
   padding: 0.75rem;
   border-radius: 8px;
-  background: #ebecf0;
+  background: var(--sunken);
 }
 .list h2 {
   flex: 1;
@@ -49,11 +49,30 @@
   margin-bottom: 0.5rem;
 }
 .delete {
-  color: #ae2a19;
+  color: var(--danger);
+}
+.listHeader button {
+  background: none;
+}
+/* Quieter than the other buttons that send a form: there is one in every list. */
+.list form button:not([type]),
+.addList form button:not([type]) {
+  background: rgb(9 30 66 / 8%);
+  color: inherit;
 }
 .titleBar {
   flex-wrap: wrap;
   padding: 0.5rem 0;
+}
+.boardActions {
+  display: flex;
+  gap: 0.5rem;
+}
+.boardActions button {
+  padding: 0.25rem 0.75rem;
+}
+.menuToggle {
+  display: none;
 }
 .titleBar .name {
   flex: 1 1 10rem;
@@ -115,4 +134,18 @@
 }
 .assignee {
   margin-left: auto;
+}
+/* A phone, held either way up: the lists get the screen, and the rest waits in the board menu. */
+@media (max-width: 40rem), (max-height: 30rem) {
+  .menuToggle {
+    display: block;
+    order: 1;
+  }
+  .boardActions {
+    order: 2;
+    flex-basis: 100%;
+  }
+  .screen:not([data-menu-open]) .inMenu {
+    display: none;
+  }
 }

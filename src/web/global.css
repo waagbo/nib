@@ -1,6 +1,20 @@
 * {
   box-sizing: border-box;
 }
+:root {
+  --page: #f4f5f7;
+  --surface: #fff;
+  --sunken: #ebecf0;
+  --text: #172b4d;
+  --muted: #5e6c84;
+  --line: #dfe1e6;
+  --accent: #0c66e4;
+  --accent-dark: #0055cc;
+  --danger: #ae2a19;
+  --danger-tint: #ffd5d2;
+  --radius: 8px;
+  --shadow: 0 1px 2px rgb(9 30 66 / 20%);
+}
 html,
 body,
 #root {
@@ -9,20 +23,54 @@ body,
 }
 body {
   font-family: system-ui, sans-serif;
-  background: #f4f5f7;
-  color: #172b4d;
+  line-height: 1.4;
+  background: var(--page);
+  color: var(--text);
 }
 /* 16px keeps iOS from zooming in on a focused field. */
 input,
-button {
+button,
+select,
+textarea {
   font: inherit;
   font-size: 16px;
   padding: 0.5rem 0.75rem;
+  border-radius: 6px;
+  color: inherit;
 }
-input {
+input,
+select,
+textarea {
   width: 100%;
   min-width: 0;
+  border: 1px solid #b3b9c4;
+  background: var(--surface);
+}
+button {
+  border: 1px solid transparent;
+  background: rgb(9 30 66 / 8%);
+  cursor: pointer;
+}
+button:hover:enabled {
+  filter: brightness(0.95);
+}
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+/* The button that sends its form. */
+form button:not([type]) {
+  background: var(--accent);
+  color: #fff;
+}
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
 }
 [role='alert'] {
-  color: #ae2a19;
+  color: var(--danger);
+}
+/* The server words its errors to go after a colon too, so they start in lower case. */
+[role='alert']::first-letter {
+  text-transform: uppercase;
 }

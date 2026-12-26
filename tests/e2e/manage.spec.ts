@@ -1,5 +1,5 @@
 import { expect, test, type Browser, type Page, type Route } from '@playwright/test';
-import { addCard, addList, card, centre, createBoard, drag, dragWithoutWaiting, failure, list, signUp, titles } from '../support/board.js';
+import { addCard, addList, card, centre, createBoard, drag, dragWithoutWaiting, failure, list, signUp, titles, openBoardMenu } from '../support/board.js';
 
 async function boardWithLists(page: Page) {
   const ada = await signUp(page);
@@ -287,9 +287,11 @@ test('moving or deleting a list deleted elsewhere says so and reloads the board'
 
 test('only the owner can rename or delete the board, and a new name is seen by all', async ({ page, browser }) => {
   const other = await sharedBoard(page, browser);
+  await openBoardMenu(other);
   await expect(button(other, 'Rename board')).toHaveCount(0);
   await expect(button(other, 'Delete board')).toHaveCount(0);
 
+  await openBoardMenu(page);
   await button(page, 'Rename board').click();
   await expect(boardName(page)).toHaveValue('Manage');
   await boardName(page).fill('Launch');
@@ -312,6 +314,7 @@ test("the owner deletes the board after confirming, and it is gone from everyone
     asked = dialog.message();
     void dialog.dismiss();
   });
+  await openBoardMenu(page);
   await button(page, 'Delete board').click();
   expect(asked).toBe('Delete the board “Manage” with all its lists and cards, for every member? This cannot be undone.');
   expect(sent).toEqual([]);
@@ -339,6 +342,7 @@ test('a failed rename or delete of the board says so, keeps what was typed and c
   }
   page.on('dialog', (dialog) => dialog.accept());
 
+  await openBoardMenu(page);
   await button(page, 'Delete board').click();
   await expect(page.getByRole('alert')).toHaveText('The board was not deleted: something went wrong');
   await button(page, 'Rename board').click();
@@ -398,6 +402,7 @@ const alerts = (page: Page) => page.getByRole('alert');
 
 test('a board name typed for a board deleted meanwhile is shown', async ({ page }) => {
   await boardWithLists(page);
+  await openBoardMenu(page);
   await button(page, 'Rename board').click();
   await boardName(page).fill('Precious board');
   await removeBoard(page);
@@ -493,6 +498,7 @@ test('an alert goes once something done after it succeeds', async ({ page, hasTo
   await page.route('**/api/boards/*', (route) => (route.request().method() === 'DELETE' ? route.fulfill(failure) : route.fallback()), {
     times: 1,
   });
+  await openBoardMenu(page);
   await button(page, 'Delete board').click();
   await expect(alerts(page)).toHaveText('The board was not deleted: something went wrong');
   await succeed('Three');
@@ -516,6 +522,7 @@ for (const change of ['renaming', 'deleting'] as const) {
     await boardWithLists(page);
     page.on('dialog', (dialog) => dialog.accept());
     await removeBoard(page);
+    await openBoardMenu(page);
     if (change === 'renaming') {
       await button(page, 'Rename board').click();
       await boardName(page).fill('Gone');
@@ -532,6 +539,7 @@ for (const change of ['renaming', 'deleting'] as const) {
 test('a blank or too long board name is refused on screen, and not sent', async ({ page }) => {
   await boardWithLists(page);
   const sent = changes(page);
+  await openBoardMenu(page);
   await button(page, 'Rename board').click();
   for (const [name, problem] of [
     ['  ', 'A name can’t be blank.'],

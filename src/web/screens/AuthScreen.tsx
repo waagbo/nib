@@ -29,32 +29,35 @@ export function AuthScreen({ onLoggedIn }: { onLoggedIn: (user: User) => void })
 
   return (
     <main className={styles.screen}>
-      <h1>{signingUp ? 'Sign up' : 'Log in'}</h1>
-      <form className={styles.form} onSubmit={submit}>
-        {signingUp && (
+      <p className={styles.brand}>Taskboard</p>
+      <div className={styles.panel}>
+        <h1>{signingUp ? 'Sign up' : 'Log in'}</h1>
+        <form className={styles.form} onSubmit={submit}>
+          {signingUp && (
+            <label>
+              Name
+              <input name="name" autoComplete="name" required maxLength={100} />
+            </label>
+          )}
           <label>
-            Name
-            <input name="name" autoComplete="name" required maxLength={100} />
+            Email
+            <input name="email" type="email" autoComplete="email" required maxLength={254} />
           </label>
-        )}
-        <label>
-          Email
-          <input name="email" type="email" autoComplete="email" required maxLength={254} />
-        </label>
-        <label>
-          Password
-          <input
-            name="password"
-            type="password"
-            autoComplete={signingUp ? 'new-password' : 'current-password'}
-            required
-            minLength={signingUp ? 8 : undefined}
-            maxLength={1024}
-          />
-        </label>
-        {error && <p role="alert">{error}</p>}
-        <button disabled={busy}>{signingUp ? 'Sign up' : 'Log in'}</button>
-      </form>
+          <label>
+            Password
+            <input
+              name="password"
+              type="password"
+              autoComplete={signingUp ? 'new-password' : 'current-password'}
+              required
+              minLength={signingUp ? 8 : undefined}
+              maxLength={1024}
+            />
+          </label>
+          {error && <p role="alert">{error}</p>}
+          <button disabled={busy}>{signingUp ? 'Sign up' : 'Log in'}</button>
+        </form>
+      </div>
       <button
         type="button"
         className={styles.switch}

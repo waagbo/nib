@@ -9,6 +9,7 @@ import { migrate } from './db/migrate.js';
 import { HttpError } from './errors.js';
 import { refuseNul } from './nul.js';
 import { trimNames } from './schema.js';
+import { inWords } from './validation.js';
 
 export interface AppOptions {
   databaseUrl: string;
@@ -40,7 +41,7 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
       request.log.error(error);
       return reply.code(status).send({ error: 'something went wrong' });
     }
-    return reply.code(status).send({ error: error.message });
+    return reply.code(status).send({ error: inWords(error) ?? error.message });
   });
 
   const db = openDatabase(databaseUrl, (error) => app.log.error(error));

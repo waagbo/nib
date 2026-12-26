@@ -58,6 +58,8 @@ export function BoardScreen({ boardId, userId }: { boardId: string; userId: stri
     deleteList,
   } = useBoard(boardId);
   const today = useToday();
+  /** On a phone, whether the board's actions and members are shown. */
+  const [menuOpen, setMenuOpen] = useState(false);
   /** The card opened, as it was then. It stays open if the board changes under it. */
   const [opened, setOpened] = useState<Card | null>(null);
   /** The order while a card is being dragged; the board's own order otherwise. */
@@ -112,25 +114,29 @@ export function BoardScreen({ boardId, userId }: { boardId: string; userId: stri
 
   return (
     <>
-      <div className={styles.screen}>
+      <div className={styles.screen} data-menu-open={menuOpen || undefined}>
         <BoardTitle
           name={board.name}
           owns={board.ownerId === userId}
           onRename={renameBoard}
           onDelete={() => thenGoHome(deleteBoard())}
           onNameDiscarded={(name) => nameUnsaved({ of: 'board', name })}
+          menuOpen={menuOpen}
+          onToggleMenu={() => setMenuOpen(!menuOpen)}
         />
         {error && <p role="alert">{error}</p>}
         {unsaved}
         {loadError && <LoadError text={`Could not load the board: ${loadError}`} onRetry={retry} />}
-        <Members
-          members={board.members}
-          ownerId={board.ownerId}
-          userId={userId}
-          onInvite={invite}
-          onRemove={removeMember}
-          onLeave={() => thenGoHome(removeMember(userId))}
-        />
+        <div className={styles.inMenu}>
+          <Members
+            members={board.members}
+            ownerId={board.ownerId}
+            userId={userId}
+            onInvite={invite}
+            onRemove={removeMember}
+            onLeave={() => thenGoHome(removeMember(userId))}
+          />
+        </div>
         <DragDropProvider
           sensors={sensors}
           onDragStart={() => show(orderOf(board))}

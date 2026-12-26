@@ -1,7 +1,25 @@
 .screen {
-  max-width: 22rem;
+  max-width: 24rem;
   margin: 0 auto;
-  padding: 1rem;
+  padding: 1.5rem 1rem;
+  text-align: center;
+}
+.brand {
+  margin: 1rem 0;
+  color: var(--accent-dark);
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+.panel {
+  padding: 1.5rem;
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  text-align: left;
+}
+.panel h1 {
+  margin: 0 0 1rem;
+  font-size: 1.5rem;
 }
 .form {
   display: flex;
@@ -13,10 +31,12 @@
   flex-direction: column;
   gap: 0.25rem;
 }
+.form p {
+  margin: 0;
+}
 .switch {
   margin-top: 1rem;
-  border: 0;
   background: none;
-  color: #0055cc;
+  color: var(--accent-dark);
   text-decoration: underline;
 }
