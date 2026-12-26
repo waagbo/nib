@@ -79,10 +79,28 @@ export class Boards {
     );
   }
 
+  /** Only the owner may. */
+  rename(actor: Actor, boardId: number, name: string): Promise<Board> {
+    return this.change(actor, boardId, async (sql) => {
+      await requireOwner(sql, boardId, actor.user.id, 'Only the owner can rename the board');
+      const [board] = await sql<Board>(`UPDATE boards b SET name = $2 WHERE b.id = $1 RETURNING ${BOARD}`, [boardId, name]);
+      return board!;
+    });
+  }
+
+  /** Deletes the board with everything on it. Only the owner may. */
+  delete(actor: Actor, boardId: number): Promise<void> {
+    return this.change(actor, boardId, async (sql) => {
+      await requireOwner(sql, boardId, actor.user.id, 'Only the owner can delete the board');
+      // Its members, lists and cards go with it.
+      await sql('DELETE FROM boards WHERE id = $1', [boardId]);
+    });
+  }
+
   /** Makes the user who signed up with `email` a member. Only the owner may. */
   addMember(actor: Actor, boardId: number, email: string): Promise<User> {
     return this.change(actor, boardId, async (sql) => {
-      if ((await ownerOf(sql, boardId)) !== actor.user.id) throw forbidden('Only the owner can add members');
+      await requireOwner(sql, boardId, actor.user.id, 'Only the owner can add members');
       const user = await this.accounts.userByEmail(sql, email);
       if (!user) throw notFound('Nobody has signed up with that email');
       const added = await sql(
@@ -127,9 +145,52 @@ export class Boards {
     });
   }
 
+  /**
+   * Renames a list, puts it at `position` of its board, or both. A position past the end means last, and
+   * what is left out stays.
+   */
+  async editList(actor: Actor, listId: number, { name, position }: Partial<Pick<List, 'name' | 'position'>>): Promise<List> {
+    const boardId = await this.boardOfList(actor, listId);
+    return this.change(actor, boardId, async (sql) => {
+      // Read under the lock: the list may have moved or gone since.
+      const [from] = await sql<List>('SELECT id, name, position FROM lists WHERE id = $1', [listId]);
+      if (!from) throw notFound();
+      let to = from.position;
+      if (position !== undefined) {
+        const [others] = await sql<{ count: number }>(
+          'SELECT count(*)::int AS count FROM lists WHERE board_id = $1 AND id <> $2',
+          [boardId, listId],
+        );
+        to = Math.min(position, others!.count);
+        await sql('UPDATE lists SET position = position - 1 WHERE board_id = $1 AND position > $2', [boardId, from.position]);
+        await sql('UPDATE lists SET position = position + 1 WHERE board_id = $1 AND position >= $2 AND id <> $3', [
+          boardId,
+          to,
+          listId,
+        ]);
+      }
+      const [list] = await sql<List>('UPDATE lists SET name = $2, position = $3 WHERE id = $1 RETURNING id, name, position', [
+        listId,
+        name ?? from.name,
+        to,
+      ]);
+      return list!;
+    });
+  }
+
+  /** Deletes a list with its cards, and closes the gap it leaves on its board. */
+  async deleteList(actor: Actor, listId: number): Promise<void> {
+    const boardId = await this.boardOfList(actor, listId);
+    return this.change(actor, boardId, async (sql) => {
+      const [gone] = await sql<List>('DELETE FROM lists WHERE id = $1 RETURNING position', [listId]);
+      if (!gone) throw notFound();
+      await sql('UPDATE lists SET position = position - 1 WHERE board_id = $1 AND position > $2', [boardId, gone.position]);
+    });
+  }
+
   /** Adds a card at the end of the list. A field that is left out stays empty. */
   async addCard(actor: Actor, listId: number, fields: Partial<CardFields> & { title: string }): Promise<Card> {
-    const boardId = await this.boardOf(actor, 'SELECT board_id FROM lists WHERE id = $1', listId);
+    const boardId = await this.boardOfList(actor, listId);
     return this.change(actor, boardId, async (sql) => {
       const { title, description = '', dueDate = null, assigneeId = null } = fields;
       if (assigneeId !== null) await requireAssignable(sql, boardId, assigneeId);
@@ -214,6 +275,10 @@ export class Boards {
     return row.board_id;
   }
 
+  private boardOfList(actor: Actor, listId: number): Promise<number> {
+    return this.boardOf(actor, 'SELECT board_id FROM lists WHERE id = $1', listId);
+  }
+
   private boardOfCard(actor: Actor, cardId: number): Promise<number> {
     return this.boardOf(actor, 'SELECT l.board_id FROM cards c JOIN lists l ON l.id = c.list_id WHERE c.id = $1', cardId);
   }
@@ -243,6 +308,10 @@ async function requireMember(sql: Sql, boardId: number, userId: number): Promise
 
 async function requireAssignable(sql: Sql, boardId: number, userId: number): Promise<void> {
   if (!(await isMember(sql, boardId, userId))) throw badInput('The assignee is not a member of this board');
+}
+
+async function requireOwner(sql: Sql, boardId: number, userId: number, refusal: string): Promise<void> {
+  if ((await ownerOf(sql, boardId)) !== userId) throw forbidden(refusal);
 }
 
 async function ownerOf(sql: Sql, boardId: number): Promise<number> {

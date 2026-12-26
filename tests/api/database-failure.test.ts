@@ -75,6 +75,27 @@ describe('a database that fails later', () => {
     expect(await titlesOn(ada, board.id)).toEqual([['a', 'b', 'c']]);
   });
 
+  it.each([
+    ['between the list and the positions after it', 'UPDATE lists', 'DELETE FROM lists'],
+    ['before the commit', 'COMMIT', 'DELETE FROM lists'],
+  ])('writes nothing of a list deletion when the connection is lost %s', async (_, before, after) => {
+    const ada = await signedUp(app.url);
+    const board = await boardWith(ada, { 'To do': ['a'], Done: ['x'] });
+    proxy.cutBefore(before, after);
+    expect(await ada.send('DELETE', `/api/lists/${board.lists[0]}`)).toMatchObject(unavailable);
+    expect(proxy.waitingToCut).toBe(false);
+    expect(await titlesOn(ada, board.id)).toEqual([['a'], ['x']]);
+  });
+
+  it('writes nothing of a list move when the connection is lost before the commit', async () => {
+    const ada = await signedUp(app.url);
+    const board = await boardWith(ada, { 'To do': ['a'], Done: ['x'] });
+    proxy.cutBefore('COMMIT', 'UPDATE lists');
+    expect(await ada.send('PATCH', `/api/lists/${board.lists[0]}`, { position: 1 })).toMatchObject(unavailable);
+    expect(proxy.waitingToCut).toBe(false);
+    expect(await titlesOn(ada, board.id)).toEqual([['a'], ['x']]);
+  });
+
   it('writes nothing of a card edit when the connection is lost before the commit', async () => {
     const ada = await signedUp(app.url);
     const board = await boardWith(ada, { 'To do': ['a'] });

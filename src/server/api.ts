@@ -106,6 +106,17 @@ export const api: FastifyPluginAsync<{ accounts: Accounts; boards: Boards }> = a
     boards.read(actor(request), pathId(request.params.id)),
   );
 
+  app.patch<{ Params: { id: string }; Body: { name: string } }>(
+    '/boards/:id',
+    { schema: stringBody('name') },
+    async (request) => boards.rename(actor(request), pathId(request.params.id), text(request.body.name, 'Name', 100)),
+  );
+
+  app.delete<{ Params: { id: string } }>('/boards/:id', async (request, reply) => {
+    await boards.delete(actor(request), pathId(request.params.id));
+    return reply.code(204).send();
+  });
+
   app.post<{ Params: { id: string }; Body: { email: string } }>(
     '/boards/:id/members',
     { schema: stringBody('email') },
@@ -128,6 +139,25 @@ export const api: FastifyPluginAsync<{ accounts: Accounts; boards: Boards }> = a
       return boards.addList(actor(request), pathId(request.params.id), text(request.body.name, 'Name', 100));
     },
   );
+
+  app.patch<{ Params: { id: string }; Body: { name?: string; position?: number } }>(
+    '/lists/:id',
+    {
+      schema: {
+        body: { type: 'object', properties: { name: { type: 'string' }, position: { type: 'integer', minimum: 0 } } },
+      },
+    },
+    async (request) => {
+      const { name, position } = request.body;
+      const fields = { name: name === undefined ? undefined : text(name, 'Name', 100), position };
+      return boards.editList(actor(request), pathId(request.params.id), fields);
+    },
+  );
+
+  app.delete<{ Params: { id: string } }>('/lists/:id', async (request, reply) => {
+    await boards.deleteList(actor(request), pathId(request.params.id));
+    return reply.code(204).send();
+  });
 
   app.post<{ Params: { id: string }; Body: CardBody & { title: string } }>(
     '/lists/:id/cards',
