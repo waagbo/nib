@@ -1,0 +1,39 @@
+.lists {
+  display: flex;
+  align-items: flex-start;
+  gap: 1rem;
+}
+
+.list {
+  flex: 0 0 17rem;
+  padding: 0.5rem;
+  background: #eee;
+  border-radius: 6px;
+  overflow-wrap: anywhere;
+}
+
+.cards {
+  display: grid;
+  gap: 0.5rem;
+  min-height: 2rem;
+  padding: 0;
+  list-style: none;
+}
+
+.card {
+  padding: 0.5rem;
+  background: white;
+  border: 1px solid #bbb;
+  border-radius: 4px;
+  cursor: grab;
+  user-select: none;
+}
+
+.dragging {
+  opacity: 0.4;
+}
+
+.overlay {
+  cursor: grabbing;
+  overflow-wrap: anywhere;
+}

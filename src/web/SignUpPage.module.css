@@ -1,0 +1,9 @@
+.form {
+  display: grid;
+  gap: 0.5rem;
+  max-width: 20rem;
+}
+
+.form label {
+  display: grid;
+}
