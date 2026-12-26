@@ -3,15 +3,17 @@ import { useBlocker } from 'react-router'
 import type { Card } from '../shared/api'
 
 /** What can be edited here, as the fields hold it. */
-type Fields = { title: string; description: string; dueDate: string }
+type Fields = { title: string; description: string; dueDate: string; assigneeId: string }
 
 const discardQuestion = 'Discard your unsaved changes?'
 
-export type CardChanges = Partial<Pick<Card, 'title' | 'description' | 'dueDate'>>
+export type CardChanges = Partial<Pick<Card, 'title' | 'description' | 'dueDate' | 'assigneeId'>>
 
 interface Props {
   card: Card
   listName: string
+  /** The Board's Members' ids and names, in the order to offer them. */
+  members: Map<number, string>
   busy: boolean
   error: string | undefined
   onSave: (changes: CardChanges) => void
@@ -24,10 +26,11 @@ const fieldsOf = (card: Card): Fields => ({
   title: card.title,
   description: card.description.replace(/\r\n?/g, '\n'),
   dueDate: card.dueDate ?? '',
+  assigneeId: String(card.assigneeId ?? ''),
 })
 
 /** The open Card, on top of the Board. */
-export function CardDialog({ card, listName, busy, error, onSave, onDelete, onClose }: Props) {
+export function CardDialog({ card, listName, members, busy, error, onSave, onDelete, onClose }: Props) {
   const dialog = useRef<HTMLDialogElement>(null)
   const dateInput = useRef<HTMLInputElement>(null)
   // Only what has been typed, so that the rest follows the Card if the Board is reloaded.
@@ -36,11 +39,14 @@ export function CardDialog({ card, listName, busy, error, onSave, onDelete, onCl
 
   const saved = fieldsOf(card)
   const fields = { ...saved, ...edits }
+  // Someone chosen here who has since stopped being a Member is no longer a choice.
+  if (fields.assigneeId && !members.has(Number(fields.assigneeId))) fields.assigneeId = saved.assigneeId
   const changes: CardChanges = {}
   // The server trims a title, so spaces around it are no change.
   if (fields.title.trim() !== saved.title) changes.title = fields.title
   if (fields.description !== saved.description) changes.description = fields.description
   if (fields.dueDate !== saved.dueDate) changes.dueDate = fields.dueDate || null
+  if (fields.assigneeId !== saved.assigneeId) changes.assigneeId = Number(fields.assigneeId) || null
   const unsaved = Object.keys(changes).length > 0
 
   /** A field typed back to what it was is no edit, and goes on following the Card. */
@@ -154,6 +160,17 @@ export function CardDialog({ card, listName, busy, error, onSave, onDelete, onCl
             Clear due date
           </button>
         </div>
+        <label>
+          Assignee
+          <select value={fields.assigneeId} disabled={busy} onChange={(event) => edit('assigneeId', event.target.value)}>
+            <option value="">No one</option>
+            {[...members].map(([id, name]) => (
+              <option key={id} value={id}>
+                {name}
+              </option>
+            ))}
+          </select>
+        </label>
         {(badDate || error) && (
           <p className="error" role="alert">
             {badDate ? 'Due date is not a complete date' : error}

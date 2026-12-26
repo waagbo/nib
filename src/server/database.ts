@@ -50,6 +50,7 @@ const schema = `
     position    integer NOT NULL
   );
   CREATE INDEX IF NOT EXISTS cards_list_id ON cards (list_id, position);
+  ALTER TABLE cards ADD COLUMN IF NOT EXISTS assignee_id integer REFERENCES users ON DELETE SET NULL;
 `
 
 export async function openDatabase(connectionString: string): Promise<pg.Pool> {

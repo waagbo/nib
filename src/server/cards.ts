@@ -1,15 +1,15 @@
 import type { FastifyInstance } from 'fastify'
 import type pg from 'pg'
 import { LIMITS, type Card } from '../shared/api.js'
-import { isId, withBoardLocked } from './boards.js'
+import { withBoardLocked } from './boards.js'
 import { HttpError } from './errors.js'
+import { isId } from './ids.js'
 import { findList, listNotFound, type ListParams } from './lists.js'
-import { readBody, readDescription, readDueDate, readTrimmed } from './validation.js'
+import { readBody, notAMember, readAssigneeId, readDescription, readDueDate, readTrimmed } from './validation.js'
 
 // The date is made text here, since as a Date it would shift with the server's time zone.
-// Nothing sets an Assignee yet.
 const columns = `cards.id, cards.list_id AS "listId", cards.title, cards.description,
-  to_char(cards.due_date, 'YYYY-MM-DD') AS "dueDate", NULL::integer AS "assigneeId", cards.position`
+  to_char(cards.due_date, 'YYYY-MM-DD') AS "dueDate", cards.assignee_id AS "assigneeId", cards.position`
 
 type CardParams = { Params: { id: string } }
 
@@ -34,6 +34,24 @@ async function findCard(pool: pg.Pool, id: string, userId: number): Promise<{ id
 
 const cardNotFound = () => new HttpError(404, 'card not found')
 
+/** Refuses an Assignee who is not a Member. Needs the Board locked, so that they remain one. */
+async function requireMember(client: pg.PoolClient, boardId: number, userId: number) {
+  const { rowCount } = await client.query('SELECT FROM board_members WHERE board_id = $1 AND user_id = $2', [
+    boardId,
+    userId,
+  ])
+  if (!rowCount) throw notAMember()
+}
+
+/** Leaves the Board's Cards that were this User's with no Assignee. Needs the Board locked. */
+export async function unassign(client: pg.PoolClient, boardId: number, userId: number) {
+  await client.query(
+    `UPDATE cards SET assignee_id = NULL FROM lists
+     WHERE lists.id = cards.list_id AND lists.board_id = $1 AND cards.assignee_id = $2`,
+    [boardId, userId],
+  )
+}
+
 /** The Cards on all of a Board's Lists, each List's in order. */
 export async function cardsOfBoard(pool: pg.Pool, boardId: number): Promise<Card[]> {
   const { rows } = await pool.query<Card>(
@@ -52,14 +70,16 @@ export function cardRoutes(api: FastifyInstance, pool: pg.Pool) {
     const title = readTrimmed(body, 'title', LIMITS.title)
     const description = body.description === undefined ? '' : readDescription(body)
     const dueDate = body.dueDate === undefined ? null : readDueDate(body)
+    const assigneeId = body.assigneeId === undefined ? null : readAssigneeId(body)
 
     const card = await withBoardLocked(pool, list.boardId, async (client) => {
+      if (assigneeId !== null) await requireMember(client, list.boardId, assigneeId)
       const { rows } = await client.query<Card>(
-        `INSERT INTO cards (list_id, title, description, due_date, position)
-         SELECT lists.id, $2, $3, $4, (SELECT count(*) FROM cards WHERE list_id = $1)
+        `INSERT INTO cards (list_id, title, description, due_date, assignee_id, position)
+         SELECT lists.id, $2, $3, $4, $5, (SELECT count(*) FROM cards WHERE list_id = $1)
          FROM lists WHERE lists.id = $1
          RETURNING ${columns}`,
-        [list.id, title, description, dueDate],
+        [list.id, title, description, dueDate, assigneeId],
       )
       // It may have been deleted since it was found.
       if (!rows[0]) throw listNotFound()
@@ -74,23 +94,36 @@ export function cardRoutes(api: FastifyInstance, pool: pg.Pool) {
     const title = body.title === undefined ? undefined : readTrimmed(body, 'title', LIMITS.title)
     const description = body.description === undefined ? undefined : readDescription(body)
     const dueDate = body.dueDate === undefined ? undefined : readDueDate(body)
-    if (title === undefined && description === undefined && dueDate === undefined) {
-      throw new HttpError(400, 'title, description or dueDate is required')
+    const assigneeId = body.assigneeId === undefined ? undefined : readAssigneeId(body)
+    if (title === undefined && description === undefined && dueDate === undefined && assigneeId === undefined) {
+      throw new HttpError(400, 'title, description, dueDate or assigneeId is required')
     }
 
-    // One statement touching only the fields sent, so that a teammate's change to another field stands.
-    const { rows } = await pool.query<Card>(
-      `UPDATE cards SET
-         title = coalesce($2, title),
-         description = coalesce($3, description),
-         due_date = CASE WHEN $4 THEN $5::date ELSE due_date END
-       WHERE id = $1
-       RETURNING ${columns}`,
-      [card.id, title ?? null, description ?? null, dueDate !== undefined, dueDate ?? null],
-    )
-    // It may have been deleted since it was found.
-    if (!rows[0]) throw cardNotFound()
-    return rows[0]
+    return withBoardLocked(pool, card.boardId, async (client) => {
+      if (typeof assigneeId === 'number') await requireMember(client, card.boardId, assigneeId)
+      // One statement touching only the fields sent, so that a teammate's change to another field stands.
+      const { rows } = await client.query<Card>(
+        `UPDATE cards SET
+           title = coalesce($2, title),
+           description = coalesce($3, description),
+           due_date = CASE WHEN $4 THEN $5::date ELSE due_date END,
+           assignee_id = CASE WHEN $6 THEN $7::integer ELSE assignee_id END
+         WHERE id = $1
+         RETURNING ${columns}`,
+        [
+          card.id,
+          title ?? null,
+          description ?? null,
+          dueDate !== undefined,
+          dueDate ?? null,
+          assigneeId !== undefined,
+          assigneeId ?? null,
+        ],
+      )
+      // It may have been deleted since it was found.
+      if (!rows[0]) throw cardNotFound()
+      return rows[0]
+    })
   })
 
   api.delete<CardParams>('/cards/:id', async (request, reply) => {

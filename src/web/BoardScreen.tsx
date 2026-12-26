@@ -128,6 +128,7 @@ function OpenBoard({ path, user }: { path: string; user: User }) {
       <Lists
         path={path}
         lists={board.lists}
+        members={board.members}
         onLists={(update) => setBoard((current) => current && { ...current, lists: update(current.lists) })}
         reloadOrLeave={reloadOrLeave}
         saving={saving}
@@ -136,10 +137,22 @@ function OpenBoard({ path, user }: { path: string; user: User }) {
         path={path}
         board={board}
         user={user}
-        onMembers={(update) => setBoard((current) => current && { ...current, members: update(current.members) })}
+        onMembers={(update) => setBoard((current) => current && withMembers(current, update(current.members)))}
         reloadOrLeave={reloadOrLeave}
         saving={saving}
       />
     </>
   )
+}
+
+/** The Board with these Members. As on the server, a Card loses an Assignee who is not among them. */
+function withMembers(board: BoardContents, members: User[]): BoardContents {
+  const ids = new Set(members.map((member) => member.id))
+  const lists = board.lists.map((list) => ({
+    ...list,
+    cards: list.cards.map((card) =>
+      card.assigneeId === null || ids.has(card.assigneeId) ? card : { ...card, assigneeId: null },
+    ),
+  }))
+  return { ...board, members, lists }
 }

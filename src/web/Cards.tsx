@@ -4,6 +4,8 @@ import { formatDate } from './dates'
 
 interface Props {
   list: ListContents
+  /** The Board's Members' ids and names. */
+  members: Map<number, string>
   today: string
   busy: boolean
   onOpen: (card: Card) => void
@@ -11,7 +13,7 @@ interface Props {
 }
 
 /** A List's Cards, in order, and the way to add one. */
-export function Cards({ list, today, busy, onOpen, onAdd }: Props) {
+export function Cards({ list, members, today, busy, onOpen, onAdd }: Props) {
   function add(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const form = event.currentTarget
@@ -31,6 +33,9 @@ export function Cards({ list, today, busy, onOpen, onAdd }: Props) {
                   {/* A Card is Overdue from the day after its due date. */}
                   {card.dueDate < today && <strong className="overdue">Overdue</strong>}
                 </span>
+              )}
+              {card.assigneeId !== null && members.has(card.assigneeId) && (
+                <span className="assignee">Assignee: {members.get(card.assigneeId)}</span>
               )}
             </button>
           </li>

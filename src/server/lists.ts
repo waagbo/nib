@@ -1,8 +1,9 @@
 import type { FastifyInstance } from 'fastify'
 import type pg from 'pg'
 import { LIMITS, type List } from '../shared/api.js'
-import { findBoard, isId, withBoardLocked, type BoardParams } from './boards.js'
+import { findBoard, withBoardLocked, type BoardParams } from './boards.js'
 import { HttpError } from './errors.js'
+import { isId } from './ids.js'
 import { readBody, readPosition, readTrimmed } from './validation.js'
 
 const columns = 'id, name, position'

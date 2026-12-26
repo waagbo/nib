@@ -4,6 +4,7 @@ import { LIMITS, type Board, type BoardContents, type User } from '../shared/api
 import { cardsOfBoard } from './cards.js'
 import { transaction } from './database.js'
 import { HttpError } from './errors.js'
+import { isId } from './ids.js'
 import { listsOfBoard } from './lists.js'
 import { readBody, readTrimmed } from './validation.js'
 
@@ -18,9 +19,6 @@ const boardsOfMember = `
 const readName = (body: unknown) => readTrimmed(readBody(body), 'name', LIMITS.name)
 
 export type BoardParams = { Params: { id: string } }
-
-/** Whether an address could name a row: anything else, or too big for an integer column, cannot. */
-export const isId = (text: string) => /^[1-9]\d{0,8}$/.test(text)
 
 /**
  * The Board, if the User is a Member of it. Otherwise 404, the same as for a
@@ -46,8 +44,9 @@ export function requireOwner(board: Board, userId: number, refusal: string) {
 
 /**
  * Runs `work` with the Board's Lists and Cards to itself, so that requests
- * arriving at once take turns and positions stay contiguous from 0. Every add,
- * move and delete of a List or Card goes through here.
+ * arriving at once take turns: positions stay contiguous from 0, and Assignees
+ * stay Members. Every add, move and delete of a List or Card goes through here,
+ * as does every change of an Assignee or removal of a Member.
  */
 export function withBoardLocked<T>(pool: pg.Pool, boardId: number, work: (client: pg.PoolClient) => Promise<T>) {
   return transaction(pool, async (client) => {

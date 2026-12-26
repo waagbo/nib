@@ -1,9 +1,13 @@
 import type { FastifyInstance } from 'fastify'
 import type pg from 'pg'
 import { LIMITS, type User } from '../shared/api.js'
-import { boardNotFound, findBoard, isId, requireOwner, type BoardParams } from './boards.js'
+import { boardNotFound, findBoard, requireOwner, withBoardLocked, type BoardParams } from './boards.js'
+import { unassign } from './cards.js'
 import { HttpError } from './errors.js'
+import { isId } from './ids.js'
 import { readBody, readTrimmed } from './validation.js'
+
+const memberNotFound = () => new HttpError(404, 'member not found')
 
 export function memberRoutes(api: FastifyInstance, pool: pg.Pool) {
   api.post<BoardParams>('/boards/:id/members', async (request, reply) => {
@@ -36,10 +40,16 @@ export function memberRoutes(api: FastifyInstance, pool: pg.Pool) {
     if (!leaving) requireOwner(board, request.user!.id, 'only the Owner can remove other members')
     if (userId === String(board.ownerId)) throw new HttpError(403, 'the Owner cannot leave or be removed')
 
-    const removed = isId(userId)
-      ? await pool.query('DELETE FROM board_members WHERE board_id = $1 AND user_id = $2', [board.id, userId])
-      : undefined
-    if (!removed?.rowCount) throw new HttpError(404, 'member not found')
+    if (!isId(userId)) throw memberNotFound()
+    // Together, so that no Card is ever left with an Assignee from outside the Board.
+    await withBoardLocked(pool, board.id, async (client) => {
+      const removed = await client.query('DELETE FROM board_members WHERE board_id = $1 AND user_id = $2', [
+        board.id,
+        userId,
+      ])
+      if (!removed.rowCount) throw memberNotFound()
+      await unassign(client, board.id, Number(userId))
+    })
     return reply.code(204).send()
   })
 }

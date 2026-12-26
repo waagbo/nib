@@ -1,21 +1,23 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import type { Card, List, ListContents } from '../shared/api'
+import type { Card, List, ListContents, User } from '../shared/api'
 import { api } from './api'
 import { CardDialog, type CardChanges } from './CardDialog'
 import { Cards } from './Cards'
 import { useToday } from './dates'
+import { memberNames } from './memberNames'
 import { useChange } from './useChange'
 
 interface Props {
   path: string
   lists: ListContents[]
+  members: User[]
   onLists: (update: (lists: ListContents[]) => ListContents[]) => void
   reloadOrLeave: () => Promise<boolean>
   saving: Parameters<typeof useChange>[1]
 }
 
 /** The Board's Lists, side by side, with their Cards. */
-export function Lists({ path, lists, onLists, reloadOrLeave, saving }: Props) {
+export function Lists({ path, lists, members, onLists, reloadOrLeave, saving }: Props) {
   // One message for them all, since what turns out to be deleted takes its own place with it.
   const { change, busy, error, clearError } = useChange(reloadOrLeave, saving)
   const [renaming, setRenaming] = useState<number>()
@@ -23,6 +25,7 @@ export function Lists({ path, lists, onLists, reloadOrLeave, saving }: Props) {
   const [lastMoved, setLastMoved] = useState<{ id: number }>()
   const [openId, setOpenId] = useState<number>()
   const today = useToday()
+  const names = memberNames(members)
   // Gone from the Board, say deleted by someone else, means no longer open.
   const openList = lists.find((list) => list.cards.some((card) => card.id === openId))
   const openCard = openList?.cards.find((card) => card.id === openId)
@@ -188,6 +191,7 @@ export function Lists({ path, lists, onLists, reloadOrLeave, saving }: Props) {
               )}
               <Cards
                 list={list}
+                members={names}
                 today={today}
                 busy={busy}
                 onOpen={(card) => openOrClose(card.id)}
@@ -212,6 +216,7 @@ export function Lists({ path, lists, onLists, reloadOrLeave, saving }: Props) {
           key={openCard.id}
           card={openCard}
           listName={openList.name}
+          members={names}
           busy={busy}
           error={error}
           onSave={(changes) => saveCard(openCard, changes)}

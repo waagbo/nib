@@ -1,5 +1,6 @@
 import { LIMITS } from '../shared/api.js'
 import { HttpError } from './errors.js'
+import { isId } from './ids.js'
 
 export function readBody(body: unknown): Record<string, unknown> {
   if (typeof body !== 'object' || body === null || Array.isArray(body)) {
@@ -56,3 +57,13 @@ export function readDueDate(body: Record<string, unknown>): string | null {
   }
   return value as string
 }
+
+/** A User's id, or null for none. Whether that User is a Member is for the caller to check. */
+export function readAssigneeId(body: Record<string, unknown>): number | null {
+  const value = body.assigneeId
+  if (value === null) return null
+  if (typeof value !== 'number' || !isId(String(value))) throw notAMember()
+  return value
+}
+
+export const notAMember = () => new HttpError(400, 'assigneeId must be a member of the board, or null')

@@ -38,7 +38,7 @@ export interface Card {
   description: string
   /** A calendar date such as `2027-03-01`, with no time or time zone. */
   dueDate: string | null
-  /** A Member of the Board. Cards cannot be given to anyone yet. */
+  /** A Member of the Board. */
   assigneeId: number | null
   position: number
 }

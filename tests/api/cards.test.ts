@@ -143,7 +143,7 @@ describe('invalid input for a Card', () => {
   })
 
   it.each([
-    [{}, 'title, description or dueDate is required'],
+    [{}, 'title, description, dueDate or assigneeId is required'],
     [{ title: '' }, 'title must not be empty'],
     [{ title: null }, 'title is required'],
     [{ title: 'Z', description: 7 }, 'description is required'],
