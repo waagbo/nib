@@ -50,7 +50,8 @@ export function Auth({ signingUp, done }: { signingUp: boolean; done: (user: Use
           type: 'password',
           autoComplete: signingUp ? 'new-password' : 'current-password',
           // Only a new password is held to the rules; the server judges the rest.
-          ...(signingUp && { minLength: 8, maxLength: 200 }),
+          // No maxLength: it would cut a pasted password without a word.
+          ...(signingUp && { minLength: 8 }),
         })}
         <button disabled={saving}>{saving ? 'One moment…' : title}</button>
         {error && <p role="alert">{error}</p>}

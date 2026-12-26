@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { card, cardsOn, drag, list, makeBoard, newEmail, PASSWORD, saving, signedUp, touch } from './helpers.ts';
+import { card, cardsOn, drag, list, makeBoard, moveByKeyboard, newEmail, PASSWORD, saving, signedUp, touch } from './helpers.ts';
 
 test('a user signs up, builds a board and drags a card to the other list', async ({ page, isMobile }) => {
   await page.goto('/');
@@ -105,4 +105,13 @@ test('the board reloads when the user returns to the tab', async ({ page }) => {
   await page.request.post(`/api/lists/${board.lists.todo}/cards`, { data: { title: 'from elsewhere' } });
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
   await expect(cardsOn(page, 'todo')).toHaveText(['from elsewhere']);
+});
+
+test('a card moves to another list by keyboard', async ({ page }) => {
+  await signedUp(page);
+  const board = await makeBoard(page, { todo: ['one'], done: ['x'] });
+  await page.goto(`/boards/${board.id}`);
+  await saving(page, () => moveByKeyboard(page, 'one', 'ArrowRight'));
+  await expect(cardsOn(page, 'todo')).toHaveCount(0);
+  await expect(cardsOn(page, 'done')).toContainText(['one']);
 });

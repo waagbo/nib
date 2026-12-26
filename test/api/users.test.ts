@@ -50,6 +50,14 @@ describe('sign-up input', () => {
     expect(response.status).toBe(201);
   });
 
+  it.each([
+    [254, 201],
+    [255, 400],
+  ])('answers an email of %i characters with %i', async (size, status) => {
+    const email = `${'e'.repeat(size - '@example.com'.length)}@example.com`;
+    expect((await app.client().post('/api/signup', { ...valid, email })).status).toBe(status);
+  });
+
   it('answers 409 for an email in use, ignoring case', async () => {
     await app.client().post('/api/signup', valid);
     const again = await app.client().post('/api/signup', { ...valid, email: 'LIN@example.com' });

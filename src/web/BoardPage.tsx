@@ -11,6 +11,7 @@ export function BoardPage({ id }: { id: number }) {
   const dragging = useRef(false);
   const unsaved = useRef(0);
   const queue = useRef(Promise.resolve());
+  const failure = useRef('');
   const [notice, setNotice] = useState('');
   const board = useLoad(
     () => api<BoardContents>('GET', `/boards/${id}`),
@@ -40,17 +41,26 @@ export function BoardPage({ id }: { id: number }) {
 
   function move(cardId: number, listId: number, position: number) {
     setNotice('');
-    board.show((data) => ({ ...data, lists: moveCard(data.lists, cardId, listId, position) }));
+    const moved = (data: BoardContents) => ({ ...data, lists: moveCard(data.lists, cardId, listId, position) });
+    board.show(moved);
     unsaved.current++;
     // One at a time, so that the server gets the moves in the order they were made.
     queue.current = queue.current.then(async () => {
       try {
         await api('POST', `/cards/${cardId}/move`, { listId, position });
+        board.confirm(moved);
       } catch (error) {
-        setNotice(`The card may not have moved: ${(error as Error).message}. The board was reloaded.`);
-        board.revert();
+        failure.current = (error as Error).message;
       }
-      if (--unsaved.current === 0) await reload();
+      if (--unsaved.current > 0) return;
+      const failed = failure.current;
+      failure.current = '';
+      // Should the reload fail too, the board shows only what is known to be saved.
+      if (failed) board.revert();
+      const reloaded = await reload();
+      if (failed) {
+        setNotice(`The card may not have moved: ${failed}.${reloaded ? ' The board was reloaded.' : ''}`);
+      }
     });
   }
 

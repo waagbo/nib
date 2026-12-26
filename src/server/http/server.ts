@@ -44,11 +44,12 @@ export async function createServer({ users, boards, trustProxy, isReady }: Optio
   app.addContentTypeParser('application/json', { parseAs: 'string' }, app.getDefaultJsonParser('error', 'error'));
 
   app.addHook('onRequest', async (request) => {
-    if (!request.url.startsWith('/api/')) return;
+    // Every change, however its address is written.
     if (!['GET', 'HEAD', 'OPTIONS'].includes(request.method) && fromAnotherOrigin(request)) {
       throw new AppError(403, 'Requests from another origin are refused');
     }
-    if (!isReady()) throw new AppError(503, 'The server is not ready, try again soon');
+    // The route that matched: the address as sent may be an encoded form of it.
+    if (request.routeOptions.url?.startsWith('/api/') && !isReady()) throw new AppError(503, 'The server is not ready, try again soon');
   });
 
   app.setErrorHandler((error: FastifyError, request, reply) => {

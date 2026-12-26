@@ -50,6 +50,8 @@ describe('boards, lists and cards', () => {
     const status = async (path: string, body: unknown) => (await ada.post(path, body)).status;
 
     expect(await status('/api/boards', { name: '' })).toBe(400);
+    expect(await status('/api/boards', { name: 'n'.repeat(100) })).toBe(201);
+    expect(await status(`/api/boards/${board.id}/lists`, { name: 'n'.repeat(100) })).toBe(201);
     expect(await status('/api/boards', { name: 'n'.repeat(101) })).toBe(400);
     expect(await status(`/api/boards/${board.id}/lists`, {})).toBe(400);
     expect(await status(`/api/boards/${board.id}/lists`, { name: 'n'.repeat(101) })).toBe(400);

@@ -94,3 +94,12 @@ export async function saving(page: Page, act: () => Promise<void>) {
   await act();
   expect((await saved).status()).toBe(200);
 }
+
+/** Picks a card up with the keyboard, presses the arrows, and puts it down. */
+export async function moveByKeyboard(page: Page, title: string, ...arrows: string[]) {
+  await page.getByRole('button', { name: title, exact: true }).focus();
+  for (const key of ['Space', ...arrows, 'Space']) {
+    await page.keyboard.press(key);
+    await page.waitForTimeout(200);
+  }
+}

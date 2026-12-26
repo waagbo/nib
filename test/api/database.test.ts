@@ -60,6 +60,19 @@ describe('a database that fails later', () => {
     expect((await ada.get('/api/boards')).status).toBe(200);
   });
 
+  it('gives up after 5 seconds on a new connection that is not answered', async () => {
+    const ada = await signUp(app);
+    app.proxy.cut();
+    app.proxy.stall();
+    await sleep(100);
+    const started = Date.now();
+    expect((await ada.get('/api/boards')).status).toBe(503);
+    expect(Date.now() - started).toBeGreaterThan(4_000);
+    expect(Date.now() - started).toBeLessThan(8_000);
+    app.proxy.cut();
+    app.proxy.up();
+  });
+
   it('gives up on a slow query, saving nothing', { timeout: 30_000 }, async () => {
     const ada = await signUp(app);
     await app.schema.query(`CREATE FUNCTION slow() RETURNS trigger LANGUAGE plpgsql

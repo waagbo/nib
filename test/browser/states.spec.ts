@@ -1,5 +1,5 @@
 import { expect, type Page, type Route, test } from '@playwright/test';
-import { card, cardsOn, drag, list, makeBoard, signedUp } from './helpers.ts';
+import { card, cardsOn, drag, list, makeBoard, moveByKeyboard, newEmail, signedUp } from './helpers.ts';
 
 const unavailable = (route: Route) =>
   route.fulfill({ status: 503, json: { error: 'The database is not available, try again soon' } });
@@ -138,4 +138,69 @@ test('an expired session leads to the login screen', async ({ page }) => {
   await page.getByLabel('New board name').fill('Work');
   await page.getByRole('button', { name: 'Create board' }).click();
   await expect(page.getByRole('heading', { name: 'Log in' })).toBeVisible();
+});
+
+test('when a later move fails, an earlier saved one stays shown, also without a reload', async ({ page }) => {
+  await signedUp(page);
+  const board = await makeBoard(page, { todo: ['one', 'two'] });
+  await page.goto(`/boards/${board.id}`);
+  await expect(cardsOn(page, 'todo')).toHaveText(['one', 'two']);
+
+  // The first move is saved. The second fails, and so does every reload.
+  let moves = 0;
+  let release = () => {};
+  const gate = new Promise<void>((resolve) => (release = resolve));
+  await page.route('**/api/**', async (route) => {
+    if (!route.request().url().endsWith('/move') || ++moves > 1) return unavailable(route);
+    await gate;
+    await route.continue();
+  });
+
+  await moveByKeyboard(page, 'one', 'ArrowDown');
+  await expect(cardsOn(page, 'todo')).toHaveText(['two', 'one']);
+  await moveByKeyboard(page, 'one', 'ArrowUp');
+  await expect(cardsOn(page, 'todo')).toHaveText(['one', 'two']);
+  release();
+
+  const notice = page.getByRole('alert').filter({ hasText: 'may not have moved' });
+  await expect(notice).toBeVisible();
+  await expect(notice).not.toContainText('reloaded');
+  await expect(cardsOn(page, 'todo')).toHaveText(['two', 'one']);
+});
+
+test('a reload that arrives during a drag does not disturb it', async ({ page }) => {
+  await signedUp(page);
+  const board = await makeBoard(page, { todo: ['one', 'two'] });
+  await page.goto(`/boards/${board.id}`);
+  await page.getByRole('button', { name: 'one', exact: true }).focus();
+  await page.keyboard.press('Space');
+  await page.waitForTimeout(200);
+  await page.keyboard.press('ArrowDown');
+
+  await page.request.post(`/api/lists/${board.lists.todo}/cards`, { data: { title: 'from elsewhere' } });
+  const answered = page.waitForResponse((r) => r.url().endsWith(`/api/boards/${board.id}`));
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await answered;
+  await expect(cardsOn(page, 'todo')).toHaveCount(2);
+
+  await page.keyboard.press('Space');
+  await expect(cardsOn(page, 'todo')).toHaveText(['two', 'one', 'from elsewhere']);
+});
+
+test('a failed logout says so and stays logged in', async ({ page }) => {
+  await signedUp(page);
+  await page.goto('/');
+  await page.route('**/api/logout', unavailable);
+  await page.getByRole('button', { name: 'Log out' }).click();
+  await expect(page.getByRole('alert')).toContainText('The database is not available');
+  await expect(page.getByRole('heading', { name: 'My boards' })).toBeVisible();
+});
+
+test('a password that is too long is refused, not cut', async ({ page }) => {
+  await page.goto('/signup');
+  await page.getByLabel('Name').fill('Ada');
+  await page.getByLabel('Email').fill(newEmail());
+  await page.getByLabel('Password').fill('p'.repeat(201));
+  await page.getByRole('button', { name: 'Sign up' }).click();
+  await expect(page.getByRole('alert')).toHaveText('The password must have 8 to 200 characters');
 });

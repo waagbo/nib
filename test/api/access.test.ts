@@ -36,6 +36,16 @@ describe('a user who is not a member', () => {
   });
 });
 
+it.each([
+  ['2147483647', 404],
+  ['2147483648', 404],
+])('the id %s is not found, and no error', async (id, status) => {
+  const eve = await signUp(app, 'Eve');
+  expect((await eve.get(`/api/boards/${id}`)).status).toBe(status);
+  const move = await eve.post(`/api/cards/${id}/move`, { listId: 1, position: 0 });
+  expect(move.status).toBe(status);
+});
+
 describe('without a session', () => {
   it.each([
     ['GET', '/api/me'],
@@ -67,6 +77,13 @@ describe('requests a browser could be tricked into', () => {
     const response = await ada.request('POST', '/api/boards', { name: 'x' }, headers);
     expect(response.status).toBe(403);
     expect((await ada.get('/api/boards')).body).toEqual([]);
+  });
+
+  it('refuses it also when the address is written in another way', async () => {
+    const ada = await signUp(app);
+    const headers = { origin: 'https://evil.example' };
+    expect((await ada.request('POST', '/%61pi/logout', undefined, headers)).status).toBe(403);
+    expect((await ada.get('/api/me')).status).toBe(200);
   });
 
   it('allows a change from its own origin', async () => {

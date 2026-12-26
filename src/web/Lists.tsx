@@ -32,6 +32,8 @@ interface Props {
 }
 
 const cardKey = (id: number) => `card-${id}`;
+const isCardKey = (key: string | number) => String(key).startsWith('card-');
+const cardId = (key: string | number) => Number(String(key).slice('card-'.length));
 const listKey = (id: number) => `list-${id}`;
 
 /** The list and place that a card or a list under the drag stands for. */
@@ -62,7 +64,7 @@ export function Lists({ lists, onDragging, onMove, onCancel, addCard, children }
     const pointer = args.pointerCoordinates;
     if (!pointer) return closestCorners(args);
     const under = pointerWithin(args);
-    const card = under.find((hit) => String(hit.id).startsWith('card-'));
+    const card = under.find((hit) => isCardKey(hit.id));
     if (card) return [card];
     const list = shown.find((l) => under.some((hit) => hit.id === listKey(l.id)));
     if (!list) return [];
@@ -117,7 +119,7 @@ export function Lists({ lists, onDragging, onMove, onCancel, addCard, children }
       onDragStart={({ active }) => {
         onDragging(true);
         setDraft(lists);
-        setActiveId(Number(String(active.id).slice('card-'.length)));
+        setActiveId(cardId(active.id));
       }}
       onDragOver={dragOver}
       onDragEnd={dragEnd}
@@ -125,7 +127,7 @@ export function Lists({ lists, onDragging, onMove, onCancel, addCard, children }
     >
       <div className={styles.lists}>
         {shown.map((list) => (
-          <ListColumn key={list.id} list={list} addCard={addCard} />
+          <ListSection key={list.id} list={list} addCard={addCard} />
         ))}
         {children}
       </div>
@@ -134,7 +136,7 @@ export function Lists({ lists, onDragging, onMove, onCancel, addCard, children }
   );
 }
 
-function ListColumn({ list, addCard }: { list: List; addCard: Props['addCard'] }) {
+function ListSection({ list, addCard }: { list: List; addCard: Props['addCard'] }) {
   const { setNodeRef } = useDroppable({ id: listKey(list.id) });
   return (
     <section ref={setNodeRef} className={styles.list} aria-label={list.name}>

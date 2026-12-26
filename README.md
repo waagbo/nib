@@ -6,7 +6,7 @@ The design is in [docs/design.md](docs/design.md).
 
 ## Run
 
-You need Node.js 22 and PostgreSQL 16.
+You need Node.js 22 (22.18 or later to run the tests) and PostgreSQL 16.
 
 ```sh
 npm install
