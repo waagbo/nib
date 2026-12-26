@@ -6,6 +6,7 @@ import { assigneeId, body, description, dueDate, email, HttpError, MAX_ID, text 
 
 type Tx = Transaction<Database>;
 type Params = { Params: { id: string } };
+type ListRow = { id: number; board_id: number; name: string; position: number };
 type MemberParams = { Params: { id: string; userId: string } };
 type CardDetails = { title: string; description?: string; dueDate?: string | null; assigneeId?: number | null };
 
@@ -66,6 +67,12 @@ async function requireAssignable(trx: Tx, boardId: number, userId: number | null
 async function closeGap(trx: Tx, left: { list_id: number; position: number }) {
   await trx.updateTable('cards').set((eb) => ({ position: eb('position', '-', 1) }))
     .where('list_id', '=', left.list_id).where('position', '>', left.position).execute();
+}
+
+/** Moves up the Lists that are after the position that a List left. */
+async function closeListGap(trx: Tx, left: ListRow) {
+  await trx.updateTable('lists').set((eb) => ({ position: eb('position', '-', 1) }))
+    .where('board_id', '=', left.board_id).where('position', '>', left.position).execute();
 }
 
 export function boards(app: FastifyInstance, db: Db, session: {
@@ -141,6 +148,29 @@ export function boards(app: FastifyInstance, db: Db, session: {
     });
   });
 
+  app.patch<Params & { Body: { name: string } }>(
+    '/api/boards/:id',
+    { ...loggedIn, schema: body({ name: text(100) }) },
+    async (request) => {
+      const user = await requireUser(request);
+      return changeBoard(idOf(request.params.id), user, async (trx, boardId) => {
+        await requireOwner(trx, boardId, user);
+        return trx.updateTable('boards').set({ name: request.body.name.trim() }).where('id', '=', boardId)
+          .returning(['id', 'name', 'owner_id as ownerId']).executeTakeFirstOrThrow();
+      });
+    },
+  );
+
+  app.delete<Params>('/api/boards/:id', { ...loggedIn }, async (request, reply) => {
+    const user = await requireUser(request);
+    await changeBoard(idOf(request.params.id), user, async (trx, boardId) => {
+      await requireOwner(trx, boardId, user);
+      // The database deletes the Members, the Lists and the Cards with the Board.
+      await trx.deleteFrom('boards').where('id', '=', boardId).execute();
+    });
+    return reply.code(204).send();
+  });
+
   app.post<Params & { Body: { email: string } }>(
     '/api/boards/:id/members',
     { ...loggedIn, schema: body({ email }) },
@@ -201,6 +231,55 @@ export function boards(app: FastifyInstance, db: Db, session: {
     },
   );
 
+  /**
+   * A change of one List. It reads the List after the lock, because an earlier change can
+   * have moved or deleted it.
+   */
+  async function changeList<T>(listId: number, user: User, change: (trx: Tx, list: ListRow) => Promise<T>) {
+    return changeBoard(await boardOfList(db, listId), user, async (trx) => {
+      const list = await trx.selectFrom('lists').select(['id', 'board_id', 'name', 'position'])
+        .where('id', '=', listId).executeTakeFirst();
+      if (!list) throw notFound();
+      return change(trx, list);
+    });
+  }
+
+  app.patch<Params & { Body: { name?: string; position?: number } }>(
+    '/api/lists/:id',
+    { ...loggedIn, schema: body({}, { name: text(100), position: { type: 'integer', minimum: 0 } }) },
+    async (request) => {
+      const user = await requireUser(request);
+      return changeList(idOf(request.params.id), user, async (trx, list) => {
+        const name = request.body.name?.trim() ?? list.name;
+        let { position } = list;
+        if (request.body.position !== undefined) {
+          const { count } = await trx.selectFrom('lists')
+            .select((eb) => eb.fn.countAll<string>().as('count'))
+            .where('board_id', '=', list.board_id)
+            .executeTakeFirstOrThrow();
+          position = Math.min(request.body.position, Number(count) - 1);
+          // Close the gap, then make room.
+          await closeListGap(trx, list);
+          await trx.updateTable('lists').set((eb) => ({ position: eb('position', '+', 1) }))
+            .where('board_id', '=', list.board_id).where('id', '!=', list.id).where('position', '>=', position)
+            .execute();
+        }
+        return trx.updateTable('lists').set({ name, position }).where('id', '=', list.id)
+          .returning(['id', 'name', 'position']).executeTakeFirstOrThrow();
+      });
+    },
+  );
+
+  app.delete<Params>('/api/lists/:id', { ...loggedIn }, async (request, reply) => {
+    const user = await requireUser(request);
+    await changeList(idOf(request.params.id), user, async (trx, list) => {
+      // The database deletes the Cards with the List.
+      await trx.deleteFrom('lists').where('id', '=', list.id).execute();
+      await closeListGap(trx, list);
+    });
+    return reply.code(204).send();
+  });
+
   app.post<Params & { Body: CardDetails }>(
     '/api/lists/:id/cards',
     { ...loggedIn, schema: body({ title: text(200) }, { description, dueDate, assigneeId }) },
@@ -208,6 +287,8 @@ export function boards(app: FastifyInstance, db: Db, session: {
       const user = await requireUser(request);
       const listId = idOf(request.params.id);
       const card = await changeBoard(await boardOfList(db, listId), user, async (trx, boardId) => {
+        // An earlier deletion can have removed the List.
+        if (await boardOfList(trx, listId) === undefined) throw notFound();
         await requireAssignable(trx, boardId, request.body.assigneeId);
         return trx.insertInto('cards')
           .values({
