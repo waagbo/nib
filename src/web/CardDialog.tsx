@@ -48,7 +48,7 @@ export function CardDialog(props: Props) {
     busy,
     dirty,
     onClose: props.onClose,
-    calmOnTouch: true,
+    noKeyboardOnTouch: true,
   });
 
   async function run(change: Change, work: () => Promise<void>) {

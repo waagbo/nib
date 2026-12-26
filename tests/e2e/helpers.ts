@@ -107,3 +107,17 @@ export async function holdBack(page: Page, url: string, handle: (route: Route) =
   });
   return release;
 }
+
+/** What the Content Security Policy refuses from now on. */
+export async function violations(page: Page) {
+  const found: string[] = [];
+  await page.exposeFunction('refused', (what: string) => found.push(what));
+  await page.addInitScript(() =>
+    addEventListener('securitypolicyviolation', (event) =>
+      (window as unknown as { refused: (what: string) => void }).refused(
+        `${event.violatedDirective} ${event.blockedURI}`,
+      ),
+    ),
+  );
+  return found;
+}

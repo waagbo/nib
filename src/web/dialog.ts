@@ -11,10 +11,10 @@ interface Options {
   dirty: boolean;
   onClose: () => void;
   /** True when a touch screen should not bring up the keyboard as the dialog opens. */
-  calmOnTouch?: boolean;
+  noKeyboardOnTouch?: boolean;
 }
 
-export function useModalDialog({ thing, busy, dirty, onClose, calmOnTouch = false }: Options) {
+export function useModalDialog({ thing, busy, dirty, onClose, noKeyboardOnTouch = false }: Options) {
   const ref = useRef<HTMLDialogElement>(null);
   /** False once the dialog is gone, while a request of it still runs. */
   const open = useRef(true);
@@ -25,14 +25,14 @@ export function useModalDialog({ thing, busy, dirty, onClose, calmOnTouch = fals
     if (!element.open) {
       element.showModal();
       // The first field would get the focus, and a phone would put its keyboard over half of the dialog.
-      if (calmOnTouch && matchMedia('(pointer: coarse)').matches) element.focus();
+      if (noKeyboardOnTouch && matchMedia('(pointer: coarse)').matches) element.focus();
     }
     return () => {
       open.current = false;
       // Gives the focus back to where it was.
       element.close();
     };
-  }, [calmOnTouch]);
+  }, [noKeyboardOnTouch]);
 
   /** Asks before something would be lost from view. */
   function mayClose(): boolean {

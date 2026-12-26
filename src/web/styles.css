@@ -79,10 +79,6 @@ button:not([type]) {
   color: #fff;
 }
 
-button:disabled {
-  opacity: 0.5;
-}
-
 @media (hover: hover) {
   button:not(:disabled, [aria-disabled='true']):hover {
     filter: brightness(0.95);
@@ -228,7 +224,9 @@ main > .add {
 }
 
 .list {
-  flex: 0 0 17rem;
+  /* On the narrowest screens the next list still shows at the edge. */
+  flex: 0 0 min(17rem, calc(100vw - 5rem));
+  min-width: 0;
   padding: 0.75rem;
   background: #e9ecf1;
   border-radius: 10px;
@@ -349,31 +347,23 @@ main > .add {
   font-size: 0.85rem;
 }
 
-.list-actions .delete {
-  margin-left: auto;
+button.delete {
   color: var(--danger);
 }
 
-.board-actions .delete {
-  color: var(--danger);
+.list-actions .delete,
+.popup .delete {
+  margin-left: auto;
 }
 
 button:disabled,
 button[aria-disabled='true'] {
   cursor: default;
+  opacity: 0.45;
 }
 
-button[aria-disabled='true'] {
-  opacity: 0.4;
-}
-
-.popup .delete {
-  margin-left: auto;
-  color: var(--danger);
-}
-
-/* A finger needs more room than a mouse pointer. */
-@media (pointer: coarse) {
+/* A finger needs more room than a mouse pointer, also on a computer with a touch screen. */
+@media (any-pointer: coarse) {
   button,
   input,
   select,

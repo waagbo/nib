@@ -1,7 +1,7 @@
 /** The rate limits, the caps and the Content Security Policy, as a user meets them. */
 import { expect, type Page } from '@playwright/test';
 import { query, testDatabaseUrl } from '../database.js';
-import { card, cardsIn, list, newAddress, newEmail, openBoard, post, signedUp, test } from './helpers.js';
+import { card, cardsIn, list, newAddress, newEmail, openBoard, post, signedUp, test, violations } from './helpers.js';
 
 const attempt = (page: Page, email: string) => page.request.post('/api/login', { data: { email, password: 'wrong one' } });
 
@@ -107,21 +107,11 @@ test.describe('a full cap is said clearly, and the typed text stays', () => {
   });
 });
 
-/** Notes what the page is stopped from doing by its Content Security Policy, and returns a way to ask. */
-async function watchPolicy(page: Page) {
-  await page.addInitScript(() => {
-    const broken: string[] = [];
-    Object.assign(window, { broken });
-    document.addEventListener('securitypolicyviolation', (event) => broken.push(event.violatedDirective));
-  });
-  return () => page.evaluate(() => (window as unknown as { broken: string[] }).broken);
-}
-
 /** Set by the `<style>` element that drag and drop adds, so it holds only when that element is let in. */
 const expectDragStyles = (page: Page) => expect(page.locator('[data-dnd-dragging]')).toHaveCSS('pointer-events', 'none');
 
 test('drag and drop works under the Content Security Policy, which nothing on the page breaks', async ({ page }) => {
-  const brokenRules = await watchPolicy(page);
+  const refused = await violations(page);
   await openBoard(page, { 'To do': ['alpha', 'bravo'], Done: [] });
   const from = (await card(page, 'alpha').boundingBox())!;
   const to = (await list(page, 'Done').boundingBox())!;
@@ -133,11 +123,11 @@ test('drag and drop works under the Content Security Policy, which nothing on th
   await page.mouse.up();
   expect((await saved).status()).toBe(200);
   await expect(cardsIn(page, 'Done')).toHaveText(['alpha']);
-  expect(await brokenRules()).toEqual([]);
+  expect(refused).toEqual([]);
 });
 
 test('a card is dragged by keyboard under the Content Security Policy', async ({ page }) => {
-  const brokenRules = await watchPolicy(page);
+  const refused = await violations(page);
   await openBoard(page, { 'To do': ['alpha', 'bravo'], Done: ['charlie'] });
   await card(page, 'alpha').getByRole('button').focus();
   await page.keyboard.press('Space');
@@ -151,5 +141,5 @@ test('a card is dragged by keyboard under the Content Security Policy', async ({
   await page.reload();
   await expect(cardsIn(page, 'To do')).toHaveText(['bravo']);
   await expect(cardsIn(page, 'Done').filter({ hasText: 'alpha' })).toHaveCount(1);
-  expect(await brokenRules()).toEqual([]);
+  expect(refused).toEqual([]);
 });

@@ -1,5 +1,5 @@
 import { expect, type Locator, type Page } from '@playwright/test';
-import { card, cardsIn, list, openBoard, post, signedUp, test } from './helpers.js';
+import { card, cardsIn, list, openBoard, post, signedUp, test, violations } from './helpers.js';
 
 /** A small phone, worked with a finger. */
 test.use({ viewport: { width: 360, height: 740 }, hasTouch: true, isMobile: true });
@@ -80,29 +80,18 @@ const middle = async (locator: Locator) => {
 /** How far the lists are scrolled sideways. */
 const scrolled = (page: Page) => page.locator('.lists').evaluate((lists) => lists.scrollLeft);
 
-/** What the Content Security Policy refuses from now on. */
-async function violations(page: Page) {
-  const found: string[] = [];
-  await page.exposeFunction('refused', (what: string) => found.push(what));
-  await page.addInitScript(() =>
-    addEventListener('securitypolicyviolation', (event) =>
-      (window as unknown as { refused: (what: string) => void }).refused(
-        `${event.violatedDirective} ${event.blockedURI}`,
-      ),
-    ),
-  );
-  return found;
+for (const width of [320, 360]) {
+  test(`at ${width} pixels the lists scroll sideways, and the page does not`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 640 });
+    const long = 'Antidisestablishmentarianism'.repeat(3);
+    await openBoard(page, { [long]: [long], Doing: [], Done: [] });
+
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+    // The next list shows at the edge, so that it can be seen that there is more.
+    const next = (await list(page, 'Doing').boundingBox())!;
+    expect(next.x).toBeLessThan(width - 16);
+  });
 }
-
-test('on a narrow screen the lists scroll sideways, and the page does not', async ({ page }) => {
-  const long = 'Antidisestablishmentarianism'.repeat(3);
-  await openBoard(page, { [long]: [long], Doing: [], Done: [] });
-
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
-  // The next list shows at the edge, so that it can be seen that there is more.
-  const next = (await list(page, 'Doing').boundingBox())!;
-  expect(next.x).toBeLessThan(360 - 16);
-});
 
 test('a swipe over a card scrolls the lists and leaves the card', async ({ page }) => {
   await openBoard(page, { 'To do': ['alpha'], Doing: [], Done: [] });
@@ -142,4 +131,17 @@ test('press and hold drags a card to another list, within the Content Security P
   await page.reload();
   await expect(cardsIn(page, 'Doing')).toContainText(['alpha']);
   expect(refused).toEqual([]);
+});
+
+test.describe('with a mouse', () => {
+  test.use({ viewport: { width: 1280, height: 720 }, hasTouch: false, isMobile: false });
+
+  test('the controls stay compact, and a card opens ready to type in its title', async ({ page }) => {
+    await openBoard(page, { 'To do': ['alpha'] });
+    const rename = (await page.getByRole('button', { name: 'Rename list To do' }).boundingBox())!;
+    expect(rename.height).toBeLessThan(TAP_SIZE);
+
+    await page.getByRole('button', { name: 'alpha' }).click();
+    await expect(page.getByRole('dialog').getByLabel('Title')).toBeFocused();
+  });
 });
