@@ -1,0 +1,23 @@
+export interface User { id: number; name: string; email: string }
+export interface Board { id: number; name: string; ownerId: number }
+export interface Card { id: number; listId: number; title: string; position: number }
+export interface List { id: number; name: string; position: number; cards: Card[] }
+export interface FullBoard extends Board { members: User[]; lists: List[] }
+
+export class ApiError extends Error {
+  constructor(readonly status: number, message: string) {
+    super(message);
+  }
+}
+
+export async function api<T = void>(method: 'GET' | 'POST', path: string, body?: object): Promise<T> {
+  const response = await fetch(`/api${path}`, {
+    method,
+    headers: body ? { 'content-type': 'application/json' } : undefined,
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  if (response.status === 204) return undefined as T;
+  const answer = await response.json().catch(() => ({}));
+  if (!response.ok) throw new ApiError(response.status, answer.error ?? 'something went wrong');
+  return answer as T;
+}

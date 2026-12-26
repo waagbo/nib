@@ -1,0 +1,185 @@
+import type { FastifyInstance, FastifyRequest } from 'fastify';
+import { sql, type Transaction } from 'kysely';
+import type { User } from './accounts.js';
+import type { Database, Db } from './db.js';
+import { body, HttpError, text } from './http.js';
+
+type Tx = Transaction<Database>;
+type Params = { Params: { id: string } };
+
+const notFound = () => new HttpError(404, 'not found');
+
+/** An identifier from a URL. A value that cannot be an identifier is not found. */
+function idOf(request: FastifyRequest<Params>) {
+  if (!/^[1-9]\d{0,8}$/.test(request.params.id)) throw notFound();
+  return Number(request.params.id);
+}
+
+/**
+ * The one access check. A User who is not a Member gets the same answer as for a
+ * Board that does not exist.
+ */
+async function requireMember(db: Db | Tx, boardId: number | undefined, user: User) {
+  const board = boardId !== undefined && await db.selectFrom('boards')
+    .innerJoin('members', 'members.board_id', 'boards.id')
+    .select(['boards.id', 'boards.name', 'boards.owner_id as ownerId'])
+    .where('boards.id', '=', boardId)
+    .where('members.user_id', '=', user.id)
+    .executeTakeFirst();
+  if (!board) throw notFound();
+  return board;
+}
+
+const boardOfList = async (db: Db | Tx, listId: number) =>
+  (await db.selectFrom('lists').select('board_id').where('id', '=', listId).executeTakeFirst())?.board_id;
+
+const boardOfCard = async (db: Db | Tx, cardId: number) =>
+  (await db.selectFrom('cards').innerJoin('lists', 'lists.id', 'cards.list_id')
+    .select('lists.board_id').where('cards.id', '=', cardId).executeTakeFirst())?.board_id;
+
+const cardColumns = ['id', 'list_id as listId', 'title', 'position'] as const;
+
+export function boards(app: FastifyInstance, db: Db, requireUser: (request: FastifyRequest) => Promise<User>) {
+  /**
+   * Runs a change of the order of one Board. The lock on the Board row lets only one
+   * such change operate at a time. The access check is after the lock.
+   */
+  function changeOrder<T>(boardId: number | undefined, user: User, change: (trx: Tx) => Promise<T>) {
+    return db.transaction().execute(async (trx) => {
+      if (boardId !== undefined) {
+        await trx.selectFrom('boards').select('id').where('id', '=', boardId).forUpdate().execute();
+      }
+      await requireMember(trx, boardId, user);
+      return change(trx);
+    });
+  }
+
+  app.get('/api/boards', async (request) => {
+    const user = await requireUser(request);
+    return db.selectFrom('boards')
+      .innerJoin('members', 'members.board_id', 'boards.id')
+      .select(['boards.id', 'boards.name', 'boards.owner_id as ownerId'])
+      .where('members.user_id', '=', user.id)
+      .orderBy('boards.id')
+      .execute();
+  });
+
+  app.post<{ Body: { name: string } }>(
+    '/api/boards',
+    { schema: body({ name: text(100) }) },
+    async (request, reply) => {
+      const user = await requireUser(request);
+      const board = await db.transaction().execute(async (trx) => {
+        const created = await trx.insertInto('boards')
+          .values({ name: request.body.name.trim(), owner_id: user.id })
+          .returning(['id', 'name', 'owner_id as ownerId'])
+          .executeTakeFirstOrThrow();
+        await trx.insertInto('members').values({ board_id: created.id, user_id: user.id }).execute();
+        return created;
+      });
+      return reply.code(201).send(board);
+    },
+  );
+
+  app.get<Params>('/api/boards/:id', async (request) => {
+    const user = await requireUser(request);
+    // One snapshot, so that a move at the same time cannot show a Card two times.
+    return db.transaction().setIsolationLevel('repeatable read').execute(async (trx) => {
+      const board = await requireMember(trx, idOf(request), user);
+      const members = await trx.selectFrom('members')
+        .innerJoin('users', 'users.id', 'members.user_id')
+        .select(['users.id', 'users.name', 'users.email'])
+        .where('members.board_id', '=', board.id)
+        .orderBy('users.id')
+        .execute();
+      const lists = await trx.selectFrom('lists')
+        .select(['id', 'name', 'position'])
+        .where('board_id', '=', board.id)
+        .orderBy('position')
+        .execute();
+      const cards = await trx.selectFrom('cards')
+        .innerJoin('lists', 'lists.id', 'cards.list_id')
+        .select(['cards.id', 'cards.list_id as listId', 'cards.title', 'cards.position'])
+        .where('lists.board_id', '=', board.id)
+        .orderBy('cards.position')
+        .execute();
+      return {
+        ...board,
+        members,
+        lists: lists.map((list) => ({ ...list, cards: cards.filter((card) => card.listId === list.id) })),
+      };
+    });
+  });
+
+  app.post<Params & { Body: { name: string } }>(
+    '/api/boards/:id/lists',
+    { schema: body({ name: text(100) }) },
+    async (request, reply) => {
+      const user = await requireUser(request);
+      const boardId = idOf(request);
+      const list = await changeOrder(boardId, user, (trx) => trx.insertInto('lists')
+        .values({
+          board_id: boardId,
+          name: request.body.name.trim(),
+          position: sql<number>`(SELECT count(*) FROM lists WHERE board_id = ${boardId})`,
+        })
+        .returning(['id', 'name', 'position'])
+        .executeTakeFirstOrThrow());
+      return reply.code(201).send(list);
+    },
+  );
+
+  app.post<Params & { Body: { title: string } }>(
+    '/api/lists/:id/cards',
+    { schema: body({ title: text(200) }) },
+    async (request, reply) => {
+      const user = await requireUser(request);
+      const listId = idOf(request);
+      const card = await changeOrder(await boardOfList(db, listId), user, (trx) => trx.insertInto('cards')
+        .values({
+          list_id: listId,
+          title: request.body.title.trim(),
+          position: sql<number>`(SELECT count(*) FROM cards WHERE list_id = ${listId})`,
+        })
+        .returning(cardColumns)
+        .executeTakeFirstOrThrow());
+      return reply.code(201).send(card);
+    },
+  );
+
+  app.post<Params & { Body: { listId: number; position: number } }>(
+    '/api/cards/:id/move',
+    { schema: body({ listId: { type: 'integer', minimum: 1, maximum: 2147483647 }, position: { type: 'integer', minimum: 0 } }) },
+    async (request) => {
+      const user = await requireUser(request);
+      const cardId = idOf(request);
+      const { listId } = request.body;
+      const boardId = await boardOfCard(db, cardId);
+
+      return changeOrder(boardId, user, async (trx) => {
+        const targetBoardId = await boardOfList(trx, listId);
+        if (targetBoardId !== boardId) {
+          await requireMember(trx, targetBoardId, user);
+          throw new HttpError(400, 'a card cannot move to a different board');
+        }
+        // Read after the lock: an earlier move can have changed the List of the Card.
+        const card = await trx.selectFrom('cards').select(['list_id', 'position'])
+          .where('id', '=', cardId).executeTakeFirstOrThrow();
+
+        // Close the gap, then make room.
+        await trx.updateTable('cards').set((eb) => ({ position: eb('position', '-', 1) }))
+          .where('list_id', '=', card.list_id).where('position', '>', card.position).execute();
+        const { count } = await trx.selectFrom('cards')
+          .select((eb) => eb.fn.countAll<string>().as('count'))
+          .where('list_id', '=', listId).where('id', '!=', cardId)
+          .executeTakeFirstOrThrow();
+        const position = Math.min(request.body.position, Number(count));
+        await trx.updateTable('cards').set((eb) => ({ position: eb('position', '+', 1) }))
+          .where('list_id', '=', listId).where('id', '!=', cardId).where('position', '>=', position).execute();
+
+        return trx.updateTable('cards').set({ list_id: listId, position })
+          .where('id', '=', cardId).returning(cardColumns).executeTakeFirstOrThrow();
+      });
+    },
+  );
+}

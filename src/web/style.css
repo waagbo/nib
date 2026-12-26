@@ -1,0 +1,43 @@
+:root {
+  --ink: #1d2433;
+  --muted: #5b6475;
+  --paper: #f4f5f7;
+  --surface: #fff;
+  --accent: #2f5bd7;
+  --line: #d9dde5;
+  font-family: system-ui, sans-serif;
+  color: var(--ink);
+  background: var(--paper);
+}
+* { box-sizing: border-box; }
+body { margin: 0; }
+h1 { font-size: 1.4rem; }
+h2 { font-size: 1rem; margin: 0 0 .5rem; overflow-wrap: anywhere; }
+a { color: var(--accent); }
+ul { list-style: none; margin: 0; padding: 0; }
+input { font: inherit; padding: .5rem; border: 1px solid var(--line); border-radius: 6px; min-width: 0; }
+button { font: inherit; padding: .5rem .8rem; border: 0; border-radius: 6px; background: var(--accent); color: #fff; cursor: pointer; }
+button.link { background: none; color: var(--accent); }
+header { display: flex; gap: 1rem; align-items: center; padding: .5rem 1rem; background: var(--surface); border-bottom: 1px solid var(--line); }
+header span { margin-left: auto; color: var(--muted); }
+[role='alert'] { margin: .5rem 1rem; color: #b3261e; }
+
+.auth { max-width: 20rem; margin: 3rem auto; padding: 0 1rem; }
+.auth form, .auth label { display: flex; flex-direction: column; gap: .25rem; }
+.auth form { gap: .75rem; }
+.auth [role='alert'] { margin: 0; }
+
+.boards { max-width: 30rem; margin: 0 auto; padding: 1rem; }
+.boards li a { display: block; padding: .75rem; margin-bottom: .5rem; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; overflow-wrap: anywhere; }
+
+.board { padding: 0 1rem; }
+.lists { display: flex; align-items: flex-start; gap: .75rem; overflow-x: auto; padding-bottom: 1rem; }
+.list { flex: 0 0 17rem; padding: .75rem; background: #e9ebf0; border-radius: 10px; }
+.list ul { min-height: 2.5rem; }
+.card { padding: .6rem; margin-bottom: .5rem; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 1px 2px rgb(0 0 0 / .08); cursor: grab; overflow-wrap: anywhere; touch-action: manipulation; }
+.card.placeholder { opacity: .4; }
+
+.new-item { display: flex; gap: .5rem; }
+.new-item input { flex: 1; }
+.new-item button { white-space: nowrap; }
+.list .new-item { flex-direction: column; }

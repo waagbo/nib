@@ -1,0 +1,34 @@
+import { useState, type FormEvent } from 'react';
+
+/** A field and a button that add one Board, List or Card. */
+export function NewItem(props: {
+  label: string;
+  button: string;
+  maxLength: number;
+  onAdd: (value: string) => Promise<unknown>;
+}) {
+  const [value, setValue] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    if (!value.trim() || busy) return;
+    setBusy(true);
+    try {
+      await props.onAdd(value);
+      setValue('');
+    } catch {
+      // The screen shows the error, and the text stays in the field.
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form className="new-item" onSubmit={submit}>
+      <input aria-label={props.label} placeholder={props.label} maxLength={props.maxLength}
+        value={value} onChange={(e) => setValue(e.target.value)} />
+      <button type="submit">{props.button}</button>
+    </form>
+  );
+}
