@@ -87,7 +87,7 @@ When the caller says the change is **small**, start one sub-agent in place of th
   >
   > At each moment: the process keeps running, nothing is lost or half-written, work that is tried again is not done twice, every wait has a limit, whoever is waiting is told, and the system recovers without a restart. Follow the errors that arrive outside the call that caused them, such as an error event on a connection that is idle or in use: one without a handler can stop the whole process.
 
-  > **Screens.** Each screen shows something sensible while it loads, when there is nothing to show, and when a request fails. Text the user has not saved survives a failed request and a refresh of the data. The screen asks before something that cannot be undone.
+  > **Screens.** Each screen shows something sensible while it loads, when there is nothing to show, and when a request fails. Text the user has not saved survives a failed request and a refresh of the data. The screen asks before something that cannot be undone. Follow every deletion while an earlier change is still being saved: it waits for that change, and takes nothing along that the screen already shows somewhere else.
 
 If the spec is missing, give the Spec sub-agent only (d), (e) and (f), and note the missing spec in the final report.
 

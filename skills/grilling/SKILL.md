@@ -11,6 +11,8 @@ Work the tree in **rounds**. The **frontier** is every decision whose prerequisi
 - A **question** is a decision only the user can make. The answer rests on something they know and you cannot look up, or a wrong answer is costly to undo and a sensible person could well pick another one.
 - An **assumption** is every other decision. Make it yourself, with the answer you would have recommended, and list it for the user to correct.
 
+Of two answers that both serve the plan, assume the one that builds less. A **limit** on how much people may do, such as sign-ups an hour or boards per user, also stops people who mean no harm. Leave it out, or ask for it as a question: say who would run into it, and plan its number as a setting.
+
 An assumption settles at once, so follow the branches that hang on it in the same round. A round holds five questions at most: with more, sort again, because assumptions are hiding among them.
 
 Put the whole round to the user in one message: the numbered questions, each with your recommended answer, then the numbered assumptions, one line each. An assumption with a price names it: "No password reset, so a forgotten password locks the account." The list has to be short enough to be read: put related assumptions on one line, and start with those about access, data and money. Then wait for the user's answers before the next round.
