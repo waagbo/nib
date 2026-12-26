@@ -54,7 +54,12 @@ export function BoardScreen({ boardId, user }: { boardId: string; user: User }) 
   function leave(name: string) {
     if (!confirm(`Leave the board “${name}”? Only its owner can invite you back.`)) return;
     void save("You have not left the board.", async () => {
-      await api.removeMember(boardId, user.id);
+      try {
+        await api.removeMember(boardId, user.id);
+      } catch (error) {
+        // Removed already, or the board is gone: either way they are off it.
+        if (!(error instanceof ApiError && error.status === 404)) throw error;
+      }
       if (onScreen.current) location.hash = "#/";
     });
   }
