@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" version="1.1" width="1560" height="540" viewBox="-20 -20 1560 540" content="&lt;mxfile&gt;&lt;diagram id=&quot;page&quot; name=&quot;Page&quot;&gt;&lt;mxGraphModel&gt;&lt;root&gt;
+&lt;mxCell id=&quot;0&quot;/&gt;
+&lt;mxCell id=&quot;1&quot; parent=&quot;0&quot;/&gt;
+&lt;mxCell id=&quot;anyone&quot; value=&quot;Anyone&quot; style=&quot;rounded=1;whiteSpace=wrap;html=1;fillColor=none;strokeColor=#6e7781;dashed=1;fontColor=#6e7781;fontSize=12;verticalAlign=top;spacingTop=6;arcSize=6;container=1;collapsible=0;&quot; vertex=&quot;1&quot; parent=&quot;1&quot;&gt;&lt;mxGeometry x=&quot;0&quot; y=&quot;0&quot; width=&quot;220&quot; height=&quot;180&quot; as=&quot;geometry&quot;/&gt;&lt;/mxCell&gt;
+&lt;mxCell id=&quot;visitor&quot; value=&quot;&amp;lt;b&amp;gt;Visitor&amp;lt;/b&amp;gt;&amp;lt;br&amp;gt;May sign up or log in&quot; style=&quot;rounded=1;whiteSpace=wrap;html=1;fillColor=#dbeafe;strokeColor=#3b82f6;fontColor=#0f172a;fontSize=12;spacing=10;&quot; vertex=&quot;1&quot; parent=&quot;anyone&quot;&gt;&lt;mxGeometry x=&quot;20&quot; y=&quot;60&quot; width=&quot;180&quot; height=&quot;90&quot; as=&quot;geometry&quot;/&gt;&lt;/mxCell&gt;
+&lt;mxCell id=&quot;login&quot; value=&quot;&amp;lt;b&amp;gt;Login&amp;lt;/b&amp;gt;&amp;lt;br&amp;gt;Checks the password and limits tries&quot; style=&quot;rounded=1;whiteSpace=wrap;html=1;fillColor=#dbeafe;strokeColor=#3b82f6;fontColor=#0f172a;fontSize=12;spacing=10;&quot; vertex=&quot;1&quot; parent=&quot;1&quot;&gt;&lt;mxGeometry x=&quot;340&quot; y=&quot;60&quot; width=&quot;180&quot; height=&quot;90&quot; as=&quot;geometry&quot;/&gt;&lt;/mxCell&gt;
+&lt;mxCell id=&quot;signed&quot; value=&quot;Signed in&quot; style=&quot;rounded=1;whiteSpace=wrap;html=1;fillColor=none;strokeColor=#6e7781;dashed=1;fontColor=#6e7781;fontSize=12;verticalAlign=top;spacingTop=6;arcSize=6;container=1;collapsible=0;&quot; vertex=&quot;1&quot; parent=&quot;1&quot;&gt;&lt;mxGeometry x=&quot;640&quot; y=&quot;0&quot; width=&quot;220&quot; height=&quot;180&quot; as=&quot;geometry&quot;/&gt;&lt;/mxCell&gt;
+&lt;mxCell id=&quot;person&quot; value=&quot;&amp;lt;b&amp;gt;Person&amp;lt;/b&amp;gt;&amp;lt;br&amp;gt;May make boards and list their own&quot; style=&quot;rounded=1;whiteSpace=wrap;html=1;fillColor=#dbeafe;strokeColor=#3b82f6;fontColor=#0f172a;fontSize=12;spacing=10;&quot; vertex=&quot;1&quot; parent=&quot;signed&quot;&gt;&lt;mxGeometry x=&quot;20&quot; y=&quot;60&quot; width=&quot;180&quot; height=&quot;90&quot; as=&quot;geometry&quot;/&gt;&lt;/mxCell&gt;
+&lt;mxCell id=&quot;access&quot; value=&quot;&amp;lt;b&amp;gt;Access check&amp;lt;/b&amp;gt;&amp;lt;br&amp;gt;Session, membership and ownership&quot; style=&quot;rounded=1;whiteSpace=wrap;html=1;fillColor=#dbeafe;strokeColor=#3b82f6;fontColor=#0f172a;fontSize=12;spacing=10;&quot; vertex=&quot;1&quot; parent=&quot;1&quot;&gt;&lt;mxGeometry x=&quot;980&quot; y=&quot;60&quot; width=&quot;180&quot; height=&quot;90&quot; as=&quot;geometry&quot;/&gt;&lt;/mxCell&gt;
+&lt;mxCell id=&quot;members&quot; value=&quot;Members of the board&quot; style=&quot;rounded=1;whiteSpace=wrap;html=1;fillColor=none;strokeColor=#6e7781;dashed=1;fontColor=#6e7781;fontSize=12;verticalAlign=top;spacingTop=6;arcSize=6;container=1;collapsible=0;&quot; vertex=&quot;1&quot; parent=&quot;1&quot;&gt;&lt;mxGeometry x=&quot;1300&quot; y=&quot;0&quot; width=&quot;220&quot; height=&quot;350&quot; as=&quot;geometry&quot;/&gt;&lt;/mxCell&gt;
+&lt;mxCell id=&quot;content&quot; value=&quot;&amp;lt;b&amp;gt;Lists and cards&amp;lt;/b&amp;gt;&amp;lt;br&amp;gt;Every member reads and changes them&quot; style=&quot;rounded=1;whiteSpace=wrap;html=1;fillColor=#dbeafe;strokeColor=#3b82f6;fontColor=#0f172a;fontSize=12;spacing=10;&quot; vertex=&quot;1&quot; parent=&quot;members&quot;&gt;&lt;mxGeometry x=&quot;20&quot; y=&quot;60&quot; width=&quot;180&quot; height=&quot;90&quot; as=&quot;geometry&quot;/&gt;&lt;/mxCell&gt;
+&lt;mxCell id=&quot;admin&quot; value=&quot;&amp;lt;b&amp;gt;Board and members&amp;lt;/b&amp;gt;&amp;lt;br&amp;gt;Only the owner renames, deletes, invites, removes&quot; style=&quot;rounded=1;whiteSpace=wrap;html=1;fillColor=#dbeafe;strokeColor=#3b82f6;fontColor=#0f172a;fontSize=12;spacing=10;&quot; vertex=&quot;1&quot; parent=&quot;members&quot;&gt;&lt;mxGeometry x=&quot;20&quot; y=&quot;230&quot; width=&quot;180&quot; height=&quot;90&quot; as=&quot;geometry&quot;/&gt;&lt;/mxCell&gt;
+&lt;mxCell id=&quot;db&quot; value=&quot;&amp;lt;b&amp;gt;Database&amp;lt;/b&amp;gt;&amp;lt;br&amp;gt;Password and session hashes, names, emails, cards&quot; style=&quot;shape=cylinder3;size=12;whiteSpace=wrap;html=1;fillColor=#dbeafe;strokeColor=#3b82f6;fontColor=#0f172a;fontSize=12;spacing=10;&quot; vertex=&quot;1&quot; parent=&quot;1&quot;&gt;&lt;mxGeometry x=&quot;650&quot; y=&quot;390&quot; width=&quot;200&quot; height=&quot;110&quot; as=&quot;geometry&quot;/&gt;&lt;/mxCell&gt;
+&lt;mxCell id=&quot;visitor-login&quot; value=&quot;1 password&quot; style=&quot;edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#6e7781;fontColor=#6e7781;fontSize=11;labelBackgroundColor=none;endArrow=block;endFill=1;verticalAlign=bottom;&quot; edge=&quot;1&quot; parent=&quot;1&quot; source=&quot;visitor&quot; target=&quot;login&quot;&gt;&lt;mxGeometry relative=&quot;1&quot; as=&quot;geometry&quot;/&gt;&lt;/mxCell&gt;
+&lt;mxCell id=&quot;login-person&quot; value=&quot;2 session cookie&quot; style=&quot;edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#6e7781;fontColor=#6e7781;fontSize=11;labelBackgroundColor=none;endArrow=block;endFill=1;verticalAlign=bottom;&quot; edge=&quot;1&quot; parent=&quot;1&quot; source=&quot;login&quot; target=&quot;person&quot;&gt;&lt;mxGeometry relative=&quot;1&quot; as=&quot;geometry&quot;/&gt;&lt;/mxCell&gt;
+&lt;mxCell id=&quot;person-access&quot; value=&quot;3 session cookie&quot; style=&quot;edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#6e7781;fontColor=#6e7781;fontSize=11;labelBackgroundColor=none;endArrow=block;endFill=1;verticalAlign=bottom;&quot; edge=&quot;1&quot; parent=&quot;1&quot; source=&quot;person&quot; target=&quot;access&quot;&gt;&lt;mxGeometry relative=&quot;1&quot; as=&quot;geometry&quot;/&gt;&lt;/mxCell&gt;
+&lt;mxCell id=&quot;access-content&quot; value=&quot;4 member&quot; style=&quot;edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#6e7781;fontColor=#6e7781;fontSize=11;labelBackgroundColor=none;endArrow=block;endFill=1;verticalAlign=bottom;&quot; edge=&quot;1&quot; parent=&quot;1&quot; source=&quot;access&quot; target=&quot;content&quot;&gt;&lt;mxGeometry relative=&quot;1&quot; as=&quot;geometry&quot;/&gt;&lt;/mxCell&gt;
+&lt;mxCell id=&quot;access-admin&quot; value=&quot;5 owner&quot; style=&quot;edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#6e7781;fontColor=#6e7781;fontSize=11;labelBackgroundColor=none;endArrow=block;endFill=1;exitX=1;exitY=0.8;entryX=0;entryY=0.5;align=left;&quot; edge=&quot;1&quot; parent=&quot;1&quot; source=&quot;access&quot; target=&quot;admin&quot;&gt;&lt;mxGeometry relative=&quot;1&quot; as=&quot;geometry&quot;/&gt;&lt;/mxCell&gt;
+&lt;mxCell id=&quot;login-db&quot; value=&quot;hashes, sessions&quot; style=&quot;edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#6e7781;fontColor=#6e7781;fontSize=11;labelBackgroundColor=none;endArrow=block;endFill=1;exitX=0.5;exitY=1;entryX=0;entryY=0.5;align=left;&quot; edge=&quot;1&quot; parent=&quot;1&quot; source=&quot;login&quot; target=&quot;db&quot;&gt;&lt;mxGeometry relative=&quot;1&quot; as=&quot;geometry&quot;/&gt;&lt;/mxCell&gt;
+&lt;mxCell id=&quot;access-db&quot; value=&quot;session, membership&quot; style=&quot;edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#6e7781;fontColor=#6e7781;fontSize=11;labelBackgroundColor=none;endArrow=block;endFill=1;exitX=0.5;exitY=1;entryX=1;entryY=0.5;align=left;&quot; edge=&quot;1&quot; parent=&quot;1&quot; source=&quot;access&quot; target=&quot;db&quot;&gt;&lt;mxGeometry relative=&quot;1&quot; as=&quot;geometry&quot;/&gt;&lt;/mxCell&gt;
+&lt;/root&gt;&lt;/mxGraphModel&gt;&lt;/diagram&gt;&lt;/mxfile&gt;">
+<defs>
+<marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#6e7781"/></marker>
+</defs>
+<rect x="0" y="0" width="220" height="180" rx="10.8" fill="none" stroke="#6e7781" stroke-dasharray="6 4"/>
+<text x="110" y="20" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#6e7781" text-anchor="middle">Anyone</text>
+<rect x="20" y="60" width="180" height="90" rx="13.5" fill="#dbeafe" stroke="#3b82f6"/>
+<text x="110" y="101.4" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="bold" fill="#0f172a" text-anchor="middle">Visitor</text>
+<text x="110" y="117" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#0f172a" text-anchor="middle">May sign up or log in</text>
+<rect x="340" y="60" width="180" height="90" rx="13.5" fill="#dbeafe" stroke="#3b82f6"/>
+<text x="430" y="93.6" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="bold" fill="#0f172a" text-anchor="middle">Login</text>
+<text x="430" y="109.2" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#0f172a" text-anchor="middle">Checks the password and</text>
+<text x="430" y="124.8" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#0f172a" text-anchor="middle">limits tries</text>
+<rect x="640" y="0" width="220" height="180" rx="10.8" fill="none" stroke="#6e7781" stroke-dasharray="6 4"/>
+<text x="750" y="20" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#6e7781" text-anchor="middle">Signed in</text>
+<rect x="660" y="60" width="180" height="90" rx="13.5" fill="#dbeafe" stroke="#3b82f6"/>
+<text x="750" y="93.6" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="bold" fill="#0f172a" text-anchor="middle">Person</text>
+<text x="750" y="109.2" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#0f172a" text-anchor="middle">May make boards and list</text>
+<text x="750" y="124.8" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#0f172a" text-anchor="middle">their own</text>
+<rect x="980" y="60" width="180" height="90" rx="13.5" fill="#dbeafe" stroke="#3b82f6"/>
+<text x="1070" y="93.6" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="bold" fill="#0f172a" text-anchor="middle">Access check</text>
+<text x="1070" y="109.2" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#0f172a" text-anchor="middle">Session, membership and</text>
+<text x="1070" y="124.8" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#0f172a" text-anchor="middle">ownership</text>
+<rect x="1300" y="0" width="220" height="350" rx="13.2" fill="none" stroke="#6e7781" stroke-dasharray="6 4"/>
+<text x="1410" y="20" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#6e7781" text-anchor="middle">Members of the board</text>
+<rect x="1320" y="60" width="180" height="90" rx="13.5" fill="#dbeafe" stroke="#3b82f6"/>
+<text x="1410" y="93.6" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="bold" fill="#0f172a" text-anchor="middle">Lists and cards</text>
+<text x="1410" y="109.2" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#0f172a" text-anchor="middle">Every member reads and</text>
+<text x="1410" y="124.8" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#0f172a" text-anchor="middle">changes them</text>
+<rect x="1320" y="230" width="180" height="90" rx="13.5" fill="#dbeafe" stroke="#3b82f6"/>
+<text x="1410" y="263.6" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="bold" fill="#0f172a" text-anchor="middle">Board and members</text>
+<text x="1410" y="279.2" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#0f172a" text-anchor="middle">Only the owner renames,</text>
+<text x="1410" y="294.8" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#0f172a" text-anchor="middle">deletes, invites, removes</text>
+<path d="M650 402A100 12 0 0 1 850 402V488A100 12 0 0 1 650 488Z" fill="#dbeafe" stroke="#3b82f6"/><path d="M650 402A100 12 0 0 0 850 402" fill="none" stroke="#3b82f6"/>
+<text x="750" y="439.6" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="bold" fill="#0f172a" text-anchor="middle">Database</text>
+<text x="750" y="455.2" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#0f172a" text-anchor="middle">Password and session hashes,</text>
+<text x="750" y="470.8" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#0f172a" text-anchor="middle">names, emails, cards</text>
+<path d="M200 105L340 105" fill="none" stroke="#6e7781" marker-end="url(#arrow)"/>
+<path d="M520 105L660 105" fill="none" stroke="#6e7781" marker-end="url(#arrow)"/>
+<path d="M840 105L980 105" fill="none" stroke="#6e7781" marker-end="url(#arrow)"/>
+<path d="M1160 105L1320 105" fill="none" stroke="#6e7781" marker-end="url(#arrow)"/>
+<path d="M1160 132L1240 132L1240 275L1320 275" fill="none" stroke="#6e7781" marker-end="url(#arrow)"/>
+<path d="M430 150L430 445L650 445" fill="none" stroke="#6e7781" marker-end="url(#arrow)"/>
+<path d="M1070 150L1070 445L850 445" fill="none" stroke="#6e7781" marker-end="url(#arrow)"/>
+<text x="270" y="97.7" font-family="Helvetica, Arial, sans-serif" font-size="11" fill="#6e7781" text-anchor="middle">1 password</text>
+<text x="590" y="97.7" font-family="Helvetica, Arial, sans-serif" font-size="11" fill="#6e7781" text-anchor="middle">2 session cookie</text>
+<text x="910" y="97.7" font-family="Helvetica, Arial, sans-serif" font-size="11" fill="#6e7781" text-anchor="middle">3 session cookie</text>
+<text x="1240" y="97.7" font-family="Helvetica, Arial, sans-serif" font-size="11" fill="#6e7781" text-anchor="middle">4 member</text>
+<text x="1265.56" y="207.35" font-family="Helvetica, Arial, sans-serif" font-size="11" fill="#6e7781" text-anchor="middle">5 owner</text>
+<text x="478.185" y="411.35" font-family="Helvetica, Arial, sans-serif" font-size="11" fill="#6e7781" text-anchor="middle">hashes, sessions</text>
+<text x="1127.96" y="411.35" font-family="Helvetica, Arial, sans-serif" font-size="11" fill="#6e7781" text-anchor="middle">session, membership</text>
+</svg>

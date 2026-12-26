@@ -1,0 +1,11 @@
+.modal {
+  width: min(34rem, calc(100vw - 1.5rem));
+  max-height: calc(100dvh - 1.5rem);
+  padding: 1.25rem;
+  border: 0;
+  border-radius: 10px;
+  color: var(--ink);
+  box-shadow: 0 16px 48px rgb(0 0 0 / 0.3);
+}
+.modal::backdrop { background: rgb(23 32 51 / 0.55); }
+.modal h2 { margin-bottom: 0.75rem; }

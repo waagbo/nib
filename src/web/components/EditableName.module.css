@@ -1,0 +1,11 @@
+.name {
+  max-width: 100%;
+  padding: 0.1rem 0.3rem;
+  border-color: transparent;
+  background: transparent;
+  font-weight: inherit;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.input { font-weight: inherit; padding: 0.1rem 0.3rem; }

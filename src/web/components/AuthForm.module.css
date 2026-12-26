@@ -1,0 +1,2 @@
+.form { display: grid; gap: 0.8rem; width: min(22rem, 100%); }
+.form small { color: var(--muted); margin-top: -0.5rem; }

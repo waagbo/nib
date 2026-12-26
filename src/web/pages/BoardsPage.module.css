@@ -1,0 +1,17 @@
+.page { width: min(48rem, 100%); margin: 0 auto; padding: 1.5rem 1rem; display: grid; gap: 1rem; overflow-y: auto; }
+.page p { margin: 0; color: var(--muted); }
+.boards { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr)); gap: 0.75rem; }
+.boards a {
+  display: block;
+  height: 100%;
+  min-height: 5rem;
+  padding: 0.9rem 1rem;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  border-top: 4px solid var(--accent);
+  background: var(--surface);
+  color: var(--ink);
+  font-weight: 600;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}

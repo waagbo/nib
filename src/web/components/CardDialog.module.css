@@ -1,0 +1,4 @@
+.fields { display: grid; gap: 0.8rem; margin: 0; padding: 0; border: 0; min-width: 0; }
+.row { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: 0.8rem; }
+.actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.actions span { flex: 1; }
