@@ -21,7 +21,7 @@ One piece of work, placed in a list.
 _Avoid_: Task, ticket
 
 **Member**:
-A user who has access to a board, including its owner.
+A user who has access to a board, including its owner. A member other than the owner can leave it.
 _Avoid_: Collaborator, participant
 
 **Owner**:

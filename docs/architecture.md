@@ -9,7 +9,7 @@ Taskboard is a web app for the shared boards of a team. The web app runs in the 
 - **Web app** (`src/web`): shows the screens in the browser.
 - **HTTP API** (`src/server/http`): checks requests, translates results into answers, and sends the web app.
 - **Users** (`src/server/users`): sole owner of sign-up, login and sessions.
-- **Boards** (`src/server/boards`): sole owner of boards, members, lists and cards, and of the member check.
+- **Boards** (`src/server/boards`): sole owner of boards, members, lists and cards, and of the member check. To invite, it asks Users for the user with that email.
 - **PostgreSQL**: the only data store.
 
 ## Main flow
@@ -28,7 +28,7 @@ Taskboard is a web app for the shared boards of a team. The web app runs in the 
 
 ![Security](architecture/security.drawio.svg)
 
-- **Access**: members see the board and change its lists and cards. Other users get 404. Only the owner renames or deletes it. Only the owner invites users and removes other members (planned).
+- **Access**: members see the board and change its lists and cards. Other users get 404. Only the owner renames or deletes it. Only the owner invites users and removes other members. A member can leave.
 - **Identity**: a user proves who they are with email and password, then with a session cookie. Users checks both. The server refuses changes from another origin. A limit on login and sign-up attempts is planned. Sign-up is open, see [ADR 0002](adr/0002-open-signup-without-email-verification.md).
 - **Sensitive data**: emails, password hashes and hashes of session tokens are in PostgreSQL. Members see the names and emails of the other members.
 - **Secrets**: `DATABASE_URL` comes from the environment of the server.

@@ -12,6 +12,7 @@
 &lt;mxCell id=&quot;api-boards-re&quot; value=&quot;reads, changes&quot; style=&quot;edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#6e7781;fontColor=#6e7781;fontSize=11;labelBackgroundColor=none;endArrow=block;endFill=1;exitX=0.5;exitY=1;entryX=0;entryY=0.5;verticalAlign=bottom;&quot; edge=&quot;1&quot; parent=&quot;1&quot; source=&quot;api&quot; target=&quot;boards&quot;&gt;&lt;mxGeometry relative=&quot;1&quot; as=&quot;geometry&quot;/&gt;&lt;/mxCell&gt;
 &lt;mxCell id=&quot;users-db-sa&quot; value=&quot;saves users&quot; style=&quot;edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#6e7781;fontColor=#6e7781;fontSize=11;labelBackgroundColor=none;endArrow=block;endFill=1;exitX=1;exitY=0.5;entryX=0.5;entryY=0;verticalAlign=bottom;&quot; edge=&quot;1&quot; parent=&quot;1&quot; source=&quot;users&quot; target=&quot;db&quot;&gt;&lt;mxGeometry relative=&quot;1&quot; as=&quot;geometry&quot;/&gt;&lt;/mxCell&gt;
 &lt;mxCell id=&quot;boards-db-sa&quot; value=&quot;saves boards&quot; style=&quot;edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#6e7781;fontColor=#6e7781;fontSize=11;labelBackgroundColor=none;endArrow=block;endFill=1;exitX=1;exitY=0.5;entryX=0.5;entryY=1;verticalAlign=bottom;&quot; edge=&quot;1&quot; parent=&quot;1&quot; source=&quot;boards&quot; target=&quot;db&quot;&gt;&lt;mxGeometry relative=&quot;1&quot; as=&quot;geometry&quot;/&gt;&lt;/mxCell&gt;
+&lt;mxCell id=&quot;boards-users&quot; value=&quot;finds by email&quot; style=&quot;edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#6e7781;fontColor=#6e7781;fontSize=11;labelBackgroundColor=none;endArrow=block;endFill=1;align=left;&quot; edge=&quot;1&quot; parent=&quot;1&quot; source=&quot;boards&quot; target=&quot;users&quot;&gt;&lt;mxGeometry relative=&quot;1&quot; as=&quot;geometry&quot;/&gt;&lt;/mxCell&gt;
 &lt;/root&gt;&lt;/mxGraphModel&gt;&lt;/diagram&gt;&lt;/mxfile&gt;">
 <defs>
 <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#6e7781"/></marker>
@@ -39,9 +40,11 @@
 <path d="M410 175L410 215L640 215" fill="none" stroke="#6e7781" marker-end="url(#arrow)"/>
 <path d="M820 45L1050 45L1050 85" fill="none" stroke="#6e7781" marker-end="url(#arrow)"/>
 <path d="M820 215L1050 215L1050 175" fill="none" stroke="#6e7781" marker-end="url(#arrow)"/>
+<path d="M730 170L730 90" fill="none" stroke="#6e7781" marker-end="url(#arrow)"/>
 <text x="250" y="122.7" font-family="Helvetica, Arial, sans-serif" font-size="11" fill="#6e7781" text-anchor="middle">calls API</text>
 <text x="505" y="37.7" font-family="Helvetica, Arial, sans-serif" font-size="11" fill="#6e7781" text-anchor="middle">checks session</text>
 <text x="505" y="207.7" font-family="Helvetica, Arial, sans-serif" font-size="11" fill="#6e7781" text-anchor="middle">reads, changes</text>
 <text x="955" y="37.7" font-family="Helvetica, Arial, sans-serif" font-size="11" fill="#6e7781" text-anchor="middle">saves users</text>
 <text x="955" y="207.7" font-family="Helvetica, Arial, sans-serif" font-size="11" fill="#6e7781" text-anchor="middle">saves boards</text>
+<text x="769.621" y="133.85" font-family="Helvetica, Arial, sans-serif" font-size="11" fill="#6e7781" text-anchor="middle">finds by email</text>
 </svg>

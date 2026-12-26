@@ -41,6 +41,8 @@ The [architecture and security](../../docs/architecture.md), the [tech stack](..
 - A list is dragged by its name. Delete asks with the browser's own dialog.
 - A card's URL is `/boards/:boardId/cards/:cardId`. One Save button saves all changed fields, and the card stays open. Close, Escape and Back close it and ask before they discard. Back waits while a save or deletion is in flight.
 - All unsaved card fields (title, description, due date) are kept for the tab, per user and card, and are there again after an expired session or a reload. A half-typed date cannot be kept.
+- The board shows its members with name and email. A member other than the owner leaves from there. An assignee shows by name, with the email added when two members share the name.
+- A removed user's change that waits for the board lock is refused: the member check is repeated after the lock is taken. A user who lost access is told what was not saved, without claiming that it was deleted.
 - A card cannot move to another board. An assignee must be a member (400). Removing a member unassigns their cards on that board in the same transaction.
 - Deletes are permanent. The last save wins. A change sends only the fields the user changed.
 - Boards are listed oldest first. A new board has no lists.
@@ -106,7 +108,7 @@ Labels, comments, attachments, notifications, search, live updates, email verifi
   - A failed save keeps the text. Closing with unsaved text or deleting asks first. A card that no longer exists says so.
   - `PATCH` and `DELETE` on a card answer as the design's API table says, with 404 for a non-member and 401 without a session. They take the board lock and look up the card again, and deleting leaves positions without gaps.
   - By keyboard, Enter opens a card and Space picks it up to drag (today both pick it up). A click or tap opens it, and a drag does not.
-- [ ] **4. Members**: invite, remove and leave, with owner-only actions, and assign a card.
+- [x] **4. Members**: invite, remove and leave, with owner-only actions, and assign a card.
   - The access rules above hold, including 403 for owner-only actions by a member.
   - A card shows who has it. Removing a member unassigns their cards, under the same board lock as moves.
   - `POST /api/boards/:id/members` and `DELETE /api/boards/:id/members/:userId` answer as the design's API table says: an unknown email 404, an existing member 409, removing the owner 400, a user who is not a member of the board as the target 404. The email is matched like at login (trimmed, ignoring case).
@@ -116,7 +118,11 @@ Labels, comments, attachments, notifications, search, live updates, email verifi
   - The UI asks before removing or leaving. A removed user with the board open is told they have no access.
 - [ ] **5. Abuse limits**: rate limits on sign-up and login.
   - The limits above give 429 with a clear message, and the typed email stays.
-  - With `TRUST_PROXY` off, forwarded headers do not change the counted address.
+  - The 11th login for one email and address within 15 minutes of 10 failures gets 429, also with the right password. Another email or another address is not held back, and the limit ends when the 15 minutes pass. The email is counted trimmed and ignoring case. Attempts sent at the same moment cannot pass the limit.
+  - The 11th sign-up from one address within an hour gets 429, and works again after the hour.
+  - With `TRUST_PROXY` off, forwarded headers do not change the counted address. With it on, a client cannot choose the counted address by sending its own header in front of the proxy's.
+  - The memory used for counting does not grow without end.
+  - The API and browser tests still pass, although they sign up far more than 10 users.
 - [ ] **6. Look and phone layout**: the app looks tidy and is pleasant to use, also on a phone.
   - The user approves colours, spacing and phone layout on the running app (by hand).
   - To look at: a list is only as tall as its cards, so a card dropped below a short list goes back.
