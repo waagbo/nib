@@ -4,13 +4,13 @@
 
 **Blocked by:** 02.
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] List requests behave as in the spec's API, and a Board includes its Lists in order
-- [ ] A new List is placed last; positions stay contiguous from 0 after adds, moves and deletes, including concurrent ones
-- [ ] A position past the end goes to the end; a negative or non-whole position answers 400
-- [ ] A User who is not a Member gets 404 for a List
-- [ ] Deleting asks for confirmation
-- [ ] A failed change, or acting on something already deleted, shows a message and reloads the Board
-- [ ] API tests and a browser test cover adding a List and the order surviving a reload
-- [ ] Usable on a phone
+- [x] List requests behave as in the spec's API, and a Board includes its Lists in order
+- [x] A new List is placed last; positions stay contiguous from 0 after adds, moves and deletes, including concurrent ones
+- [x] A position past the end goes to the end; a negative or non-whole position answers 400
+- [x] A User who is not a Member gets 404 for a List
+- [x] Deleting asks for confirmation
+- [x] A failed change, or acting on something already deleted, shows a message and reloads the Board
+- [x] API tests and a browser test cover adding a List and the order surviving a reload
+- [x] Usable on a phone

@@ -4,12 +4,12 @@
 
 **Blocked by:** 01.
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] The Board requests behave as in the spec's API; the Owner is always a Member
-- [ ] A User who is not a Member gets 404 for a Board, and requests without a login get 401
-- [ ] "My boards" lists only the User's Boards and offers an obvious way to make one when there are none
-- [ ] Opening a Board shows its name and allows renaming
-- [ ] Only the Owner can delete, after confirming
-- [ ] API tests and a browser test cover creating and opening a Board
-- [ ] Usable on a phone
+- [x] The Board requests behave as in the spec's API; the Owner is always a Member
+- [x] A User who is not a Member gets 404 for a Board, and requests without a login get 401
+- [x] "My boards" lists only the User's Boards and offers an obvious way to make one when there are none
+- [x] Opening a Board shows its name and allows renaming
+- [x] Only the Owner can delete, after confirming
+- [x] API tests and a browser test cover creating and opening a Board
+- [x] Usable on a phone

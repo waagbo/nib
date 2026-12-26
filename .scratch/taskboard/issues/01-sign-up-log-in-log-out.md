@@ -4,14 +4,14 @@
 
 **Blocked by:** None (can start immediately).
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Signup, login, logout and "me" requests behave as in the spec's API, including the error shape and status codes
-- [ ] Emails are unique regardless of capitals, passwords need at least 8 characters and are stored only as salted slow hashes
-- [ ] The login is a cookie with the properties in the spec, backed by a session in PostgreSQL that lasts 30 days
-- [ ] Log in / sign up screen shows clear errors; a User whose login has ended is sent there
-- [ ] One server delivers the API and the user interface, reads `DATABASE_URL` and `PORT` (default 3000), and starts cleanly on both an empty and an existing database
-- [ ] Opening or reloading any screen's address serves the app
-- [ ] API tests run against a real PostgreSQL, and a browser test covers sign up, log out and log in
-- [ ] README explains how to run and test
-- [ ] The screens are tidy and usable on a phone
+- [x] Signup, login, logout and "me" requests behave as in the spec's API, including the error shape and status codes
+- [x] Emails are unique regardless of capitals, passwords need at least 8 characters and are stored only as salted slow hashes
+- [x] The login is a cookie with the properties in the spec, backed by a session in PostgreSQL that lasts 30 days
+- [x] Log in / sign up screen shows clear errors; a User whose login has ended is sent there
+- [x] One server delivers the API and the user interface, reads `DATABASE_URL` and `PORT` (default 3000), and starts cleanly on both an empty and an existing database
+- [x] Opening or reloading any screen's address serves the app
+- [x] API tests run against a real PostgreSQL, and a browser test covers sign up, log out and log in
+- [x] README explains how to run and test
+- [x] The screens are tidy and usable on a phone
