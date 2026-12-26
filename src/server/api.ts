@@ -1,6 +1,6 @@
 /** The HTTP side of the API: the form of requests, the session cookie and the status codes. */
 import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from 'fastify';
-import type { User } from '../shared/types.js';
+import type { CardFields, User } from '../shared/types.js';
 import { SESSION_DAYS, type Accounts, type SignedIn } from './accounts.js';
 import type { Actor, Boards } from './boards.js';
 import { timeBudget, type TimeBudget } from './db.js';
@@ -31,6 +31,15 @@ const stringBody = (...names: string[]) => ({
 
 // The largest id the database can hold.
 const MAX_ID = 2 ** 31 - 1;
+
+// The fields of a card besides its title, as a body may send them.
+const CARD_FIELDS = {
+  description: { type: 'string' },
+  dueDate: { type: ['string', 'null'] },
+  assigneeId: { type: ['integer', 'null'], minimum: 1, maximum: MAX_ID },
+};
+
+type CardBody = Partial<CardFields>;
 
 export const api: FastifyPluginAsync<{ accounts: Accounts; boards: Boards }> = async (app, { accounts, boards }) => {
   app.addHook('onRequest', async (request) => {
@@ -120,14 +129,26 @@ export const api: FastifyPluginAsync<{ accounts: Accounts; boards: Boards }> = a
     },
   );
 
-  app.post<{ Params: { id: string }; Body: { title: string } }>(
+  app.post<{ Params: { id: string }; Body: CardBody & { title: string } }>(
     '/lists/:id/cards',
-    { schema: stringBody('title') },
+    { schema: { body: { type: 'object', required: ['title'], properties: { title: { type: 'string' }, ...CARD_FIELDS } } } },
     async (request, reply) => {
       reply.code(201);
-      return boards.addCard(actor(request), pathId(request.params.id), text(request.body.title, 'Title', 200));
+      const fields = { ...cardFields(request.body), title: text(request.body.title, 'Title', 200) };
+      return boards.addCard(actor(request), pathId(request.params.id), fields);
     },
   );
+
+  app.patch<{ Params: { id: string }; Body: CardBody }>(
+    '/cards/:id',
+    { schema: { body: { type: 'object', properties: { title: { type: 'string' }, ...CARD_FIELDS } } } },
+    async (request) => boards.editCard(actor(request), pathId(request.params.id), cardFields(request.body)),
+  );
+
+  app.delete<{ Params: { id: string } }>('/cards/:id', async (request, reply) => {
+    await boards.deleteCard(actor(request), pathId(request.params.id));
+    return reply.code(204).send();
+  });
 
   app.post<{ Params: { id: string }; Body: { listId: number; position: number } }>(
     '/cards/:id/move',
@@ -156,14 +177,36 @@ function pathId(value: string): number {
   return Number(value);
 }
 
+/** The card fields that the body sends, checked and in the form they are stored. */
+function cardFields({ title, description, dueDate, assigneeId }: CardBody): CardBody {
+  const fields: CardBody = {};
+  if (title !== undefined) fields.title = text(title, 'Title', 200);
+  if (description !== undefined) fields.description = plainText(description, 'Description', 10_000);
+  if (dueDate !== undefined) fields.dueDate = dueDate === null ? null : date(dueDate);
+  if (assigneeId !== undefined) fields.assigneeId = assigneeId;
+  return fields;
+}
+
 /** A trimmed, non-empty, plain text of at most `max` characters. */
 function text(value: string, field: string, max: number): string {
   const trimmed = value.trim();
   if (!trimmed) throw badInput(`${field} is empty`);
-  if ([...trimmed].length > max) throw badInput(`${field} has more than ${max} characters`);
+  return plainText(trimmed, field, max);
+}
+
+function plainText(value: string, field: string, max: number): string {
+  if ([...value].length > max) throw badInput(`${field} has more than ${max} characters`);
   // PostgreSQL cannot store a NUL character.
-  if (trimmed.includes('\0')) throw badInput(`${field} has a character that is not allowed`);
-  return trimmed;
+  if (value.includes('\0')) throw badInput(`${field} has a character that is not allowed`);
+  return value;
+}
+
+/** A day of the calendar, such as 2027-03-01. PostgreSQL has no year 0. */
+function date(value: string): string {
+  const day = new Date(`${value}T00:00:00Z`);
+  const real = /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(day.getTime()) && day.toISOString().startsWith(value);
+  if (!real || value.startsWith('0000')) throw badInput('The due date is not a date such as 2027-03-01');
+  return value;
 }
 
 function emailAddress(value: string): string {

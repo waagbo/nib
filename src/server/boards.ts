@@ -3,7 +3,7 @@
  * and it alone decides who may do it. A change of order locks the board and renumbers positions in one
  * transaction.
  */
-import type { Board, Card, FullBoard, List, User } from '../shared/types.js';
+import type { Board, Card, CardFields, FullBoard, List, User } from '../shared/types.js';
 import type { Accounts } from './accounts.js';
 import type { Database, Sql, TimeBudget } from './db.js';
 import { badInput, conflict, forbidden, notFound } from './errors.js';
@@ -17,6 +17,12 @@ export interface Actor {
 const BOARD = 'b.id, b.name, b.owner_id AS "ownerId"';
 const CARD = `c.id, c.list_id AS "listId", c.title, c.description, to_char(c.due_date, 'YYYY-MM-DD') AS "dueDate",
   c.assignee_id AS "assigneeId", c.position`;
+const COLUMNS: Record<keyof CardFields, string> = {
+  title: 'title',
+  description: 'description',
+  dueDate: 'due_date',
+  assigneeId: 'assignee_id',
+};
 
 export class Boards {
   constructor(
@@ -99,6 +105,12 @@ export class Boards {
         userId,
       ]);
       if (removed.length === 0) throw notFound();
+      // Under the same lock, so that no card is assigned to them in between.
+      await sql(
+        `UPDATE cards SET assignee_id = NULL
+         WHERE assignee_id = $2 AND list_id IN (SELECT id FROM lists WHERE board_id = $1)`,
+        [boardId, userId],
+      );
     });
   }
 
@@ -115,28 +127,56 @@ export class Boards {
     });
   }
 
-  /** Adds a card at the end of the list. */
-  async addCard(actor: Actor, listId: number, title: string): Promise<Card> {
+  /** Adds a card at the end of the list. A field that is left out stays empty. */
+  async addCard(actor: Actor, listId: number, fields: Partial<CardFields> & { title: string }): Promise<Card> {
     const boardId = await this.boardOf(actor, 'SELECT board_id FROM lists WHERE id = $1', listId);
     return this.change(actor, boardId, async (sql) => {
+      const { title, description = '', dueDate = null, assigneeId = null } = fields;
+      if (assigneeId !== null) await requireAssignable(sql, boardId, assigneeId);
       const [card] = await sql<Card>(
-        `INSERT INTO cards AS c (list_id, title, position)
-         SELECT l.id, $2, (SELECT count(*) FROM cards WHERE list_id = l.id) FROM lists l WHERE l.id = $1
+        `INSERT INTO cards AS c (list_id, title, description, due_date, assignee_id, position)
+         SELECT l.id, $2, $3, $4, $5, (SELECT count(*) FROM cards WHERE list_id = l.id) FROM lists l WHERE l.id = $1
          RETURNING ${CARD}`,
-        [listId, title],
+        [listId, title, description, dueDate, assigneeId],
       );
       if (!card) throw notFound();
       return card;
     });
   }
 
+  /** Changes the fields that are given, and leaves the others. */
+  async editCard(actor: Actor, cardId: number, fields: Partial<CardFields>): Promise<Card> {
+    const boardId = await this.boardOfCard(actor, cardId);
+    return this.change(actor, boardId, async (sql) => {
+      if (fields.assigneeId != null) await requireAssignable(sql, boardId, fields.assigneeId);
+      const given = Object.entries(fields) as [keyof CardFields, unknown][];
+      const set = given.map(([name], index) => `${COLUMNS[name]} = $${index + 2}`);
+      // Without a field to change, this only reads the card.
+      const query = set.length
+        ? `UPDATE cards c SET ${set.join(', ')} WHERE c.id = $1 RETURNING ${CARD}`
+        : `SELECT ${CARD} FROM cards c WHERE c.id = $1`;
+      const [card] = await sql<Card>(query, [cardId, ...given.map(([, value]) => value)]);
+      if (!card) throw notFound();
+      return card;
+    });
+  }
+
+  /** Deletes a card, and closes the gap it leaves in its list. */
+  async deleteCard(actor: Actor, cardId: number): Promise<void> {
+    const boardId = await this.boardOfCard(actor, cardId);
+    return this.change(actor, boardId, async (sql) => {
+      const [gone] = await sql<Card>(`DELETE FROM cards c WHERE c.id = $1 RETURNING ${CARD}`, [cardId]);
+      if (!gone) throw notFound();
+      await sql('UPDATE cards SET position = position - 1 WHERE list_id = $1 AND position > $2', [
+        gone.listId,
+        gone.position,
+      ]);
+    });
+  }
+
   /** Puts a card at `position` of a list of the same board. A position past the end means last. */
   async moveCard(actor: Actor, cardId: number, listId: number, position: number): Promise<Card> {
-    const boardId = await this.boardOf(
-      actor,
-      'SELECT l.board_id FROM cards c JOIN lists l ON l.id = c.list_id WHERE c.id = $1',
-      cardId,
-    );
+    const boardId = await this.boardOfCard(actor, cardId);
     return this.change(actor, boardId, async (sql) => {
       // Read again under the lock: the card may have moved or gone since.
       const [from] = await sql<Card>(`SELECT ${CARD} FROM cards c WHERE c.id = $1`, [cardId]);
@@ -174,6 +214,10 @@ export class Boards {
     return row.board_id;
   }
 
+  private boardOfCard(actor: Actor, cardId: number): Promise<number> {
+    return this.boardOf(actor, 'SELECT l.board_id FROM cards c JOIN lists l ON l.id = c.list_id WHERE c.id = $1', cardId);
+  }
+
   /** Runs a change to a board that the actor is a member of. Changes to one board happen one at a time. */
   private change<T>({ user, budget }: Actor, boardId: number, work: (sql: Sql) => Promise<T>): Promise<T> {
     return this.db.transaction(budget, async (sql) => {
@@ -191,6 +235,11 @@ export class Boards {
 async function requireMember(sql: Sql, boardId: number, userId: number): Promise<void> {
   const [member] = await sql('SELECT 1 FROM members WHERE board_id = $1 AND user_id = $2', [boardId, userId]);
   if (!member) throw notFound();
+}
+
+async function requireAssignable(sql: Sql, boardId: number, userId: number): Promise<void> {
+  const [member] = await sql('SELECT 1 FROM members WHERE board_id = $1 AND user_id = $2', [boardId, userId]);
+  if (!member) throw badInput('The assignee is not a member of this board');
 }
 
 async function ownerOf(sql: Sql, boardId: number): Promise<number> {

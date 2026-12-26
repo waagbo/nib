@@ -66,6 +66,15 @@ describe('a database that fails later', () => {
     expect(await titlesOn(ada, board.id)).toEqual([['a'], []]);
   });
 
+  it('writes nothing of a card deletion when the connection is lost before the commit', async () => {
+    const ada = await signedUp(app.url);
+    const board = await boardWith(ada, { 'To do': ['a', 'b', 'c'] });
+    proxy.cutBefore('COMMIT', 'DELETE FROM cards');
+    expect(await ada.send('DELETE', `/api/cards/${board.cards.a}`)).toMatchObject(unavailable);
+    expect(proxy.waitingToCut).toBe(false);
+    expect(await titlesOn(ada, board.id)).toEqual([['a', 'b', 'c']]);
+  });
+
   it.each([
     ['the last update', 'SET list_id', undefined],
     ['the commit', 'COMMIT', 'SET list_id'],

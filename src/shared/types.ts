@@ -12,13 +12,17 @@ export interface Board {
   ownerId: number;
 }
 
-export interface Card {
-  id: number;
-  listId: number;
+/** What a member can edit on a card. */
+export interface CardFields {
   title: string;
   description: string;
   dueDate: string | null;
   assigneeId: number | null;
+}
+
+export interface Card extends CardFields {
+  id: number;
+  listId: number;
   position: number;
 }
 

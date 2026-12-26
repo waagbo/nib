@@ -137,9 +137,11 @@ describe('without a session', () => {
     ['POST', '/api/boards/1/lists'],
     ['POST', '/api/lists/1/cards'],
     ['POST', '/api/cards/1/move'],
+    ['PATCH', '/api/cards/1'],
+    ['DELETE', '/api/cards/1'],
     ['GET', '/api/nothing-here'],
   ])('%s %s answers 401', async (method, path) => {
-    const answer = await visitor(app.url).send(method, path, method === 'POST' ? {} : undefined);
+    const answer = await visitor(app.url).send(method, path, method === 'POST' || method === 'PATCH' ? {} : undefined);
     expect(answer).toMatchObject({ status: 401, body: { error: expect.any(String) } });
   });
 });
