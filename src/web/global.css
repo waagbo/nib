@@ -1,7 +1,7 @@
 :root {
   --page: #f3f5f9;
   --surface: #fff;
-  --column: #e7ebf2;
+  --list: #e7ebf2;
   --line: #d5dbe5;
   --text: #1c2430;
   --muted: #556074;
@@ -18,6 +18,8 @@ body {
   margin: 0;
   font-family: system-ui, sans-serif;
   line-height: 1.4;
+  /* A long name breaks, and does not widen the page. */
+  overflow-wrap: break-word;
   background: var(--page);
   color: var(--text);
 }
