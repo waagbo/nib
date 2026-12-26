@@ -65,10 +65,12 @@ describe("error bodies", () => {
   it.each([
     ["a body that isn't JSON", "POST", "/api/signup", "{nope", 400],
     ["a body that isn't an object", "POST", "/api/signup", "null", 400],
+    ["a malformed URL", "GET", "/%", undefined, 400],
     ["an unknown path", "GET", "/api/nothing", undefined, 404],
   ])("are { error } for %s", async (_case, method, path, body, status) => {
     const answer = await server.client().request(method, path, body);
     expect(answer.status).toBe(status);
     expect(answer.body).toEqual({ error: expect.any(String) });
+    expect(answer.body.error).not.toBe("Bad Request");
   });
 });

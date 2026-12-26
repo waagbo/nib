@@ -6,8 +6,10 @@ export function fields(body: unknown): Record<string, unknown> {
 }
 
 // PostgreSQL text can't hold a null character.
+export const isStorable = (value: string) => !value.includes("\u0000");
+
 function storable(value: string, label: string) {
-  if (value.includes("\u0000")) throw new HttpError(400, `${label} contains a character that isn't allowed`);
+  if (!isStorable(value)) throw new HttpError(400, `${label} contains a character that isn't allowed`);
   return value;
 }
 

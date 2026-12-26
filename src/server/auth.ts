@@ -1,11 +1,11 @@
 import type { FastifyInstance } from "fastify";
 import type pg from "pg";
 import { HttpError } from "./errors.js";
-import { email, fields, newPassword, requiredText } from "./input.js";
+import { email, fields, isStorable, newPassword, requiredText } from "./input.js";
 import { hashPassword, verifyPassword } from "./passwords.js";
-import type { sessions, User } from "./sessions.js";
+import type { SessionStore, User } from "./sessions.js";
 
-export function authRoutes(app: FastifyInstance, pool: pg.Pool, session: ReturnType<typeof sessions>) {
+export function authRoutes(app: FastifyInstance, pool: pg.Pool, sessionStore: SessionStore) {
   app.post("/api/signup", async (request, reply) => {
     const body = fields(request.body);
     const name = requiredText(body.name, "Name");
@@ -21,7 +21,7 @@ export function authRoutes(app: FastifyInstance, pool: pg.Pool, session: ReturnT
     );
     const user = rows[0];
     if (!user) throw new HttpError(409, "That email is already taken. Log in instead.");
-    await session.start(request, reply, user.id);
+    await sessionStore.start(request, reply, user.id);
     return reply.code(201).send(user);
   });
 
@@ -29,12 +29,12 @@ export function authRoutes(app: FastifyInstance, pool: pg.Pool, session: ReturnT
     const body = fields(request.body);
     const found = await findByCredentials(body.email, body.password);
     if (!found) throw new HttpError(401, "Wrong email or password");
-    await session.start(request, reply, found.id);
+    await sessionStore.start(request, reply, found.id);
     return found;
   });
 
   async function findByCredentials(address: unknown, password: unknown): Promise<User | undefined> {
-    if (typeof address !== "string" || typeof password !== "string" || address.includes("\u0000")) return;
+    if (typeof address !== "string" || typeof password !== "string" || !isStorable(address)) return;
     const { rows } = await pool.query<User & { password_hash: string }>(
       "SELECT id, name, email, password_hash FROM users WHERE lower(email) = lower($1)",
       [address.trim()],
@@ -45,10 +45,10 @@ export function authRoutes(app: FastifyInstance, pool: pg.Pool, session: ReturnT
   }
 
   app.post("/api/logout", async (request, reply) => {
-    await session.requireUser(request);
-    await session.end(request, reply);
+    await sessionStore.requireUser(request);
+    await sessionStore.end(request, reply);
     return reply.code(204).send();
   });
 
-  app.get("/api/me", (request) => session.requireUser(request));
+  app.get("/api/me", (request) => sessionStore.requireUser(request));
 }

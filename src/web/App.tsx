@@ -10,19 +10,35 @@ type State =
 
 const SESSION_ENDED = "Your session has ended. Log in again to continue.";
 
+// The cookie is hidden from scripts, so remember here that we were logged in. After a reload
+// that is how an ended session is told apart from a visitor who never logged in.
+const REMEMBER = "taskboard:logged-in";
+
 export function App() {
   const [state, setState] = useState<State>({ screen: "loading" });
   const [error, setError] = useState("");
 
+  const showBoards = useCallback((user: User) => {
+    localStorage.setItem(REMEMBER, "yes");
+    setError("");
+    setState({ screen: "boards", user });
+  }, []);
+
+  const showAuth = useCallback((sessionEnded: boolean) => {
+    localStorage.removeItem(REMEMBER);
+    setState({ screen: "auth", notice: sessionEnded ? SESSION_ENDED : undefined });
+  }, []);
+
   const load = useCallback(async () => {
     setState({ screen: "loading" });
     try {
-      setState({ screen: "boards", user: await api<User>("GET", "/api/me") });
+      showBoards(await api<User>("GET", "/api/me"));
     } catch (failure) {
       const { status, message } = failure as ApiError;
-      setState(status === 401 ? { screen: "auth" } : { screen: "unreachable", error: message });
+      if (status === 401) showAuth(localStorage.getItem(REMEMBER) !== null);
+      else setState({ screen: "unreachable", error: message });
     }
-  }, []);
+  }, [showBoards, showAuth]);
 
   useEffect(() => void load(), [load]);
 
@@ -30,20 +46,25 @@ export function App() {
   const loggedIn = state.screen === "boards";
   useEffect(() => {
     if (!loggedIn) return;
+    // An answer that arrives after logging out must not bring the User back.
+    let stale = false;
     const check = async () => {
       try {
         const user = await api<User>("GET", "/api/me");
-        setState({ screen: "boards", user });
-        setError("");
+        if (!stale) showBoards(user);
       } catch (failure) {
+        if (stale) return;
         const { status, message } = failure as ApiError;
-        if (status === 401) setState({ screen: "auth", notice: SESSION_ENDED });
+        if (status === 401) showAuth(true);
         else setError(message);
       }
     };
     window.addEventListener("focus", check);
-    return () => window.removeEventListener("focus", check);
-  }, [loggedIn]);
+    return () => {
+      stale = true;
+      window.removeEventListener("focus", check);
+    };
+  }, [loggedIn, showBoards, showAuth]);
 
   async function logOut() {
     setError("");
@@ -54,7 +75,7 @@ export function App() {
       const { status, message } = failure as ApiError;
       if (status !== 401) return setError(message);
     }
-    setState({ screen: "auth" });
+    showAuth(false);
   }
 
   switch (state.screen) {
@@ -68,15 +89,7 @@ export function App() {
         </div>
       );
     case "auth":
-      return (
-        <AuthScreen
-          notice={state.notice}
-          onLoggedIn={(user) => {
-            setError("");
-            setState({ screen: "boards", user });
-          }}
-        />
-      );
+      return <AuthScreen notice={state.notice} onLoggedIn={showBoards} />;
     case "boards":
       return (
         <>

@@ -2,7 +2,7 @@ import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import cookie from "@fastify/cookie";
 import fastifyStatic from "@fastify/static";
-import Fastify, { type FastifyError } from "fastify";
+import Fastify, { type FastifyError, type FastifyReply } from "fastify";
 import pg from "pg";
 import { authRoutes } from "./auth.js";
 import { migrate } from "./migrate.js";
@@ -23,8 +23,16 @@ export async function startServer({ databaseUrl, port, now = () => new Date() }:
   // An idle connection dropping must not take the server down; the pool replaces it.
   pool.on("error", (error) => console.error("Database connection lost:", error.message));
 
-  // trustProxy makes request.protocol follow X-Forwarded-Proto, which decides the Secure cookie flag.
-  const app = Fastify({ trustProxy: true, forceCloseConnections: true });
+  const app = Fastify({
+    forceCloseConnections: true,
+    // Requests Fastify rejects before routing skip the error handler below.
+    frameworkErrors: (error, _request, reply: FastifyReply) =>
+      reply.code(error.statusCode ?? 400).send({ error: error.message }),
+  });
+  const close = async () => {
+    await app.close();
+    await pool.end();
+  };
   try {
     await migrate(pool);
     await app.register(cookie);
@@ -40,8 +48,7 @@ export async function startServer({ databaseUrl, port, now = () => new Date() }:
     if (existsSync(webRoot)) await app.register(fastifyStatic, { root: webRoot });
     await app.listen({ port, host: "0.0.0.0" });
   } catch (error) {
-    await app.close();
-    await pool.end();
+    await close();
     throw error;
   }
 
@@ -50,9 +57,6 @@ export async function startServer({ databaseUrl, port, now = () => new Date() }:
   return {
     port: listeningPort,
     url: `http://127.0.0.1:${listeningPort}`,
-    async close() {
-      await app.close();
-      await pool.end();
-    },
+    close,
   };
 }

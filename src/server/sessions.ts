@@ -15,12 +15,20 @@ export interface User {
 // Only a hash of the token is stored, so a copy of the database can't be used to log in.
 const hashToken = (token: string) => createHash("sha256").update(token).digest("hex");
 
+// request.protocol reports the hop nearest to us; behind a chain of proxies the browser's is the first.
+function arrivedOverHttps(request: FastifyRequest) {
+  const forwarded = request.headers["x-forwarded-proto"]?.toString().split(",")[0]?.trim();
+  return (forwarded || request.protocol) === "https";
+}
+
+export type SessionStore = ReturnType<typeof sessions>;
+
 export function sessions(pool: pg.Pool, now: () => Date) {
   const cookieOptions = (request: FastifyRequest) => ({
     path: "/",
     httpOnly: true,
     sameSite: "lax" as const,
-    secure: request.protocol === "https",
+    secure: arrivedOverHttps(request),
   });
 
   return {

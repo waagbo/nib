@@ -95,4 +95,10 @@ describe("the session cookie", () => {
     expect(setCookie).toContain("SameSite=Lax");
     expect(setCookie).toContain("Secure");
   });
+
+  // Each proxy in a chain appends its own hop; the first entry is how the browser arrived.
+  it("is Secure when HTTPS ends at the first of several proxies", async () => {
+    const { setCookie } = await login({ "x-forwarded-proto": "https, http" });
+    expect(setCookie).toContain("Secure");
+  });
 });
