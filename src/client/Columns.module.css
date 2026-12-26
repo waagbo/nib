@@ -1,0 +1,19 @@
+.columns {
+  flex: 1;
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  min-height: 0;
+  padding: 0.75rem;
+  overflow: auto;
+}
+
+.add {
+  flex: none;
+  width: min(18rem, 80vw);
+}
+
+.lifted {
+  rotate: 2deg;
+  box-shadow: 0 12px 24px rgb(0 0 0 / 0.2);
+}
