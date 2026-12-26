@@ -42,3 +42,22 @@ export async function memberBoard(client: pg.PoolClient, userId: number, boardId
 export function ownerOnly(board: Board, userId: number) {
   if (board.ownerId !== userId) throw new HttpError(403, 'Only the owner of the board can do that');
 }
+
+/**
+ * Runs a change to one list or card. It names no board, so the board is looked up first,
+ * and the item is read again once the board is held: it may have gone in the meantime.
+ */
+export async function onItem<T, Item extends { boardId: number }>(
+  pool: pg.Pool,
+  userId: number,
+  find: (client: pg.Pool | pg.PoolClient) => Promise<Item | undefined>,
+  work: (client: pg.PoolClient, item: Item) => Promise<T>,
+): Promise<T> {
+  const found = await find(pool);
+  if (!found) throw notFound();
+  return onBoard(pool, userId, found.boardId, async (client) => {
+    const item = await find(client);
+    if (!item) throw notFound();
+    return work(client, item);
+  });
+}

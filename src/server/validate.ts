@@ -30,3 +30,18 @@ export function email(value: unknown): string {
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address)) throw invalid('That does not look like an email address');
   return address;
 }
+
+export function position(value: unknown): number {
+  if (typeof value !== 'number' || !Number.isInteger(value) || value < 0) throw invalid('Position must be a whole number from 0');
+  return value;
+}
+
+export function dueDate(value: unknown): string | null {
+  if (value === null) return null;
+  const date = typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) ? new Date(`${value}T00:00:00Z`) : undefined;
+  // A day that does not exist, such as 30 February, comes out as another day.
+  if (!date || Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== value || value.startsWith('0000')) {
+    throw invalid('Due date must be a date such as 2027-03-01');
+  }
+  return value as string;
+}

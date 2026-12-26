@@ -1,6 +1,9 @@
 import { readdir, readFile } from 'node:fs/promises';
 import pg from 'pg';
 
+// A due date is a day, not a moment: keep it as the text "2027-03-01".
+pg.types.setTypeParser(pg.types.builtins.DATE, (value) => value);
+
 /** No database call waits longer than this. */
 export const TIMEOUT_MS = 10_000;
 

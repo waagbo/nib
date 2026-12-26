@@ -1,7 +1,8 @@
 import { Router } from 'express';
-import type { Board, FullBoard, User } from '../shared/types.js';
+import type { Board, Card, FullBoard, List, User } from '../shared/types.js';
 import { BOARD, id, memberBoard, onBoard, ownerOnly } from './access.js';
 import type { Context } from './app.js';
+import { CARD } from './cards.js';
 import { transaction } from './db.js';
 import { HttpError, notFound } from './errors.js';
 import { label, normalEmail, object } from './validate.js';
@@ -42,7 +43,13 @@ export function boardRoutes({ pool }: Context): Router {
           'SELECT u.id, u.name, u.email FROM members m JOIN users u ON u.id = m.user_id WHERE m.board_id = $1 ORDER BY m.added',
           [boardId],
         );
-        return { ...board, members: members.rows, lists: [] };
+        const lists = await client.query<List>('SELECT id, name, position FROM lists WHERE board_id = $1 ORDER BY position', [boardId]);
+        const cards = await client.query<Card>(`SELECT ${CARD} FROM cards WHERE board_id = $1 ORDER BY position`, [boardId]);
+        return {
+          ...board,
+          members: members.rows,
+          lists: lists.rows.map((list) => ({ ...list, cards: cards.rows.filter((card) => card.listId === list.id) })),
+        };
       },
       'BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY',
     );
