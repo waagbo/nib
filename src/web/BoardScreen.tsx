@@ -7,12 +7,17 @@ import {
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { api, type Card, type FullBoard, type List } from './api.ts';
+import { api, type Card, type CardChanges, type FullBoard, type List } from './api.ts';
+import { CardDialog } from './CardDialog.tsx';
+import { CardFace } from './CardFace.tsx';
 import { NewItem } from './NewItem.tsx';
 
 // Cards and Lists have different number ranges. A prefix keeps their drag identifiers apart.
 const cardKey = (id: number) => `card-${id}`;
 const listKey = (id: number) => `list-${id}`;
+
+// The Enter key opens a Card. Thus only the Space key starts a drag.
+const keyboardCodes = { start: ['Space'], cancel: ['Escape'], end: ['Space', 'Enter', 'Tab'] };
 
 /** The List that a drag identifier is in, or is. */
 const listAt = (lists: List[], key: string) =>
@@ -21,6 +26,9 @@ const listAt = (lists: List[], key: string) =>
 export function BoardScreen({ id, onError }: { id: string; onError: (error: unknown) => void }) {
   const [board, setBoard] = useState<FullBoard>();
   const [dragged, setDragged] = useState<Card>();
+  const [opened, setOpened] = useState<Card>();
+  // The mouse button can come up on a Card after its drag. That click must not open the Card.
+  const wasDragged = useRef(false);
   const beforeDrag = useRef<FullBoard>(undefined);
   const dragging = useRef(false);
   const latestLoad = useRef(0);
@@ -45,7 +53,7 @@ export function BoardScreen({ id, onError }: { id: string; onError: (error: unkn
     useSensor(MouseSensor, { activationConstraint: { distance: 5 } }),
     // A long press starts a drag, so that a swipe can scroll.
     useSensor(TouchSensor, { activationConstraint: { delay: 250, tolerance: 5 } }),
-    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates, keyboardCodes }),
   );
 
   if (!board) return <main />;
@@ -57,6 +65,11 @@ export function BoardScreen({ id, onError }: { id: string; onError: (error: unkn
       onError(error);
       throw error;
     }
+    await load();
+  }
+
+  async function changeCard(method: 'PATCH' | 'DELETE', card: Card, changes?: CardChanges) {
+    await api(method, `/cards/${card.id}`, changes);
     await load();
   }
 
@@ -128,6 +141,7 @@ export function BoardScreen({ id, onError }: { id: string; onError: (error: unkn
         collisionDetection={closestCorners}
         onDragStart={({ active }) => {
           dragging.current = true;
+          wasDragged.current = true;
           beforeDrag.current = board;
           setDragged(listAt(board.lists, String(active.id))?.cards.find((c) => cardKey(c.id) === active.id));
         }}
@@ -138,6 +152,9 @@ export function BoardScreen({ id, onError }: { id: string; onError: (error: unkn
         <div className="lists">
           {board.lists.map((list) => (
             <ListColumn key={list.id} list={list}
+              onOpen={(card) => setOpened(card)}
+              onPress={() => { wasDragged.current = false; }}
+              wasDragged={() => wasDragged.current}
               onAdd={(title) => add(`/lists/${list.id}/cards`, { title })} />
           ))}
           <div className="list add-list">
@@ -145,20 +162,33 @@ export function BoardScreen({ id, onError }: { id: string; onError: (error: unkn
               onAdd={(name) => add(`/boards/${board.id}/lists`, { name })} />
           </div>
         </div>
-        <DragOverlay>{dragged && <div className="card">{dragged.title}</div>}</DragOverlay>
+        <DragOverlay>{dragged && <div className="card"><CardFace card={dragged} /></div>}</DragOverlay>
       </DndContext>
+      {opened && (
+        <CardDialog key={opened.id} card={opened} onError={onError} onClose={() => setOpened(undefined)}
+          onSave={(changes) => changeCard('PATCH', opened, changes)}
+          onDelete={() => changeCard('DELETE', opened)} />
+      )}
     </main>
   );
 }
 
-function ListColumn({ list, onAdd }: { list: List; onAdd: (title: string) => Promise<void> }) {
+/** How a Card on the Board opens. */
+interface Opening {
+  onOpen: (card: Card) => void;
+  /** A pointer goes down on a Card, so a new click starts. */
+  onPress: () => void;
+  wasDragged: () => boolean;
+}
+
+function ListColumn({ list, onAdd, ...opening }: Opening & { list: List; onAdd: (title: string) => Promise<void> }) {
   const { setNodeRef } = useDroppable({ id: listKey(list.id) });
   return (
     <section className="list" aria-label={list.name}>
       <h2>{list.name}</h2>
       <SortableContext items={list.cards.map((c) => cardKey(c.id))} strategy={verticalListSortingStrategy}>
         <ul ref={setNodeRef}>
-          {list.cards.map((card) => <CardItem key={card.id} card={card} />)}
+          {list.cards.map((card) => <CardItem key={card.id} card={card} {...opening} />)}
         </ul>
       </SortableContext>
       <NewItem label="New card" button="Add card" maxLength={200} onAdd={onAdd} />
@@ -166,12 +196,24 @@ function ListColumn({ list, onAdd }: { list: List; onAdd: (title: string) => Pro
   );
 }
 
-function CardItem({ card }: { card: Card }) {
+function CardItem({ card, onOpen, onPress, wasDragged }: Opening & { card: Card }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } =
     useSortable({ id: cardKey(card.id) });
   return (
     <li ref={setNodeRef} style={{ transform: CSS.Translate.toString(transform), transition }}>
-      <div className={isDragging ? 'card placeholder' : 'card'} {...attributes} {...listeners}>{card.title}</div>
+      <div className={isDragging ? 'card placeholder' : 'card'} {...attributes} {...listeners}
+        onPointerDownCapture={onPress}
+        onClick={() => { if (!wasDragged()) onOpen(card); }}
+        onKeyDown={(event) => {
+          listeners?.onKeyDown(event);
+          // During a drag, the Enter key drops the Card.
+          if (event.key !== 'Enter' || event.repeat || isDragging) return;
+          // Without this, the key would also go to the field that gets the focus.
+          event.preventDefault();
+          onOpen(card);
+        }}>
+        <CardFace card={card} />
+      </div>
     </li>
   );
 }

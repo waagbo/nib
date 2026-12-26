@@ -1,0 +1,83 @@
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { ApiError, type Card, type CardChanges } from './api.ts';
+
+/** A Card on top of the Board, with each of its fields. */
+export function CardDialog(props: {
+  /** The Card as it was when the User opened it. */
+  card: Card;
+  onSave: (changes: CardChanges) => Promise<void>;
+  onDelete: () => Promise<void>;
+  onClose: () => void;
+  onError: (error: unknown) => void;
+}) {
+  const { card } = props;
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [title, setTitle] = useState(card.title);
+  const [description, setDescription] = useState(card.description);
+  const [dueDate, setDueDate] = useState(card.dueDate ?? '');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    if (!dialog.current!.open) dialog.current!.showModal();
+  }, []);
+
+  // close() gives the focus back to the Card on the Board.
+  const close = () => dialog.current?.close();
+
+  async function run(change: () => Promise<void>) {
+    if (busy) return;
+    setBusy(true);
+    setError('');
+    try {
+      await change();
+      close();
+    } catch (e) {
+      // Without a session, the login screen replaces the Board.
+      if (e instanceof ApiError && e.status === 401) props.onError(e);
+      else setError((e as Error).message);
+      setBusy(false);
+    }
+  }
+
+  function save(event: FormEvent) {
+    event.preventDefault();
+    if (!title.trim()) return setError('The title cannot be blank.');
+    // Only the changed fields, so that the save does not undo a change of a different Member.
+    const changes: CardChanges = {};
+    if (title !== card.title) changes.title = title;
+    if (description !== card.description) changes.description = description;
+    if (dueDate !== (card.dueDate ?? '')) changes.dueDate = dueDate || null;
+    if (Object.keys(changes).length === 0) return close();
+    void run(() => props.onSave(changes));
+  }
+
+  return (
+    <dialog ref={dialog} className="card-dialog" aria-label="Card" onClose={props.onClose}
+      onCancel={(e) => { if (busy) e.preventDefault(); }}>
+      <form onSubmit={save}>
+        <label>
+          Title
+          <input maxLength={200} value={title} onChange={(e) => setTitle(e.target.value)} />
+        </label>
+        <label>
+          Description
+          <textarea rows={8} maxLength={10000} value={description} onChange={(e) => setDescription(e.target.value)} />
+        </label>
+        <label>
+          Due date
+          <input type="date" min="0001-01-01" max="9999-12-31" value={dueDate}
+            onChange={(e) => setDueDate(e.target.value)} />
+        </label>
+        {error && <p role="alert">{error}</p>}
+        <div className="actions">
+          <button type="button" className="link danger" disabled={busy} onClick={() => void run(props.onDelete)}>
+            Delete card
+          </button>
+          <button type="button" className="link" disabled={busy} onClick={close}>Cancel</button>
+          <button type="submit" disabled={busy}>Save</button>
+        </div>
+      </form>
+    </dialog>
+  );
+}

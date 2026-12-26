@@ -183,3 +183,133 @@ test('a failed add keeps the text, and an ended session shows the login screen',
   await add.click();
   await expect(page.getByRole('button', { name: 'Log in' })).toBeVisible();
 });
+
+const dialog = (page: Page) => page.getByRole('dialog');
+
+test('a click or Enter opens a Card, and the User changes it', async ({ page }) => {
+  await boardPage(page, 'open@example.com');
+  const sent: object[] = [];
+  page.on('request', (r) => { if (r.method() === 'PATCH') sent.push(r.postDataJSON()); });
+
+  await card(page, 'Card A').click();
+  await expect(dialog(page).getByLabel('Title')).toHaveValue('Card A');
+  await dialog(page).getByLabel('Description').fill('First line\nSecond line');
+  await dialog(page).getByLabel('Due date').fill('2030-05-17');
+  await dialog(page).getByRole('button', { name: 'Save' }).click();
+  await expect(dialog(page)).toHaveCount(0);
+  await expect(card(page, 'Card A Due May 17, 2030')).toBeVisible();
+
+  await page.reload();
+  await card(page, 'Card A Due May 17, 2030').focus();
+  await page.keyboard.press('Enter');
+  await expect(dialog(page).getByLabel('Description')).toHaveValue('First line\nSecond line');
+  await expect(dialog(page).getByLabel('Due date')).toHaveValue('2030-05-17');
+  await dialog(page).getByLabel('Title').fill('Card Z');
+  await dialog(page).getByLabel('Title').press('Enter');
+  await expect(dialog(page)).toHaveCount(0);
+  await expect(card(page, 'Card Z Due May 17, 2030')).toBeFocused();
+
+  await card(page, 'Card Z Due May 17, 2030').click();
+  await dialog(page).getByLabel('Due date').fill('');
+  await dialog(page).getByRole('button', { name: 'Save' }).click();
+  await expect(card(page, 'Card Z')).toBeVisible();
+  // Each edit sends only the changed fields.
+  expect(sent).toEqual([
+    { description: 'First line\nSecond line', dueDate: '2030-05-17' }, { title: 'Card Z' }, { dueDate: null },
+  ]);
+});
+
+test('Cancel and Escape close a Card without a change, and a User deletes a Card', async ({ page }) => {
+  await boardPage(page, 'delete@example.com');
+  let changes = 0;
+  page.on('request', (r) => { if (r.method() === 'PATCH') changes++; });
+  for (const close of [
+    () => dialog(page).getByRole('button', { name: 'Cancel' }).click(),
+    () => page.keyboard.press('Escape'),
+  ]) {
+    await card(page, 'Card A').click();
+    await dialog(page).getByLabel('Title').fill('Not saved');
+    await close();
+    await expect(dialog(page)).toHaveCount(0);
+  }
+  await card(page, 'Card A').click();
+  await dialog(page).getByRole('button', { name: 'Save' }).click();
+  await expect(dialog(page)).toHaveCount(0);
+  expect(changes).toBe(0);
+
+  await card(page, 'Card A').click();
+  await dialog(page).getByRole('button', { name: 'Delete card' }).click();
+  await expect(dialog(page)).toHaveCount(0);
+  await expect(cardsIn(page, 'To do')).toHaveText(['Card B']);
+  await page.reload();
+  await expect(cardsIn(page, 'To do')).toHaveText(['Card B']);
+});
+
+test('a failed save shows the error in the Card and keeps the text', async ({ page }) => {
+  await boardPage(page, 'save@example.com');
+  await card(page, 'Card A').click();
+  await dialog(page).getByLabel('Title').fill('   ');
+  await dialog(page).getByRole('button', { name: 'Save' }).click();
+  await expect(dialog(page).getByRole('alert')).toBeVisible();
+  await expect(dialog(page).getByLabel('Title')).toHaveValue('   ');
+
+  await dialog(page).getByLabel('Title').fill('Card C');
+  await page.route('**/api/cards/*', (route) => route.fulfill({ status: 500, json: { error: 'something went wrong' } }));
+  for (const button of ['Save', 'Delete card']) {
+    await dialog(page).getByRole('button', { name: button }).click();
+    await expect(dialog(page).getByRole('alert')).toHaveText('something went wrong');
+    await expect(dialog(page).getByLabel('Title')).toHaveValue('Card C');
+  }
+
+  await page.unroute('**/api/cards/*');
+  await page.context().clearCookies();
+  await dialog(page).getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByRole('button', { name: 'Log in' })).toBeVisible();
+});
+
+test('a drag does not open the Card', async ({ page }) => {
+  await boardPage(page, 'noopen@example.com');
+  await drag(page, 'Card B', card(page, 'Card A'));
+  await expect(cardsIn(page, 'To do')).toHaveText(['Card B', 'Card A']);
+  await expect(dialog(page)).toHaveCount(0);
+  await page.waitForTimeout(300); // The drop animation ends.
+
+  // A drag that Escape stops, with the mouse button released later above the same Card.
+  const from = await middle(page, 'Card B');
+  await page.mouse.move(...from);
+  await page.mouse.down();
+  await page.mouse.move(from[0] + 40, from[1], { steps: 5 });
+  await page.keyboard.press('Escape');
+  await page.mouse.move(...from, { steps: 5 });
+  await page.waitForTimeout(300);
+  await page.mouse.up();
+  await expect(dialog(page)).toHaveCount(0);
+
+  // A keyboard drag that Enter ends. The next click and the next Enter open the Card.
+  await card(page, 'Card B').focus();
+  await page.keyboard.press('Space');
+  await expect(page.locator('[aria-live]')).toContainText('over droppable area');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('[aria-live]')).toContainText('was dropped');
+  await expect(dialog(page)).toHaveCount(0);
+  await card(page, 'Card B').click();
+  await expect(dialog(page).getByLabel('Title')).toHaveValue('Card B');
+});
+
+test.describe('due dates on a device in Auckland', () => {
+  test.use({ timezoneId: 'Pacific/Auckland', locale: 'en-US' });
+
+  test('a date before today of the device is marked as passed, and today is not', async ({ page }) => {
+    // 11:30 on 1 March in UTC is already 2 March in Auckland.
+    await page.clock.setFixedTime(new Date('2027-03-01T11:30:00Z'));
+    await boardPage(page, 'due@example.com');
+    for (const [title, date] of [['Card A', '2027-03-01'], ['Card B', '2027-03-02']]) {
+      await card(page, title).click();
+      await dialog(page).getByLabel('Due date').fill(date);
+      await dialog(page).getByRole('button', { name: 'Save' }).click();
+      await expect(dialog(page)).toHaveCount(0);
+    }
+    await expect(card(page, 'Card A Overdue: Mar 1, 2027')).toBeVisible();
+    await expect(card(page, 'Card B Due Mar 2, 2027')).toBeVisible();
+  });
+});

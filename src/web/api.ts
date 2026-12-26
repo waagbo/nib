@@ -1,6 +1,9 @@
 export interface User { id: number; name: string; email: string }
 export interface Board { id: number; name: string; ownerId: number }
-export interface Card { id: number; listId: number; title: string; position: number }
+export interface Card {
+  id: number; listId: number; title: string; description: string; dueDate: string | null; position: number;
+}
+export type CardChanges = Partial<Pick<Card, 'title' | 'description' | 'dueDate'>>;
 export interface List { id: number; name: string; position: number; cards: Card[] }
 export interface FullBoard extends Board { members: User[]; lists: List[] }
 
@@ -10,7 +13,7 @@ export class ApiError extends Error {
   }
 }
 
-export async function api<T = void>(method: 'GET' | 'POST', path: string, body?: object): Promise<T> {
+export async function api<T = void>(method: 'GET' | 'POST' | 'PATCH' | 'DELETE', path: string, body?: object): Promise<T> {
   const response = await fetch(`/api${path}`, {
     method,
     headers: body ? { 'content-type': 'application/json' } : undefined,

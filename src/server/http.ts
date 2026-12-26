@@ -4,12 +4,18 @@ export class HttpError extends Error {
   }
 }
 
-/** A JSON Schema for a body in which each field is necessary. */
-export function body(properties: Record<string, object>) {
-  return { body: { type: 'object', required: Object.keys(properties), properties } };
+/** A JSON Schema for a body. The fields in `necessary` must be there, and those in `optional` can be. */
+export function body(necessary: Record<string, object>, optional: Record<string, object> = {}) {
+  return { body: { type: 'object', required: Object.keys(necessary), properties: { ...necessary, ...optional } } };
 }
 
 /** Text that is not blank. PostgreSQL cannot store the character NUL. */
 export function text(maxLength: number) {
   return { type: 'string', maxLength, pattern: '^[^\\u0000]*[^\\s\\u0000][^\\u0000]*$' };
 }
+
+/** A description of a Card. It can be empty. */
+export const description = { type: 'string', maxLength: 10000, pattern: '^[^\\u0000]*$' };
+
+/** A real date as `YYYY-MM-DD`, or null. PostgreSQL has no year 0. */
+export const dueDate = { type: 'string', nullable: true, format: 'date', pattern: '^(?!0000)' };

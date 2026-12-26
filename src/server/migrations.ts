@@ -49,4 +49,12 @@ export const migrations: Record<string, Migration> = {
         DEFERRABLE INITIALLY DEFERRED`.execute(db);
     },
   },
+  '003_card_details': {
+    async up(db: Kysely<any>) {
+      await db.schema.alterTable('cards')
+        .addColumn('description', 'varchar(10000)', (c) => c.notNull().defaultTo(''))
+        .addColumn('due_date', 'date')
+        .execute();
+    },
+  },
 };

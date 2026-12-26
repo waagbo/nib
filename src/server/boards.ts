@@ -2,7 +2,7 @@ import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { sql, type Transaction } from 'kysely';
 import type { User } from './accounts.js';
 import type { Database, Db } from './db.js';
-import { body, HttpError, text } from './http.js';
+import { body, description, dueDate, HttpError, text } from './http.js';
 
 type Tx = Transaction<Database>;
 type Params = { Params: { id: string } };
@@ -42,7 +42,17 @@ const boardOfCard = async (db: Db | Tx, cardId: number) =>
   (await db.selectFrom('cards').innerJoin('lists', 'lists.id', 'cards.list_id')
     .select('lists.board_id').where('cards.id', '=', cardId).executeTakeFirst())?.board_id;
 
-const cardColumns = ['id', 'list_id as listId', 'title', 'position'] as const;
+const cardColumns = [
+  'cards.id', 'cards.list_id as listId', 'cards.title', 'cards.description',
+  sql<string | null>`to_char(cards.due_date, 'YYYY-MM-DD')`.as('dueDate'),
+  'cards.position',
+] as const;
+
+/** Moves up the Cards that are below the position that a Card left. */
+async function closeGap(trx: Tx, left: { list_id: number; position: number }) {
+  await trx.updateTable('cards').set((eb) => ({ position: eb('position', '-', 1) }))
+    .where('list_id', '=', left.list_id).where('position', '>', left.position).execute();
+}
 
 export function boards(app: FastifyInstance, db: Db, session: {
   requireUser: (request: FastifyRequest) => Promise<User>;
@@ -104,7 +114,7 @@ export function boards(app: FastifyInstance, db: Db, session: {
         .execute();
       const cards = await trx.selectFrom('cards')
         .innerJoin('lists', 'lists.id', 'cards.list_id')
-        .select(['cards.id', 'cards.list_id as listId', 'cards.title', 'cards.position'])
+        .select(cardColumns)
         .where('lists.board_id', '=', board.id)
         .orderBy('cards.position')
         .execute();
@@ -134,9 +144,9 @@ export function boards(app: FastifyInstance, db: Db, session: {
     },
   );
 
-  app.post<Params & { Body: { title: string } }>(
+  app.post<Params & { Body: { title: string; description?: string; dueDate?: string | null } }>(
     '/api/lists/:id/cards',
-    { ...loggedIn, schema: body({ title: text(200) }) },
+    { ...loggedIn, schema: body({ title: text(200) }, { description, dueDate }) },
     async (request, reply) => {
       const user = await requireUser(request);
       const listId = idOf(request);
@@ -144,6 +154,8 @@ export function boards(app: FastifyInstance, db: Db, session: {
         .values({
           list_id: listId,
           title: request.body.title.trim(),
+          description: request.body.description,
+          due_date: request.body.dueDate,
           position: sql<number>`(SELECT count(*) FROM cards WHERE list_id = ${listId})`,
         })
         .returning(cardColumns)
@@ -151,6 +163,38 @@ export function boards(app: FastifyInstance, db: Db, session: {
       return reply.code(201).send(card);
     },
   );
+
+  app.patch<Params & { Body: { title?: string; description?: string; dueDate?: string | null } }>(
+    '/api/cards/:id',
+    { ...loggedIn, schema: body({}, { title: text(200), description, dueDate }) },
+    async (request) => {
+      const user = await requireUser(request);
+      const cardId = idOf(request);
+      await requireMember(db, await boardOfCard(db, cardId), user);
+      const { title, description: newDescription, dueDate: newDueDate } = request.body;
+      // Kysely leaves out a field that is undefined. Thus only the fields of the request change.
+      const changes = { title: title?.trim(), description: newDescription, due_date: newDueDate };
+      // An UPDATE must set one field or more.
+      const card = Object.values(changes).every((value) => value === undefined)
+        ? await db.selectFrom('cards').select(cardColumns).where('id', '=', cardId).executeTakeFirst()
+        : await db.updateTable('cards').set(changes).where('id', '=', cardId).returning(cardColumns).executeTakeFirst();
+      // A deletion at the same time can remove the Card after the access check.
+      if (!card) throw notFound();
+      return card;
+    },
+  );
+
+  app.delete<Params>('/api/cards/:id', { ...loggedIn }, async (request, reply) => {
+    const user = await requireUser(request);
+    const cardId = idOf(request);
+    await changeOrder(await boardOfCard(db, cardId), user, async (trx) => {
+      const card = await trx.deleteFrom('cards').where('id', '=', cardId)
+        .returning(['list_id', 'position']).executeTakeFirst();
+      if (!card) throw notFound();
+      await closeGap(trx, card);
+    });
+    return reply.code(204).send();
+  });
 
   app.post<Params & { Body: { listId: number; position: number } }>(
     '/api/cards/:id/move',
@@ -167,13 +211,13 @@ export function boards(app: FastifyInstance, db: Db, session: {
           await requireMember(trx, targetBoardId, user);
           throw new HttpError(400, 'a card cannot move to a different board');
         }
-        // Read after the lock: an earlier move can have changed the List of the Card.
+        // Read after the lock: an earlier move or deletion can have changed the Card.
         const card = await trx.selectFrom('cards').select(['list_id', 'position'])
-          .where('id', '=', cardId).executeTakeFirstOrThrow();
+          .where('id', '=', cardId).executeTakeFirst();
+        if (!card) throw notFound();
 
         // Close the gap, then make room.
-        await trx.updateTable('cards').set((eb) => ({ position: eb('position', '-', 1) }))
-          .where('list_id', '=', card.list_id).where('position', '>', card.position).execute();
+        await closeGap(trx, card);
         const { count } = await trx.selectFrom('cards')
           .select((eb) => eb.fn.countAll<string>().as('count'))
           .where('list_id', '=', listId).where('id', '!=', cardId)

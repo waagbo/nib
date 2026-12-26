@@ -1,4 +1,4 @@
-import { Kysely, PostgresDialect, type Generated } from 'kysely';
+import { Kysely, PostgresDialect, type ColumnType, type Generated } from 'kysely';
 import { Migrator, type Migration } from 'kysely/migration';
 import pg from 'pg';
 import { migrations } from './migrations.js';
@@ -9,7 +9,12 @@ export interface Database {
   boards: { id: Generated<number>; name: string; owner_id: number };
   members: { board_id: number; user_id: number };
   lists: { id: Generated<number>; board_id: number; name: string; position: number };
-  cards: { id: Generated<number>; list_id: number; title: string; position: number };
+  cards: {
+    id: Generated<number>; list_id: number; title: string; position: number;
+    description: Generated<string>;
+    /** Read it with to_char: the driver makes a `date` into a time of the local zone. */
+    due_date: ColumnType<string | null, string | null | undefined, string | null>;
+  };
 }
 
 export type Db = Kysely<Database>;
