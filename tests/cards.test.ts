@@ -26,6 +26,13 @@ async function listWithCards(...titles: string[]) {
   return { user, board, path, list, add, cards, shown, order };
 }
 
+/** The titles in each List of the Board, after checking that positions count from 0 without gaps. */
+async function titlesByList(user: ReturnType<typeof visitor>, path: string) {
+  const lists: { cards: { title: string; position: number }[] }[] = (await user.request("GET", path)).body.lists;
+  for (const { cards } of lists) expect(cards.map((card) => card.position)).toEqual(cards.map((_, index) => index));
+  return lists.map((list) => list.cards.map((card) => card.title));
+}
+
 describe("adding a Card", () => {
   it("places it last in its List", async () => {
     const { user, list, add, shown } = await listWithCards();
@@ -127,12 +134,7 @@ describe("moving a Card", () => {
     const setup = await listWithCards("A", "B", "C");
     const { body: other } = await setup.user.request("POST", `${setup.path}/lists`, { name: "Done" });
     for (const title of done) await setup.user.request("POST", `/api/lists/${other.id}/cards`, { title });
-    /** The titles in each List, after checking that positions count from 0 without gaps. */
-    const orders = async () => {
-      const lists: { cards: { title: string; position: number }[] }[] = (await setup.user.request("GET", setup.path)).body.lists;
-      for (const { cards } of lists) expect(cards.map((card) => card.position)).toEqual(cards.map((_, index) => index));
-      return lists.map((list) => list.cards.map((card) => card.title));
-    };
+    const orders = () => titlesByList(setup.user, setup.path);
     return { ...setup, other, orders };
   }
 
@@ -231,12 +233,8 @@ describe("moves at the same time", () => {
     const { body: other } = await setup.user.request("POST", `${setup.path}/lists`, { name: "Done" });
     const move = (index: number, listId: number, position: number) =>
       setup.user.request("POST", `/api/cards/${setup.cards[index]!.id}/move`, { listId, position });
-    /** Every title on the Board, after checking that each List counts from 0 without gaps. */
-    const everywhere = async () => {
-      const lists: { cards: { title: string; position: number }[] }[] = (await setup.user.request("GET", setup.path)).body.lists;
-      for (const { cards } of lists) expect(cards.map((card) => card.position)).toEqual(cards.map((_, index) => index));
-      return lists.flatMap((list) => list.cards.map((card) => card.title)).sort();
-    };
+    /** Every title on the Board. */
+    const everywhere = async () => (await titlesByList(setup.user, setup.path)).flat().sort();
     return { ...setup, other, move, everywhere };
   }
 

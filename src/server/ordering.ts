@@ -82,6 +82,14 @@ export async function moveTo(client: pg.PoolClient, order: Order, parentId: numb
   return true;
 }
 
+/** Moves those after a position that has been left one towards the start. */
+async function closeGap(client: pg.PoolClient, order: Order, parentId: number, left: number): Promise<void> {
+  await client.query(`UPDATE ${order.table} SET position = position - 1 WHERE ${order.parentColumn} = $1 AND position > $2`, [
+    parentId,
+    left,
+  ]);
+}
+
 /** The parent the item is in now. Undefined when it is gone. Call only after locking the parents it can move between. */
 export async function parentOf(client: pg.PoolClient, order: Order, id: number): Promise<number | undefined> {
   const { rows } = await client.query<{ parent: number }>(
@@ -110,10 +118,7 @@ export async function transfer(
     to,
   ]);
   await client.query(`UPDATE ${order.table} SET ${order.parentColumn} = $1, position = $2 WHERE id = $3`, [toParentId, to, id]);
-  await client.query(`UPDATE ${order.table} SET position = position - 1 WHERE ${order.parentColumn} = $1 AND position > $2`, [
-    fromParentId,
-    from,
-  ]);
+  await closeGap(client, order, fromParentId, from);
 }
 
 /** Deletes the item and closes the gap it leaves. False when it no longer exists. */
@@ -122,9 +127,6 @@ export async function remove(client: pg.PoolClient, order: Order, parentId: numb
   const from = await positionOf(client, order, parentId, id);
   if (from === undefined) return false;
   await client.query(`DELETE FROM ${order.table} WHERE id = $1`, [id]);
-  await client.query(`UPDATE ${order.table} SET position = position - 1 WHERE ${order.parentColumn} = $1 AND position > $2`, [
-    parentId,
-    from,
-  ]);
+  await closeGap(client, order, parentId, from);
   return true;
 }

@@ -39,9 +39,9 @@ export function CardDialog({ card, lists, members, busy, error, onSave, onMove, 
   const current = lists.find((list) => list.id === card.listId)!;
   // A chosen List may since have been deleted.
   const target = lists.find((list) => list.id === choice.listId) ?? current;
-  const places = target.cards.length + (target === current ? 0 : 1);
+  const positionCount = target.cards.length + (target === current ? 0 : 1);
   // In another List, last unless chosen otherwise.
-  const position = Math.min(choice.position ?? (target === current ? card.position : places - 1), places - 1);
+  const position = Math.min(choice.position ?? (target === current ? card.position : positionCount - 1), positionCount - 1);
 
   useEffect(() => {
     const element = dialog.current!;
@@ -166,8 +166,8 @@ export function CardDialog({ card, lists, members, busy, error, onSave, onMove, 
           </label>
           <label>
             Position
-            <select value={position} onChange={(e) => setChoice({ listId: target.id, position: Number(e.target.value) })}>
-              {Array.from({ length: places }, (_, index) => (
+            <select value={position} onChange={(e) => setChoice({ ...choice, position: Number(e.target.value) })}>
+              {Array.from({ length: positionCount }, (_, index) => (
                 <option key={index} value={index}>
                   {index + 1}
                 </option>
