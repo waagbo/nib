@@ -39,6 +39,10 @@ The basic design gives the screens and the API. [ADR 0001](../../docs/adr/0001-t
 - A new optional variable, `TRUST_PROXY`, makes the server read the client address and the HTTPS state from the proxy. This adds to the basic design.
 - The cookie is `Secure` when the request came over HTTPS.
 
+- `TRUST_PROXY` is a list of proxy addresses, CIDR ranges or the names `loopback`, `linklocal` and `uniquelocal`. Other values stop the start.
+- The limit for login attempts and the 30 days include the exact boundary. A successful login does not reset the count.
+- An attempt that is in progress counts as a failure, so that a burst cannot pass the limit.
+
 ### Behavior
 
 - A new board has no lists.
@@ -91,7 +95,7 @@ A user name, board name or list name has a maximum of 100 characters. A card tit
   - The session cookie and the stored token obey the rules above.
   - API tests examine these rules, and one browser test does the drag and the reload.
   - The README tells how to run the app and the tests.
-- [ ] **2. Log in and log out**: a user logs out and logs in again, also on a public server behind an HTTPS proxy.
+- [x] **2. Log in and log out**: a user logs out and logs in again, also on a public server behind an HTTPS proxy.
   - Login and logout operate as the basic design describes, with a screen for login.
   - The session cookie stays after the browser closes, for as long as the session.
   - The server refuses login attempts above the limit.
@@ -102,6 +106,12 @@ A user name, board name or list name has a maximum of 100 characters. A card tit
   - The board marks an overdue card clearly.
   - The browser sends only the changed fields.
   - The browser asks for confirmation before it deletes the card.
+  - A title is not empty and has a maximum of 200 characters. A description can be empty and has a maximum of 10,000.
+  - A due date is a real date such as `2027-03-01`, or null. A person can remove it.
+  - A card is overdue only when its due date is before today on the device of the viewer.
+  - A deleted card leaves no gap in the positions of its list.
+  - A person who is not a member gets 404 for a change or a deletion of a card.
+  - A click on a card opens it, and a drag still moves it.
 - [ ] **4. Members**: the owner invites and removes members, a member can leave, and a member assigns a card.
   - The access rules above apply, with 403 for an owner action by a different member.
   - The board shows its members and the assigned member of each card.

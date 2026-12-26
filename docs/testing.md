@@ -15,7 +15,7 @@ The tests need `DATABASE_URL` with a role that has `CREATE` on the database. Eac
 
 | Part | API test | Browser test | Not tested |
 | ---- | -------- | ------------ | ---------- |
-| Accounts | Sign-up, password and email rules, session cookie, stored hashes, 401 | Sign-up | `Secure` cookie over HTTPS |
+| Accounts | Sign-up, login, logout, password and email rules, session cookie and expiry, stored hashes, limit on failed logins, `TRUST_PROXY`, `Secure` cookie, 401 | Sign-up, logout, login, failed logout, server reads `TRUST_PROXY` | A real HTTPS proxy, a chain of proxies, a browser that closes and opens again, login timing |
 | Boards | Boards of a user, lists, cards, card moves, moves at the same time, length limits, 404 for a person who is not a member | Make a board, lists and a card, drag a card to another list, reload | Browsers other than Chromium |
 | Web app | | The drag to another list | A drag in the same list, a drop outside a list, a failed move, fast moves one after the other |
 | Server | Start, tables made one time, data kept, details hidden in a 500 | `npm run build` and `npm start` | |
