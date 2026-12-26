@@ -98,8 +98,14 @@ describe('login and logout', () => {
 });
 
 describe('sessions', () => {
+  let direct: Awaited<ReturnType<typeof startTestApp>>;
+  beforeAll(async () => {
+    direct = await startTestApp({ trustProxy: false });
+  });
+  afterAll(async () => direct.stop());
+
   it('sets an HttpOnly, SameSite=Lax cookie for 30 days, Secure only over HTTPS', async () => {
-    const response = await app.client().request(
+    const response = await direct.client().request(
       'POST',
       '/api/signup',
       { name: 'Kim', email: 'kim@example.com', password: 'correct horse' },

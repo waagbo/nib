@@ -30,6 +30,7 @@ export function registerApi(app: FastifyInstance, users: Users, boards: Boards) 
       input.text(body, 'name', 100),
       input.email(body),
       input.newPassword(body),
+      request.ip,
     );
     setSession(request, reply, token).code(201);
     return user;
@@ -37,7 +38,7 @@ export function registerApi(app: FastifyInstance, users: Users, boards: Boards) 
 
   app.post('/api/login', async (request, reply) => {
     const { email, password } = input.credentials(input.object(request.body));
-    const { user, token } = await users.logIn(email, password);
+    const { user, token } = await users.logIn(email, password, request.ip);
     setSession(request, reply, token);
     return user;
   });

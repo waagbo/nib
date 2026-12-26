@@ -12,7 +12,8 @@ export async function startTestApp(options: Options = {}) {
   const app = await startApp({
     databaseUrl: proxy?.url ?? schema.url,
     port: 0,
-    trustProxy: options.trustProxy ?? false,
+    // Believed, so that each client counts as one address of its own for the limits.
+    trustProxy: options.trustProxy ?? true,
   });
   if (options.proxy !== 'down') await app.ready;
   return {
@@ -28,9 +29,13 @@ export async function startTestApp(options: Options = {}) {
   };
 }
 
-/** A browser-like caller: it keeps its session cookie. */
+let clients = 0;
+
+/** A browser-like caller: it keeps its session cookie, and has an address of its own. */
 export class Client {
   cookie = '';
+  /** What a trusted proxy would send; a server that trusts none ignores it. */
+  address = `10.${(++clients >> 16) & 255}.${(clients >> 8) & 255}.${clients & 255}`;
   constructor(readonly baseUrl: string) {}
 
   async request(method: string, path: string, body?: unknown, headers: Record<string, string> = {}) {
@@ -39,6 +44,7 @@ export class Client {
       headers: {
         ...(body === undefined ? {} : { 'content-type': 'application/json' }),
         ...(this.cookie ? { cookie: this.cookie } : {}),
+        'x-forwarded-for': this.address,
         ...headers,
       },
       body: body === undefined ? undefined : typeof body === 'string' ? body : JSON.stringify(body),

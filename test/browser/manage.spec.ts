@@ -1,5 +1,5 @@
 import { expect, type Locator, type Page, type Request, type Route, test } from '@playwright/test';
-import { addMember, card, cardsOn, drag, list, makeBoard, moveByKeyboard, newEmail, PASSWORD, signedUp, touch } from './helpers.ts';
+import { addMember, card, cardsOn, drag, list, makeBoard, moveByKeyboard, newEmail, PASSWORD, signedUp, touch, ownAddress } from './helpers.ts';
 
 const unavailable = (route: Route) =>
   route.fulfill({ status: 503, json: { error: 'The database is not available, try again soon' } });
@@ -315,6 +315,7 @@ test('a name can be set back after a save whose answer was lost', async ({ page 
 test('names and titles of the full length in emoji can be typed and changed', async ({ page }) => {
   const full = '😀'.repeat(100);
   const changed = `${'😀'.repeat(99)}a`;
+  await page.setExtraHTTPHeaders(ownAddress());
   await page.goto('/signup');
   await page.getByLabel('Name').fill(full);
   await page.getByLabel('Email').fill(newEmail());

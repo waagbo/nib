@@ -1,7 +1,8 @@
 import { expect, test } from '@playwright/test';
-import { card, cardsOn, drag, list, makeBoard, moveByKeyboard, newEmail, PASSWORD, saving, signedUp, touch } from './helpers.ts';
+import { card, cardsOn, drag, list, makeBoard, moveByKeyboard, newEmail, ownAddress, PASSWORD, saving, signedUp, touch } from './helpers.ts';
 
 test('a user signs up, builds a board and drags a card to the other list', async ({ page, isMobile }) => {
+  await page.setExtraHTTPHeaders(ownAddress());
   await page.goto('/');
   await page.getByRole('link', { name: 'Sign up' }).click();
   await page.getByLabel('Name').fill('Ada');

@@ -4,10 +4,22 @@ import { type APIRequestContext, expect, type Locator, type Page } from '@playwr
 export const newEmail = () => `user-${randomBytes(6).toString('hex')}@example.com`;
 export const PASSWORD = 'correct horse';
 
+/**
+ * The header a proxy would send for an address that no one else has. The limits count by
+ * address, and all the tests sign up from this computer.
+ */
+export function ownAddress() {
+  const [a, b, c] = randomBytes(3);
+  return { 'x-forwarded-for': `10.${a}.${b}.${c}` };
+}
+
 /** Signs up without the screens; the page keeps the session cookie. */
 export async function signedUp(caller: Caller, name = 'Ada') {
   const email = newEmail();
-  const response = await requests(caller).post('/api/signup', { data: { name, email, password: PASSWORD } });
+  const response = await requests(caller).post('/api/signup', {
+    data: { name, email, password: PASSWORD },
+    headers: ownAddress(),
+  });
   expect(response.status()).toBe(201);
   const { id } = await response.json();
   return { id: id as number, email, name };

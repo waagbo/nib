@@ -22,6 +22,12 @@ Then open <http://localhost:3000>. The server creates and updates its own tables
 | `PORT` | Port to listen on. 3000 when not set. |
 | `TRUST_PROXY` | Set to `true` only behind a reverse proxy. The server then believes the proxy about HTTPS and client addresses. Off when not set. |
 
+### Limits on attempts
+
+The server allows 10 failed logins per email and address in 15 minutes, and 10 sign-ups per address in an hour. It keeps the counts in memory, so a restart clears them, and each server process counts on its own.
+
+Behind a reverse proxy, set `TRUST_PROXY`, or all users share the proxy's address and its limits. The proxy must add the client's address to the end of `X-Forwarded-For`, without a port, and the server must not be reachable except through the proxy. Only one proxy is believed.
+
 ## Test
 
 The tests need a PostgreSQL database. They use `TEST_DATABASE_URL`, or else `DATABASE_URL`, and work in schemas of their own (`test_…`), which they remove afterwards. Its user must be allowed to create schemas and functions.
