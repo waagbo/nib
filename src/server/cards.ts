@@ -50,6 +50,11 @@ export async function unassignCards(client: pg.PoolClient, boardId: number, user
   );
 }
 
+/** Moves up the Cards below a place that a Card has left. */
+async function closeGap(client: pg.PoolClient, listId: number, position: number) {
+  await client.query("UPDATE cards SET position = position - 1 WHERE list_id = $1 AND position > $2", [listId, position]);
+}
+
 // A non-Member gets the same answer as for a Card that was never there.
 const cardNotFound = () => new HttpError(404, "That card is no longer available");
 
@@ -142,10 +147,7 @@ export function cardRoutes(app: FastifyInstance, pool: pg.Pool, sessionStore: Se
       );
       const to = Math.min(wanted, counted[0]!.others);
       // Close the gap it leaves, then open one where it goes. Positions may clash until the end.
-      await client.query("UPDATE cards SET position = position - 1 WHERE list_id = $1 AND position > $2", [
-        from.listId,
-        from.position,
-      ]);
+      await closeGap(client, from.listId, from.position);
       await client.query(
         "UPDATE cards SET position = position + 1 WHERE list_id = $1 AND position >= $2 AND id <> $3",
         [listId, to, cardId],
@@ -167,10 +169,7 @@ export function cardRoutes(app: FastifyInstance, pool: pg.Pool, sessionStore: Se
       );
       const gone = rows[0];
       if (!gone) throw cardNotFound();
-      await client.query("UPDATE cards SET position = position - 1 WHERE list_id = $1 AND position > $2", [
-        gone.listId,
-        gone.position,
-      ]);
+      await closeGap(client, gone.listId, gone.position);
     });
     return reply.code(204).send();
   });

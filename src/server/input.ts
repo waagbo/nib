@@ -41,20 +41,20 @@ export function dueDate(value: unknown) {
 
 export const assigneeNotAMember = () => new HttpError(400, "The Assignee must be a Member of this board");
 
+/** Ids are PostgreSQL integers, so nothing else can name anything. */
+const isId = (value: unknown): value is number =>
+  typeof value === "number" && Number.isInteger(value) && value >= 1 && value <= 2 ** 31 - 1;
+
 /** A Card's Assignee as a User id, or null for none. Whether they are a Member is for the caller to check. */
 export function assignee(value: unknown) {
   if (value === null) return null;
-  // Ids are PostgreSQL integers, so nothing else can name a Member.
-  if (typeof value !== "number" || !Number.isInteger(value) || value < 1 || value > 2 ** 31 - 1) throw assigneeNotAMember();
+  if (!isId(value)) throw assigneeNotAMember();
   return value;
 }
 
 /** The List a Card is to move to, as an id. Whether it is on the Card's Board is for the caller to check. */
 export function destination(value: unknown) {
-  // Ids are PostgreSQL integers, so nothing else can name a List.
-  if (typeof value !== "number" || !Number.isInteger(value) || value < 1 || value > 2 ** 31 - 1) {
-    throw new HttpError(400, "Say which list to move the card to");
-  }
+  if (!isId(value)) throw new HttpError(400, "Say which list to move the card to");
   return value;
 }
 

@@ -316,6 +316,10 @@ button.card.overdue {
   border-radius: 6px;
 }
 
+.move .error {
+  flex-basis: 100%;
+}
+
 .move label:first-of-type {
   flex: 1 1 10rem;
   min-width: 0;

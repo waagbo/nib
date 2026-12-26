@@ -15,11 +15,15 @@ export function MoveCard({ card, lists, disabled, onMove }: Props) {
   const [chosen, setChosen] = useState<{ listId?: number; position?: number }>({});
   const current = placeOf(lists, card.id);
   if (!current) return null;
-  const list = lists.find((each) => each.id === chosen.listId) ?? lists.find((each) => each.id === current.listId)!;
+  const picked = lists.find((each) => each.id === chosen.listId);
+  // Deleted since it was chosen. Say so, rather than quietly aim somewhere else.
+  const lost = chosen.listId !== undefined && !picked;
+  const list = picked ?? lists.find((each) => each.id === current.listId)!;
   const home = list.id === current.listId;
   // The places it can take: among the other Cards, or after them all.
   const last = home ? list.cards.length - 1 : list.cards.length;
-  const position = Math.min(chosen.position ?? (home ? current.position : last), last);
+  const wanted = lost ? undefined : chosen.position;
+  const position = Math.min(wanted ?? (home ? current.position : last), last);
 
   async function move() {
     await onMove(list.id, position);
@@ -29,6 +33,11 @@ export function MoveCard({ card, lists, disabled, onMove }: Props) {
   return (
     <fieldset className="move">
       <legend>Move to</legend>
+      {lost && (
+        <p className="error" role="alert">
+          That list is no longer available
+        </p>
+      )}
       <label>
         List
         <select value={list.id} disabled={disabled} onChange={(e) => setChosen({ listId: Number(e.target.value) })}>

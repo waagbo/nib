@@ -24,7 +24,7 @@ export function Lists({ board, reload, fail, disabled }: Props) {
   const [opened, setOpened] = useState<Card>();
   const current = board.lists.flatMap((list) => list.cards).find((card) => card.id === opened?.id);
   if (current && current !== opened) setOpened(current);
-  const { lists, draggedId, context } = useCardDragging(board.lists, change);
+  const { lists, draggedId, dndProps } = useCardDragging(board.lists, change);
   const dragged = lists.flatMap((list) => list.cards).find((card) => card.id === draggedId);
 
   async function add(event: FormEvent) {
@@ -40,7 +40,7 @@ export function Lists({ board, reload, fail, disabled }: Props) {
         </p>
       )}
       <div className="lists">
-        <DndContext {...context}>
+        <DndContext {...dndProps}>
           {lists.map((list, index) => (
             <ListPanel
               key={list.id}
@@ -177,7 +177,7 @@ function ListPanel({ list, members, today, isLast, change, disabled, onOpen }: P
   );
 }
 
-/** A place in a List that can be dragged. The keyboard moves Cards with "Move to" on the open Card. */
+/** Lets the Card inside be dragged. The keyboard moves Cards with "Move to" on the open Card. */
 function DraggableCard({ id, disabled, children }: { id: number; disabled: boolean; children: ReactNode }) {
   const { listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id, disabled });
   return (

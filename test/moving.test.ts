@@ -135,4 +135,14 @@ describe("simultaneous moves", () => {
       expect(lists.join(", ").match(/[A-E]/g)?.sort()).toEqual(["A", "B", "C", "D", "E"]);
     }
   });
+
+  it("of one Card all succeed, and the last move wins", async () => {
+    const { browser, path, todo, doing, card } = await twoLists();
+    const answers = await Promise.all(
+      [0, 1, 2, 3, 4, 5].map((n) => browser.post(`${card.A}/move`, { listId: n % 2 ? todo.id : doing.id, position: n % 3 })),
+    );
+    expect(answers.map((answer) => answer.status)).toEqual([200, 200, 200, 200, 200, 200]);
+    await browser.post(`${card.A}/move`, { listId: doing.id, position: 1 });
+    expect(await order(browser, path)).toEqual(["0 B, 1 C", "0 D, 1 A, 2 E"]);
+  });
 });

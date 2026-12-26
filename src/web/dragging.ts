@@ -17,12 +17,15 @@ import { placeOf, withCardMoved } from "./arrangement.js";
 
 /** What a List is known as when dragging. Cards go by their ids, which are numbers. */
 export const listDropId = (listId: number) => `list-${listId}`;
+const isListDropId = (id: string | number) => typeof id === "string";
 
 /** Dragging Cards within and between Lists. */
 export function useCardDragging(saved: List[], change: (request: () => Promise<unknown>) => Promise<boolean>) {
   // The Lists as the drag has them, from picking a Card up until the Board shows where it went.
   const [arrangement, setArrangement] = useState<List[]>();
   const [draggedId, setDraggedId] = useState<number>();
+  // Where it was picked up. Someone else may have moved it since, which putting it back mustn't undo.
+  const [origin, setOrigin] = useState<ReturnType<typeof placeOf>>();
   const lists = arrangement ?? saved;
 
   // Mouse and touch apart: a mouse drags once it moves, a finger only after holding still, so swipes scroll.
@@ -35,7 +38,8 @@ export function useCardDragging(saved: List[], change: (request: () => Promise<u
   const collisionDetection: CollisionDetection = (args) => {
     const under = pointerWithin(args);
     const hits = under.length ? under : rectIntersection(args);
-    const list = lists.find((each) => hits.some((hit) => hit.id === listDropId(each.id)));
+    // The hits come best first, which matters when the pointer is under no List and the Card overlaps two.
+    const list = hits.flatMap((hit) => lists.filter((each) => listDropId(each.id) === hit.id))[0];
     if (!list?.cards.length) return hits;
     const cards = args.droppableContainers.filter((container) => list.cards.some((card) => card.id === container.id));
     return closestCenter({ ...args, droppableContainers: cards });
@@ -54,13 +58,14 @@ export function useCardDragging(saved: List[], change: (request: () => Promise<u
     return { ...place, position: place.position + (after ? 1 : 0) };
   }
 
-  function end() {
+  function resetDrag() {
     setDraggedId(undefined);
     setArrangement(undefined);
   }
 
   function onDragStart({ active }: DragStartEvent) {
     setDraggedId(active.id as number);
+    setOrigin(placeOf(saved, active.id as number));
     setArrangement(saved);
   }
 
@@ -75,9 +80,8 @@ export function useCardDragging(saved: List[], change: (request: () => Promise<u
   async function onDragEnd(event: DragEndEvent) {
     const cardId = event.active.id as number;
     // Over the List itself, the Card stays where it has got to.
-    const to = event.over && String(event.over.id).startsWith("list-") ? placeOf(lists, cardId) : target(event);
-    const from = placeOf(saved, cardId);
-    if (!to || (from?.listId === to.listId && from.position === to.position)) return end();
+    const to = event.over && isListDropId(event.over.id) ? placeOf(lists, cardId) : target(event);
+    if (!to || (origin?.listId === to.listId && origin.position === to.position)) return resetDrag();
     setDraggedId(undefined);
     setArrangement(withCardMoved(lists, cardId, to.listId, to.position));
     await change(() => api("POST", `/api/cards/${cardId}/move`, to));
@@ -87,6 +91,6 @@ export function useCardDragging(saved: List[], change: (request: () => Promise<u
   return {
     lists,
     draggedId,
-    context: { sensors, collisionDetection, onDragStart, onDragOver, onDragEnd, onDragCancel: end },
+    dndProps: { sensors, collisionDetection, onDragStart, onDragOver, onDragEnd, onDragCancel: resetDrag },
   };
 }
