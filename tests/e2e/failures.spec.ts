@@ -1,0 +1,173 @@
+import { expect, test, type Page, type Route } from '@playwright/test';
+import { card, cardsIn, drag, list, openBoard, post, signedUp } from './helpers.js';
+
+const down = (route: Route) => route.fulfill({ status: 503, json: { error: 'The database cannot be reached.' } });
+const logInScreen = (page: Page) => page.getByRole('heading', { name: 'Log in' });
+
+/** Holds matching requests back until `release` is called. */
+async function holdBack(page: Page, url: string) {
+  let release = () => {};
+  const released = new Promise<void>((resolve) => (release = resolve));
+  await page.route(url, async (route) => {
+    await released;
+    await route.continue();
+  });
+  return release;
+}
+
+test.describe('loading', () => {
+  for (const { screen, url, address } of [
+    { screen: 'the first screen', url: '**/api/me', address: '/' },
+    { screen: 'My boards', url: '**/api/boards', address: '/' },
+    { screen: 'a board', url: '**/api/boards/*', address: undefined },
+  ]) {
+    test(`${screen} shows that it loads, and offers a retry when that fails`, async ({ page }) => {
+      await signedUp(page);
+      const board = await post(page, '/api/boards', { name: 'Work' });
+      const path = address ?? `/boards/${board.id}`;
+
+      const release = await holdBack(page, url);
+      await page.goto(path);
+      await expect(page.getByRole('status')).toHaveText('Loading…');
+      release();
+      await expect(page.getByText('Work')).toBeVisible();
+
+      await page.unroute(url);
+      await page.route(url, down);
+      await page.reload();
+      await expect(page.getByRole('alert')).toContainText('The database cannot be reached.');
+      await page.unroute(url);
+      await page.getByRole('button', { name: 'Try again' }).click();
+      await expect(page.getByText('Work')).toBeVisible();
+    });
+  }
+
+  test('a board of someone else is not found', async ({ page, browser }) => {
+    const theirs = await (await browser.newContext()).newPage();
+    await signedUp(theirs);
+    const board = await post(theirs, '/api/boards', { name: 'Secret' });
+    await theirs.context().close();
+
+    await signedUp(page);
+    await page.goto(`/boards/${board.id}`);
+    await expect(page.getByRole('alert')).toContainText('Not found');
+    await expect(page.getByText('Secret')).toHaveCount(0);
+    await page.getByRole('link', { name: 'My boards' }).click();
+    await expect(page.getByText('No boards yet')).toBeVisible();
+  });
+});
+
+test.describe('a create that fails keeps the typed text', () => {
+  test('a board', async ({ page }) => {
+    await signedUp(page);
+    await page.goto('/');
+    await expect(page.getByText('No boards yet')).toBeVisible();
+    await page.route('**/api/boards', (route) => (route.request().method() === 'POST' ? down(route) : route.continue()));
+    await page.getByLabel('New board').fill('Release');
+    await page.getByRole('button', { name: 'Create board' }).click();
+    await expect(page.getByRole('alert')).toContainText('The database cannot be reached.');
+    await expect(page.getByLabel('New board')).toHaveValue('Release');
+  });
+
+  test('a list and a card', async ({ page }) => {
+    await openBoard(page, { 'To do': [] });
+    await page.route('**/api/boards/*/lists', down);
+    await page.route('**/api/lists/*/cards', (route) => route.abort());
+    await page.getByLabel('New list').fill('Done');
+    await page.getByRole('button', { name: 'Add list' }).click();
+    await expect(page.getByRole('alert')).toContainText('The database cannot be reached.');
+    await expect(page.getByLabel('New list')).toHaveValue('Done');
+    await page.getByLabel('New card').fill('Write');
+    await page.getByRole('button', { name: 'Add card' }).click();
+    await expect(list(page, 'To do').getByRole('alert')).toContainText('The server cannot be reached.');
+    await expect(page.getByLabel('New card')).toHaveValue('Write');
+  });
+
+  test('a card that gets no answer for 10 seconds, though the server saved it', async ({ page }) => {
+    await openBoard(page, { 'To do': [] });
+    await page.route('**/api/lists/*/cards', async (route) => {
+      await route.fetch();
+      // The answer is lost on the way back.
+    });
+    await page.getByLabel('New card').fill('Write');
+    const started = Date.now();
+    await page.getByRole('button', { name: 'Add card' }).click();
+    await expect(page.getByRole('alert')).toContainText('did not answer in time', { timeout: 15_000 });
+    expect(Date.now() - started).toBeGreaterThanOrEqual(9_900);
+    await expect(page.getByLabel('New card')).toHaveValue('Write');
+    await expect(cardsIn(page, 'To do')).toHaveText(['Write']);
+  });
+});
+
+test.describe('a move that fails', () => {
+  test('puts the card back, and then shows what the server has', async ({ page }) => {
+    const board = await openBoard(page, { 'To do': ['alpha'], Done: [] });
+    let answer = () => {};
+    const answered = new Promise<void>((resolve) => (answer = resolve));
+    await page.route('**/api/cards/*/move', async (route) => {
+      await answered;
+      await down(route);
+    });
+    // Someone else adds a card while this user looks at the board.
+    await post(page, `/api/lists/${board.listIds[1]}/cards`, { title: 'zulu' });
+
+    await drag(page, card(page, 'alpha'), list(page, 'Done'), 40);
+    await expect(cardsIn(page, 'Done')).toContainText(['alpha']);
+    answer();
+    await expect(page.getByRole('alert')).toContainText('The card was not moved.');
+    await expect(cardsIn(page, 'To do')).toHaveText(['alpha']);
+    await expect(cardsIn(page, 'Done')).toHaveText(['zulu']);
+  });
+
+  test('puts the card back also when the board cannot be reloaded', async ({ page }) => {
+    await openBoard(page, { 'To do': ['alpha'], Done: [] });
+    await page.route('**/api/**', down);
+    await drag(page, card(page, 'alpha'), list(page, 'Done'));
+    await expect(page.getByRole('alert').filter({ hasText: 'The card was not moved.' })).toBeVisible();
+    await expect(cardsIn(page, 'To do')).toHaveText(['alpha']);
+    await page.unroute('**/api/**');
+    await page.getByRole('button', { name: 'Try again' }).click();
+    await expect(page.getByRole('button', { name: 'Try again' })).toHaveCount(0);
+  });
+
+  test('because the card is gone shows an error and reloads the board', async ({ page }) => {
+    await openBoard(page, { 'To do': ['alpha'], Done: [] });
+    await page.route('**/api/cards/*/move', (route) => route.fulfill({ status: 404, json: { error: 'Not found' } }));
+    const reloaded = page.waitForResponse(/\/api\/boards\/\d+$/);
+    await drag(page, card(page, 'alpha'), list(page, 'Done'));
+    await expect(page.getByRole('alert')).toContainText('Not found');
+    await reloaded;
+  });
+});
+
+test.describe('a session that has ended sends the user to the log-in screen', () => {
+  /** Ends the session on the server, while the browser keeps its cookie. */
+  async function endSession(page: Page) {
+    const cookies = await page.context().cookies();
+    expect((await page.request.post('/api/logout')).status()).toBe(204);
+    await page.context().addCookies(cookies);
+  }
+
+  test('on a create', async ({ page }) => {
+    await openBoard(page, { 'To do': [] });
+    await endSession(page);
+    await page.getByLabel('New card').fill('Write');
+    await page.getByRole('button', { name: 'Add card' }).click();
+    await expect(logInScreen(page)).toBeVisible();
+    await expect(page.getByText('Your session has ended')).toBeVisible();
+  });
+
+  test('on a move', async ({ page }) => {
+    await openBoard(page, { 'To do': ['alpha'], Done: [] });
+    await endSession(page);
+    await drag(page, card(page, 'alpha'), list(page, 'Done'));
+    await expect(logInScreen(page)).toBeVisible();
+  });
+
+  test('on opening a screen', async ({ page }) => {
+    await openBoard(page, {});
+    await endSession(page);
+    await page.getByRole('link', { name: 'My boards' }).click();
+    await expect(logInScreen(page)).toBeVisible();
+  });
+});

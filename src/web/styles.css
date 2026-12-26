@@ -1,0 +1,144 @@
+:root {
+  font-family: system-ui, sans-serif;
+  color: #1f2933;
+  background: #f7f8fa;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+}
+
+header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.75rem 1rem;
+  background: #fff;
+  border-bottom: 1px solid #dde1e7;
+}
+
+header h1 {
+  flex: 1;
+  margin: 0;
+  font-size: 1.25rem;
+  overflow-wrap: anywhere;
+}
+
+main {
+  padding: 1rem;
+}
+
+input,
+button {
+  font: inherit;
+  padding: 0.4rem 0.6rem;
+  border: 1px solid #c3cad5;
+  border-radius: 6px;
+}
+
+button {
+  background: #fff;
+  cursor: pointer;
+}
+
+.login {
+  max-width: 22rem;
+  margin: 3rem auto;
+}
+
+.login form,
+.login label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.login form {
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
+.error {
+  color: #a4161a;
+}
+
+div.error {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.add {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.add input {
+  flex: 1;
+  min-width: 8rem;
+}
+
+.add p {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.boards a {
+  overflow-wrap: anywhere;
+}
+
+.lists {
+  display: flex;
+  align-items: flex-start;
+  gap: 1rem;
+  overflow-x: auto;
+  padding-bottom: 1rem;
+}
+
+.list {
+  flex: 0 0 17rem;
+  padding: 0.75rem;
+  background: #eceff3;
+  border-radius: 10px;
+}
+
+.list h2 {
+  margin: 0 0 0.5rem;
+  font-size: 1rem;
+  overflow-wrap: anywhere;
+}
+
+.list ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  min-height: 0.5rem;
+}
+
+.card {
+  margin-bottom: 0.5rem;
+  background: #fff;
+  border: 1px solid #dde1e7;
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.card .handle {
+  padding: 0.6rem 0.75rem;
+  cursor: grab;
+}
+
+.card.dragging {
+  opacity: 0.6;
+}
+
+.empty {
+  color: #6b7280;
+}

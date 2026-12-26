@@ -1,0 +1,159 @@
+/** The HTTP side of the API: the form of requests, the session cookie and the status codes. */
+import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from 'fastify';
+import type { User } from '../shared/types.js';
+import { SESSION_DAYS, type Accounts, type SignedIn } from './accounts.js';
+import type { Actor, Boards } from './boards.js';
+import { DATABASE_TIMEOUT_MS } from './db.js';
+import { AppError, badInput, notFound } from './errors.js';
+
+declare module 'fastify' {
+  interface FastifyRequest {
+    /** When this request's database work must be done. */
+    deadline: number;
+    /** Set on every route that is not public. */
+    user: User;
+    token: string;
+  }
+  interface FastifyContextConfig {
+    public?: boolean;
+  }
+}
+
+const COOKIE = 'session';
+
+const strings = (...names: string[]) => ({
+  body: {
+    type: 'object',
+    required: names,
+    properties: Object.fromEntries(names.map((name) => [name, { type: 'string' }])),
+  },
+});
+
+// The largest id the database can hold.
+const MAX_ID = 2 ** 31 - 1;
+
+export const api: FastifyPluginAsync<{ accounts: Accounts; boards: Boards }> = async (app, { accounts, boards }) => {
+  app.addHook('onRequest', async (request) => {
+    request.deadline = Date.now() + DATABASE_TIMEOUT_MS;
+    if (request.routeOptions.config.public) return;
+    const token = request.cookies[COOKIE];
+    const user = token ? await accounts.userFor(request.deadline, token) : undefined;
+    if (!user) throw new AppError(401, 'You are not logged in');
+    request.user = user;
+    request.token = token!;
+  });
+
+  // Registered here so that an unknown path under /api needs a session too.
+  app.setNotFoundHandler((_, reply) => reply.code(404).send({ error: 'Not found' }));
+
+  const cookieOptions = (request: FastifyRequest) =>
+    ({ path: '/', httpOnly: true, sameSite: 'lax', secure: request.protocol === 'https' }) as const;
+
+  function signIn(request: FastifyRequest, reply: FastifyReply, { user, token }: SignedIn) {
+    reply.setCookie(COOKIE, token, { ...cookieOptions(request), maxAge: SESSION_DAYS * 24 * 60 * 60 });
+    return user;
+  }
+
+  app.post<{ Body: { name: string; email: string; password: string } }>(
+    '/signup',
+    { config: { public: true }, schema: strings('name', 'email', 'password') },
+    async (request, reply) => {
+      const { password } = request.body;
+      const name = text(request.body.name, 'Name', 100);
+      const email = emailAddress(request.body.email);
+      if ([...password].length < 8) throw badInput('The password needs at least 8 characters');
+      reply.code(201);
+      return signIn(request, reply, await accounts.signUp(request.deadline, name, email, password));
+    },
+  );
+
+  app.post<{ Body: { email: string; password: string } }>(
+    '/login',
+    { config: { public: true }, schema: strings('email', 'password') },
+    async (request, reply) => {
+      const email = emailAddress(request.body.email);
+      return signIn(request, reply, await accounts.logIn(request.deadline, email, request.body.password));
+    },
+  );
+
+  app.post('/logout', async (request, reply) => {
+    await accounts.logOut(request.deadline, request.token);
+    reply.clearCookie(COOKIE, cookieOptions(request));
+    return reply.code(204).send();
+  });
+
+  app.get('/me', async (request) => request.user);
+
+  const actor = ({ user, deadline }: FastifyRequest): Actor => ({ user, deadline });
+
+  app.get('/boards', async (request) => boards.mine(actor(request)));
+
+  app.post<{ Body: { name: string } }>('/boards', { schema: strings('name') }, async (request, reply) => {
+    reply.code(201);
+    return boards.create(actor(request), text(request.body.name, 'Name', 100));
+  });
+
+  app.get<{ Params: { id: string } }>('/boards/:id', async (request) =>
+    boards.read(actor(request), pathId(request.params.id)),
+  );
+
+  app.post<{ Params: { id: string }; Body: { name: string } }>(
+    '/boards/:id/lists',
+    { schema: strings('name') },
+    async (request, reply) => {
+      reply.code(201);
+      return boards.addList(actor(request), pathId(request.params.id), text(request.body.name, 'Name', 100));
+    },
+  );
+
+  app.post<{ Params: { id: string }; Body: { title: string } }>(
+    '/lists/:id/cards',
+    { schema: strings('title') },
+    async (request, reply) => {
+      reply.code(201);
+      return boards.addCard(actor(request), pathId(request.params.id), text(request.body.title, 'Title', 200));
+    },
+  );
+
+  app.post<{ Params: { id: string }; Body: { listId: number; position: number } }>(
+    '/cards/:id/move',
+    {
+      schema: {
+        body: {
+          type: 'object',
+          required: ['listId', 'position'],
+          properties: {
+            listId: { type: 'integer', minimum: 1, maximum: MAX_ID },
+            position: { type: 'integer', minimum: 0 },
+          },
+        },
+      },
+    },
+    async (request) => {
+      const { listId, position } = request.body;
+      return boards.moveCard(actor(request), pathId(request.params.id), listId, position);
+    },
+  );
+};
+
+/** An id from the address. Nothing has an id that is not a positive whole number. */
+function pathId(value: string): number {
+  if (!/^\d{1,10}$/.test(value) || Number(value) > MAX_ID) throw notFound();
+  return Number(value);
+}
+
+/** A trimmed, non-empty, plain text of at most `max` characters. */
+function text(value: string, field: string, max: number): string {
+  const trimmed = value.trim();
+  if (!trimmed) throw badInput(`${field} is empty`);
+  if ([...trimmed].length > max) throw badInput(`${field} has more than ${max} characters`);
+  // PostgreSQL cannot store a NUL character.
+  if (trimmed.includes('\0')) throw badInput(`${field} has a character that is not allowed`);
+  return trimmed;
+}
+
+function emailAddress(value: string): string {
+  const email = text(value, 'Email', 254);
+  if (!/^[^\s@]+@[^\s@]+$/.test(email)) throw badInput('That is not an email address');
+  return email;
+}

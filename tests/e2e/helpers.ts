@@ -1,0 +1,59 @@
+import { randomUUID } from 'node:crypto';
+import { expect, type Locator, type Page } from '@playwright/test';
+
+export const newEmail = () => `${randomUUID()}@example.test`;
+
+/** Signs a user up through the API; the page shares the cookie. */
+export async function signedUp(page: Page) {
+  const email = newEmail();
+  const answer = await page.request.post('/api/signup', { data: { name: 'Ada', email, password: 'correct horse' } });
+  expect(answer.status()).toBe(201);
+  return email;
+}
+
+export async function post<T = { id: number }>(page: Page, path: string, data: object): Promise<T> {
+  const answer = await page.request.post(path, { data });
+  expect(answer.ok()).toBe(true);
+  return answer.json();
+}
+
+/** Signs a user up, makes a board with these lists and cards, and opens it. */
+export async function openBoard(page: Page, lists: Record<string, string[]>) {
+  const email = await signedUp(page);
+  const board = await post(page, '/api/boards', { name: 'Work' });
+  const listIds: number[] = [];
+  const cardIds: Record<string, number> = {};
+  for (const [name, titles] of Object.entries(lists)) {
+    const list = await post(page, `/api/boards/${board.id}/lists`, { name });
+    listIds.push(list.id);
+    for (const title of titles) cardIds[title] = (await post(page, `/api/lists/${list.id}/cards`, { title })).id;
+  }
+  await page.goto(`/boards/${board.id}`);
+  await expect(page.getByRole('heading', { name: 'Work' })).toBeVisible();
+  return { id: board.id, listIds, cardIds, email };
+}
+
+export const list = (page: Page, name: string) => page.getByRole('region', { name, exact: true });
+export const card = (page: Page, title: string) => page.getByRole('listitem').filter({ hasText: title });
+export const cardsIn = (page: Page, name: string) => list(page, name).getByRole('listitem');
+
+/** Drags with the mouse, to a point `below` pixels under the middle of the target. */
+export async function drag(page: Page, source: Locator, target: Locator, below = 0) {
+  // A card that was just dropped still glides to its place; measure after that.
+  await expect.poll(() => page.evaluate(() => document.getAnimations().length)).toBe(0);
+  const from = (await source.boundingBox())!;
+  const to = (await target.boundingBox())!;
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2 + below, { steps: 20 });
+  // The order follows the pointer a frame later.
+  await page.waitForTimeout(150);
+  await page.mouse.up();
+}
+
+/** Drops a card and waits until the server has answered. */
+export async function moveByDrag(page: Page, source: Locator, target: Locator, below = 0) {
+  const saved = page.waitForResponse((response) => response.url().endsWith('/move'));
+  await drag(page, source, target, below);
+  expect((await saved).status()).toBe(200);
+}

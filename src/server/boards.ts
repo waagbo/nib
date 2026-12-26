@@ -1,0 +1,165 @@
+/**
+ * Boards alone reads and writes boards, members, lists and cards. Every read and change goes through it,
+ * and it alone decides who may do it. A change of order locks the board and renumbers positions in one
+ * transaction.
+ */
+import type { Board, Card, FullBoard, List, User } from '../shared/types.js';
+import type { Accounts } from './accounts.js';
+import type { Database, Sql } from './db.js';
+import { badInput, notFound } from './errors.js';
+
+/** Who asks, and by when the database work for it must be done. */
+export interface Actor {
+  user: User;
+  deadline: number;
+}
+
+const BOARD = 'b.id, b.name, b.owner_id AS "ownerId"';
+const CARD = `c.id, c.list_id AS "listId", c.title, c.description, to_char(c.due_date, 'YYYY-MM-DD') AS "dueDate",
+  c.assignee_id AS "assigneeId", c.position`;
+
+export class Boards {
+  constructor(
+    private readonly db: Database,
+    private readonly accounts: Accounts,
+  ) {}
+
+  /** The boards the actor is a member of. */
+  mine({ user, deadline }: Actor): Promise<Board[]> {
+    return this.db.transaction(deadline, (sql) =>
+      sql<Board>(`SELECT ${BOARD} FROM boards b JOIN members m ON m.board_id = b.id WHERE m.user_id = $1 ORDER BY b.id`, [
+        user.id,
+      ]),
+    );
+  }
+
+  create({ user, deadline }: Actor, name: string): Promise<Board> {
+    return this.db.transaction(deadline, async (sql) => {
+      const [board] = await sql<Board>(`INSERT INTO boards AS b (name, owner_id) VALUES ($1, $2) RETURNING ${BOARD}`, [
+        name,
+        user.id,
+      ]);
+      await sql('INSERT INTO members (board_id, user_id) VALUES ($1, $2)', [board!.id, user.id]);
+      return board!;
+    });
+  }
+
+  /** The board with its members, lists and cards. */
+  read({ user, deadline }: Actor, boardId: number): Promise<FullBoard> {
+    return this.db.transaction(
+      deadline,
+      async (sql) => {
+        await requireMember(sql, boardId, user.id);
+        const [board] = await sql<Board>(`SELECT ${BOARD} FROM boards b WHERE b.id = $1`, [boardId]);
+        const memberIds = await sql<{ user_id: number }>('SELECT user_id FROM members WHERE board_id = $1', [boardId]);
+        const members = await this.accounts.usersByIds(
+          sql,
+          memberIds.map((row) => row.user_id),
+        );
+        const lists = await sql<List>('SELECT id, name, position FROM lists WHERE board_id = $1 ORDER BY position', [
+          boardId,
+        ]);
+        const cards = await sql<Card>(
+          `SELECT ${CARD} FROM cards c JOIN lists l ON l.id = c.list_id WHERE l.board_id = $1 ORDER BY c.position`,
+          [boardId],
+        );
+        return {
+          ...board!,
+          members,
+          lists: lists.map((list) => ({ ...list, cards: cards.filter((card) => card.listId === list.id) })),
+        };
+      },
+      'snapshot',
+    );
+  }
+
+  /** Adds a list at the end of the board. */
+  addList(actor: Actor, boardId: number, name: string): Promise<List> {
+    return this.change(actor, boardId, async (sql) => {
+      const [list] = await sql<List>(
+        `INSERT INTO lists (board_id, name, position)
+         SELECT $1, $2, count(*) FROM lists WHERE board_id = $1
+         RETURNING id, name, position`,
+        [boardId, name],
+      );
+      return list!;
+    });
+  }
+
+  /** Adds a card at the end of the list. */
+  async addCard(actor: Actor, listId: number, title: string): Promise<Card> {
+    const boardId = await this.boardOf(actor, 'SELECT board_id FROM lists WHERE id = $1', listId);
+    return this.change(actor, boardId, async (sql) => {
+      const [card] = await sql<Card>(
+        `INSERT INTO cards AS c (list_id, title, position)
+         SELECT l.id, $2, (SELECT count(*) FROM cards WHERE list_id = l.id) FROM lists l WHERE l.id = $1
+         RETURNING ${CARD}`,
+        [listId, title],
+      );
+      if (!card) throw notFound();
+      return card;
+    });
+  }
+
+  /** Puts a card at `position` of a list of the same board. A position past the end means last. */
+  async moveCard(actor: Actor, cardId: number, listId: number, position: number): Promise<Card> {
+    const boardId = await this.boardOf(
+      actor,
+      'SELECT l.board_id FROM cards c JOIN lists l ON l.id = c.list_id WHERE c.id = $1',
+      cardId,
+    );
+    return this.change(actor, boardId, async (sql) => {
+      // Read again under the lock: the card may have moved or gone since.
+      const [from] = await sql<Card>(`SELECT ${CARD} FROM cards c WHERE c.id = $1`, [cardId]);
+      if (!from) throw notFound();
+      const [target] = await sql('SELECT 1 FROM lists WHERE id = $1 AND board_id = $2', [listId, boardId]);
+      if (!target) throw badInput('That list is not on this board');
+
+      await sql('UPDATE cards SET position = position - 1 WHERE list_id = $1 AND position > $2', [
+        from.listId,
+        from.position,
+      ]);
+      const [others] = await sql<{ count: number }>(
+        'SELECT count(*)::int AS count FROM cards WHERE list_id = $1 AND id <> $2',
+        [listId, cardId],
+      );
+      const to = Math.min(position, others!.count);
+      await sql('UPDATE cards SET position = position + 1 WHERE list_id = $1 AND position >= $2 AND id <> $3', [
+        listId,
+        to,
+        cardId,
+      ]);
+      const [card] = await sql<Card>(`UPDATE cards c SET list_id = $1, position = $2 WHERE c.id = $3 RETURNING ${CARD}`, [
+        listId,
+        to,
+        cardId,
+      ]);
+      return card!;
+    });
+  }
+
+  /** The board that a list or card is on. It never changes, so it may be read before the board is locked. */
+  private async boardOf({ deadline }: Actor, query: string, id: number): Promise<number> {
+    const [row] = await this.db.transaction(deadline, (sql) => sql<{ board_id: number }>(query, [id]));
+    if (!row) throw notFound();
+    return row.board_id;
+  }
+
+  /** Runs a change to a board that the actor is a member of. Changes to one board happen one at a time. */
+  private change<T>({ user, deadline }: Actor, boardId: number, work: (sql: Sql) => Promise<T>): Promise<T> {
+    return this.db.transaction(deadline, async (sql) => {
+      // The first check keeps a non-member from locking the board.
+      await requireMember(sql, boardId, user.id);
+      await sql('SELECT 1 FROM boards WHERE id = $1 FOR UPDATE', [boardId]);
+      // The second sees a removal that happened while waiting for the lock.
+      await requireMember(sql, boardId, user.id);
+      return work(sql);
+    });
+  }
+}
+
+/** A board that is not there and a board of others look the same: 404. */
+async function requireMember(sql: Sql, boardId: number, userId: number): Promise<void> {
+  const [member] = await sql('SELECT 1 FROM members WHERE board_id = $1 AND user_id = $2', [boardId, userId]);
+  if (!member) throw notFound();
+}
