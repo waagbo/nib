@@ -29,6 +29,6 @@ Taskboard is a web app for the shared boards of a team. The web app runs in the 
 ![Security](architecture/security.drawio.svg)
 
 - **Access**: members see the board and change its lists and cards. Other users get 404. Only the owner renames or deletes it. Only the owner invites users and removes other members. A member can leave.
-- **Identity**: a user proves who they are with email and password, then with a session cookie. Users checks both. The server refuses changes from another origin. A limit on login and sign-up attempts is planned. Sign-up is open, see [ADR 0002](adr/0002-open-signup-without-email-verification.md).
+- **Identity**: a user proves who they are with email and password, then with a session cookie. Users checks both. The server refuses changes from another origin. Users limits failed logins and sign-ups from one address, and keeps the counts in memory. Behind a reverse proxy, `TRUST_PROXY` makes the server read the client address from the proxy. Sign-up is open, see [ADR 0002](adr/0002-open-signup-without-email-verification.md).
 - **Sensitive data**: emails, password hashes and hashes of session tokens are in PostgreSQL. Members see the names and emails of the other members.
 - **Secrets**: `DATABASE_URL` comes from the environment of the server.

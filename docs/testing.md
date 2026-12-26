@@ -11,14 +11,14 @@ The tests need PostgreSQL. They use `TEST_DATABASE_URL`, or else `DATABASE_URL`,
 | Type | Command | Runs | Catches | Fakes |
 | ---- | ------- | ---- | ------- | ----- |
 | Type check | `npm run typecheck` | by hand | type errors | nothing |
-| API | `npm run test:api` | by hand | errors in rules, access, order and database failures | a TCP proxy breaks the database connection |
-| Browser | `npm run test:browser` | by hand, on desktop and a phone-sized touch screen | errors in screens and drag and drop | a phone, some server answers |
+| API | `npm run test:api` | by hand | errors in rules, access, order and database failures | a TCP proxy breaks the database connection, the test moves the clock, a header gives the client address |
+| Browser | `npm run test:browser` | by hand, on desktop and a phone-sized touch screen | errors in screens and drag and drop | a phone, some server answers, client addresses (the server runs with `TRUST_PROXY`) |
 
 ## Coverage
 
 | Part | API | Browser | By hand | Not covered |
 | ---- | --- | ------- | ------- | ----------- |
-| Users | sign-up, login, logout, input limits, session cookie, expired session, `TRUST_PROXY` cookie | sign-up, login, logout, failed requests, long password | | limits on attempts (not built), removal of expired sessions |
+| Users | sign-up, login, logout, input limits, session cookie, expired session, `TRUST_PROXY` cookie and client address, limits on attempts and their time windows, memory of the counter (called directly) | sign-up, login, logout, failed requests, long password, too many logins or sign-ups | | removal of expired sessions, attempts on many emails from one address, many IPv6 addresses of one client, a real reverse proxy |
 | Boards | create, read, add, move, rename, delete, card edit and input limits, invite, remove, leave, assignee, changes by a removed user, list order, member and owner checks, simultaneous changes | create, add, rename, delete, card view and its URL, unsaved card text, due dates and time zones, Back button, members, assignee, what a removed user sees, delete questions, things deleted elsewhere, reload on return to the tab | | very large boards, a list that a tab-return reload removes while the user types its new name, the back gesture of a phone, the look of the card view and the overdue mark |
 | HTTP API | 401, other origins, body type | | | a body over the size limit |
 | Web app | | loading, empty and failed states, typed text, failed and slow moves, expired session | real phone | closing the page with moves not yet sent, other browsers than Chromium |

@@ -30,6 +30,7 @@ The [architecture and security](../../docs/architecture.md), the [tech stack](..
 - The cookie is HttpOnly and SameSite=Lax, and Secure over HTTPS. The server refuses a changing request from another origin, and a body that is not JSON.
 - `TRUST_PROXY`, optional and off by default, makes the server believe a reverse proxy about HTTPS and client addresses.
 - Rate limits, kept in memory: 10 failed logins per email and address in 15 minutes, 10 sign-ups per address per hour. Over the limit gives 429.
+- Each attempt counts from its own time, and a refused one is not counted. A login counts while its password is checked, and a success does not clear earlier failures. A sign-up counts when its input is valid, also when the email is in use (409).
 
 ### Data
 
@@ -116,7 +117,7 @@ Labels, comments, attachments, notifications, search, live updates, email verifi
   - The board shows its members with name and email. An assignee is chosen in the card, is part of its unsaved draft, and a draft that names a removed member cannot break the card.
   - Tests invite through the API, in place of the direct database inserts in both `addMember` helpers and the faked `ownerId` in the browser tests.
   - The UI asks before removing or leaving. A removed user with the board open is told they have no access.
-- [ ] **5. Abuse limits**: rate limits on sign-up and login.
+- [x] **5. Abuse limits**: rate limits on sign-up and login.
   - The limits above give 429 with a clear message, and the typed email stays.
   - The 11th login for one email and address within 15 minutes of 10 failures gets 429, also with the right password. Another email or another address is not held back, and the limit ends when the 15 minutes pass. The email is counted trimmed and ignoring case. Attempts sent at the same moment cannot pass the limit.
   - The 11th sign-up from one address within an hour gets 429, and works again after the hour.
@@ -124,5 +125,8 @@ Labels, comments, attachments, notifications, search, live updates, email verifi
   - The memory used for counting does not grow without end.
   - The API and browser tests still pass, although they sign up far more than 10 users.
 - [ ] **6. Look and phone layout**: the app looks tidy and is pleasant to use, also on a phone.
-  - The user approves colours, spacing and phone layout on the running app (by hand).
-  - To look at: a list is only as tall as its cards, so a card dropped below a short list goes back.
+  - The user approves colours, spacing and phone layout of each screen (log in, sign up, My boards, board, card) on the running app, on a computer and on a phone (by hand).
+  - On a 390 px screen only the lists scroll sideways, and the first list is in view when a board with 10 members opens.
+  - A card dropped in the empty space below a short list lands at the end of that list (today it goes back).
+  - A list name looks like something that can be dragged.
+  - The drag and drop check on a real phone in the testing document passes, for cards and for list names (by hand).
