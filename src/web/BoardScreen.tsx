@@ -257,11 +257,11 @@ function ListColumn({ list, members, isLast, onAdd, onChange, onDelete, onError,
           onRename: (name) => onChange({ name }),
           actions: [
             {
-              text: '←', label: `Move list ${list.name} left`, disabled: list.position === 0,
+              text: '←', arrow: true, label: `Move list ${list.name} left`, disabled: list.position === 0,
               run: () => onChange({ position: list.position - 1 }),
             },
             {
-              text: '→', label: `Move list ${list.name} right`, disabled: isLast,
+              text: '→', arrow: true, label: `Move list ${list.name} right`, disabled: isLast,
               run: () => onChange({ position: list.position + 1 }),
             },
             {

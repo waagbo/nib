@@ -19,7 +19,8 @@ input { font: inherit; padding: .5rem; border: 1px solid var(--line); border-rad
 button { font: inherit; padding: .5rem .8rem; border: 0; border-radius: 6px; background: var(--accent); color: #fff; cursor: pointer; }
 button.link { background: none; color: var(--accent); }
 header { display: flex; gap: 1rem; align-items: center; padding: .5rem 1rem; background: var(--surface); border-bottom: 1px solid var(--line); }
-header span { margin-left: auto; color: var(--muted); }
+header a, header button { white-space: nowrap; }
+header span { flex: 1; text-align: right; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
 [role='alert'] { margin: .5rem 1rem; color: #b3261e; }
 
 .auth { max-width: 20rem; margin: 3rem auto; padding: 0 1rem; }
@@ -75,3 +76,16 @@ header span { margin-left: auto; color: var(--muted); }
 .actions { display: flex; flex-wrap: wrap; gap: .5rem; justify-content: flex-end; }
 button.danger { color: #b3261e; margin-right: auto; }
 button:disabled { opacity: .6; cursor: default; }
+
+/* A narrow screen: many Members must not push the Lists off the first screen. */
+@media (max-width: 600px) {
+  .members ul { max-height: 9rem; overflow-y: auto; }
+}
+
+/* A touch screen: each control is large enough for a finger. */
+@media (pointer: coarse) {
+  button, input, select, textarea, .card { min-width: 44px; min-height: 44px; }
+  header a { display: inline-flex; align-items: center; min-height: 44px; }
+  /* A long press starts a drag, so it must not select text or open a menu. */
+  .card { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+}

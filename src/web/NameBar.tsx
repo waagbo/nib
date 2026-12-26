@@ -7,6 +7,8 @@ export interface Action {
   label: string;
   disabled?: boolean;
   danger?: boolean;
+  /** An arrow that moves the List. The keyboard focus stays on the arrows after it. */
+  arrow?: boolean;
   run: () => Promise<void>;
 }
 
@@ -31,12 +33,24 @@ export function NameBar(props: {
   const [error, setError] = useState('');
   const renameButton = useRef<HTMLButtonElement>(null);
   const edited = useRef(false);
+  const pressed = useRef<HTMLButtonElement>(null);
 
   // After the field closes, the focus goes back to the button that opened it.
   useEffect(() => {
     if (!edit && edited.current) renameButton.current?.focus();
     edited.current = edit !== undefined;
   }, [edit]);
+
+  // A button loses the focus when it is disabled, or when its List moves. It gets the focus back.
+  // At an end of the Board the arrow stays disabled, so the other arrow gets it.
+  useEffect(() => {
+    const button = pressed.current;
+    if (busy || !button) return;
+    pressed.current = null;
+    if (document.activeElement !== document.body && document.activeElement !== button) return;
+    const target = button.disabled ? button.parentElement!.querySelector<HTMLButtonElement>('[data-arrow]:enabled') : button;
+    target?.focus();
+  }, [busy]);
 
   async function change(run: () => Promise<void>) {
     if (busy) return;
@@ -86,7 +100,11 @@ export function NameBar(props: {
               {controls.actions.map((action) => (
                 <button key={action.label} type="button" className={action.danger ? 'link danger' : 'link'}
                   aria-label={action.label} title={action.label} disabled={busy || action.disabled}
-                  onClick={() => void change(action.run)}>{action.text}</button>
+                  data-arrow={action.arrow || undefined}
+                  onClick={(event) => {
+                    if (action.arrow) pressed.current = event.currentTarget;
+                    void change(action.run);
+                  }}>{action.text}</button>
               ))}
             </div>
           )}

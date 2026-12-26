@@ -1,8 +1,5 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
-
-const list = (page: Page, name: string) => page.getByRole('region', { name });
-const card = (page: Page, title: string) => page.getByRole('button', { name: title, exact: true });
-const cardsIn = (page: Page, name: string) => list(page, name).getByRole('button', { name: /^Card / });
+import { boardPage, card, cardsIn, dialog, list, members } from './helpers.ts';
 
 async function drag(page: Page, title: string, onto: ReturnType<Page['locator']>) {
   const from = (await card(page, title).boundingBox())!;
@@ -85,18 +82,6 @@ test('a User moves a Card with the keyboard only, and an address of a Board open
   await page.reload();
   await expect(cardsIn(page, 'To do')).toHaveText(['Card B', 'Card A']);
 });
-
-/** A new User with a Board that has the List "To do" with Card A and Card B. */
-async function boardPage(page: Page, email: string) {
-  await page.request.post('/api/signup', { data: { name: 'T', email, password: 'correct horse' } });
-  const board = await (await page.request.post('/api/boards', { data: { name: 'B' } })).json();
-  const todo = await (await page.request.post(`/api/boards/${board.id}/lists`, { data: { name: 'To do' } })).json();
-  for (const title of ['Card A', 'Card B']) {
-    await page.request.post(`/api/lists/${todo.id}/cards`, { data: { title } });
-  }
-  await page.goto(`/boards/${board.id}`);
-  await expect(card(page, 'Card B')).toBeVisible();
-}
 
 /** Drags with the mouse, and does not wait for the server. */
 async function dragNow(page: Page, title: string, x: number, y: number) {
@@ -183,8 +168,6 @@ test('a failed add keeps the text, and an ended session shows the login screen',
   await add.click();
   await expect(page.getByRole('button', { name: 'Log in' })).toBeVisible();
 });
-
-const dialog = (page: Page) => page.getByRole('dialog');
 
 test('a click or Enter opens a Card, and the User changes it', async ({ page }) => {
   await boardPage(page, 'open@example.com');
@@ -355,8 +338,6 @@ test.describe('due dates on a device in Auckland', () => {
     await expect(card(page, 'Card B Due Mar 2, 2027')).toBeVisible();
   });
 });
-
-const members = (page: Page) => page.getByRole('region', { name: 'Members' });
 
 /** An Owner on a Board page, and a second User with their own browser. */
 async function ownerAndUser(page: Page, browser: Browser, name: string) {
@@ -696,4 +677,26 @@ test('a List with one Card asks, an unchanged name sends nothing', async ({ page
   await page.getByLabel('List name').press('Enter');
   await expect(page.getByLabel('List name')).toHaveCount(0);
   expect(changes).toBe(0);
+});
+
+test('after "←" or "→", the keyboard focus stays on the controls of that List', async ({ page }) => {
+  await boardPage(page, 'focus@example.com');
+  await addList(page, 'Doing');
+  await addList(page, 'Done');
+
+  await button(page, 'Move list To do right').focus();
+  await page.keyboard.press('Enter');
+  await expect(listNames(page)).toHaveText(['Doing', 'To do', 'Done']);
+  await expect(button(page, 'Move list To do right')).toBeFocused();
+  // At the end of the Board, "→" stops. The focus goes to "←".
+  await page.keyboard.press('Enter');
+  await expect(listNames(page)).toHaveText(['Doing', 'Done', 'To do']);
+  await expect(button(page, 'Move list To do left')).toBeFocused();
+
+  await page.keyboard.press('Enter');
+  await expect(listNames(page)).toHaveText(['Doing', 'To do', 'Done']);
+  await expect(button(page, 'Move list To do left')).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(listNames(page)).toHaveText(['To do', 'Doing', 'Done']);
+  await expect(button(page, 'Move list To do right')).toBeFocused();
 });
