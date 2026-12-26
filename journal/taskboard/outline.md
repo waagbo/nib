@@ -28,6 +28,7 @@ The stack is in [ADR 0001](../../docs/adr/0001-tech-stack.md), the parts and sec
 
 - Anyone may sign up. The server may be on the public internet behind a host that provides HTTPS.
 - Emails are unique regardless of letter case and are not verified. Inviting an unknown email answers 404 "no user with that email" ([ADR 0002](../../docs/adr/0002-invites-trust-unverified-emails.md)). The member list shows name and email.
+- Names (of users, boards and lists) have at most 100 characters, card titles 200, and descriptions 10,000.
 - Passwords have at least 8 characters and no composition rules.
 - A session ends 30 days after its last use, or at logout. Its cookie is `HttpOnly`, `SameSite=Lax`, and `Secure` in production.
 - Repeated failed logins per email and IP address, and sign-ups per IP address, answer 429. The counters live in the server's memory. No CAPTCHA and no account lockout. The numbers can be tuned. IPv6 clients are counted per /64. A forwarded address is believed only from the proxies in `TRUST_PROXY`.
@@ -55,11 +56,10 @@ Labels, comments, attachments, notifications, search and live updates. Sending e
 - How should the board and drag and drop behave on a phone? (slice 6)
 - Does a new board start with "To do", "Doing" and "Done"? (slice 5)
 - Which actions ask for confirmation before deleting? (slice 5)
-- What are the length limits on names, titles and descriptions? (slice 4)
 
 ## Slices
 
-- [ ] **1. Make a board and move a card**: a person signs up, creates a board, adds two lists and a card, drags the card to the other list, and finds it there after a reload.
+- [x] **1. Make a board and move a card**: a person signs up, creates a board, adds two lists and a card, drags the card to the other list, and finds it there after a reload.
   - `npm install`, `npm run build` and `npm start` run the app with `DATABASE_URL` and `PORT` (3000 when unset), and the server prepares its tables at startup
   - Sign-up answers 201 and starts a session as described under Identity; an email already taken in any letter case is refused, as is a password under 8 characters
   - My boards lists only the boards the user is a member of; the creator of a board is its owner and a member
@@ -92,7 +92,7 @@ Labels, comments, attachments, notifications, search and live updates. Sending e
   - A card opens over the board showing every field, and saves or deletes
   - The card on the board shows title, due date (clearly marked from the day after, on the viewer's calendar) and assignee
   - Removing or leaving unassigns that person's cards, shown by a test that assigns through the API
-  - Length limits on names, titles and descriptions are enforced (numbers to be decided first, see Open questions)
+  - The length limits under Decisions are enforced by the API (tested at the last length allowed and the first refused) and by the form fields; they replace the tests that accept 100,000 characters
 - [ ] **5. Manage boards and lists**: the owner renames and deletes boards; members rename, reorder and delete lists.
   - Deleting a list deletes its cards, and deleting a board deletes everything on it
   - Reordered lists keep their order after a reload
