@@ -603,8 +603,69 @@ test('a failed change of a List or a Board shows the error there', async ({ page
 
   await page.context().clearCookies();
   await page.unroute(/\/api\/(lists|boards)\/\d+$/);
-  const again = answerConfirm(page, true);
+  // The read before the confirmation finds that the session ended.
   await button(page, 'Delete list To do').click();
-  await again;
   await expect(page.getByRole('button', { name: 'Log in' })).toBeVisible();
+});
+
+test('the screen reads the List again before it deletes it', async ({ page }) => {
+  await boardPage(page, 'stale@example.com');
+  await addList(page, 'Empty');
+  const boardId = new URL(page.url()).pathname.split('/')[2];
+  const board = await (await page.request.get(`/api/boards/${boardId}`)).json();
+  // A different Member adds a Card. This screen still shows an empty List.
+  await page.request.post(`/api/lists/${board.lists[1].id}/cards`, { data: { title: 'Card N' } });
+
+  const refused = answerConfirm(page, false);
+  await button(page, 'Delete list Empty').click();
+  expect(await refused).toBe('Delete the list "Empty" and its cards?');
+  await page.reload();
+  await expect(cardsIn(page, 'Empty')).toHaveText(['Card N']);
+});
+
+test('a deletion of a List waits for a move that the server does not have yet', async ({ page }) => {
+  await boardPage(page, 'pending@example.com');
+  await addList(page, 'Doing');
+  let send = () => {};
+  const held = new Promise<void>((resolve) => { send = resolve; });
+  await page.route('**/api/cards/*/move', async (route) => {
+    await held;
+    await route.continue();
+  });
+  // The List "To do" keeps Card B. Card A is on its way to "Doing".
+  const from = await middle(page, 'Card A');
+  const to = (await list(page, 'Doing').getByRole('list').boundingBox())!;
+  await page.mouse.move(...from);
+  await page.mouse.down();
+  await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 20 });
+  await page.mouse.up();
+  await expect(cardsIn(page, 'Doing')).toHaveText(['Card A']);
+  await page.waitForTimeout(300); // The drop animation ends.
+
+  // The List "Doing" gets the Card. Its deletion must not be before the move.
+  const asked = answerConfirm(page, false);
+  await button(page, 'Delete list Doing').click();
+  await expect(button(page, 'Delete list Doing')).toBeDisabled();
+  send();
+  expect(await asked).toBe('Delete the list "Doing" and its cards?');
+  await page.reload();
+  await expect(cardsIn(page, 'Doing')).toHaveText(['Card A']);
+});
+
+test('a List with one Card asks, an unchanged name sends nothing', async ({ page }) => {
+  await boardPage(page, 'one@example.com');
+  await addList(page, 'One');
+  await list(page, 'One').getByLabel('New card').fill('Card O');
+  await list(page, 'One').getByRole('button', { name: 'Add card' }).click();
+  await expect(card(page, 'Card O')).toBeVisible();
+  const refused = answerConfirm(page, false);
+  await button(page, 'Delete list One').click();
+  expect(await refused).toBe('Delete the list "One" and its cards?');
+
+  let changes = 0;
+  page.on('request', (r) => { if (r.method() === 'PATCH') changes++; });
+  await button(page, 'Rename list One').click();
+  await page.getByLabel('List name').press('Enter');
+  await expect(page.getByLabel('List name')).toHaveCount(0);
+  expect(changes).toBe(0);
 });

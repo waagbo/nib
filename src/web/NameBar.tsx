@@ -17,8 +17,8 @@ export function NameBar(props: {
   /** Without this, there are no controls. */
   controls?: {
     kind: 'board' | 'list';
-    /** The text that tells the buttons of one List from those of a different one. */
-    of?: string;
+    /** Tells the buttons of one List from those of a different one. */
+    listName?: string;
     onRename: (name: string) => Promise<void>;
     actions: Action[];
   };
@@ -66,7 +66,7 @@ export function NameBar(props: {
   }
 
   const kind = controls?.kind;
-  const suffix = controls?.of ? `${kind} ${controls.of}` : kind;
+  const suffix = controls?.listName ? `${kind} ${controls.listName}` : kind;
   return (
     <div className="name-bar">
       {controls && edit ? (

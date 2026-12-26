@@ -7,7 +7,7 @@ import {
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { api, ApiError, type Card, type CardChanges, type FullBoard, type List, type User } from './api.ts';
+import { api, ApiError, type Card, type CardChanges, type FullBoard, type List, type ListChanges, type User } from './api.ts';
 import { CardDialog } from './CardDialog.tsx';
 import { CardFace } from './CardFace.tsx';
 import { Members } from './Members.tsx';
@@ -99,9 +99,19 @@ export function BoardScreen({ id, user, onLeft, onError }: {
   }
 
   /** A change of the Board or of a List. The caller shows the error. */
-  async function manage(method: 'PATCH' | 'DELETE', path: string, body?: object) {
+  async function sendAndReload(method: 'PATCH' | 'DELETE', path: string, body?: object) {
     await api(method, path, body);
     await load();
+  }
+
+  async function deleteList({ id: listId }: List) {
+    // The screen can be old: a move is on its way, or a different Member added a Card.
+    await lastMove.current;
+    const fresh = await api<FullBoard>('GET', `/boards/${id}`);
+    const list = fresh.lists.find((l) => l.id === listId);
+    if (!list) return load();
+    if (list.cards.length > 0 && !confirm(`Delete the list "${list.name}" and its cards?`)) return load();
+    await sendAndReload('DELETE', `/lists/${listId}`);
   }
 
   async function deleteBoard() {
@@ -175,7 +185,7 @@ export function BoardScreen({ id, user, onLeft, onError }: {
       <NameBar heading="h1" name={board.name} onError={onError}
         controls={board.ownerId !== user.id ? undefined : {
           kind: 'board',
-          onRename: (name) => manage('PATCH', `/boards/${board.id}`, { name }),
+          onRename: (name) => sendAndReload('PATCH', `/boards/${board.id}`, { name }),
           actions: [{ text: 'Delete', label: 'Delete board', danger: true, run: deleteBoard }],
         }} />
       <Members board={board} user={user} onInvite={invite} onRemove={removeMember} onError={onError} />
@@ -196,8 +206,8 @@ export function BoardScreen({ id, user, onLeft, onError }: {
           {board.lists.map((list) => (
             <ListColumn key={list.id} list={list} members={board.members}
               isLast={list.position === board.lists.length - 1}
-              onChange={(changes) => manage('PATCH', `/lists/${list.id}`, changes)}
-              onDelete={() => manage('DELETE', `/lists/${list.id}`)}
+              onChange={(changes) => sendAndReload('PATCH', `/lists/${list.id}`, changes)}
+              onDelete={() => deleteList(list)}
               onError={onError}
               onOpen={(card) => setOpened(card)}
               onPress={() => { wasDragged.current = false; }}
@@ -233,7 +243,7 @@ function ListColumn({ list, members, isLast, onAdd, onChange, onDelete, onError,
   members: User[];
   isLast: boolean;
   onAdd: (title: string) => Promise<void>;
-  onChange: (changes: { name?: string; position?: number }) => Promise<void>;
+  onChange: (changes: ListChanges) => Promise<void>;
   onDelete: () => Promise<void>;
   onError: (error: unknown) => void;
 }) {
@@ -243,7 +253,7 @@ function ListColumn({ list, members, isLast, onAdd, onChange, onDelete, onError,
       <NameBar heading="h2" name={list.name} onError={onError}
         controls={{
           kind: 'list',
-          of: list.name,
+          listName: list.name,
           onRename: (name) => onChange({ name }),
           actions: [
             {
@@ -256,10 +266,7 @@ function ListColumn({ list, members, isLast, onAdd, onChange, onDelete, onError,
             },
             {
               text: 'Delete', label: `Delete list ${list.name}`, danger: true,
-              run: async () => {
-                if (list.cards.length > 0 && !confirm(`Delete the list "${list.name}" and its cards?`)) return;
-                await onDelete();
-              },
+              run: onDelete,
             },
           ],
         }} />

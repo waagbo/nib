@@ -5,6 +5,7 @@ export interface Card {
   assigneeId: number | null; position: number;
 }
 export type CardChanges = Partial<Pick<Card, 'title' | 'description' | 'dueDate' | 'assigneeId'>>;
+export type ListChanges = Partial<Pick<List, 'name' | 'position'>>;
 export interface List { id: number; name: string; position: number; cards: Card[] }
 export interface FullBoard extends Board { members: User[]; lists: List[] }
 

@@ -82,8 +82,8 @@ export function boards(app: FastifyInstance, db: Db, session: {
   const { requireUser, loggedIn } = session;
 
   /**
-   * Runs a change of one Board that must not overlap a different one: of the order, of
-   * the Members or of a Card. The lock on the Board row lets only one such change operate
+   * Runs a change of one Board that must not overlap a different one: of its name or
+   * existence, of its order, of the Members, of a List or of a Card. The lock on the Board row lets only one such change operate
    * at a time. The access check is after the lock.
    */
   function changeBoard<T>(boardId: number | undefined, user: User, change: (trx: Tx, checkedBoardId: number) => Promise<T>) {
@@ -286,10 +286,8 @@ export function boards(app: FastifyInstance, db: Db, session: {
     async (request, reply) => {
       const user = await requireUser(request);
       const listId = idOf(request.params.id);
-      const card = await changeBoard(await boardOfList(db, listId), user, async (trx, boardId) => {
-        // An earlier deletion can have removed the List.
-        if (await boardOfList(trx, listId) === undefined) throw notFound();
-        await requireAssignable(trx, boardId, request.body.assigneeId);
+      const card = await changeList(listId, user, async (trx, list) => {
+        await requireAssignable(trx, list.board_id, request.body.assigneeId);
         return trx.insertInto('cards')
           .values({
             list_id: listId,
