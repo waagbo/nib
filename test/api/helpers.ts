@@ -1,0 +1,100 @@
+import { startApp, type AppConfig } from '../../src/server/app.ts';
+import { createTestSchema } from '../database.ts';
+import { startProxy } from '../proxy.ts';
+
+type Options = Partial<Pick<AppConfig, 'trustProxy'>> & { proxy?: 'up' | 'down' };
+
+export async function startTestApp(options: Options = {}) {
+  const schema = await createTestSchema();
+  const proxy = options.proxy ? await startProxy(schema.url) : undefined;
+  if (options.proxy === 'down') proxy!.down();
+  const app = await startApp({
+    databaseUrl: proxy?.url ?? schema.url,
+    port: 0,
+    trustProxy: options.trustProxy ?? false,
+  });
+  if (options.proxy !== 'down') await app.ready;
+  return {
+    ...app,
+    schema,
+    proxy: proxy!,
+    client: () => new Client(app.url),
+    async stop() {
+      await app.close();
+      await proxy?.close();
+      await schema.drop();
+    },
+  };
+}
+
+/** A browser-like caller: it keeps its session cookie. */
+export class Client {
+  cookie = '';
+  constructor(readonly baseUrl: string) {}
+
+  async request(method: string, path: string, body?: unknown, headers: Record<string, string> = {}) {
+    const response = await fetch(this.baseUrl + path, {
+      method,
+      headers: {
+        ...(body === undefined ? {} : { 'content-type': 'application/json' }),
+        ...(this.cookie ? { cookie: this.cookie } : {}),
+        ...headers,
+      },
+      body: body === undefined ? undefined : typeof body === 'string' ? body : JSON.stringify(body),
+    });
+    const setCookie = response.headers.get('set-cookie');
+    if (setCookie) this.cookie = setCookie.split(';')[0]!;
+    const text = await response.text();
+    const json = text && response.headers.get('content-type')?.includes('json') ? JSON.parse(text) : null;
+    return { status: response.status, body: json as any, headers: response.headers, text };
+  }
+
+  get = (path: string) => this.request('GET', path);
+  post = (path: string, body?: unknown) => this.request('POST', path, body);
+}
+
+let users = 0;
+
+export async function signUp(app: { client(): Client }, name = 'Ada') {
+  const client = app.client();
+  const email = `${name.toLowerCase()}${++users}@example.com`;
+  const response = await client.post('/api/signup', { name, email, password: 'correct horse' });
+  if (response.status !== 201) throw new Error(`sign-up failed: ${response.status} ${response.text}`);
+  return Object.assign(client, { user: response.body as { id: number; name: string; email: string } });
+}
+
+export type TestApp = Awaited<ReturnType<typeof startTestApp>>;
+export type SignedUp = Awaited<ReturnType<typeof signUp>>;
+
+/** A board with lists holding cards, built through the API. */
+export async function makeBoard(owner: Client, lists: Record<string, string[]>) {
+  const board = (await owner.post('/api/boards', { name: 'Work' })).body;
+  const listIds: Record<string, number> = {};
+  const cardIds: Record<string, number> = {};
+  for (const [name, titles] of Object.entries(lists)) {
+    listIds[name] = (await owner.post(`/api/boards/${board.id}/lists`, { name })).body.id;
+    for (const title of titles) {
+      cardIds[title] = (await owner.post(`/api/lists/${listIds[name]}/cards`, { title })).body.id;
+    }
+  }
+  return { id: board.id as number, lists: listIds, cards: cardIds };
+}
+
+/** The titles on each list, after checking that positions run from 0 without gaps. */
+export async function titles(client: Client, boardId: number) {
+  const { body } = await client.get(`/api/boards/${boardId}`);
+  return Object.fromEntries(
+    body.lists.map((list: any, index: number) => {
+      if (list.position !== index) throw new Error(`list positions have a gap at ${index}`);
+      list.cards.forEach((card: any, at: number) => {
+        if (card.position !== at) throw new Error(`card positions have a gap in ${list.name}`);
+      });
+      return [list.name, list.cards.map((card: any) => card.title)];
+    }),
+  );
+}
+
+/** Inviting is not built yet, so a second member is put in the database directly. */
+export async function addMember(app: TestApp, boardId: number, userId: number) {
+  await app.schema.query('INSERT INTO board_members (board_id, user_id) VALUES ($1, $2)', [boardId, userId]);
+}

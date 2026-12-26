@@ -1,0 +1,104 @@
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { startApp } from '../../src/server/app.ts';
+import { makeBoard, signUp, startTestApp, titles, type TestApp } from './helpers.ts';
+
+let app: TestApp;
+afterEach(async () => app.stop());
+
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+const newUser = { name: 'Ada', email: 'ada@example.com', password: 'correct horse' };
+
+describe('a database that is down at start', () => {
+  it('answers 503 until the database is there, then works', async () => {
+    app = await startTestApp({ proxy: 'down' });
+    const response = await app.client().post('/api/signup', newUser);
+    expect(response.status).toBe(503);
+    expect(response.body).toEqual({ error: expect.any(String) });
+
+    app.proxy.up();
+    await app.ready;
+    expect((await app.client().post('/api/signup', newUser)).status).toBe(201);
+  });
+});
+
+describe('a database that fails later', () => {
+  beforeEach(async () => {
+    app = await startTestApp({ proxy: 'up' });
+  });
+
+  it('answers 503 while it is down, and works again when it returns', async () => {
+    const ada = await signUp(app);
+    app.proxy.down();
+    expect((await ada.get('/api/boards')).status).toBe(503);
+    expect((await ada.post('/api/boards', { name: 'x' })).status).toBe(503);
+    app.proxy.up();
+    expect((await ada.get('/api/boards')).body).toEqual([]);
+  });
+
+  it('saves nothing in part when the connection drops during a request', async () => {
+    await app.schema.query(`CREATE FUNCTION slow() RETURNS trigger LANGUAGE plpgsql
+      AS 'BEGIN PERFORM pg_sleep(1); RETURN NEW; END'`);
+    await app.schema.query('CREATE TRIGGER slow BEFORE INSERT ON sessions FOR EACH ROW EXECUTE FUNCTION slow()');
+    const pending = app.client().post('/api/signup', newUser);
+    await sleep(500);
+    app.proxy.cut();
+    expect((await pending).status).toBe(503);
+
+    await app.schema.query('DROP TRIGGER slow ON sessions');
+    // The user was written before the connection dropped, and must not have stayed.
+    expect((await app.client().post('/api/signup', newUser)).status).toBe(201);
+  });
+
+  it('gives up on a database that does not answer, and recovers', async () => {
+    const ada = await signUp(app);
+    app.proxy.stall();
+    const started = Date.now();
+    expect((await ada.get('/api/boards')).status).toBe(503);
+    expect(Date.now() - started).toBeLessThan(13_000);
+    app.proxy.cut();
+    app.proxy.up();
+    expect((await ada.get('/api/boards')).status).toBe(200);
+  });
+
+  it('gives up on a slow query, saving nothing', { timeout: 30_000 }, async () => {
+    const ada = await signUp(app);
+    await app.schema.query(`CREATE FUNCTION slow() RETURNS trigger LANGUAGE plpgsql
+      AS 'BEGIN PERFORM pg_sleep(30); RETURN NEW; END'`);
+    await app.schema.query('CREATE TRIGGER slow BEFORE INSERT ON boards FOR EACH ROW EXECUTE FUNCTION slow()');
+    expect((await ada.post('/api/boards', { name: 'x' })).status).toBe(503);
+    await app.schema.query('DROP TRIGGER slow ON boards');
+    expect((await ada.get('/api/boards')).body).toEqual([]);
+  });
+
+  it('answers an error from the database, and leaves the order as it was', async () => {
+    const ada = await signUp(app);
+    const board = await makeBoard(ada, { todo: ['a', 'b'], done: ['x'] });
+    // Fails the last statement of a move, after the others have run.
+    await app.schema.query(`CREATE FUNCTION fail() RETURNS trigger LANGUAGE plpgsql
+      AS 'BEGIN IF NEW.list_id <> OLD.list_id THEN RAISE ''broken''; END IF; RETURN NEW; END'`);
+    await app.schema.query('CREATE TRIGGER fail BEFORE UPDATE ON cards FOR EACH ROW EXECUTE FUNCTION fail()');
+
+    const response = await ada.post(`/api/cards/${board.cards.a}/move`, {
+      listId: board.lists.done,
+      position: 0,
+    });
+    expect(response.status).toBe(500);
+    expect(response.body).toEqual({ error: 'Something went wrong on the server' });
+    expect(await titles(ada, board.id)).toEqual({ todo: ['a', 'b'], done: ['x'] });
+  });
+});
+
+describe('a database that is already prepared', () => {
+  it('starts again and keeps the data', async () => {
+    app = await startTestApp();
+    const ada = await signUp(app);
+    const again = await startApp({ databaseUrl: app.schema.url, port: 0, trustProxy: false });
+    try {
+      await again.ready;
+      const response = await fetch(`${again.url}/api/me`, { headers: { cookie: ada.cookie } });
+      expect(response.status).toBe(200);
+    } finally {
+      await again.close();
+    }
+  });
+});
