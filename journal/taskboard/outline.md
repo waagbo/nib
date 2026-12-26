@@ -38,6 +38,9 @@ The web app described in [the design](../../docs/design.md). Users sign up, make
 
 - Deleting is permanent, and the UI asks first.
 - Removing a member unassigns their cards on that board.
+- A card is saved with a button, and only the changed fields are sent, so that others' changes to other fields stay.
+- When an answer is lost or the server fails, the UI says that the outcome is unknown.
+- A mouse drag starts after 5 pixels, a touch drag after 250 ms. By keyboard, Enter opens a card and Space picks it up.
 - The last write wins. A change to something already deleted shows an error and reloads the board.
 - A position past the end means last, and a negative one is refused. Cards and lists cannot move to another board.
 - A card is overdue from the day after its due date, by the viewer's clock.
@@ -97,7 +100,7 @@ Labels, comments, attachments, notifications, search, live updates, email of any
   - A member who adds or removes someone else gets 403.
   - The UI asks before removing or leaving. A user who is removed while on the board is told and sent to My boards.
   - A failed request shows a message and keeps the typed email.
-- [ ] **3. Work on a card**: a member opens a card on top of the board, edits every field and deletes it.
+- [x] **3. Work on a card**: a member opens a card on top of the board, edits every field and deletes it.
   - Title, description, due date and assignee can be changed and cleared, as in the design. Only a member can be the assignee.
   - `POST /api/lists/:id/cards` also takes the other fields, as in the design. Today it ignores them.
   - The card on the board shows its title, its due date (marked when overdue) and its assignee.
@@ -108,15 +111,17 @@ Labels, comments, attachments, notifications, search, live updates, email of any
 - [ ] **4. Tidy up boards and lists**: rename and delete boards, and rename, reorder and delete lists.
   - Only the owner renames or deletes a board. Deleting a list or a board deletes what is on it, after a confirmation.
   - The new list order is the same after a reload, with no gaps in positions.
-  - A failed change keeps the typed name and shows what the server has.
+  - A failed change keeps the typed name and shows what the server has. A lost answer is not reported as a certain failure (`outcomeUnknown`), and unsaved names are guarded as on a card (`guardBack`).
 - [ ] **5. Ready for the public internet**: the app withstands casual abuse by strangers. Do not deploy publicly before this slice.
   - `TRUST_PROXY`, the `Secure` cookie, the rate limits, the caps, the body limit, the 415 answer and the Content Security Policy work as under Decisions.
   - Without `TRUST_PROXY`, a forged forwarding header does not change which address is counted.
   - The browser tests run with `TRUST_PROXY=1` and give each test its own address.
   - Drag and drop still works under the Content Security Policy: `dnd-kit` adds a `<style>` element, which needs its `nonce` option.
   - The UI shows a clear message for a rate limit or a full cap, and keeps the typed text.
+  - A description of the maximum length still fits in the body limit, also with the worst JSON escaping.
   - The README says how to run the app and its tests, and how to deploy it behind a proxy. It says to stop the server by running `node dist/server/main.js` directly or signalling the process group: SIGTERM to `npm start` alone leaves it running.
 - [ ] **6. Phone and look**: the board is pleasant to use on a phone and on a computer.
   - On a narrow screen, lists scroll sideways, and press-and-hold starts a drag while a swipe still scrolls.
-  - Dragging works on a real phone. (by hand)
+  - Opening a card on a phone does not cover it with the keyboard at once.
+  - Dragging works on a real phone, and so do the date field and "Clear date". (by hand)
   - The design looks tidy and pleasant. (by hand)
