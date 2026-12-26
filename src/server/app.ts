@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 import express from 'express';
 import type pg from 'pg';
 import { publicRoutes, sessionRoutes } from './accounts.js';
+import { boardRoutes } from './boards.js';
 import { createPool, migrate } from './db.js';
 import { errorHandler, notFound } from './errors.js';
 import { sameOriginOnly, securityHeaders } from './security.js';
@@ -44,6 +45,7 @@ export async function startApp(options: AppOptions): Promise<{ server: Server; s
   api.use(publicRoutes(context, json));
   api.use(requireUser(context), json);
   api.use(sessionRoutes(context));
+  api.use(boardRoutes(context));
   api.use(() => {
     throw notFound();
   });
