@@ -167,6 +167,7 @@ test('does not blame TRUST_PROXY for another failure to start', async () => {
   const copy = 'dist/broken';
   mkdirSync(copy, { recursive: true });
   cpSync('dist/server', `${copy}/server`, { recursive: true });
+  cpSync('dist/shared', `${copy}/shared`, { recursive: true });
   writeFileSync(`${copy}/web`, '');
   const app = start({ DATABASE_URL: schema.url, PORT: '3101', TRUST_PROXY: 'loopback' }, `${copy}/server/main.js`);
   try {

@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import type { BoardContents } from '../../src/shared/types.js';
-import type { Tx } from '../../src/server/db.js';
 import { useApp } from './harness.js';
+import { sendWhileBoardHeld } from './held-board.js';
 
 const { request, signUp, database } = useApp();
 
@@ -105,24 +105,6 @@ async function addListAndCard(client: Awaited<ReturnType<typeof signUp>>, boardI
   return { list, card };
 }
 
-/**
- * Sends the request while the board is held as a change to it holds it, and runs
- * `meanwhile` in the holding transaction once the request waits its turn.
- */
-async function sendWhileBoardHeld<T>(boardId: number, send: () => Promise<T>, meanwhile?: (tx: Tx) => Promise<unknown>) {
-  const sql = database();
-  let pending: Promise<T>;
-  await sql.begin(async (tx) => {
-    const [holder] = await tx`select pg_backend_pid() as pid from boards where id = ${boardId} for no key update`;
-    pending = send();
-    await expect
-      .poll(async () => (await sql`select from pg_stat_activity where ${holder!.pid} = any(pg_blocking_pids(pid))`).count)
-      .toBe(1);
-    await meanwhile?.(tx);
-  });
-  return pending!;
-}
-
 describe('a member who is not the owner', () => {
   test('does everything with lists and cards', async () => {
     const { grace, board, contents } = await setUpWithGrace();
@@ -159,19 +141,17 @@ describe('removing a member', () => {
     }
   });
 
-  // No request can assign a card yet, so the tests set the assignee in the database.
-  test('unassigns their cards on that board, and no others', async () => {
+  test.each(['removed by the owner', 'leaving'])('%s unassigns their cards on that board, and no others', async (how) => {
     const { ada, grace, board, memberUrl, contents } = await setUpWithGrace();
     const other = (await grace.post('/api/boards', { name: 'Other' })).body;
     await grace.post(`/api/boards/${other.id}/members`, { email: ada.user.email });
     const here = (await addListAndCard(ada, board.id)).card;
     const adas = (await ada.post(`/api/lists/${here.listId}/cards`, { title: 'Ada’s' })).body;
     const elsewhere = (await addListAndCard(grace, other.id)).card;
-    const sql = database();
-    await sql`update cards set assignee_id = ${grace.user.id} where id in ${sql([here.id, elsewhere.id])}`;
-    await sql`update cards set assignee_id = ${ada.user.id} where id = ${adas.id}`;
+    for (const card of [here, elsewhere]) await grace.patch(`/api/cards/${card.id}`, { assigneeId: grace.user.id });
+    await ada.patch(`/api/cards/${adas.id}`, { assigneeId: ada.user.id });
 
-    await ada.delete(memberUrl(grace.user));
+    await (how === 'leaving' ? grace : ada).delete(memberUrl(grace.user));
 
     expect((await contents()).lists[0]!.cards.map((card) => card.assigneeId)).toEqual([null, ada.user.id]);
     const theirs: BoardContents = (await grace.get(`/api/boards/${other.id}`)).body;
@@ -239,6 +219,7 @@ describe('removing a member', () => {
       }[what]!;
 
       const response = await sendWhileBoardHeld(
+        database(),
         board.id,
         send,
         (tx) => tx`delete from members where board_id = ${board.id} and user_id = ${grace.user.id}`,
@@ -252,7 +233,7 @@ describe('removing a member', () => {
   test('waits for a change already under way on the board', async () => {
     const { ada, grace, board, memberUrl } = await setUpWithGrace();
 
-    const response = await sendWhileBoardHeld(board.id, () => ada.delete(memberUrl(grace.user)));
+    const response = await sendWhileBoardHeld(database(), board.id, () => ada.delete(memberUrl(grace.user)));
 
     expect(response.status).toBe(204);
   });

@@ -60,14 +60,15 @@ export function useApp(options: Omit<AppOptions, 'sql'> = {}) {
       cookie,
       get: (url: string) => request('GET', url, undefined, cookie),
       post: (url: string, body?: unknown) => request('POST', url, body, cookie),
+      patch: (url: string, body?: unknown) => request('PATCH', url, body, cookie),
       delete: (url: string) => request('DELETE', url, undefined, cookie),
     };
   }
 
   /** Sends a body exactly as written, for what `request` cannot express. */
-  async function send(url: string, contentType: string, payload: string, cookie?: string) {
+  async function send(url: string, contentType: string, payload: string, cookie?: string, method: Method = 'POST') {
     const headers = { 'content-type': contentType, ...(cookie ? { cookie } : {}) };
-    const response = await app.inject({ method: 'POST', url, headers, payload });
+    const response = await app.inject({ method, url, headers, payload });
     return { status: response.statusCode, body: response.json() };
   }
 

@@ -17,13 +17,15 @@ beforeAll(async () => {
 
 // Every board, list and card request, then the others that need a session. Add new routes here.
 type Ids = typeof ids;
-const requests: [string, 'GET' | 'POST' | 'DELETE', (ids: Ids) => string, (ids: Ids) => object | undefined][] = [
+const requests: [string, 'GET' | 'POST' | 'PATCH' | 'DELETE', (ids: Ids) => string, (ids: Ids) => object | undefined][] = [
   ['get a board', 'GET', (i) => `/api/boards/${i.board}`, () => undefined],
   ['invite a member', 'POST', (i) => `/api/boards/${i.board}/members`, () => ({ email: 'user2@example.com' })],
   ['remove a member', 'DELETE', (i) => `/api/boards/${i.board}/members/1`, () => undefined],
   ['add a list', 'POST', (i) => `/api/boards/${i.board}/lists`, () => ({ name: 'Mine now' })],
   ['add a card', 'POST', (i) => `/api/lists/${i.list}/cards`, () => ({ title: 'Mine now' })],
   ['move a card', 'POST', (i) => `/api/cards/${i.card}/move`, (i) => ({ listId: i.list, position: 0 })],
+  ['edit a card', 'PATCH', (i) => `/api/cards/${i.card}`, () => ({ title: 'Mine now' })],
+  ['delete a card', 'DELETE', (i) => `/api/cards/${i.card}`, () => undefined],
 ];
 const collection: typeof requests = [
   ['ask who I am', 'GET', () => '/api/me', () => undefined],
@@ -64,18 +66,18 @@ describe('to someone who is not a member', () => {
 
 // Access is settled before the body is looked at, so a bad body tells nothing.
 describe('to someone who is not a member, sending a bad body', () => {
-  const changes = requests.filter(([, method]) => method === 'POST');
+  const changes = requests.filter(([, method]) => method === 'POST' || method === 'PATCH');
 
-  test.each(changes)('%s still answers 404', async (_, _method, url) => {
+  test.each(changes)('%s still answers 404', async (_, method, url) => {
     const missing = { board: 999999, list: 999999, card: 999999 };
     for (const target of [ids, missing]) {
-      expect((await request('POST', url(target), {}, grace.cookie)).status).toBe(404);
-      expect((await send(url(target), 'application/json', '{"name":', grace.cookie)).status).toBe(404);
-      expect((await send(url(target), 'text/plain', 'hello', grace.cookie)).status).toBe(404);
+      expect((await request(method, url(target), {}, grace.cookie)).status).toBe(404);
+      expect((await send(url(target), 'application/json', '{"name":', grace.cookie, method)).status).toBe(404);
+      expect((await send(url(target), 'text/plain', 'hello', grace.cookie, method)).status).toBe(404);
     }
   });
 
-  test.each(changes)('%s answers 401 first without a session', async (_, _method, url) => {
-    expect((await send(url(ids), 'application/json', '{"name":')).status).toBe(401);
+  test.each(changes)('%s answers 401 first without a session', async (_, method, url) => {
+    expect((await send(url(ids), 'application/json', '{"name":', undefined, method)).status).toBe(401);
   });
 });

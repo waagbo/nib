@@ -1,11 +1,16 @@
 import { DragDropContext, Draggable, Droppable, type DropResult } from '@hello-pangea/dnd';
+import { useState } from 'react';
+import { MAX_LENGTH } from '../shared/limits.js';
 import type { BoardContents, Card, List, User } from '../shared/types.js';
 import { AddForm } from './AddForm.js';
 import { api } from './api.js';
 import styles from './BoardScreen.module.css';
+import { CardDialog, type CardChanges } from './CardDialog.js';
+import { CardFace } from './CardFace.js';
 import { Members } from './Members.js';
 import { navigate } from './navigation.js';
 import { useBoard } from './useBoard.js';
+import { useToday } from './useToday.js';
 
 /** The board with the card taken from its list and put at `position` in another, or the same. */
 function moveCard(board: BoardContents, cardId: number, listId: number, position: number): BoardContents {
@@ -18,6 +23,28 @@ function moveCard(board: BoardContents, cardId: number, listId: number, position
       if (list.id === listId) cards.splice(position, 0, { ...card, listId });
       return { ...list, cards };
     }),
+  };
+}
+
+/** The board with the card's fields replaced. Where it sits is left as it is. */
+function withCard(board: BoardContents, { listId, position, ...fields }: Card): BoardContents {
+  return {
+    ...board,
+    lists: board.lists.map((list) => ({
+      ...list,
+      cards: list.cards.map((card) => (card.id === fields.id ? { ...card, ...fields } : card)),
+    })),
+  };
+}
+
+/** The board without the card, the others in its list numbered from 0 again. */
+function withoutCard(board: BoardContents, cardId: number): BoardContents {
+  return {
+    ...board,
+    lists: board.lists.map((list) => ({
+      ...list,
+      cards: list.cards.filter((card) => card.id !== cardId).map((card, position) => ({ ...card, position })),
+    })),
   };
 }
 
@@ -44,6 +71,8 @@ function withoutMember(board: BoardContents, userId: number): BoardContents {
 
 export function BoardScreen({ boardId, onSignedOut }: { boardId: number; onSignedOut: () => void }) {
   const { board, me, missing, error, loadFailed, change, retry } = useBoard(boardId, onSignedOut);
+  const [openCardId, setOpenCardId] = useState<number>();
+  const today = useToday();
 
   if (missing) return <p className={styles.message}>This board does not exist, or you are not a member of it.</p>;
 
@@ -60,6 +89,18 @@ export function BoardScreen({ boardId, onSignedOut }: { boardId: number; onSigne
         ...current,
         lists: current.lists.map((list) => (list.id === listId ? { ...list, cards: [...list.cards, card] } : list)),
       });
+    });
+
+  const saveCard = (cardId: number, changes: CardChanges) =>
+    change(async () => {
+      const card = await api.patch<Card>(`/api/cards/${cardId}`, changes);
+      return (current) => withCard(current, card);
+    });
+
+  const deleteCard = (cardId: number) =>
+    change(async () => {
+      await api.delete(`/api/cards/${cardId}`);
+      return (current) => withoutCard(current, cardId);
     });
 
   const invite = (email: string) =>
@@ -96,6 +137,9 @@ export function BoardScreen({ boardId, onSignedOut }: { boardId: number; onSigne
       (current) => moveCard(current, cardId, listId, destination.index),
     );
   }
+
+  // Gone from the board, the dialog goes too.
+  const openCard = board?.lists.flatMap((list) => list.cards).find((card) => card.id === openCardId);
 
   return (
     <main className={styles.screen}>
@@ -134,8 +178,20 @@ export function BoardScreen({ boardId, onSignedOut }: { boardId: number; onSigne
                                 <div
                                   {...draggable.dragHandleProps}
                                   className={isDragging ? `${styles.card} ${styles.dragging}` : styles.card}
+                                  // The library stops the click that ends a drag, and uses Space, not Enter.
+                                  onClick={() => setOpenCardId(card.id)}
+                                  onKeyDown={(event) => {
+                                    if (event.key !== 'Enter' || isDragging) return;
+                                    // Or the press would go on to the field that takes the focus.
+                                    event.preventDefault();
+                                    setOpenCardId(card.id);
+                                  }}
                                 >
-                                  {card.title}
+                                  <CardFace
+                                    card={card}
+                                    assignee={board.members.find((member) => member.id === card.assigneeId)}
+                                    today={today}
+                                  />
                                 </div>
                               </li>
                             )}
@@ -145,14 +201,25 @@ export function BoardScreen({ boardId, onSignedOut }: { boardId: number; onSigne
                       </ul>
                     )}
                   </Droppable>
-                  <AddForm label="Card title" button="Add card" onAdd={(title) => addCard(list.id, title)} />
+                  <AddForm label="Card title" button="Add card" maxLength={MAX_LENGTH.title} onAdd={(title) => addCard(list.id, title)} />
                 </section>
               ))}
               <div className={styles.newList}>
-                <AddForm label="List name" button="Add list" onAdd={addList} />
+                <AddForm label="List name" button="Add list" maxLength={MAX_LENGTH.name} onAdd={addList} />
               </div>
             </div>
           </DragDropContext>
+          {openCard && (
+            <CardDialog
+              key={openCard.id}
+              card={openCard}
+              members={board.members}
+              error={error}
+              onSave={(changes) => saveCard(openCard.id, changes)}
+              onDelete={() => deleteCard(openCard.id)}
+              onClose={() => setOpenCardId(undefined)}
+            />
+          )}
         </>
       )}
     </main>

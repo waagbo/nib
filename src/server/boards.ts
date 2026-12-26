@@ -1,9 +1,10 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
+import { MAX_LENGTH } from '../shared/limits.js';
 import type { Board, BoardContents, Card, List, User } from '../shared/types.js';
 import type { Accounts } from './accounts.js';
 import type { Sql, Tx } from './db.js';
 import { HttpError } from './errors.js';
-import { bodyOf, requiredText } from './schemas.js';
+import { bodyOf, description, optionalDate, optionalId, requiredName, requiredTitle } from './schemas.js';
 
 /** The largest id PostgreSQL's `integer` holds. */
 const MAX_ID = 2 ** 31 - 1;
@@ -12,6 +13,16 @@ const MAX_ID = 2 ** 31 - 1;
 type Resource = 'board' | 'list' | 'card';
 
 const notFound = (what: Resource) => new HttpError(404, `no such ${what}`);
+
+/** The fields of a card that a person fills in. */
+interface CardFields {
+  title?: string;
+  description?: string;
+  dueDate?: string | null;
+  assigneeId?: number | null;
+}
+
+const cardFields = { description, dueDate: optionalDate, assigneeId: optionalId(MAX_ID) };
 
 const ownerOnly = () => new HttpError(403, 'only the owner can do that');
 
@@ -98,6 +109,13 @@ export function boards(app: FastifyInstance, sql: Sql, { requireUser }: Accounts
     return boardId;
   }
 
+  /** Refuses an assignee who is not on the board. Call with the board locked. */
+  async function requireAssignable(tx: Tx, boardId: number, assigneeId: number | null | undefined): Promise<void> {
+    if (assigneeId == null) return;
+    const [member] = await tx`select from members where board_id = ${boardId} and user_id = ${assigneeId}`;
+    if (!member) throw new HttpError(400, 'the assignee must be a member of the board');
+  }
+
   /** Numbers the cards of a list 0, 1, 2 and so on in the order given. */
   async function placeCards(tx: Tx, listId: number, cardIds: number[]): Promise<void> {
     if (cardIds.length === 0) return;
@@ -119,7 +137,7 @@ export function boards(app: FastifyInstance, sql: Sql, { requireUser }: Accounts
 
   app.post<{ Body: { name: string } }>(
     '/api/boards',
-    { ...signedIn, schema: bodyOf({ name: requiredText }) },
+    { ...signedIn, schema: bodyOf({ name: requiredName }) },
     async (request, reply) => {
       const board = await sql.begin(async (tx) => {
         const [created] = await tx<Board[]>`
@@ -162,7 +180,7 @@ export function boards(app: FastifyInstance, sql: Sql, { requireUser }: Accounts
     '/api/boards/:id/members',
     {
       onRequest: [...memberOnly('board').onRequest, requireOwner],
-      schema: bodyOf({ email: { type: 'string', maxLength: 254, pattern: '^[^\\u0000]*$' } }),
+      schema: bodyOf({ email: { type: 'string', maxLength: MAX_LENGTH.email, pattern: '^[^\\u0000]*$' } }),
     },
     async (request, reply) => {
       const boardId = idFrom(request, 'board');
@@ -205,7 +223,7 @@ export function boards(app: FastifyInstance, sql: Sql, { requireUser }: Accounts
 
   app.post<{ Body: { name: string } }>(
     '/api/boards/:id/lists',
-    { ...memberOnly('board'), schema: bodyOf({ name: requiredText }) },
+    { ...memberOnly('board'), schema: bodyOf({ name: requiredName }) },
     async (request, reply) => {
       const boardId = idFrom(request, 'board');
       const list = await sql.begin(async (tx) => {
@@ -221,23 +239,65 @@ export function boards(app: FastifyInstance, sql: Sql, { requireUser }: Accounts
     },
   );
 
-  app.post<{ Body: { title: string } }>(
+  app.post<{ Body: CardFields & { title: string } }>(
     '/api/lists/:id/cards',
-    { ...memberOnly('list'), schema: bodyOf({ title: requiredText }) },
+    { ...memberOnly('list'), schema: bodyOf({ title: requiredTitle }, cardFields) },
     async (request, reply) => {
       const listId = idFrom(request, 'list');
+      const { title, description = '', dueDate = null, assigneeId = null } = request.body;
       const card = await sql.begin(async (tx) => {
-        await lockBoardOf(tx, 'list', listId, request.userId);
+        const boardId = await lockBoardOf(tx, 'list', listId, request.userId);
+        await requireAssignable(tx, boardId, assigneeId);
 
         const [created] = await tx<Card[]>`
-          insert into cards as c (list_id, title, position)
-          select ${listId}, ${request.body.title.trim()}, count(*) from cards where list_id = ${listId}
+          insert into cards as c (list_id, title, description, due_date, assignee_id, position)
+          select ${listId}, ${title.trim()}, ${description}, ${dueDate}::date, ${assigneeId}::int, count(*)
+          from cards where list_id = ${listId}
           returning ${cardColumns}`;
         return created!;
       });
       return reply.code(201).send(card);
     },
   );
+
+  app.patch<{ Body: CardFields }>(
+    '/api/cards/:id',
+    { ...memberOnly('card'), schema: bodyOf({}, { title: requiredTitle, ...cardFields }) },
+    async (request): Promise<Card> => {
+      const cardId = idFrom(request, 'card');
+      const { title, description, dueDate, assigneeId } = request.body;
+      // Only what was given, so that the rest keeps what others have written.
+      const changes = Object.fromEntries(
+        Object.entries({ title: title?.trim(), description, due_date: dueDate, assignee_id: assigneeId }).filter(
+          ([, value]) => value !== undefined,
+        ),
+      );
+
+      return sql.begin(async (tx) => {
+        const boardId = await lockBoardOf(tx, 'card', cardId, request.userId);
+        await requireAssignable(tx, boardId, assigneeId);
+
+        if (Object.keys(changes).length > 0) await tx`update cards set ${tx(changes)} where id = ${cardId}`;
+
+        const [card] = await tx<Card[]>`select ${cardColumns} from cards c where c.id = ${cardId}`;
+        if (!card) throw notFound('card');
+        return card;
+      });
+    },
+  );
+
+  app.delete('/api/cards/:id', memberOnly('card'), async (request, reply) => {
+    const cardId = idFrom(request, 'card');
+    await sql.begin(async (tx) => {
+      await lockBoardOf(tx, 'card', cardId, request.userId);
+
+      const [deleted] = await tx<{ listId: number }[]>`
+        delete from cards where id = ${cardId} returning list_id as "listId"`;
+      if (!deleted) throw notFound('card');
+      await placeCards(tx, deleted.listId, await cardIdsIn(tx, deleted.listId, cardId));
+    });
+    return reply.code(204).send();
+  });
 
   app.post<{ Body: { listId: number; position: number } }>(
     '/api/cards/:id/move',

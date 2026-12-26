@@ -13,4 +13,9 @@
 /* A margin, not a gap, so that the drag and drop library measures the space. */
 .item { padding-bottom: 0.5rem; }
 .card { padding: 0.6rem 0.75rem; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: 0 1px 2px rgb(29 36 51 / 8%); overflow-wrap: anywhere; }
+.card { cursor: pointer; }
+.meta { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.25rem 0.5rem; margin-top: 0.4rem; font-size: 0.8rem; color: var(--muted); }
+.due { padding: 0.05rem 0.4rem; border: 1px solid var(--line); border-radius: 4px; }
+.overdue { border-color: var(--danger); background: var(--danger-ground); color: var(--danger); font-weight: 600; }
+.assignee { margin-left: auto; }
 .dragging { box-shadow: 0 8px 20px rgb(29 36 51 / 20%); }

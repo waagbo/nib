@@ -47,20 +47,6 @@ describe('names, titles and emails', () => {
     expect([made.body.name, added.body.name, card.body.title]).toEqual(['Plan', 'Doing', 'Ship it']);
   });
 
-  // Length limits are still to be decided; until then, long text must not break anything.
-  test('of 100,000 characters are accepted for names and titles', async () => {
-    const { ada, board, list } = await setUp();
-    const long = 'x'.repeat(100_000);
-
-    const responses = [
-      await ada.post('/api/boards', { name: long }),
-      await ada.post(`/api/boards/${board.id}/lists`, { name: long }),
-      await ada.post(`/api/lists/${list.id}/cards`, { title: long }),
-    ];
-
-    expect(responses.map((response) => response.status)).toEqual([201, 201, 201]);
-  });
-
   test('in a body over 1 MB are refused with 413', async () => {
     const { ada } = await setUp();
 
@@ -69,6 +55,26 @@ describe('names, titles and emails', () => {
     expect(response.status).toBe(413);
     expect(response.body).toEqual({ error: expect.any(String) });
   });
+});
+
+// Each request that takes text with a limit, and the longest it takes.
+type SetUp = Awaited<ReturnType<typeof setUp>>;
+let signUps = 0;
+const limited: [string, number, (all: SetUp, text: string) => Promise<{ status: number }>][] = [
+  ['a user’s name', 100, (_, name) => request('POST', '/api/signup', { name, email: `limit${++signUps}@example.com`, password: 'correct horse' })],
+  ['a board’s name', 100, ({ ada }, name) => ada.post('/api/boards', { name })],
+  ['a list’s name', 100, ({ ada, board }, name) => ada.post(`/api/boards/${board.id}/lists`, { name })],
+  ['a new card’s title', 200, ({ ada, list }, title) => ada.post(`/api/lists/${list.id}/cards`, { title })],
+  ['a new card’s description', 10_000, ({ ada, list }, description) => ada.post(`/api/lists/${list.id}/cards`, { title: 'B', description })],
+  ['a changed title', 200, ({ ada, card }, title) => ada.patch(`/api/cards/${card.id}`, { title })],
+  ['a changed description', 10_000, ({ ada, card }, description) => ada.patch(`/api/cards/${card.id}`, { description })],
+];
+
+test.each(limited)('%s takes %i characters and refuses one more', async (_, max, send) => {
+  const all = await setUp();
+
+  expect([200, 201]).toContain((await send(all, 'x'.repeat(max))).status);
+  expect((await send(all, 'x'.repeat(max + 1))).status).toBe(400);
 });
 
 describe('ids', () => {

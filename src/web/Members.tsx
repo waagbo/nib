@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { MAX_LENGTH } from '../shared/limits.js';
 import type { BoardContents, User } from '../shared/types.js';
 import { AddForm } from './AddForm.js';
 import styles from './Members.module.css';
@@ -46,7 +47,7 @@ export function Members({ board, me, onInvite, onRemove, onLeave }: Props) {
       </ul>
       {iAmOwner ? (
         <div className={styles.invite}>
-          <AddForm label="Email to invite" button="Invite" onAdd={onInvite} />
+          <AddForm label="Email to invite" button="Invite" maxLength={MAX_LENGTH.email} onAdd={onInvite} />
         </div>
       ) : (
         <button className={styles.action} disabled={beingRemoved.includes(me.id)} onClick={() => whileRemoving(me.id, onLeave)}>

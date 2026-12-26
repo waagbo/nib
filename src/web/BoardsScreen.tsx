@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { MAX_LENGTH } from '../shared/limits.js';
 import type { Board } from '../shared/types.js';
 import { AddForm } from './AddForm.js';
 import { api, report } from './api.js';
@@ -58,7 +59,7 @@ export function BoardsScreen({ onSignedOut }: { onSignedOut: () => void }) {
             ))}
           </ul>
           <div className={styles.create}>
-            <AddForm label="Board name" button="Create board" onAdd={create} />
+            <AddForm label="Board name" button="Create board" maxLength={MAX_LENGTH.name} onAdd={create} />
           </div>
         </>
       )}

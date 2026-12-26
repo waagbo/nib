@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { MAX_LENGTH } from '../shared/limits.js';
 import { api, messageOf } from './api.js';
 import styles from './AuthScreen.module.css';
 
@@ -35,12 +36,12 @@ export function AuthScreen({ onSignedIn }: { onSignedIn: () => void }) {
         {signingUp && (
           <label>
             Name
-            <input name="name" autoComplete="name" required />
+            <input name="name" autoComplete="name" maxLength={MAX_LENGTH.name} required />
           </label>
         )}
         <label>
           Email
-          <input name="email" type="email" autoComplete="email" required />
+          <input name="email" type="email" autoComplete="email" maxLength={MAX_LENGTH.email} required />
         </label>
         <label>
           Password

@@ -1,11 +1,12 @@
 import { createHash, randomBytes, scrypt, timingSafeEqual, type ScryptOptions } from 'node:crypto';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import { MAX_LENGTH } from '../shared/limits.js';
 import type { User } from '../shared/types.js';
 import { clientKey } from './client-key.js';
 import type { Sql } from './db.js';
 import { HttpError } from './errors.js';
 import { rateLimiter, type RateLimits } from './rate-limit.js';
-import { bodyOf, requiredText } from './schemas.js';
+import { bodyOf, requiredName } from './schemas.js';
 
 declare module 'fastify' {
   interface FastifyRequest {
@@ -80,9 +81,8 @@ export async function accounts(app: FastifyInstance, sql: Sql, { secureCookies, 
     '/api/signup',
     {
       schema: bodyOf({
-        name: requiredText,
-        // 254 is the longest address mail can carry, and keeps within what the index holds.
-        email: { type: 'string', maxLength: 254, pattern: '^\\s*[^\\s@\\u0000]+@[^\\s@\\u0000]+\\s*$' },
+        name: requiredName,
+        email: { type: 'string', maxLength: MAX_LENGTH.email, pattern: '^\\s*[^\\s@\\u0000]+@[^\\s@\\u0000]+\\s*$' },
         password: { type: 'string', minLength: 8 },
       }),
     },
@@ -106,7 +106,7 @@ export async function accounts(app: FastifyInstance, sql: Sql, { secureCookies, 
     '/api/login',
     {
       schema: bodyOf({
-        email: { type: 'string', maxLength: 254, pattern: '^[^\\u0000]*$' },
+        email: { type: 'string', maxLength: MAX_LENGTH.email, pattern: '^[^\\u0000]*$' },
         password: { type: 'string' },
       }),
     },
