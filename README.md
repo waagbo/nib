@@ -6,7 +6,8 @@ The design is in [docs/design.md](docs/design.md).
 
 So far you can sign up, log in and log out; create, rename and delete boards; add, rename,
 reorder and delete a board's lists; add, edit and delete cards, with a description, a due
-date and an assignee, and see which are overdue; and, as a board's owner, invite and remove
+date and an assignee, and see which are overdue; drag cards within and between lists (on a
+phone, press and hold first), or move an open card with "Move to list"; and, as a board's owner, invite and remove
 its members. Other members can leave a board.
 
 ## Run it

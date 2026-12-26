@@ -2,9 +2,11 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import type { Card, List, ListContents, User } from '../shared/api'
 import { api } from './api'
 import { CardDialog, type CardChanges } from './CardDialog'
-import { Cards } from './Cards'
+import { CardDrag, DropList } from './CardDrag'
+import { CardFace, Cards } from './Cards'
 import { useToday } from './dates'
 import { memberNames } from './memberNames'
+import { moveCard } from './moveCard'
 import { useChange } from './useChange'
 
 interface Props {
@@ -35,6 +37,15 @@ export function Lists({ path, lists, members, onLists, reloadOrLeave, saving }: 
     if (!lastMoved) return
     row.current?.querySelector(`[data-list="${lastMoved.id}"]`)?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
   }, [lastMoved])
+
+  // A Card moved while open is drawn anew, so the focus cannot simply go back to where it was.
+  const lastOpenId = useRef<number>(undefined)
+  useEffect(() => {
+    if (openId === undefined && lastOpenId.current !== undefined && document.activeElement === document.body) {
+      row.current?.querySelector<HTMLElement>(`[data-card="${lastOpenId.current}"] button`)?.focus()
+    }
+    lastOpenId.current = openId
+  }, [openId])
 
   async function add(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -96,14 +107,32 @@ export function Lists({ path, lists, members, onLists, reloadOrLeave, saving }: 
     clearError()
   }
 
-  async function saveCard({ id, listId }: Card, changes: CardChanges) {
+  async function saveCard({ id, listId, position }: Card, changes: CardChanges) {
     const saved = await change(async () => {
       const answer = await api<Card>('PATCH', `/cards/${id}`, changes)
       updateCards(listId, (cards) => cards.map((card) => (card.id === id ? answer : card)))
-      // A teammate may have given it to someone who joined after this screen loaded.
-      if (answer.assigneeId !== null && !names.has(answer.assigneeId)) await reloadOrLeave()
+      // A teammate may have moved it, or given it to someone who joined, since this screen loaded.
+      const moved = answer.listId !== listId || answer.position !== position
+      if (moved || (answer.assigneeId !== null && !names.has(answer.assigneeId))) await reloadOrLeave()
     })
     if (saved) setOpenId(undefined)
+  }
+
+  /** Shows the Card in its new place at once, and then saves it there. */
+  async function moveCardTo({ id }: Card, listId: number, position: number) {
+    const before = lists
+    await change(async () => {
+      onLists((current) => moveCard(current, id, listId, position))
+      try {
+        await api<Card>('POST', `/cards/${id}/move`, { listId, position })
+      } catch (failed) {
+        // Put back here, since the server may be out of reach for a reload too.
+        onLists(() => before)
+        throw failed
+      }
+      // Others may have changed the order since this screen loaded it.
+      await reloadOrLeave()
+    })
   }
 
   async function removeCard({ id, listId, title }: Card) {
@@ -125,83 +154,91 @@ export function Lists({ path, lists, members, onLists, reloadOrLeave, saving }: 
         </p>
       )}
       <div className="lists-row">
-        <ol aria-labelledby="lists" ref={row}>
-          {lists.map((list, index) => (
-            <li key={list.id} data-list={list.id}>
-              {renaming === list.id ? (
-                <form onSubmit={(event) => rename(event, list.id)}>
-                  <label>
-                    List name
-                    <input name="name" defaultValue={list.name} autoFocus />
-                  </label>
-                  <button className="primary" disabled={busy}>
-                    Save
-                  </button>
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={() => {
-                      setRenaming(undefined)
-                      clearError()
-                    }}
-                  >
-                    Cancel
-                  </button>
-                </form>
-              ) : (
-                <>
-                  <h3>{list.name}</h3>
-                  <div className="list-actions">
-                    <button
-                      type="button"
-                      aria-label={`Move ${list.name} left`}
-                      disabled={busy || index === 0}
-                      onClick={() => move(list.id, index - 1)}
-                    >
-                      ← Move left
-                    </button>
-                    <button
-                      type="button"
-                      aria-label={`Move ${list.name} right`}
-                      disabled={busy || index === lists.length - 1}
-                      onClick={() => move(list.id, index + 1)}
-                    >
-                      Move right →
-                    </button>
-                    <button
-                      type="button"
-                      aria-label={`Rename ${list.name}`}
-                      disabled={busy}
-                      onClick={() => {
-                        setRenaming(list.id)
-                        clearError()
-                      }}
-                    >
-                      Rename
-                    </button>
-                    <button
-                      type="button"
-                      className="danger"
-                      aria-label={`Delete ${list.name}`}
-                      disabled={busy}
-                      onClick={() => remove(list)}
-                    >
-                      Delete
-                    </button>
-                  </div>
-                </>
-              )}
-              <Cards
-                list={list}
-                members={names}
-                today={today}
-                busy={busy}
-                onOpen={(card) => openOrClose(card.id)}
-                onAdd={(title, form) => addCard(list.id, title, form)}
-              />
-            </li>
-          ))}
-        </ol>
+        <CardDrag
+          lists={lists}
+          preview={(card) => <CardFace card={card} members={names} today={today} />}
+          onMove={moveCardTo}
+        >
+          {(shown) => (
+            <ol aria-labelledby="lists" ref={row}>
+              {shown.map((list, index) => (
+                <DropList key={list.id} list={list}>
+                  {renaming === list.id ? (
+                    <form onSubmit={(event) => rename(event, list.id)}>
+                      <label>
+                        List name
+                        <input name="name" defaultValue={list.name} autoFocus />
+                      </label>
+                      <button className="primary" disabled={busy}>
+                        Save
+                      </button>
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => {
+                          setRenaming(undefined)
+                          clearError()
+                        }}
+                      >
+                        Cancel
+                      </button>
+                    </form>
+                  ) : (
+                    <>
+                      <h3>{list.name}</h3>
+                      <div className="list-actions">
+                        <button
+                          type="button"
+                          aria-label={`Move ${list.name} left`}
+                          disabled={busy || index === 0}
+                          onClick={() => move(list.id, index - 1)}
+                        >
+                          ← Move left
+                        </button>
+                        <button
+                          type="button"
+                          aria-label={`Move ${list.name} right`}
+                          disabled={busy || index === shown.length - 1}
+                          onClick={() => move(list.id, index + 1)}
+                        >
+                          Move right →
+                        </button>
+                        <button
+                          type="button"
+                          aria-label={`Rename ${list.name}`}
+                          disabled={busy}
+                          onClick={() => {
+                            setRenaming(list.id)
+                            clearError()
+                          }}
+                        >
+                          Rename
+                        </button>
+                        <button
+                          type="button"
+                          className="danger"
+                          aria-label={`Delete ${list.name}`}
+                          disabled={busy}
+                          onClick={() => remove(list)}
+                        >
+                          Delete
+                        </button>
+                      </div>
+                    </>
+                  )}
+                  <Cards
+                    list={list}
+                    members={names}
+                    today={today}
+                    busy={busy}
+                    onOpen={(card) => openOrClose(card.id)}
+                    onAdd={(title, form) => addCard(list.id, title, form)}
+                  />
+                </DropList>
+              ))}
+            </ol>
+          )}
+        </CardDrag>
         {/* The server checks the name, so that every error reads the same way. */}
         <form onSubmit={add} className="new-list">
           <label>
@@ -218,10 +255,13 @@ export function Lists({ path, lists, members, onLists, reloadOrLeave, saving }: 
           key={openCard.id}
           card={openCard}
           listName={openList.name}
+          otherLists={lists.filter((list) => list !== openList)}
           members={names}
           busy={busy}
           error={error}
           onSave={(changes) => saveCard(openCard, changes)}
+          // Past the end, so that it goes last even if teammates have added Cards since.
+          onMove={(listId) => moveCardTo(openCard, listId, Number.MAX_SAFE_INTEGER)}
           onDelete={() => removeCard(openCard)}
           onClose={() => openOrClose(undefined)}
         />

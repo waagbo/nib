@@ -12,11 +12,15 @@ export type CardChanges = Partial<Pick<Card, 'title' | 'description' | 'dueDate'
 interface Props {
   card: Card
   listName: string
+  /** The Board's other Lists, in order. */
+  otherLists: { id: number; name: string }[]
   /** The Board's Members' ids and names, in the order to offer them. */
   members: Map<number, string>
   busy: boolean
   error: string | undefined
   onSave: (changes: CardChanges) => void
+  /** Moves the Card to the end of the List, leaving it open with what has been typed. */
+  onMove: (listId: number) => void
   onDelete: () => void
   onClose: () => void
 }
@@ -30,12 +34,18 @@ const fieldsOf = (card: Card): Fields => ({
 })
 
 /** The open Card, on top of the Board. */
-export function CardDialog({ card, listName, members, busy, error, onSave, onDelete, onClose }: Props) {
+export function CardDialog(props: Props) {
+  const { card, listName, otherLists, members, busy, error, onSave, onMove, onDelete, onClose } = props
   const dialog = useRef<HTMLDialogElement>(null)
   const dateInput = useRef<HTMLInputElement>(null)
   // Only what has been typed, so that the rest follows the Card if the Board is reloaded.
   const [edits, setEdits] = useState<Partial<Fields>>({})
   const [badDate, setBadDate] = useState(false)
+  const listChoice = useRef<HTMLSelectElement>(null)
+  const [chosenList, setChosenList] = useState('')
+  // A List that has since gone, or that the Card is now in, is no longer a choice.
+  const moveTo = otherLists.find((list) => String(list.id) === chosenList)
+  const [moving, setMoving] = useState(false)
 
   const saved = fieldsOf(card)
   const fields = { ...saved, ...edits }
@@ -75,6 +85,19 @@ export function CardDialog({ card, listName, members, busy, error, onSave, onDel
     window.addEventListener('beforeunload', warn)
     return () => window.removeEventListener('beforeunload', warn)
   }, [unsaved])
+
+  // The button that moved it lost the focus while disabled, so give it to the choice.
+  useEffect(() => {
+    if (!moving || busy) return
+    setMoving(false)
+    listChoice.current?.focus()
+  }, [moving, busy])
+
+  function move(listId: number) {
+    setChosenList('')
+    setMoving(true)
+    onMove(listId)
+  }
 
   /** Says whether it closed. */
   function close() {
@@ -119,6 +142,30 @@ export function CardDialog({ card, listName, members, busy, error, onSave, onDel
       <form onSubmit={save} noValidate>
         <h2 id="open-card">Card</h2>
         <p className="hint">In {listName}</p>
+        {otherLists.length > 0 && (
+          <div className="field-with-button">
+            <label>
+              Move to list
+              <select
+                ref={listChoice}
+                value={moveTo ? chosenList : ''}
+                disabled={busy}
+                onChange={(event) => setChosenList(event.target.value)}
+              >
+                <option value="">Choose a list</option>
+                {otherLists.map((list) => (
+                  <option key={list.id} value={list.id}>
+                    {list.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {/* A button, so that going through the choices by keyboard moves nothing. */}
+            <button type="button" disabled={busy || !moveTo} onClick={() => move(moveTo!.id)}>
+              Move
+            </button>
+          </div>
+        )}
         <label>
           Title
           <input value={fields.title} readOnly={busy} onChange={(event) => edit('title', event.target.value)} />
@@ -132,7 +179,7 @@ export function CardDialog({ card, listName, members, busy, error, onSave, onDel
             onChange={(event) => edit('description', event.target.value)}
           />
         </label>
-        <div className="due-field">
+        <div className="field-with-button">
           <label>
             Due date
             <input

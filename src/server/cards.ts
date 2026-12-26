@@ -5,7 +5,17 @@ import { withBoardLocked } from './boards.js'
 import { HttpError } from './errors.js'
 import { isId } from './ids.js'
 import { findList, listNotFound, type ListParams } from './lists.js'
-import { readBody, notAMember, readAssigneeId, readDescription, readDueDate, readTrimmed } from './validation.js'
+import {
+  notAMember,
+  notOnBoard,
+  readAssigneeId,
+  readBody,
+  readDescription,
+  readDueDate,
+  readListId,
+  readPosition,
+  readTrimmed,
+} from './validation.js'
 
 // The date is made text here, since as a Date it would shift with the server's time zone.
 const columns = `cards.id, cards.list_id AS "listId", cards.title, cards.description,
@@ -50,6 +60,47 @@ export async function unassign(client: pg.PoolClient, boardId: number, userId: n
      WHERE lists.id = cards.list_id AND lists.board_id = $1 AND cards.assignee_id = $2`,
     [boardId, userId],
   )
+}
+
+/** Takes the Card at `position` out of its List's order: those after it move up. Needs the Board locked. */
+async function closeGap(client: pg.PoolClient, listId: number, position: number) {
+  await client.query('UPDATE cards SET position = position - 1 WHERE list_id = $1 AND position > $2', [
+    listId,
+    position,
+  ])
+}
+
+/**
+ * Puts the Card at `position` in the List, or at the end if that is past it, and
+ * the others make room. Needs the Board locked.
+ */
+async function moveCard(client: pg.PoolClient, boardId: number, cardId: number, listId: number, position: number) {
+  const { rows: found } = await client.query<{ listId: number; position: number }>(
+    'SELECT list_id AS "listId", position FROM cards WHERE id = $1',
+    [cardId],
+  )
+  // It may have been deleted since it was found.
+  const from = found[0]
+  if (!from) throw cardNotFound()
+  const { rowCount } = await client.query('SELECT FROM lists WHERE id = $1 AND board_id = $2', [listId, boardId])
+  if (!rowCount) throw notOnBoard()
+
+  await closeGap(client, from.listId, from.position)
+  const { rows: counted } = await client.query<{ others: number }>(
+    'SELECT count(*)::integer AS others FROM cards WHERE list_id = $1 AND id <> $2',
+    [listId, cardId],
+  )
+  const to = Math.min(position, counted[0]!.others)
+  await client.query('UPDATE cards SET position = position + 1 WHERE list_id = $1 AND position >= $2 AND id <> $3', [
+    listId,
+    to,
+    cardId,
+  ])
+  const { rows } = await client.query<Card>(
+    `UPDATE cards SET list_id = $2, position = $3 WHERE id = $1 RETURNING ${columns}`,
+    [cardId, listId, to],
+  )
+  return rows[0]!
 }
 
 /** The Cards on all of a Board's Lists, each List's in order. */
@@ -126,6 +177,14 @@ export function cardRoutes(api: FastifyInstance, pool: pg.Pool) {
     })
   })
 
+  api.post<CardParams>('/cards/:id/move', async (request) => {
+    const card = await findCard(pool, request.params.id, request.user!.id)
+    const body = readBody(request.body)
+    const listId = readListId(body)
+    const position = readPosition(body)
+    return withBoardLocked(pool, card.boardId, (client) => moveCard(client, card.boardId, card.id, listId, position))
+  })
+
   api.delete<CardParams>('/cards/:id', async (request, reply) => {
     const card = await findCard(pool, request.params.id, request.user!.id)
     await withBoardLocked(pool, card.boardId, async (client) => {
@@ -135,10 +194,7 @@ export function cardRoutes(api: FastifyInstance, pool: pg.Pool) {
       )
       // Someone else may have deleted it since it was found.
       if (!rows[0]) throw cardNotFound()
-      await client.query('UPDATE cards SET position = position - 1 WHERE list_id = $1 AND position > $2', [
-        rows[0].listId,
-        rows[0].position,
-      ])
+      await closeGap(client, rows[0].listId, rows[0].position)
     })
     return reply.code(204).send()
   })

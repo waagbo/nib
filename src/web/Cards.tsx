@@ -1,5 +1,6 @@
 import type { FormEvent } from 'react'
 import type { Card, ListContents } from '../shared/api'
+import { DragCard } from './CardDrag'
 import { formatDate } from './dates'
 
 interface Props {
@@ -24,21 +25,9 @@ export function Cards({ list, members, today, busy, onOpen, onAdd }: Props) {
     <>
       <ol className="cards" aria-label={`Cards in ${list.name}`}>
         {list.cards.map((card) => (
-          <li key={card.id}>
-            <button type="button" onClick={() => onOpen(card)}>
-              <span className="card-title">{card.title}</span>
-              {card.dueDate && (
-                <span className="due">
-                  Due {formatDate(card.dueDate)}
-                  {/* A Card is Overdue from the day after its due date. */}
-                  {card.dueDate < today && <strong className="overdue">Overdue</strong>}
-                </span>
-              )}
-              {card.assigneeId !== null && members.has(card.assigneeId) && (
-                <span className="assignee">Assignee: {members.get(card.assigneeId)}</span>
-              )}
-            </button>
-          </li>
+          <DragCard key={card.id} card={card} disabled={busy} onOpen={() => onOpen(card)}>
+            <CardFace card={card} members={members} today={today} />
+          </DragCard>
         ))}
       </ol>
       {/* The server checks the title, so that every error reads the same way. */}
@@ -54,6 +43,25 @@ export function Cards({ list, members, today, busy, onOpen, onAdd }: Props) {
           Add card
         </button>
       </form>
+    </>
+  )
+}
+
+/** What a Card shows on the Board. */
+export function CardFace({ card, members, today }: { card: Card; members: Map<number, string>; today: string }) {
+  return (
+    <>
+      <span className="card-title">{card.title}</span>
+      {card.dueDate && (
+        <span className="due">
+          Due {formatDate(card.dueDate)}
+          {/* A Card is Overdue from the day after its due date. */}
+          {card.dueDate < today && <strong className="overdue">Overdue</strong>}
+        </span>
+      )}
+      {card.assigneeId !== null && members.has(card.assigneeId) && (
+        <span className="assignee">Assignee: {members.get(card.assigneeId)}</span>
+      )}
     </>
   )
 }
