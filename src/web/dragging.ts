@@ -91,6 +91,7 @@ export function useCardDragging(saved: List[], change: (request: () => Promise<u
   return {
     lists,
     draggedId,
-    dndProps: { sensors, collisionDetection, onDragStart, onDragOver, onDragEnd, onDragCancel: resetDrag },
+    // dnd-kit's own speed at the edges crosses a phone's whole Board in a blink, past the List that was wanted.
+    dndProps: { sensors, autoScroll: { acceleration: 2 }, collisionDetection, onDragStart, onDragOver, onDragEnd, onDragCancel: resetDrag },
   };
 }

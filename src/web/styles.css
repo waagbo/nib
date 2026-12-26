@@ -157,6 +157,7 @@ a {
 }
 
 .brand {
+  flex-shrink: 0;
   color: inherit;
   font-weight: 700;
   text-decoration: none;
@@ -176,8 +177,10 @@ a {
   width: auto;
 }
 
+/* A long name wraps beside the buttons. On a phone they go below it. */
 .heading h1 {
-  margin: 0 auto 0 0;
+  flex: 1 1 16rem;
+  margin: 0;
   min-width: 0;
 }
 
@@ -208,12 +211,24 @@ a {
 
 .members li {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 0.5rem;
   min-height: 3.5rem;
   border-bottom: 1px solid var(--line);
+}
+
+/* The name and email wrap, so "Owner" or the button stays beside them. */
+.members li > span {
+  min-width: 0;
+}
+
+.members small {
+  display: block;
+}
+
+.members li > :not(span) {
+  flex-shrink: 0;
 }
 
 /* Side by side, scrolling sideways when they don't fit. */
@@ -248,6 +263,11 @@ a {
 
 .actions {
   grid-template-columns: 1fr 1fr;
+}
+
+/* Narrow enough that "Move right" stays on one line. */
+.actions button {
+  padding-inline: 0.25rem;
 }
 
 .cards {
