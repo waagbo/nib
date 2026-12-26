@@ -58,7 +58,10 @@ export function App() {
       // Only a request about one Board can get 404: it was deleted, or we lost access to it.
       if (status === 404) {
         setNotice(message);
-        window.location.replace(MY_BOARDS);
+        // Not location.replace, which fires popstate: unsaved changes to a Board that is gone must not
+        // hold the User on it.
+        window.history.replaceState(null, "", MY_BOARDS);
+        window.dispatchEvent(new HashChangeEvent("hashchange"));
         return;
       }
       return message;

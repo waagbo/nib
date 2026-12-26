@@ -14,9 +14,10 @@ interface Props {
 export function Lists({ board, reload, fail, disabled }: Props) {
   const { change, problem, busy } = useBoardChange(reload, fail);
   const [name, setName] = useState("");
-  // The open Card, as it was when opened.
+  // The open Card, as last seen on the Board.
   const [opened, setOpened] = useState<Card>();
   const current = board.lists.flatMap((list) => list.cards).find((card) => card.id === opened?.id);
+  if (current && current !== opened) setOpened(current);
 
   async function add(event: FormEvent) {
     event.preventDefault();
@@ -50,6 +51,7 @@ export function Lists({ board, reload, fail, disabled }: Props) {
         <CardDialog
           key={opened.id}
           card={current ?? opened}
+          gone={!current}
           reload={reload}
           fail={fail}
           onClose={() => setOpened(undefined)}

@@ -5,6 +5,7 @@ import { useBoardChange } from "./useBoardChange.js";
 interface Props {
   /** The Card as the Board has it now, or as it was last seen if it is gone. */
   card: Card;
+  gone: boolean;
   reload: () => Promise<void>;
   fail: (failure: unknown) => void;
   onClose: () => void;
@@ -12,7 +13,7 @@ interface Props {
 
 const DISCARD = "Discard your unsaved changes to this card?";
 
-export function CardDialog({ card, reload, fail, onClose }: Props) {
+export function CardDialog({ card, gone, reload, fail, onClose }: Props) {
   const path = `/api/cards/${card.id}`;
   const { change, problem, busy } = useBoardChange(reload, fail);
   // Only what has been edited, so the rest follows the Board and isn't written back over others' changes.
@@ -21,10 +22,25 @@ export function CardDialog({ card, reload, fail, onClose }: Props) {
   const description = edits.description ?? card.description;
   const dirty = title !== card.title || description !== card.description;
 
+  // A field put back as it was is no longer an edit.
+  function edit(field: "title" | "description", value: string) {
+    setEdits({ ...edits, [field]: value === card[field] ? undefined : value });
+  }
+
   const dialog = useRef<HTMLDialogElement>(null);
+  // A request that answers after the dialog was closed must not close whichever is open by then.
+  const mounted = useRef(false);
   useEffect(() => {
+    mounted.current = true;
     if (!dialog.current?.open) dialog.current?.showModal();
+    return () => {
+      mounted.current = false;
+    };
   }, []);
+
+  function closeAfterRequest() {
+    if (mounted.current) onClose();
+  }
 
   useUnsavedWarning(dirty);
 
@@ -41,13 +57,14 @@ export function CardDialog({ card, reload, fail, onClose }: Props) {
 
   async function save(event: FormEvent) {
     event.preventDefault();
-    if (!dirty) return onClose();
-    if (await change(() => api("PATCH", path, edits))) onClose();
+    // With nothing to save, stay only to keep showing that the Card is gone.
+    if (!dirty) return gone ? undefined : onClose();
+    if (await change(() => api("PATCH", path, edits))) closeAfterRequest();
   }
 
   async function remove() {
     if (!window.confirm(`Delete the card “${card.title}”? This can't be undone.`)) return;
-    if (await change(() => api("DELETE", path))) onClose();
+    if (await change(() => api("DELETE", path))) closeAfterRequest();
   }
 
   return (
@@ -60,20 +77,22 @@ export function CardDialog({ card, reload, fail, onClose }: Props) {
         event.preventDefault();
         close();
       }}
+      // A browser may close it anyway, on a repeated Escape. Reopening keeps the edits.
+      onClose={() => dialog.current?.showModal()}
     >
       <form onSubmit={save}>
-        {problem && (
+        {(problem || gone) && (
           <p className="error" role="alert">
-            {problem}
+            {problem || "That card is no longer available"}
           </p>
         )}
         <label>
           Title
-          <input value={title} onChange={(e) => setEdits({ ...edits, title: e.target.value })} />
+          <input value={title} readOnly={busy} onChange={(e) => edit("title", e.target.value)} />
         </label>
         <label>
           Description
-          <textarea rows={10} value={description} onChange={(e) => setEdits({ ...edits, description: e.target.value })} />
+          <textarea rows={10} value={description} readOnly={busy} onChange={(e) => edit("description", e.target.value)} />
         </label>
         <div className="buttons">
           <button disabled={busy}>Save</button>
