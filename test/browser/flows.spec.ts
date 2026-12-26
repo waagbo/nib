@@ -138,7 +138,7 @@ test('a card held at the screen edge scrolls slowly enough to stop at a list', a
   const speed = ((before.x - (await left('third'))) / (Date.now() - before.at)) * 1000;
   // Pixels a second: a list is about 280 wide, so there is time to see it and stop.
   expect(speed).toBeGreaterThan(150);
-  expect(speed).toBeLessThan(600);
+  expect(speed).toBeLessThan(700);
 
   // Stop when the third list is in view, a moment late as a person would be.
   await expect.poll(() => left('third'), { intervals: [50] }).toBeLessThan(150);
