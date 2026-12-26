@@ -28,7 +28,8 @@ The stack is in [ADR 0001](../../docs/adr/0001-tech-stack.md), the parts and sec
 - Emails are unique regardless of letter case and are not verified. Inviting an unknown email answers 404 "no user with that email" ([ADR 0002](../../docs/adr/0002-invites-trust-unverified-emails.md)). The member list shows name and email.
 - Passwords have at least 8 characters and no composition rules.
 - A session ends 30 days after its last use, or at logout. Its cookie is `HttpOnly`, `SameSite=Lax`, and `Secure` in production.
-- Repeated failed logins per email and IP address, and sign-ups per IP address, answer 429. The counters live in the server's memory. No CAPTCHA and no account lockout. The numbers can be tuned.
+- Repeated failed logins per email and IP address, and sign-ups per IP address, answer 429. The counters live in the server's memory. No CAPTCHA and no account lockout. The numbers can be tuned. IPv6 clients are counted per /64. A forwarded address is believed only from the proxies in `TRUST_PROXY`.
+- Logout without a valid session answers 204 and clears the cookie.
 
 ### Behaviour
 
@@ -68,7 +69,7 @@ Labels, comments, attachments, notifications, search and live updates. Sending e
   - Errors have a fitting status code and the body `{ "error": "..." }`
   - Vitest and Playwright each run against a real PostgreSQL
   - The screens look tidy and are pleasant to use (by hand)
-- [ ] **2. Log in and out**: a user comes back, logs in, and logs out.
+- [x] **2. Log in and out**: a user comes back, logs in, and logs out.
   - `POST /api/login` answers 200 with the user and starts a session, taking the email in any letter case; a wrong password and an unknown email get the same 401
   - `POST /api/logout` answers 204 and ends the session on the server, so the old cookie gets 401; `GET /api/me` answers 200 with the user, or 401
   - A session ends 30 days after its last use: it still works just before, not after, and each use renews the session and its cookie. The server takes a controllable clock
@@ -77,10 +78,12 @@ Labels, comments, attachments, notifications, search and live updates. Sending e
   - My boards can be retried when it fails to load
   - The server must not be exposed publicly before this slice lands
 - [ ] **3. Share a board**: the owner invites people who have signed up, and they work on the board together.
-  - The owner invites by email, in any letter case, and removes members; an unknown email answers 404
-  - A member can leave; the owner cannot leave or be removed
-  - A member attempting an owner-only action gets 403
-  - The board shows its members with name and email
+  - `POST /api/boards/:id/members` lets the owner invite by email, in any letter case: 201 with the user, and the board appears on their My boards. An unknown email answers 404 "no user with that email"; inviting someone already a member is refused and changes nothing
+  - `DELETE /api/boards/:id/members/:userId` answers 204: the owner removes a member, or a member leaves. The owner can neither leave nor be removed. Someone who is not a member of the board cannot be removed (404)
+  - A member does everything with lists and cards; a member attempting to invite or to remove someone else gets 403, a non-member 404
+  - A removed or departed member gets 404 for the board at once, and their cards become unassigned
+  - The board shows its members with name and email; the owner has invite and remove controls, others a leave control
+  - The web app copes with losing access to the board that is open
 - [ ] **4. Work on a card**: a member opens a card over the board, edits every field, and deletes it.
   - Title, description, due date and one assignee, who must be a member
   - The card on the board shows title, due date (clearly marked when overdue) and assignee

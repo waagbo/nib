@@ -15,9 +15,9 @@ On a new machine, run `npm install` and `npx playwright install --with-deps chro
 
 | Part | API | Browser | By hand | Not covered |
 | ---- | --- | ------- | ------- | ----------- |
-| Web app | | dragging, reload after a failure, retry, refused sign-up, return to sign-up on 401 | looks | My boards failing to load, phone width, touch, keyboard dragging, browsers other than Chromium |
-| Server | error answers, hidden 500s, body limit, serving the web app, preparing tables | `PORT`, `DATABASE_URL`, `npm start` | | database going away, a failing migration |
-| Accounts | sign-up, email and password limits, `Secure` cookie | cookie in production and development | | session expiry and rate limits (not built) |
+| Web app | | dragging, reload after a failure, retry, log in, sign up, log out, return to log in on 401 | looks | a move still animating at log out, phone width, touch, keyboard dragging, browsers other than Chromium |
+| Server | error answers, hidden 500s, body limit, serving the web app, preparing tables | `PORT`, `DATABASE_URL`, rate limit and proxy settings, `npm start` | | database going away, a failing migration |
+| Accounts | sign-up, login, logout, expiry, rate limits, forwarded addresses, email and password limits, `Secure` cookie | cookie in production and development | | memory use of the rate limit counters |
 | Boards | who sees what, adding, moving, ids, changes at the same moment | a move that survives a reload | | a second member (no invites yet), very large boards |
 
 ## Manual checks
