@@ -1,10 +1,8 @@
 /** The one way the browser talks to the server, so that every screen meets errors the same way. */
 
-export interface User {
-  id: number;
-  name: string;
-  email: string;
-}
+import type { User } from "../server/sessions.js";
+
+export type { User };
 
 export class ApiError extends Error {
   constructor(
@@ -16,11 +14,11 @@ export class ApiError extends Error {
   }
 }
 
-let loggedOutListener = () => {};
+let sessionEndedListener = () => {};
 
 /** Called when a request finds that the login has ended. */
-export function onLoggedOut(listener: () => void) {
-  loggedOutListener = listener;
+export function onSessionEnded(listener: () => void) {
+  sessionEndedListener = listener;
 }
 
 async function request<T>(method: string, path: string, body?: object): Promise<T> {
@@ -35,9 +33,10 @@ async function request<T>(method: string, path: string, body?: object): Promise<
     throw new ApiError(0, "Could not reach the server. Check your connection and try again.");
   }
   const data = response.status === 204 ? undefined : await response.json().catch(() => undefined);
-  if (response.ok) return data as T;
+  // A success without JSON did not come from this server (a captive portal, a cut connection).
+  if (response.ok && (data !== undefined || response.status === 204)) return data as T;
   // At log in, 401 means a wrong password, not an ended login.
-  if (response.status === 401 && path !== "/login") loggedOutListener();
+  if (response.status === 401 && path !== "/login") sessionEndedListener();
   throw new ApiError(response.status, data?.error ?? "Something went wrong. Try again.");
 }
 

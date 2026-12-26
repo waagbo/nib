@@ -69,7 +69,7 @@ describe("signing up with something wrong", () => {
       "content-type": "text/plain",
     });
 
-    expect(response).toMatchObject({ status: 415, body: error });
+    expect(response).toMatchObject({ status: 400, body: error });
   });
 
   it("answers 409 when the email is in use, whatever its letter case", async () => {

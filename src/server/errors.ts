@@ -12,7 +12,8 @@ export class HttpError extends Error {
 
 export function errorResponses(app: FastifyInstance) {
   app.setErrorHandler((error: Error & { statusCode?: number }, _request, reply) => {
-    const status = error.statusCode ?? 500;
+    // A body that is not JSON is invalid input like any other.
+    const status = error.statusCode === 415 ? 400 : (error.statusCode ?? 500);
     if (status < 500) return reply.code(status).send({ error: error.message });
     console.error(error);
     return reply.code(status).send({ error: "Something went wrong on the server" });

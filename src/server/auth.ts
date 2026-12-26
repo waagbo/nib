@@ -5,12 +5,16 @@ import { textField } from "./input.js";
 import { hashPassword, passwordMatches } from "./passwords.js";
 import { logIn, logOut, requireUser, type User } from "./sessions.js";
 
-export function accountRoutes(app: FastifyInstance, pool: pg.Pool) {
+// Signing up and logging in must agree on these, or a User could not get back in.
+const emailField = (body: unknown) => textField(body, "email", { max: 254, trim: true });
+const passwordField = (body: unknown, min = 1) => textField(body, "password", { min, max: 200 });
+
+export function authRoutes(app: FastifyInstance, pool: pg.Pool) {
   app.post("/api/signup", async (request, reply) => {
     const name = textField(request.body, "name", { max: 100, trim: true });
-    const email = textField(request.body, "email", { max: 254, trim: true });
+    const email = emailField(request.body);
     if (!/^[^\s@]+@[^\s@]+$/.test(email)) throw new HttpError(400, "Enter a valid email");
-    const password = textField(request.body, "password", { min: 8, max: 200 });
+    const password = passwordField(request.body, 8);
 
     const { rows } = await pool.query<User>(
       `INSERT INTO users (name, email, password_hash) VALUES ($1, $2, $3)
@@ -25,8 +29,8 @@ export function accountRoutes(app: FastifyInstance, pool: pg.Pool) {
   });
 
   app.post("/api/login", async (request, reply) => {
-    const email = textField(request.body, "email", { max: 254, trim: true });
-    const password = textField(request.body, "password", { max: 200 });
+    const email = emailField(request.body);
+    const password = passwordField(request.body);
 
     const { rows } = await pool.query<User & { password_hash: string }>(
       "SELECT id, name, email, password_hash FROM users WHERE lower(email) = lower($1)",

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { api, ApiError, messageOf, onLoggedOut, type User } from "./api.js";
+import { api, ApiError, messageOf, onSessionEnded, type User } from "./api.js";
 import { LoginScreen } from "./LoginScreen.js";
 import { MyBoardsScreen } from "./MyBoardsScreen.js";
 
@@ -19,7 +19,7 @@ export function App() {
   }, []);
 
   useEffect(() => {
-    onLoggedOut(() => setSession({ state: "out" }));
+    onSessionEnded(() => setSession({ state: "out" }));
     void load();
   }, [load]);
 

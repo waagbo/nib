@@ -7,21 +7,24 @@ declare module "vitest" {
   }
 }
 
+/** The database pg would really connect to, which a URL need not spell out. */
+const databaseName = (url: string) => new pg.Client({ connectionString: url }).database!;
+
 /** The database the tests own. It is emptied on every run, so it must never be the app's. */
 function testDatabaseUrl(): URL {
   const { DATABASE_URL, TEST_DATABASE_URL } = process.env;
   if (TEST_DATABASE_URL) return new URL(TEST_DATABASE_URL);
   if (!DATABASE_URL) throw new Error("Set DATABASE_URL or TEST_DATABASE_URL to run the tests");
   const url = new URL(DATABASE_URL);
-  url.pathname = `${url.pathname}_test`;
+  url.pathname = `/${encodeURIComponent(`${databaseName(DATABASE_URL)}_test`)}`;
   return url;
 }
 
 export default async function setup(project: TestProject) {
   const url = testDatabaseUrl();
-  const name = decodeURIComponent(url.pathname.slice(1));
+  const name = databaseName(url.href);
   const appUrl = process.env.DATABASE_URL;
-  if (appUrl && decodeURIComponent(new URL(appUrl).pathname.slice(1)) === name) {
+  if (appUrl && databaseName(appUrl) === name) {
     throw new Error("TEST_DATABASE_URL must name a different database from DATABASE_URL");
   }
 

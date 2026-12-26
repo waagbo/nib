@@ -1,7 +1,7 @@
 import fastifyCookie from "@fastify/cookie";
 import fastifyStatic from "@fastify/static";
 import Fastify from "fastify";
-import { accountRoutes } from "./accounts.js";
+import { authRoutes } from "./auth.js";
 import { openDatabase } from "./database.js";
 import { errorResponses, HttpError } from "./errors.js";
 
@@ -24,7 +24,7 @@ export async function startServer({ databaseUrl, port, webRoot }: Options) {
     throw new HttpError(404, "Not found");
   });
   await app.register(fastifyCookie);
-  accountRoutes(app, pool);
+  authRoutes(app, pool);
   if (webRoot) await app.register(fastifyStatic, { root: webRoot });
   await app.listen({ port, host: "0.0.0.0" });
   return app;
