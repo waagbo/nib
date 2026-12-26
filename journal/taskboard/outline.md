@@ -57,6 +57,9 @@ The [architecture and security](../../docs/architecture.md), the [tech stack](..
 
 - Cards can be dragged by mouse, by touch and by keyboard. A card held at an edge scrolls at about 500 pixels a second at most.
 - Unsaved description text survives an expired session: it is there again after the same user logs in.
+- A card released anywhere under a list's column lands at the end of that list. Released beside the lists or under the "New list" form, it goes back.
+- On every screen size the member list is at most 8.5rem high and scrolls inside its box. Long names break onto more lines, and a long user name in the header is cut with "…".
+- A list name has a grip of dots in front of it.
 - English. Each card has its own URL. The board reloads its data when the user returns to the tab.
 - Lists scroll sideways on a phone, where press and hold starts a drag.
 - A card is overdue from the day after its due date in the viewer's time zone, in every list.
@@ -76,7 +79,7 @@ Labels, comments, attachments, notifications, search, live updates, email verifi
 
 ## Open questions
 
-- What do the colours, spacing and phone layout look like? Slice 6, with the user, on the working app.
+- What do the colours, spacing and phone layout look like? Slice 6, with the user, on the working app. A first proposal is built (system font, light grey page, white cards, blue main buttons); it waits for the user's approval.
 
 ## Slices
 
@@ -130,3 +133,4 @@ Labels, comments, attachments, notifications, search, live updates, email verifi
   - A card dropped in the empty space below a short list lands at the end of that list (today it goes back).
   - A list name looks like something that can be dragged.
   - The drag and drop check on a real phone in the testing document passes, for cards and for list names (by hand).
+  - Built and proven by browser tests: the 390 px criterion and the drop below a short list. The grip on list names is built and checked on screenshots. The two checks by hand are open.

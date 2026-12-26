@@ -21,8 +21,8 @@ The tests need PostgreSQL. They use `TEST_DATABASE_URL`, or else `DATABASE_URL`,
 | Users | sign-up, login, logout, input limits, session cookie, expired session, `TRUST_PROXY` cookie and client address, limits on attempts and their time windows, memory of the counter (called directly) | sign-up, login, logout, failed requests, long password, too many logins or sign-ups | | removal of expired sessions, attempts on many emails from one address, many IPv6 addresses of one client, a real reverse proxy |
 | Boards | create, read, add, move, rename, delete, card edit and input limits, invite, remove, leave, assignee, changes by a removed user, list order, member and owner checks, simultaneous changes | create, add, rename, delete, card view and its URL, unsaved card text, due dates and time zones, Back button, members, assignee, what a removed user sees, delete questions, things deleted elsewhere, reload on return to the tab | | very large boards, a list that a tab-return reload removes while the user types its new name, the back gesture of a phone, the look of the card view and the overdue mark |
 | HTTP API | 401, other origins, body type | | | a body over the size limit |
-| Web app | | loading, empty and failed states, typed text, failed and slow moves, expired session | real phone | closing the page with moves not yet sent, other browsers than Chromium |
-| Drag and drop | | cards and lists by mouse, touch and keyboard, swipe to scroll, scroll speed at the screen edge | real phone | scroll speed at the top and bottom edges, and at any edge on desktop |
+| Web app | | loading, empty and failed states, typed text, failed and slow moves, expired session, on a 390 px screen: no sideways scroll of the page, first list in view with 10 members, last member within reach | colors, spacing and phone layout, the dots on a list name, real phone | closing the page with moves not yet sent, other browsers than Chromium, sideways scroll on the login and sign-up screens or with long names in messages |
+| Drag and drop | | cards and lists by mouse, touch and keyboard, swipe to scroll, scroll speed at the screen edge, drop below a short list, no move from the gap beside it (mouse) | real phone | scroll speed at the top and bottom edges, and at any edge on desktop |
 | PostgreSQL | down at start, dropped, stalled, slow query, error, failed deletion of a board, list or card, failed removal of a member, second start | | start of the built server | a lost answer to `COMMIT` |
 | Server process | | start of the built server | `PORT` not set | `SIGINT` and `SIGTERM` |
 
@@ -42,6 +42,17 @@ When: a change to drag and drop or to the board layout.
 8. Swipe across the name of a list. The lists must scroll, and no list must move.
 9. Press and hold the name of a list until it lifts. Drag it to a different place.
 10. Reload the page. The cards and lists must be where you put them.
+
+### Look of the screens
+
+When: a change to colors, spacing or layout.
+
+1. Run `npm install` and `npm run build`.
+2. Run `DATABASE_URL=<address> npm start`.
+3. On a computer, open `http://localhost:3000`.
+4. Look at these screens: log in, sign up, My boards, a board and a card. Each screen must be tidy and easy to use.
+5. Make sure that each list name shows that you can drag it.
+6. On a phone on the same network, open `http://<IP address of the computer>:3000`. Do step 4 again.
 
 ### Start of the built server
 
