@@ -54,4 +54,11 @@ describe('when the database is lost', () => {
     expect(lists.map((l: { cards: unknown[] }) => l.cards.length)).toEqual([1, 0]);
     expect((await visitor.post(`/api/cards/${card.id}/move`, { listId: to, position: 0 })).status).toBe(200);
   });
+
+  it('leaves no account behind when it is lost in the middle of a signup', async () => {
+    const account = { name: 'Bo', email: 'bo@example.com', password: 'correct horse' };
+    proxy.cutAt('INSERT INTO sessions');
+    expect(await app.visitor().post('/api/signup', account)).toMatchObject(unavailable);
+    expect((await app.visitor().post('/api/signup', account)).status).toBe(201);
+  });
 });

@@ -12,9 +12,9 @@ export const notFound = () => new HttpError(404, 'Not found');
 export const errorHandler: ErrorRequestHandler = (error, _request, response, next) => {
   if (response.headersSent) return next(error);
   if (error instanceof HttpError) return void response.status(error.status).json({ error: error.message });
-  // What the JSON body parser throws.
+  // What the body parser and the router throw for a request that they cannot read.
   if (error?.type === 'entity.too.large') return void response.status(413).json({ error: 'That is too much to send' });
-  if (typeof error?.type === 'string' && error.status < 500) {
+  if (error?.status >= 400 && error.status < 500) {
     return void response.status(error.status).json({ error: 'The request could not be read' });
   }
   if (isUnavailable(error)) {

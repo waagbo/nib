@@ -1,5 +1,6 @@
 import { createHash, randomBytes } from 'node:crypto';
 import type { Request, RequestHandler, Response } from 'express';
+import type pg from 'pg';
 import type { User } from '../shared/types.js';
 import type { Context } from './app.js';
 import { HttpError } from './errors.js';
@@ -13,7 +14,7 @@ function tokenOf(request: Request): string | undefined {
   return request.headers.cookie?.match(/(?:^|;\s*)session=([\w-]+)/)?.[1];
 }
 
-export async function startSession({ pool, now }: Context, request: Request, response: Response, userId: number) {
+export async function startSession({ pool, now }: { pool: Pick<pg.Pool, 'query'>; now: Context['now'] }, request: Request, response: Response, userId: number) {
   const token = randomBytes(32).toString('base64url');
   const expires = new Date(now().getTime() + LIFETIME_MS);
   await pool.query('DELETE FROM sessions WHERE expires_at <= $1', [now()]);

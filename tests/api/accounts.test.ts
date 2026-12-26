@@ -75,6 +75,13 @@ describe('logging in and out', () => {
     expect((await visitor.get('/api/me')).status).toBe(200);
   });
 
+  it('logs in with every email that signup accepts', async () => {
+    // 142 characters, each emoji one of them.
+    const email = `${'😀'.repeat(130)}@example.com`;
+    expect((await app.visitor().post('/api/signup', { ...ada, email })).status).toBe(201);
+    expect((await app.visitor().post('/api/login', { email, password: ada.password })).status).toBe(200);
+  });
+
   it('gives the same answer for a wrong password and an unknown email', async () => {
     const { user } = await app.signedUp();
     const wrong = await app.visitor().post('/api/login', { email: user.email, password: 'wrong horse' });
@@ -125,6 +132,14 @@ describe('what every answer carries', () => {
     expect(headers.get('referrer-policy')).toBe('no-referrer');
     expect(headers.get('x-powered-by')).toBeNull();
   });
+
+  it.each(['/api/boards/%ZZ', '/api/boards/timeout%ZZ', '/boards/%E0%A4%A'])(
+    'answers 400, not a failure of its own, for the address %s',
+    async (path) => {
+      const { visitor } = await app.signedUp();
+      expect(await visitor.get(path)).toMatchObject({ status: 400, body: { error: 'The request could not be read' } });
+    },
+  );
 
   it('keeps API answers out of caches', async () => {
     const { visitor } = await app.signedUp();

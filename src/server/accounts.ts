@@ -2,6 +2,7 @@ import express, { Router } from 'express';
 import type { User } from '../shared/types.js';
 import type { Context } from './app.js';
 import { countAttempt } from './attempts.js';
+import { transaction } from './db.js';
 import { HttpError } from './errors.js';
 import { hashPassword, passwordMatches } from './passwords.js';
 import { endSession, startSession } from './sessions.js';
@@ -18,14 +19,19 @@ export function publicRoutes(context: Context, json: express.RequestHandler): Ro
     const name = label(body.name, 'Name', 100);
     const address = email(body.email);
     const password = text(body.password, 'Password', 8, 200);
-    const { rows } = await context.pool.query<User>(
-      `INSERT INTO users (name, email, password_hash) VALUES ($1, $2, $3)
-       ON CONFLICT (email) DO NOTHING RETURNING id, name, email`,
-      [name, address, await hashPassword(password)],
-    );
-    if (!rows[0]) throw new HttpError(409, 'There is already an account with this email');
-    await startSession(context, request, response, rows[0].id);
-    response.status(201).json(rows[0]);
+    const hash = await hashPassword(password);
+    // The account and its login are saved together: a signup that fails can be tried again.
+    const user = await transaction(context.pool, async (client) => {
+      const { rows } = await client.query<User>(
+        `INSERT INTO users (name, email, password_hash) VALUES ($1, $2, $3)
+         ON CONFLICT (email) DO NOTHING RETURNING id, name, email`,
+        [name, address, hash],
+      );
+      if (!rows[0]) throw new HttpError(409, 'There is already an account with this email');
+      await startSession({ ...context, pool: client }, request, response, rows[0].id);
+      return rows[0];
+    });
+    response.status(201).json(user);
   });
 
   router.post('/login', json, async (request, response) => {
@@ -34,7 +40,7 @@ export function publicRoutes(context: Context, json: express.RequestHandler): Ro
     const address = typeof body.email === 'string' ? normalEmail(body.email) : '';
     const password = typeof body.password === 'string' ? body.password : '';
     // No account can have these, so they need no counting.
-    if (!address || address.length > 254 || address.includes('\0') || password.length > 400) throw wrong;
+    if (!address || [...address].length > 254 || address.includes('\0') || password.length > 400) throw wrong;
 
     const succeeded = await countAttempt(context, address);
     const { rows } = await context.pool.query<User & { password_hash: string }>('SELECT * FROM users WHERE email = $1', [address]);
