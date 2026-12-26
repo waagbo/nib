@@ -1,12 +1,14 @@
 import { Router } from 'express';
-import type { List, User } from '../shared/types.js';
+import type { List } from '../shared/types.js';
 import { id, onBoard, onItem } from './access.js';
 import type { Context } from './app.js';
+import type { Queryable } from './db.js';
 import { HttpError } from './errors.js';
 import { order, place, renumber } from './positions.js';
+import { userId } from './sessions.js';
 import { label, object, position } from './validate.js';
 
-export const findList = (listId: number) => async (client: { query: import('pg').Pool['query'] }) => {
+export const findList = (listId: number) => async (client: Queryable) => {
   const { rows } = await client.query<List & { boardId: number }>(
     'SELECT id, name, position, board_id AS "boardId" FROM lists WHERE id = $1',
     [listId],
@@ -18,8 +20,7 @@ export function listRoutes({ pool }: Context): Router {
   const router = Router();
 
   router.post('/boards/:id/lists', async (request, response) => {
-    const user = response.locals.user as User;
-    const list = await onBoard(pool, user.id, id(request.params.id), async (client, board) => {
+    const list = await onBoard(pool, userId(response), id(request.params.id), async (client, board) => {
       const name = label(object(request.body).name, 'List name', 100);
       const { rows } = await client.query<List>(
         `INSERT INTO lists (board_id, name, position) VALUES ($1, $2, (SELECT count(*) FROM lists WHERE board_id = $1))
@@ -32,8 +33,7 @@ export function listRoutes({ pool }: Context): Router {
   });
 
   router.patch('/lists/:id', async (request, response) => {
-    const user = response.locals.user as User;
-    const list = await onItem(pool, user.id, findList(id(request.params.id)), async (client, list) => {
+    const list = await onItem(pool, userId(response), findList(id(request.params.id)), async (client, list) => {
       const body = object(request.body);
       if (body.name === undefined && body.position === undefined) throw new HttpError(400, 'Send a name or a position');
       const name = body.name === undefined ? list.name : label(body.name, 'List name', 100);
@@ -46,8 +46,7 @@ export function listRoutes({ pool }: Context): Router {
   });
 
   router.delete('/lists/:id', async (request, response) => {
-    const user = response.locals.user as User;
-    await onItem(pool, user.id, findList(id(request.params.id)), async (client, list) => {
+    await onItem(pool, userId(response), findList(id(request.params.id)), async (client, list) => {
       await client.query('DELETE FROM lists WHERE id = $1', [list.id]);
       await renumber(client, 'lists', await order(client, 'lists', list.boardId));
     });

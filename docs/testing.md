@@ -18,11 +18,11 @@ The tests need `DATABASE_URL`, with a user who can create databases. They create
 
 | Part | Unit and API | Browser | By hand | Not covered |
 | ---- | ------------ | ------- | ------- | ----------- |
-| Accounts | input limits, login, logout, 30-day sessions, login limit | signup, login, logout, wrong password, ended session | | the login limit across two servers |
+| Accounts | input limits, login, logout, 30-day sessions, login limit, a signup that loses the database | signup, login, logout, wrong password, ended session | | the login limit across two servers |
 | Boards | members, owner rights, 404 for others, limits, order, changes at the same time | rename, delete, invite, leave, removed member, lists, cards | | many cards on one board, speed |
-| HTTP server | security headers, cross-site refusal, bad bodies, start and stop | blocked content (CSP) on each test page | | stop with requests in progress, the default port 3000 |
+| HTTP server | security headers, cross-site refusal, bad bodies and addresses, start and stop | blocked content (CSP) on each test page | | stop with requests in progress, the default port 3000 |
 | Database access | lost, silent and cut connections, two servers that start together | | | a failed migration, a full disk |
-| Web app | the rule for a passed due date | drag, keyboard, swipe, unsaved text (also at reload or tab close), failed and slow requests, loading and empty screens | a real phone | Firefox, Safari, screen readers, time zones in the browser |
+| Web app | the rule for a passed due date | drag, keyboard, swipe, unsaved text (also at reload or tab close), failed and slow requests, late answers, loading and empty screens | a real phone | Firefox, Safari, screen readers, time zones in the browser |
 
 ## Manual checks
 

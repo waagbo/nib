@@ -6,7 +6,8 @@ import type { Card, User } from '../shared/types';
 import { api } from './api';
 import { isPassed } from './due';
 import { InlineForm } from './InlineForm';
-import type { BoardActions, Lists } from './useBoard';
+import type { Lists } from './moveCard';
+import type { BoardActions } from './useBoard';
 
 type Props = {
   list: Lists[number];

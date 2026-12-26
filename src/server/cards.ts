@@ -1,16 +1,18 @@
 import { Router } from 'express';
 import type pg from 'pg';
-import type { Card, User } from '../shared/types.js';
+import type { Card } from '../shared/types.js';
 import { id, onItem } from './access.js';
 import type { Context } from './app.js';
+import type { Queryable } from './db.js';
 import { HttpError } from './errors.js';
 import { findList } from './lists.js';
 import { order, place, renumber } from './positions.js';
+import { userId as me } from './sessions.js';
 import { dueDate, label, object, position, text, type Body } from './validate.js';
 
 export const CARD = `id, list_id AS "listId", title, description, due_date AS "dueDate", assignee_id AS "assigneeId", position`;
 
-const findCard = (cardId: number) => async (client: { query: pg.Pool['query'] }) => {
+const findCard = (cardId: number) => async (client: Queryable) => {
   const { rows } = await client.query<Card & { boardId: number }>(
     `SELECT ${CARD}, board_id AS "boardId" FROM cards WHERE id = $1`,
     [cardId],
@@ -42,8 +44,6 @@ async function fields(client: pg.PoolClient, boardId: number, body: Body): Promi
 
 export function cardRoutes({ pool }: Context): Router {
   const router = Router();
-  const me = (response: { locals: Record<string, any> }) => (response.locals.user as User).id;
-
   router.post('/lists/:id/cards', async (request, response) => {
     const card = await onItem(pool, me(response), findList(id(request.params.id)), async (client, list) => {
       const body = object(request.body);

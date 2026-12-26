@@ -5,12 +5,11 @@ import type { Context } from './app.js';
 import { CARD } from './cards.js';
 import { transaction } from './db.js';
 import { HttpError, notFound } from './errors.js';
+import { userId as me } from './sessions.js';
 import { label, normalEmail, object } from './validate.js';
 
 export function boardRoutes({ pool }: Context): Router {
   const router = Router();
-  const me = (response: { locals: Record<string, any> }) => (response.locals.user as User).id;
-
   router.get('/boards', async (_request, response) => {
     const { rows } = await pool.query<Board>(
       `SELECT ${BOARD} FROM boards WHERE id IN (SELECT board_id FROM members WHERE user_id = $1) ORDER BY id`,

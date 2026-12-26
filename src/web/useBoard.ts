@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { FullBoard } from '../shared/types';
 import { api, ApiError, message } from './api';
-import { moveCard, type Lists } from './moveCard';
+import { moveCard } from './moveCard';
 import { addNotice, leaveFor } from './router';
 import { confirmLeave, unsavedTexts } from './unsaved';
 
@@ -123,4 +123,3 @@ export function useBoard(boardId: number) {
 }
 
 export type BoardActions = ReturnType<typeof useBoard>;
-export type { Lists };

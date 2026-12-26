@@ -7,6 +7,9 @@ pg.types.setTypeParser(pg.types.builtins.DATE, (value) => value);
 /** No database call waits longer than this. */
 export const TIMEOUT_MS = 10_000;
 
+/** The pool, or one connection of it inside a transaction. */
+export type Queryable = Pick<pg.Pool, 'query'>;
+
 export function createPool(connectionString: string): pg.Pool {
   const pool = new pg.Pool({
     connectionString,
