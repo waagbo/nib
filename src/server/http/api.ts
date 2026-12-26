@@ -80,7 +80,7 @@ export function registerApi(app: FastifyInstance, users: Users, boards: Boards) 
   app.post<ById>('/api/boards/:id/members', async (request, reply) => {
     const user = await currentUser(request);
     const boardId = input.pathId(request.params.id);
-    const email = input.loginEmail(input.object(request.body));
+    const email = input.lookupEmail(input.object(request.body));
     reply.code(201);
     return boards.addMember(user.id, boardId, email);
   });

@@ -35,6 +35,20 @@ async function startSession(db: Queryable, userId: number) {
   return token;
 }
 
+/**
+ * The user who signed up with an email, matched ignoring case: the one rule for logging in
+ * and for inviting. The hash is kept apart, so that the user can be sent as it is.
+ */
+export async function findByEmail(db: Queryable, email: string) {
+  const { rows } = await db.query<User & { password_hash: string }>(
+    'SELECT id, name, email, password_hash FROM users WHERE lower(email) = lower($1)',
+    [email],
+  );
+  if (!rows[0]) return undefined;
+  const { password_hash: passwordHash, ...user } = rows[0];
+  return { user, passwordHash };
+}
+
 export function createUsers(db: Database) {
   // Checked when there is no such email, so that both failures take as long.
   const nobody = hashPassword('nobody');
@@ -60,15 +74,10 @@ export function createUsers(db: Database) {
     },
 
     async logIn(email: string, password: string) {
-      const { rows } = await db.query<User & { password_hash: string }>(
-        'SELECT id, name, email, password_hash FROM users WHERE lower(email) = lower($1)',
-        [email],
-      );
-      const found = rows[0];
-      const matches = await passwordMatches(password, found?.password_hash ?? (await nobody));
+      const found = await findByEmail(db, email);
+      const matches = await passwordMatches(password, found?.passwordHash ?? (await nobody));
       if (!found || !matches) throw new AppError(401, 'Wrong email or password');
-      const user: User = { id: found.id, name: found.name, email: found.email };
-      return { user, token: await startSession(db, user.id) };
+      return { user: found.user, token: await startSession(db, found.user.id) };
     },
 
     async logOut(token: string) {

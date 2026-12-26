@@ -1,6 +1,6 @@
 import type { Database, Queryable } from '../db.js';
 import { AppError } from '../errors.js';
-import type { User } from '../users/users.js';
+import { findByEmail, type User } from '../users/users.js';
 
 export interface Board {
   id: number;
@@ -190,9 +190,7 @@ export function createBoards(db: Database) {
     addMember(userId: number, boardId: number, email: string) {
       return db.transaction(async (tx) => {
         await lockOwnBoard(tx, userId, boardId);
-        // Matched as at login.
-        const found = await tx.query<User>('SELECT id, name, email FROM users WHERE lower(email) = lower($1)', [email]);
-        const user = found.rows[0];
+        const user = (await findByEmail(tx, email))?.user;
         if (!user) throw new AppError(404, 'Nobody has signed up with that email');
         const added = await tx.query(
           'INSERT INTO board_members (board_id, user_id) VALUES ($1, $2) ON CONFLICT DO NOTHING',

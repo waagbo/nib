@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { addMember, inTurn, makeBoard, signUp, startTestApp, titles, type TestApp } from './helpers.ts';
+import { addMember, type Client, inTurn, makeBoard, signUp, startTestApp, titles, type TestApp } from './helpers.ts';
 
 let app: TestApp;
 beforeAll(async () => {
@@ -14,7 +14,7 @@ async function setUp() {
   return { ada, bo, board, path: `/api/boards/${board.id}/members` };
 }
 
-const memberIds = async (client: Awaited<ReturnType<typeof signUp>>, boardId: number) =>
+const memberIds = async (client: Client, boardId: number) =>
   (await client.get(`/api/boards/${boardId}`)).body.members.map((m: any) => m.id);
 
 describe('inviting', () => {
@@ -121,7 +121,7 @@ describe('removing and leaving', () => {
 });
 
 /** Who has each card, by title. */
-async function assignees(client: Awaited<ReturnType<typeof signUp>>, boardId: number) {
+async function assignees(client: Client, boardId: number) {
   const { body } = await client.get(`/api/boards/${boardId}`);
   return Object.fromEntries(body.lists.flatMap((l: any) => l.cards).map((c: any) => [c.title, c.assigneeId]));
 }
@@ -186,6 +186,9 @@ describe('a change that waited for a removal', () => {
     ['add a card', ({ board }: Ids) => ['POST', `/api/lists/${board.lists.todo}/cards`, { title: 'late' }]],
     ['add a list', ({ board }: Ids) => ['POST', `/api/boards/${board.id}/lists`, { name: 'late' }]],
     ['delete a list', ({ board }: Ids) => ['DELETE', `/api/lists/${board.lists.todo}`]],
+    ['rename a list', ({ board }) => ['PATCH', `/api/lists/${board.lists.todo}`, { name: 'late' }]],
+    ['reorder a list', ({ board }) => ['PATCH', `/api/lists/${board.lists.done}`, { position: 0 }]],
+    ['delete a card', ({ board }) => ['DELETE', `/api/cards/${board.cards.a}`]],
   ])('does not let the removed user %s', async (_what, request) => {
     const { ada, bo, board, path } = await shared();
     const [method, url, body] = request({ board });

@@ -6,11 +6,20 @@ import { CardDialog, type CardChanges } from './CardDialog.tsx';
 import { Lists } from './Lists.tsx';
 import { Members } from './Members.tsx';
 import { moveCard } from './moveCard.ts';
+import { nameAmong } from './names.ts';
 import { NameBar } from './NameBar.tsx';
 import { navigate } from './router.tsx';
 import type { BoardContents, Card, User } from './types.ts';
 import { AddForm, Failure, Loading } from './ui.tsx';
 import { useLoad } from './useLoad.ts';
+
+/** What to say when the thing to change turns out to be no longer there. */
+interface Missing {
+  /** When the board is gone, or closed to the user: what was not done, whatever became of the thing. */
+  notDone: string;
+  /** When the board is still there. */
+  itemGone?: string;
+}
 
 /** The board with `change` made to its cards; a card that it gives nothing for is taken off. */
 const changeCards = (data: BoardContents, change: (card: Card) => Card | undefined): BoardContents => ({
@@ -31,10 +40,24 @@ export function BoardPage({ id, cardId, userId }: Props) {
   const queue = useRef(Promise.resolve());
   const failure = useRef<{ what: 'card' | 'list'; message: string }>(undefined);
   const [notice, setNotice] = useState('');
-  // What could not be saved, said when it turns out that the board itself is gone.
-  const [lost, setLost] = useState('');
+  // What could not be done, said on the screen of a board that is gone.
+  const [notDone, setNotDone] = useState('');
+  // Whether the server's last answer for the board was that there is none for this user.
+  const boardMissing = useRef(false);
   const board = useLoad(
-    () => api<BoardContents>('GET', `/boards/${id}`),
+    () =>
+      api<BoardContents>('GET', `/boards/${id}`).then(
+        (data) => {
+          boardMissing.current = false;
+          // The board is there after all, so what was said for its going is over.
+          setNotDone('');
+          return data;
+        },
+        (error) => {
+          boardMissing.current = error.status === 404;
+          throw error;
+        },
+      ),
     // The last move to be saved reloads the board, and so does the end of a drag.
     () => dragging.current || unsaved.current > 0,
   );
@@ -53,46 +76,52 @@ export function BoardPage({ id, cardId, userId }: Props) {
    * change of order is being saved, a reload is dropped.
    */
   async function refresh() {
-    let waited;
+    let waited, reloaded;
     do {
       waited = queue.current;
       await waited;
-      await reload();
+      reloaded = await reload();
     } while (waited !== queue.current);
+    return reloaded;
+  }
+
+  /**
+   * Finds out what a "not found" was about, the thing or the whole board, and says so.
+   * The server answers the same for both, and for a board the user has been removed from.
+   */
+  async function explainMissing({ notDone, itemGone }: Missing) {
+    const reloaded = await refresh();
+    if (boardMissing.current) setNotDone(notDone);
+    // Without a reload it is not known what is gone, only what was not done.
+    else if (itemGone) setNotice(reloaded ? itemGone : notDone);
   }
 
   /**
    * Every change reloads the board, also a failed one, so that it shows what was saved.
-   * `gone` says what was lost when the thing to change is no longer there: its own place
+   * `missing` says what was lost when the thing to change is no longer there: its own place
    * on the screen, which would show the failure, goes away with it.
    */
-  async function change(method: 'POST' | 'PATCH' | 'DELETE', path: string, body?: unknown, gone?: string) {
+  async function change(method: 'POST' | 'PATCH' | 'DELETE', path: string, body?: unknown, missing?: Missing) {
     setNotice('');
-    setLost('');
+    setNotDone('');
     try {
       await api(method, path, body);
     } catch (error) {
-      const lost = error instanceof ApiError && error.status === 404 ? gone : undefined;
-      if (lost) setLost(lost);
       // Said once the reload has taken the thing away, along with its own message.
-      void refresh().then(() => lost && setNotice(lost));
+      if (missing && error instanceof ApiError && error.status === 404) void explainMissing(missing);
+      else void refresh();
       throw error;
     }
     await refresh();
   }
 
-  /** A change made by the board's own forms, which go away with the board. */
-  async function changeBoard(method: 'POST' | 'PATCH', path: string, body: unknown, notSaved: string) {
-    try {
-      await change(method, path, body);
-    } catch (error) {
-      if (error instanceof ApiError && error.status === 404) setLost(notSaved);
-      throw error;
-    }
-  }
-
-  const removeMember = (member: User) =>
-    change('DELETE', `/boards/${id}/members/${member.id}`, undefined, `${member.name} was no longer a member of this board.`);
+  const removeMember = (member: User) => {
+    const name = nameAmong(member, board.data!.members);
+    return change('DELETE', `/boards/${id}/members/${member.id}`, undefined, {
+      notDone: `${name} was not removed.`,
+      itemGone: `${name} was no longer a member of this board.`,
+    });
+  };
 
   async function leaveBoard() {
     try {
@@ -115,17 +144,28 @@ export function BoardPage({ id, cardId, userId }: Props) {
     try {
       const { title, description, dueDate, assigneeId } = await api<Card>('PATCH', `/cards/${savedId}`, changes);
       showSaved((card) => (card.id === savedId ? { ...card, title, description, dueDate, assigneeId } : card));
+    } catch (error) {
+      // Before the card says that it is gone: it may be the board that is closed to the user.
+      if (error instanceof ApiError && error.status === 404) await refresh();
+      throw error;
     } finally {
       // Also after a failure, so that the board shows what was saved.
       void refresh();
     }
   }
 
-  async function deleteCard(deletedId: number) {
+  async function deleteCard(deletedId: number, title: string) {
     setNotice('');
+    setNotDone('');
     try {
       await api('DELETE', `/cards/${deletedId}`);
       showSaved((card) => (card.id === deletedId ? undefined : card));
+    } catch (error) {
+      // With the board gone the dialog goes too, unless it holds typed text.
+      if (error instanceof ApiError && error.status === 404) {
+        await explainMissing({ notDone: `The card “${title}” was not deleted.` });
+      }
+      throw error;
     } finally {
       void refresh();
     }
@@ -199,7 +239,7 @@ export function BoardPage({ id, cardId, userId }: Props) {
           members={board.data.members}
           boardGone={boardGone}
           save={(changes) => saveCard(cardId, changes)}
-          remove={() => deleteCard(cardId)}
+          remove={(title) => deleteCard(cardId, title)}
         />
       )}
     </>
@@ -210,7 +250,7 @@ export function BoardPage({ id, cardId, userId }: Props) {
       return (
         <div role="alert">
           <p>This board does not exist, or you have no access to it.</p>
-          {lost && <p>{lost}</p>}
+          {notDone && <p>{notDone}</p>}
         </div>
       );
     }
@@ -227,7 +267,7 @@ export function BoardPage({ id, cardId, userId }: Props) {
             name={name}
             question={`Delete the board “${name}” with all its lists and cards? This cannot be undone.`}
             rename={(newName) =>
-              changeBoard('PATCH', `/boards/${id}`, { name: newName }, `The name “${newName}” was not saved.`)
+              change('PATCH', `/boards/${id}`, { name: newName }, { notDone: `The name “${newName}” was not saved.` })
             }
             remove={deleteBoard}
           >
@@ -242,7 +282,7 @@ export function BoardPage({ id, cardId, userId }: Props) {
           ownerId={ownerId}
           userId={userId}
           invite={(email) =>
-            changeBoard('POST', `/boards/${id}/members`, { email }, `“${email}” was not invited.`)
+            change('POST', `/boards/${id}/members`, { email }, { notDone: `“${email}” was not invited.` })
           }
           remove={removeMember}
           leave={leaveBoard}
@@ -259,23 +299,22 @@ export function BoardPage({ id, cardId, userId }: Props) {
           onCancel={() => void reload()}
           openCard={(openedId) => navigate(`/boards/${id}/cards/${openedId}`, { opened: true })}
           addCard={(listId, title) =>
-            change(
-              'POST',
-              `/lists/${listId}/cards`,
-              { title },
-              `The list “${listName(listId)}” no longer exists, so the card “${title}” was not added.`,
-            )
+            change('POST', `/lists/${listId}/cards`, { title }, {
+              notDone: `The card “${title}” was not added.`,
+              itemGone: `The list “${listName(listId)}” no longer exists, so the card “${title}” was not added.`,
+            })
           }
           renameList={(listId, newName) =>
-            change(
-              'PATCH',
-              `/lists/${listId}`,
-              { name: newName },
-              `The list “${listName(listId)}” no longer exists, so the name “${newName}” was not saved.`,
-            )
+            change('PATCH', `/lists/${listId}`, { name: newName }, {
+              notDone: `The name “${newName}” was not saved.`,
+              itemGone: `The list “${listName(listId)}” no longer exists, so the name “${newName}” was not saved.`,
+            })
           }
           deleteList={(listId) =>
-            change('DELETE', `/lists/${listId}`, undefined, `The list “${listName(listId)}” had already been deleted.`)
+            change('DELETE', `/lists/${listId}`, undefined, {
+              notDone: `The list “${listName(listId)}” was not deleted.`,
+              itemGone: `The list “${listName(listId)}” had already been deleted.`,
+            })
           }
         >
           <div className={styles.newList}>
@@ -283,7 +322,9 @@ export function BoardPage({ id, cardId, userId }: Props) {
               label="New list name"
               button="Add list"
               add={(listName) =>
-                change('POST', `/boards/${id}/lists`, { name: listName }, `The list “${listName}” was not added.`)
+                change('POST', `/boards/${id}/lists`, { name: listName }, {
+                  notDone: `The list “${listName}” was not added.`,
+                })
               }
             />
           </div>

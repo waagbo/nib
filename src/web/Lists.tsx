@@ -28,6 +28,7 @@ import { formatDay, useToday } from './dates.ts';
 import styles from './Lists.module.css';
 import { moveCard } from './moveCard.ts';
 import { NameBar } from './NameBar.tsx';
+import { nameAmong } from './names.ts';
 import type { Card, List, User } from './types.ts';
 import { AddForm } from './ui.tsx';
 
@@ -93,7 +94,7 @@ function locate(lists: List[], key: string | number) {
 
 export function Lists({ lists, members, onDragging, onMove, onMoveList, onCancel, children, ...actions }: Props) {
   const today = useToday();
-  const names = new Map(members.map((member) => [member.id, member.name]));
+  const names = new Map(members.map((member) => [member.id, nameAmong(member, members)]));
   const assignee = (card: Card) => (card.assigneeId === null ? undefined : names.get(card.assigneeId));
   // The order while a card or a list is in the air.
   const [draft, setDraft] = useState<List[]>();

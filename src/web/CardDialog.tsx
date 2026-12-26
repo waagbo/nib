@@ -2,6 +2,7 @@ import { type FormEvent, type ReactNode, useEffect, useRef, useState } from 'rea
 import { ApiError } from './api.ts';
 import styles from './CardDialog.module.css';
 import { type Draft, keepDraft, readDraft } from './drafts.ts';
+import { nameAndEmail } from './names.ts';
 import { closeTo, useUnsaved } from './router.tsx';
 import type { Card, User } from './types.ts';
 
@@ -52,7 +53,7 @@ interface Props {
   members: User[];
   boardGone: boolean;
   save: (changes: CardChanges) => Promise<void>;
-  remove: () => Promise<void>;
+  remove: (title: string) => Promise<void>;
 }
 
 export function CardDialog({ userId, boardId, cardId, card, members, boardGone, save, remove }: Props) {
@@ -165,12 +166,13 @@ export function CardDialog({ userId, boardId, cardId, card, members, boardGone, 
     if (changed.length && !(await attempt('save', send))) return;
     unsure.current.clear();
     setEdits({});
+    setChoiceLost(false);
     setBusy(undefined);
   }
 
   async function deleteCard() {
     if (!window.confirm(`Delete the card “${saved!.title}”? This cannot be undone.`)) return;
-    if (!(await attempt('delete', remove))) return;
+    if (!(await attempt('delete', () => remove(saved!.title)))) return;
     removed.current = true;
     keepDraft(userId, cardId, {});
     // Not when "back" has closed it already, which would leave the board too.
@@ -187,7 +189,7 @@ export function CardDialog({ userId, boardId, cardId, card, members, boardGone, 
   const shown = (field: Field) => {
     if (field !== 'assigneeId') return value(field) || 'None';
     const chosen = member(value(field));
-    return chosen ? `${chosen.name} (${chosen.email})` : 'Nobody';
+    return chosen ? nameAndEmail(chosen) : 'Nobody';
   };
   const input = (field: Field) => ({
     value: value(field),
@@ -251,7 +253,7 @@ export function CardDialog({ userId, boardId, cardId, card, members, boardGone, 
             <option value="">Nobody</option>
             {members.map((m) => (
               <option key={m.id} value={m.id}>
-                {m.name} ({m.email})
+                {nameAndEmail(m)}
               </option>
             ))}
           </select>

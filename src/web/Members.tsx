@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { ApiError } from './api.ts';
 import styles from './Members.module.css';
+import { nameAmong, nameAndEmail } from './names.ts';
 import type { User } from './types.ts';
 import { AddForm } from './ui.tsx';
 
@@ -19,7 +20,7 @@ export function Members({ boardName, members, ownerId, userId, invite, remove, l
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
-  async function takeOff(question: string, act: () => Promise<void>) {
+  async function confirmAndRun(question: string, act: () => Promise<void>) {
     if (!window.confirm(question)) return;
     setBusy(true);
     setError('');
@@ -47,11 +48,11 @@ export function Members({ boardName, members, ownerId, userId, invite, remove, l
             {owner && member.id !== ownerId && (
               <button
                 type="button"
-                aria-label={`Remove ${member.name}`}
+                aria-label={`Remove ${nameAmong(member, members)}`}
                 disabled={busy}
                 onClick={() =>
-                  takeOff(
-                    `Remove ${member.name} (${member.email}) from the board “${boardName}”? Their cards become unassigned.`,
+                  confirmAndRun(
+                    `Remove ${nameAndEmail(member)} from the board “${boardName}”? Their cards become unassigned.`,
                     () => remove(member),
                   )
                 }
@@ -69,7 +70,7 @@ export function Members({ boardName, members, ownerId, userId, invite, remove, l
           type="button"
           disabled={busy}
           onClick={() =>
-            takeOff(
+            confirmAndRun(
               `Leave the board “${boardName}”? Your cards on it become unassigned, and only the owner can invite you again.`,
               leave,
             )

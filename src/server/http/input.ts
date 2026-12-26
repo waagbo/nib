@@ -61,10 +61,10 @@ export function newPassword(body: Body) {
 }
 
 /** An email that is only looked up, so that one that cannot exist is simply not found. */
-export const loginEmail = (body: Body) => string(body, 'email').trim();
+export const lookupEmail = (body: Body) => string(body, 'email').trim();
 
 export function credentials(body: Body) {
-  return { email: loginEmail(body), password: string(body, 'password') };
+  return { email: lookupEmail(body), password: string(body, 'password') };
 }
 
 const MAX_ID = 2_147_483_647;

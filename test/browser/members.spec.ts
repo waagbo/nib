@@ -153,6 +153,9 @@ test('a removed user with the board open is told on return to the tab', async ({
   await expect(list(page, 'todo')).toHaveCount(0);
 });
 
+/** What the screen of a board that is gone says, line by line. */
+const goneLines = (page: Page) => page.getByRole('alert').getByRole('paragraph');
+
 for (const [what, act, lost] of [
   [
     'adding a card',
@@ -160,7 +163,7 @@ for (const [what, act, lost] of [
       await page.getByLabel('New card title').fill('late');
       await page.getByRole('button', { name: 'Add card' }).click();
     },
-    'the card “late” was not added',
+    'The card “late” was not added.',
   ],
   [
     'adding a list',
@@ -168,17 +171,116 @@ for (const [what, act, lost] of [
       await page.getByLabel('New list name').fill('late');
       await page.getByRole('button', { name: 'Add list' }).click();
     },
-    'The list “late” was not added',
+    'The list “late” was not added.',
+  ],
+  [
+    'renaming a list',
+    async (page: Page) => {
+      await page.getByRole('button', { name: 'Rename list' }).click();
+      await page.getByLabel('Name of the list').fill('late');
+      await page.getByLabel('Name of the list').press('Enter');
+    },
+    'The name “late” was not saved.',
+  ],
+  [
+    'deleting a list',
+    async (page: Page) => {
+      void answer(page, true);
+      await page.getByRole('button', { name: 'Delete list' }).click();
+    },
+    'The list “todo” was not deleted.',
+  ],
+  [
+    'deleting a card',
+    async (page: Page) => {
+      await openCard(page, 'one');
+      void answer(page, true);
+      await press(page, 'Delete card');
+    },
+    'The card “one” was not deleted.',
   ],
 ] as const) {
   test(`a removed user is told they have no access when ${what}, and what was lost`, async ({ page, request }) => {
     const { remove } = await asMember(page, request);
     await remove();
     await act(page);
-    await expect(page.getByText(NO_ACCESS)).toBeVisible();
-    await expect(page.getByText(lost)).toBeVisible();
+    await expect(goneLines(page)).toHaveText([NO_ACCESS, lost]);
   });
 }
+
+for (const [what, act, lost] of [
+  [
+    'removing a member',
+    async (page: Page) => {
+      void answer(page, true);
+      await members(page).getByRole('button', { name: 'Remove Bo' }).click();
+    },
+    'Bo was not removed.',
+  ],
+  [
+    'inviting',
+    async (page: Page) => {
+      await email(page).fill('cy@example.com');
+      await invite(page);
+    },
+    '“cy@example.com” was not invited.',
+  ],
+] as const) {
+  test(`the owner of a board deleted elsewhere is told so when ${what}`, async ({ page, request }) => {
+    const { board } = await asOwner(page, request);
+    expect((await page.request.delete(`/api/boards/${board.id}`)).status()).toBe(204);
+    await act(page);
+    await expect(goneLines(page)).toHaveText([NO_ACCESS, lost]);
+  });
+}
+
+test('an email that nobody has is not brought up when the board is deleted later', async ({ page, request }) => {
+  const { board } = await asOwner(page, request);
+  await email(page).fill('nobody@example.com');
+  const reloaded = page.waitForResponse((r) => r.url().endsWith(`/api/boards/${board.id}`));
+  await invite(page);
+  await reloaded;
+  expect((await page.request.delete(`/api/boards/${board.id}`)).status()).toBe(204);
+  await returnToTab(page);
+  await expect(goneLines(page)).toHaveText([NO_ACCESS]);
+});
+
+test('a failed leave says so and can be tried again', async ({ page, request }) => {
+  await asMember(page, request);
+  const path = '**/api/boards/*/members/*';
+  await page.route(path, (route) =>
+    route.fulfill({ status: 503, json: { error: 'The database is not available, try again soon' } }),
+  );
+  void answer(page, true);
+  await members(page).getByRole('button', { name: 'Leave board' }).click();
+  await expect(members(page).getByRole('alert')).toHaveText('The database is not available, try again soon');
+  await expect(rows(page)).toHaveCount(2);
+
+  await page.unroute(path);
+  void answer(page, true);
+  await members(page).getByRole('button', { name: 'Leave board' }).click();
+  await expect(page.getByText('You have no boards yet')).toBeVisible();
+});
+
+test('members of the same name are told apart on a card and on their buttons', async ({ page, request }) => {
+  const { bo, board } = await asOwner(page, request);
+  const other = await signedUp(request, 'Bo');
+  await addMember(page, board.id, other.email);
+  await page.reload();
+  await openCard(page, 'one');
+  await assignee(page).selectOption(String(other.id));
+  await press(page, 'Save');
+  await expect(unsaved(page)).toHaveCount(0);
+  await press(page, 'Close');
+  await expect(card(page, 'one')).toHaveText(`oneAssigned to Bo (${other.email})`);
+  await expect(members(page).getByRole('button', { name: `Remove Bo (${bo.email})` })).toBeVisible();
+
+  void answer(page, true);
+  await members(page).getByRole('button', { name: `Remove Bo (${other.email})` }).click();
+  await expect(rows(page)).toHaveCount(2);
+  // Alone with the name again.
+  await expect(members(page).getByRole('button', { name: 'Remove Bo', exact: true })).toBeVisible();
+});
 
 test('a removed user saving a card is told, and keeps what they typed', async ({ page, request }) => {
   const { bo, remove } = await asMember(page, request);
@@ -186,7 +288,19 @@ test('a removed user saving a card is told, and keeps what they typed', async ({
   await description(page).fill('typed text');
   await assignee(page).selectOption({ label: `Bo (${bo.email})` });
   await remove();
+  // The card is not said to be gone while it is being found out what is.
+  let release = () => {};
+  const gate = new Promise<void>((resolve) => (release = resolve));
+  await page.route('**/api/boards/*', async (route) => {
+    await gate;
+    await route.continue();
+  });
+  const refused = page.waitForResponse((r) => r.request().method() === 'PATCH');
   await press(page, 'Save');
+  await refused;
+  await page.waitForTimeout(200);
+  await expect(dialog(page).getByRole('alert')).toHaveCount(0);
+  release();
   await expect(dialog(page).getByRole('alert')).toHaveText(NO_ACCESS);
   await expect(description(page)).toHaveValue('typed text');
   await expect(dialog(page).getByLabel('Assignee')).toHaveValue(`Bo (${bo.email})`);
@@ -253,6 +367,7 @@ for (const when of ['the board reloads', 'the page reloads', 'it is saved'] as c
     await expect(description(page)).toHaveValue('typed text');
     await press(page, 'Save');
     await expect(unsaved(page)).toHaveCount(0);
+    await expect(dialog(page).getByText('The member you chose is no longer on this board.')).toHaveCount(0);
     const saved = await (await page.request.get(`/api/boards/${board.id}`)).json();
     expect(saved.lists[0].cards[0]).toMatchObject({ description: 'typed text', assigneeId: null });
   });
