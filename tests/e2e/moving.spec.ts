@@ -219,3 +219,25 @@ test("after deleting with the keyboard, the focus stays on the screen", async ({
   await dialog(page, /Delete the board/).getByRole("button", { name: "Delete" }).press("Enter");
   await expect(page.getByRole("heading", { name: "My boards" })).toBeFocused();
 });
+
+test("moves that both fail while the server is gone both go back", async ({ page }) => {
+  await openBoard(page, { "To do": ["a", "b"], Doing: [], Done: [] });
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => (release = resolve));
+  // Nothing gets through any more, not even a reload of the board.
+  await page.route("**/api/**", async (route) => {
+    await gate;
+    await route.abort();
+  });
+  await drag(page, card(page, "a"), list(page, "Doing"));
+  await drag(page, card(page, "b"), list(page, "Done"));
+  await expect(titles(page, "Done")).toHaveText(["b"]);
+  let reloads = 0;
+  page.on("requestfailed", (r) => { if (r.method() === "GET") reloads++; });
+  release();
+  // Each move fails, and so does the reload after it.
+  await expect.poll(() => reloads).toBe(2);
+  await expect(titles(page, "To do")).toHaveText(["a", "b"]);
+  await expect(titles(page, "Doing")).toHaveText([]);
+  await expect(titles(page, "Done")).toHaveText([]);
+});

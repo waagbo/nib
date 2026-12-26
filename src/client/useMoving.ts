@@ -8,8 +8,16 @@ import type { BoardState } from "./useBoard.js";
 export interface Item { kind: "card" | "list"; id: number }
 export const keyOf = (item: Item) => `${item.kind}-${item.id}`;
 
+type Target = { position: number; listId?: number };
+interface Move { item: Item; target: Target }
+
+const applied = (board: BoardDetail, { item, target }: Move) =>
+  item.kind === "list"
+    ? withListAt(board, item.id, target.position)
+    : withCardAt(board, item.id, target.listId!, target.position);
+
 /** Where the item is, in the terms of the request that puts it there. */
-function placeOf(board: BoardDetail, item: Item) {
+function placeOf(board: BoardDetail, item: Item): Target | null {
   if (item.kind === "list") return { position: board.lists.findIndex((list) => list.id === item.id) };
   const place = findCard(board, item.id);
   return place && { listId: board.lists[place.listIndex].id, position: place.cardIndex };
@@ -46,52 +54,64 @@ function step(board: BoardDetail, item: Item, key: string): BoardDetail {
  */
 export function useMoving({ latest, setBoard, reload, recover, holds }: BoardState) {
   const queue = useRef(Promise.resolve());
-  const origin = useRef<BoardDetail>(undefined);
+  /** The board as the server holds it, and the moves that it has yet to answer. */
+  const confirmed = useRef<BoardDetail>(undefined);
+  const pending = useRef<Move[]>([]);
+  /** Whether an item is being moved right now. */
+  const moving = useRef(false);
   const [grabbed, setGrabbed] = useState<Item | null>(null);
   const [announcement, setAnnouncement] = useState("");
   const refocus = useRef<string | null>(null);
 
+  /** The board to show when nothing is being moved. */
+  const expected = useCallback(() => pending.current.reduce(applied, confirmed.current!), []);
+
   /** Ends a move that began at `begin`: the board on screen is where it should end. */
   const finish = useCallback((item: Item) => {
-    const before = origin.current;
-    if (!before) return;
-    origin.current = undefined;
-    const after = latest.current!;
-    const target = placeOf(after, item);
-    if (!target || JSON.stringify(target) === JSON.stringify(placeOf(before, item))) {
+    if (!moving.current) return;
+    moving.current = false;
+    const target = placeOf(latest.current!, item);
+    if (!target || JSON.stringify(target) === JSON.stringify(placeOf(expected(), item))) {
       holds.current--;
       void reload();
       return;
     }
+    const move = { item, target };
+    pending.current.push(move);
     queue.current = queue.current.then(async () => {
       try {
         if (item.kind === "card") await api("POST", `/api/cards/${item.id}/move`, target);
         else await api("PATCH", `/api/lists/${item.id}`, target);
+        confirmed.current = applied(confirmed.current!, move);
+        pending.current.shift();
         holds.current--;
         if (holds.current === 0) await reload();
       } catch (error) {
+        pending.current.shift();
         holds.current--;
-        setBoard(before);
+        // This item goes back; the moves still on their way stay as shown.
+        setBoard(expected());
         if (error instanceof LoginEnded) return;
         if (statusOf(error) === 404) return recover(error);
         notify(`The ${item.kind} was not moved. ${messageOf(error)}`);
         await reload();
       }
     });
-  }, [holds, latest, recover, reload, setBoard]);
+  }, [expected, holds, latest, recover, reload, setBoard]);
 
   const begin = useCallback(() => {
-    origin.current = latest.current;
+    if (holds.current === 0) confirmed.current = latest.current;
+    moving.current = true;
     holds.current++;
   }, [holds, latest]);
 
   const cancel = useCallback(() => {
-    if (!origin.current) return;
-    setBoard(origin.current);
-    origin.current = undefined;
+    if (!moving.current) return;
+    moving.current = false;
+    setBoard(expected());
     holds.current--;
     void reload();
-  }, [holds, reload, setBoard]);
+  }, [expected, holds, reload, setBoard]);
 
   const drop = (item: Item) => {
     setGrabbed(null);
