@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import type { List, ListContents } from '../shared/api'
 import { api } from './api'
 import { useChange } from './useChange'
@@ -16,6 +16,14 @@ export function Lists({ path, lists, onLists, reloadOrLeave, saving }: Props) {
   // One message for them all, since a List that turns out to be deleted takes its own place with it.
   const { change, busy, error, clearError } = useChange(reloadOrLeave, saving)
   const [renaming, setRenaming] = useState<number>()
+  const row = useRef<HTMLOListElement>(null)
+  const [lastMoved, setLastMoved] = useState<{ id: number }>()
+
+  // On a narrow screen a move can carry a List out of sight, so follow it.
+  useEffect(() => {
+    if (!lastMoved) return
+    row.current?.querySelector(`[data-list="${lastMoved.id}"]`)?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  }, [lastMoved])
 
   async function add(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -47,6 +55,9 @@ export function Lists({ path, lists, onLists, reloadOrLeave, saving }: Props) {
         const others = current.filter((list) => list !== moved)
         return renumbered(others.toSpliced(answer.position, 0, moved))
       })
+      // Others may have changed the order since this screen loaded it.
+      await reloadOrLeave()
+      setLastMoved({ id })
     })
   }
 
@@ -67,9 +78,9 @@ export function Lists({ path, lists, onLists, reloadOrLeave, saving }: Props) {
         </p>
       )}
       <div className="lists-row">
-        <ol aria-labelledby="lists">
+        <ol aria-labelledby="lists" ref={row}>
           {lists.map((list, index) => (
-            <li key={list.id}>
+            <li key={list.id} data-list={list.id}>
               {renaming === list.id ? (
                 <form onSubmit={(event) => rename(event, list.id)}>
                   <label>
@@ -140,7 +151,7 @@ export function Lists({ path, lists, onLists, reloadOrLeave, saving }: Props) {
         <form onSubmit={add} className="new-list">
           <label>
             New list
-            <input name="name" autoComplete="off" />
+            <input name="name" autoComplete="off" readOnly={busy} />
           </label>
           <button className="primary" disabled={busy}>
             Add list

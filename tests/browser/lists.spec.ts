@@ -119,3 +119,46 @@ test('many Lists with long names scroll among themselves, not the whole screen',
 
   expect(await overflow(page)).toBeLessThanOrEqual(0)
 })
+
+test('after a move the Lists are in the order everyone else sees', async ({ page }) => {
+  for (const name of ['A', 'B', 'C']) await addList(page, name)
+  const other = await otherTab(page)
+  await button(other, 'Move C left').click()
+  await expect(names(other)).toHaveText(['A', 'C', 'B'])
+  await button(other, 'Move C left').click()
+  await expect(names(other)).toHaveText(['C', 'A', 'B'])
+
+  await button(page, 'Move B left').click()
+
+  // The server had C, A, B, and put B first. This screen had A, B, C.
+  await expect(names(page)).toHaveText(['B', 'C', 'A'])
+})
+
+test('a name cannot be typed over while a List is being added', async ({ page }) => {
+  let release = () => {}
+  const held = new Promise<void>((resolve) => (release = resolve))
+  await page.route('**/api/boards/*/lists', async (route) => {
+    await held
+    await route.continue()
+  })
+
+  await page.getByLabel('New list').fill('To do')
+  await button(page, 'Add list').click()
+
+  await expect(page.getByLabel('New list')).not.toBeEditable()
+  release()
+  await expect(page.getByLabel('New list')).toBeEditable()
+  await expect(page.getByLabel('New list')).toHaveValue('')
+})
+
+test('a moved List stays in view', async ({ page }) => {
+  for (const name of ['A', 'B', 'C', 'D', 'E', 'F']) await addList(page, name)
+  const moved = page.getByRole('heading', { name: 'A', exact: true })
+  await moved.scrollIntoViewIfNeeded()
+
+  for (let place = 1; place <= 5; place++) {
+    await button(page, 'Move A right').click()
+    await expect(names(page).nth(place)).toHaveText('A')
+    await expect(moved).toBeInViewport({ ratio: 1 })
+  }
+})
