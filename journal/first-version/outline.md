@@ -40,6 +40,8 @@ The basic design gives the screens and the API. [ADR 0001](../../docs/adr/0001-t
 - The cookie is `Secure` when the request came over HTTPS.
 
 - `TRUST_PROXY` is a list of proxy addresses, CIDR ranges or the names `loopback`, `linklocal` and `uniquelocal`. Other values stop the start.
+- An invitation for an existing member gives 409. A person who is not a member as assigned member gives 400.
+- Each change of a board locks the board, and then examines the membership again.
 - The limit for login attempts and the 30 days include the exact boundary. A successful login does not reset the count.
 - An attempt that is in progress counts as a failure, so that a burst cannot pass the limit.
 
@@ -112,7 +114,7 @@ A user name, board name or list name has a maximum of 100 characters. A card tit
   - A deleted card leaves no gap in the positions of its list.
   - A person who is not a member gets 404 for a change or a deletion of a card.
   - A click on a card opens it, and a drag still moves it.
-- [ ] **4. Members**: the owner invites and removes members, a member can leave, and a member assigns a card.
+- [x] **4. Members**: the owner invites and removes members, a member can leave, and a member assigns a card.
   - The access rules above apply, with 403 for an owner action by a different member.
   - The board shows its members and the assigned member of each card.
   - Only a member of the board can be an assigned member. This applies when a member adds a card and when they change one.
@@ -124,7 +126,11 @@ A user name, board name or list name has a maximum of 100 characters. A card tit
   - A removal and an assignment at the same time never leave a card assigned to a person who is not a member.
 - [ ] **5. Manage boards and lists**: the owner renames and deletes a board. Members rename, reorder and delete lists.
   - The deletion of a board or a list also deletes its cards, after a confirmation.
-  - A new order of lists is the same after a reload.
+  - A new order of lists is the same after a reload. A list moves to a position from 0, or last if there are fewer lists.
+  - Only the owner can rename or delete the board. Other members get 403, and a person who is not a member gets 404.
+  - A board or list name obeys the same rules as a new one: not empty, with a maximum of 100 characters.
+  - A deleted list leaves no gap in the positions of the lists.
+  - A request that waits while its board or list is deleted gets 404.
 - [ ] **6. Phone and visual style**: the app is pleasant to use, and a person can use the board on a phone.
   - A member can drag a card with touch and with the keyboard.
   - The four screens are usable on a narrow screen (by hand).
