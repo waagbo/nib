@@ -6,9 +6,16 @@ user-invocable: false
 
 Interview the user relentlessly until you reach a shared understanding. Map this as a **design tree**: every decision branches into the decisions that hang off it.
 
-Work the tree in **rounds**. The **frontier** is every decision whose prerequisites are already settled: the questions you can ask _now_ without guessing at answers you haven't heard yet. Ask the whole frontier in one round: number each question and give your recommended answer. Then wait for the user's answers before the next round.
+Work the tree in **rounds**. The **frontier** is every decision whose prerequisites are already settled. Sort it into two kinds before you speak:
 
-When the harness has a question dialog (`AskUserQuestion` in Claude Code), ask the round through it: one dialog question per decision, your recommended answer as the first option, and everything the user needs to decide written into the question itself. A frontier larger than one dialog holds continues in the next dialog, still the same round.
+- A **question** is a decision only the user can make. The answer rests on something they know and you cannot look up, or a wrong answer is costly to undo and a sensible person could well pick another one.
+- An **assumption** is every other decision. Make it yourself, with the answer you would have recommended, and list it for the user to correct.
+
+An assumption settles at once, so follow the branches that hang on it in the same round. A round holds five questions at most: with more, sort again, because assumptions are hiding among them.
+
+Put the whole round to the user in one message: the numbered questions, each with your recommended answer, then the numbered assumptions, one line each. An assumption with a price names it: "No password reset, so a forgotten password locks the account." The list has to be short enough to be read: put related assumptions on one line, and start with those about access, data and money. Then wait for the user's answers before the next round.
+
+When the harness has a question dialog (`AskUserQuestion` in Claude Code), ask the round through it: one dialog question per decision, your recommended answer as the first option, and everything the user needs to decide written into the question itself. The assumptions are the dialog's last question, written out in full, with "Yes to all" as its first option. A round larger than one dialog holds continues in the next dialog, still the same round.
 
 Without a question dialog, format a round like so:
 
@@ -22,14 +29,21 @@ Without a question dialog, format a round like so:
 ❓ **Q2** - **<question title>**: <question body, might be multiple paragraphs, including multiple choices>
 
 ➡️ <your recommended answer>
+
+---
+
+☑️ **I assume this, unless you correct me:**
+
+- **A1** - **<decision>**: <your answer>
+- **A2** - **<decision>**: <your answer>, so <its price>
 ```
 
-Word each question so "yes" accepts your recommended answer.
+Word each question so "yes" accepts your recommended answer. "Yes to all" accepts the round, its assumptions included.
 
-Each round the user answers reshapes the tree: settled decisions push the frontier outward and unblock questions that depended on them. Recompute the frontier and ask the next round. A question whose answer depends on another question still open in this round belongs to a _later_ round, not this one.
+Each round the user answers reshapes the tree: settled decisions push the frontier outward and unblock questions that depended on them. A corrected assumption reopens whatever you hung on it. Recompute the frontier and ask the next round. A question whose answer depends on another question still open in this round belongs to a _later_ round, not this one.
 
-Finding _facts_ is your job, never the user's. When a frontier question needs a fact from the environment (filesystem, tools, etc.), dispatch a sub-agent with a fresh context window to find it; don't ask the user for anything you could look up yourself. Don't block on it: a running exploration is an unsettled prerequisite, so only the questions downstream of it wait for the sub-agent to report; ask the rest of the frontier now. The _decisions_ are the user's: put each to them and wait.
+Finding _facts_ is your job, never the user's. When a frontier question needs a fact from the environment (filesystem, tools, etc.), dispatch a sub-agent with a fresh context window to find it; don't ask the user for anything you could look up yourself. Don't block on it: a running exploration is an unsettled prerequisite, so only the questions downstream of it wait for the sub-agent to report; ask the rest of the frontier now. The _decisions_ are the user's: show them every one, as a question or as an assumption.
 
 A fact about outside technology (what a library, API, or service can do) comes from its **primary source**: the official docs, the source code, or the spec. Cite the source in the question the fact feeds and in any ADR that records the decision.
 
-The session is done when the frontier is empty: every branch of the design tree visited, nothing left silently assumed. Do not act on it until the user confirms you have reached a shared understanding.
+The session is done when the frontier is empty: every branch of the design tree visited, every assumption shown. The user's yes to the round that empties it confirms the shared understanding. Act on it only after that yes.

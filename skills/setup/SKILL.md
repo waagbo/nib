@@ -14,9 +14,9 @@ Scaffold the per-repository configuration that the engineering skills assume:
 - **Domain docs**: where `GLOSSARY.md` and ADRs live, and the consumer rules for reading them
 - **Related repositories**: the other repositories an agent should read for context, when there are any
 
-It closes by offering to grill the user on the tech stack and record the choices as an ADR.
+It closes by grilling the user on the tech stack, when they want that, and recording the choices as an ADR.
 
-This is a prompt-driven skill, not a deterministic script. Explore, present what you found, confirm with the user, then write.
+This is a prompt-driven skill, not a deterministic script. Explore, present one proposal, and write once the user agrees.
 
 ## Process
 
@@ -36,13 +36,17 @@ Look at the current repository to understand its starting state. Read whatever e
 - Tests: the test files, the test, typecheck and lint commands in the manifests, and the CI job that runs them.
 - Related repository candidates: `.gitmodules`, path or git dependencies in the manifests, and sibling directories whose `git remote` has the same owner as this repository.
 
-### 2. Present findings and ask
+### 2. Present one proposal
 
-Summarise what's present and what's missing. Then take the sections in order. One section, one answer, then the next.
+Put everything to the user in one message, so that a single "yes" accepts it all:
 
-Lead each section with the recommended answer so the user can accept it in a word. Give a one-line explainer only when the choice genuinely branches; skip the section entirely when exploration already settled it (Section C when there's no monorepo).
+1. What's present and what's missing, in a few lines.
+2. The choices of sections A to F as a numbered list, each with your recommended answer. Give a one-line explainer only when the choice genuinely branches, and leave out a choice that exploration already settled.
+3. The draft those answers lead to: the `## Agent skills` block and the purpose lines in full, and one line on each file under `docs/agents/` and on `docs/testing.md`, saying what it will hold.
 
-**Purpose comes first.** A purpose that exploration found is settled: state it in the summary and move on. When exploration found none, ask before Section A:
+Write nothing before the user's answer. Come back with another question only when an answer opens one, such as the address of a GitHub repository, or when the user asks for changes.
+
+**Purpose.** A purpose that exploration found is settled: state it in the summary and move on. When exploration found none, ask for it above the list:
 
 > What is this repository for?
 
@@ -65,40 +69,25 @@ A GitHub tracker needs a reachable repository. When the user picks it and no `gi
 
 **Section B: Triage label vocabulary.** Default to the canonical roles, each label string equal to its name: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human` and `wontfix` for the state, `bug` and `enhancement` for the kind. Write them without asking.
 
-A vocabulary that is already set up stays: keep an existing `docs/agents/triage-labels.md` as it is. When the tracker already has labels playing these roles under other names (e.g. `bug:triage` for `needs-triage`), propose mapping the roles to them and confirm, so `triage` applies existing labels instead of creating duplicates.
+A vocabulary that is already set up stays: keep an existing `docs/agents/triage-labels.md` as it is. When the tracker already has labels playing these roles under other names (e.g. `bug:triage` for `needs-triage`), propose mapping the roles to them, so `triage` applies existing labels instead of creating duplicates.
 
 **Section C: Domain docs.** Default to **single-context** (one `GLOSSARY.md` + `docs/adr/` at the repository root). This fits almost every repository; write it without asking.
 
-Offer **multi-context** (a root `GLOSSARY-MAP.md` pointing to per-context `GLOSSARY.md` files) only when exploration found monorepo signals. Then confirm which layout they want.
+Offer **multi-context** (a root `GLOSSARY-MAP.md` pointing to per-context `GLOSSARY.md` files) only when exploration found monorepo signals.
 
-**Section D: Related repositories.** Ask exactly one question, recommending the candidates exploration found, or **none** when it found none:
-
-> Which other repositories should an agent read for context?
+**Section D: Related repositories.** Recommend the candidates exploration found, or **none** when it found none.
 
 > Explainer: A related repository is one this repository's work depends on knowing: the API it calls, a library it shares, the app that consumes it. The skills read it for facts they would otherwise ask you for, and change it only through an issue in its own tracker.
 
 For each repository the user names, record what it is and when to read it, its remote, and its local path (default: the sibling directory `../<name>`). On **none**, this section writes nothing.
 
-### 3. Confirm and edit
+**Section E: The instruction file.** The `## Agent skills` block goes in `CLAUDE.md` when it exists, else in `AGENTS.md` when that exists. When neither does, recommend `CLAUDE.md` in Claude Code and `AGENTS.md` in any other harness.
 
-Show the user a draft of:
+**Section F: Tech stack.** Recommend that you grill the user on the tech stack next and record it as an ADR. Leave this out when `docs/adr/` already holds one on the tech stack.
 
-- The purpose lines, when step 2 collected a purpose
-- The `## Agent skills` block to add to whichever of `CLAUDE.md` / `AGENTS.md` is being edited (see step 4 for selection rules)
-- The contents of `docs/agents/issue-tracker.md`, `docs/agents/domain.md`, and `docs/agents/triage-labels.md`, plus `docs/agents/related-repositories.md` when Section D named a repository
-- What `docs/testing.md` will hold: the test types and commands exploration found
+### 3. Write
 
-Let them edit before writing.
-
-### 4. Write
-
-**Pick the file to edit:**
-
-- If `CLAUDE.md` exists, edit it.
-- Else if `AGENTS.md` exists, edit it.
-- If neither exists, ask the user which one to create; don't pick for them.
-
-Never create `AGENTS.md` when `CLAUDE.md` already exists (or vice versa); always edit the one that's already there.
+Put the block in the file agreed in Section E. When one of the two files exists, edit that one: a second instruction file is never created beside it.
 
 A purpose collected in step 2 goes at the top of the chosen file, directly under its title. A new file gets the project's name as its title: the name the user gave it, or the repository name when they gave none.
 
@@ -142,17 +131,15 @@ For "other" issue trackers, write `docs/agents/issue-tracker.md` from scratch us
 
 When the repository has tests, call the Skill tool with "nib:testing" to write `docs/testing.md` from them. Without tests there is nothing to write yet: `/nib:implement` writes the file with the first test.
 
-### 5. Offer a tech stack grilling
+### 4. Grill the tech stack
 
-Skip this step when `docs/adr/` already holds an ADR on the tech stack. Otherwise ask exactly one question:
+Only when the user agreed to it in Section F. Call the Skill tool twice, for "nib:grilling" and "nib:domain-modeling", and grill the technology choices that carry lock-in: language and runtime, framework, data store, hosting, and whatever else would be costly to swap.
 
-> Do you want to be grilled about the tech stack? (recommended: **yes**)
-
-On **yes**, call the Skill tool twice, for "nib:grilling" and "nib:domain-modeling", and grill the technology choices that carry lock-in: language and runtime, framework, data store, hosting, and whatever else would be costly to swap. Read the manifests and config first: what the repository already uses is a fact to look up, so the questions are why it was chosen and what is still open.
+Read the manifests, the config and the design documents first. What they already fix is a fact, so record it, with its reason as an assumption when they give none. The version of a runtime or a database is the one installed here, for as long as it is supported.
 
 Done when the user confirms the choices and one ADR in the root `docs/adr/` records each of them with its reason.
 
-### 6. Done
+### 5. Done
 
 Commit the files this run wrote and nothing else, on the current branch: `/nib:implement` builds in a worktree, which holds only what is committed. Tell the user to push that commit.
 

@@ -22,7 +22,7 @@ import sys
 import tempfile
 import time
 
-COMMANDS = {"setup", "sketch", "experiment", "outline", "implement", "triage", "retro", "report-bug", "user-story"}
+COMMANDS = {"setup", "sketch", "experiment", "outline", "implement", "triage", "retro", "report-bug", "user-story", "documentation"}
 
 
 def label(command):
