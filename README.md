@@ -18,3 +18,5 @@ npm start        # http://localhost:3000, or set PORT
 Behind an HTTPS proxy, have it send `X-Forwarded-Proto` so the session cookie is marked `Secure`.
 
 `npm test` runs the API tests against the database in `DATABASE_URL`. They work in temporary schemas of their own and leave existing tables alone.
+
+`npm install` also turns on a pre-commit hook that runs `npm run typecheck`.
