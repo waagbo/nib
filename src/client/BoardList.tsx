@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type SubmitEvent } from "react";
-import type { List } from "./api";
+import type { Card, List } from "./api";
+import { Cards } from "./Cards";
 
 interface Props {
   list: List;
@@ -15,9 +16,12 @@ interface Props {
   onDelete: () => void;
   /** Called when renaming is given up. */
   onCancel: () => void;
+  onOpenCard: (card: Card) => void;
+  /** Loads the Board again after its Cards have changed. */
+  onCardsChange: () => Promise<void>;
 }
 
-export function BoardList({ list, first, last, busy, onRename, onMove, onDelete, onCancel }: Props) {
+export function BoardList({ list, first, last, busy, onRename, onMove, onDelete, onCancel, onOpenCard, onCardsChange }: Props) {
   // The name being typed, or undefined when not renaming
   const [newName, setNewName] = useState<string>();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -114,6 +118,7 @@ export function BoardList({ list, first, last, busy, onRename, onMove, onDelete,
           </button>
         </div>
       )}
+      <Cards list={list} onOpen={onOpenCard} onChange={onCardsChange} />
     </li>
   );
 }

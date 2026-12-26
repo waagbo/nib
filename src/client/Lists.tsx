@@ -1,16 +1,22 @@
 import { useState, type SubmitEvent } from "react";
-import { api, type List, type OpenBoard } from "./api";
+import { api, type Card, type List, type OpenBoard } from "./api";
 import { BoardList } from "./BoardList";
+import { CardDialog } from "./CardDialog";
 import { useAttempt } from "./useAttempt";
 
 interface Props {
   board: OpenBoard;
-  /** Loads the Board again after its Lists have changed. */
+  /** Loads the Board again after its Lists or Cards have changed. */
   onChange: () => Promise<void>;
+  /** Shows a saved Card straight away. */
+  onCardSaved: (card: Card) => void;
 }
 
-/** The Board's Lists side by side, followed by the way to add one. */
-export function Lists({ board, onChange }: Props) {
+/** The Board's Lists side by side, followed by the way to add one, and the open Card over them. */
+export function Lists({ board, onChange, onCardSaved }: Props) {
+  const [openId, setOpenId] = useState<number>();
+  // Gone when the Card, or its List, is no longer on the Board.
+  const open = board.lists.flatMap((list) => list.cards).find((card) => card.id === openId);
   const [name, setName] = useState("");
   // One change at a time, so that an older answer cannot put the Lists back in an old order.
   const { error, setError, busy, attempt } = useAttempt();
@@ -55,6 +61,8 @@ export function Lists({ board, onChange }: Props) {
                 onMove={(by) => change("PATCH", list, { position: index + by })}
                 onDelete={() => change("DELETE", list)}
                 onCancel={() => setError("")}
+                onOpenCard={(card) => setOpenId(card.id)}
+                onCardsChange={onChange}
               />
             ))}
           </ul>
@@ -70,6 +78,19 @@ export function Lists({ board, onChange }: Props) {
           </button>
         </form>
       </div>
+      {open && (
+        <CardDialog
+          key={open.id}
+          card={open}
+          onSaved={(card) => {
+            onCardSaved(card);
+            // The change is saved whether or not the Board can be loaded again.
+            onChange().catch((failure) => setError(failure.message));
+          }}
+          onDeleted={onChange}
+          onClose={() => setOpenId(undefined)}
+        />
+      )}
     </section>
   );
 }

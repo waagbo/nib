@@ -3,6 +3,7 @@ import express, { type ErrorRequestHandler } from "express";
 import type pg from "pg";
 import { authRoutes } from "./auth.js";
 import { boardRoutes } from "./boards.js";
+import { cardRoutes } from "./cards.js";
 import { ApiError } from "./errors.js";
 import { listRoutes } from "./lists.js";
 
@@ -17,6 +18,7 @@ export function createApp(pool: pg.Pool) {
   api.use(authRoutes(pool));
   api.use(boardRoutes(pool));
   api.use(listRoutes(pool));
+  api.use(cardRoutes(pool));
   api.use(() => {
     throw new ApiError(404, "Not found");
   });

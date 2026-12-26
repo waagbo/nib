@@ -36,6 +36,16 @@ const schema = `
     -- Checked on commit, since Lists pass through each other's positions while they are moved.
     unique (board_id, position) deferrable initially deferred
   );
+
+  create table if not exists cards (
+    id integer generated always as identity primary key,
+    list_id integer not null references lists (id) on delete cascade,
+    title text not null,
+    description text not null,
+    due_date date,
+    position integer not null,
+    unique (list_id, position) deferrable initially deferred
+  );
 `;
 
 /** Runs `work` on one connection, keeping all of its changes or none of them. */

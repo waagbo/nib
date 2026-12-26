@@ -1,6 +1,6 @@
-import { useEffect, useState, type SubmitEvent } from "react";
+import { useEffect, useRef, useState, type SubmitEvent } from "react";
 import { leaveBoardScreen } from "./address";
-import { api, type Board, type OpenBoard, type User } from "./api";
+import { api, type Board, type Card, type OpenBoard, type User } from "./api";
 import { Lists } from "./Lists";
 import { Members } from "./Members";
 import { useAttempt } from "./useAttempt";
@@ -35,10 +35,29 @@ export function BoardScreen({ id, user, onMissing }: Props) {
     };
   }, [id, onMissing, setError]);
 
+  // How many times each part has been asked for again.
+  const reloads = useRef({ members: 0, lists: 0 });
+
   // Only the part that changed is taken, so that a slow answer cannot bring back an old name.
   async function reload(part: "members" | "lists") {
+    const asked = ++reloads.current[part];
     const loaded = await api<OpenBoard>("GET", `/boards/${id}`);
+    // A later request has a newer answer on the way.
+    if (asked !== reloads.current[part]) return;
     setBoard((current) => current && { ...current, [part]: loaded[part] });
+  }
+
+  function showCard(card: Card) {
+    setBoard(
+      (current) =>
+        current && {
+          ...current,
+          lists: current.lists.map((list) => ({
+            ...list,
+            cards: list.cards.map((each) => (each.id === card.id ? card : each)),
+          })),
+        },
+    );
   }
 
   function rename(event: SubmitEvent) {
@@ -101,7 +120,7 @@ export function BoardScreen({ id, user, onMissing }: Props) {
               </button>
             </form>
           )}
-          <Lists board={board} onChange={() => reload("lists")} />
+          <Lists board={board} onChange={() => reload("lists")} onCardSaved={showCard} />
           <Members board={board} user={user} onChange={() => reload("members")} />
         </>
       )}

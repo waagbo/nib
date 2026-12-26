@@ -14,6 +14,19 @@ export interface List {
   id: number;
   name: string;
   position: number;
+  /** In order. */
+  cards: Card[];
+}
+
+export interface Card {
+  id: number;
+  listId: number;
+  title: string;
+  description: string;
+  /** `YYYY-MM-DD` */
+  dueDate: string | null;
+  assigneeId: number | null;
+  position: number;
 }
 
 /** A Board as opened, with what is on it. */

@@ -1,7 +1,7 @@
 import { Router } from "express";
 import type pg from "pg";
-import { boardAccess, boardNotFound, listAccess, listNotFound } from "./access.js";
-import { inTransaction } from "./db.js";
+import { boardAccess, boardNotFound, listAccess, listNotFound, withBoardLocked } from "./access.js";
+import { cardsOn } from "./cards.js";
 import { ApiError } from "./errors.js";
 import { textField } from "./input.js";
 
@@ -18,8 +18,8 @@ export async function listsOn(pool: pg.Pool, boardId: number) {
   const { rows } = await pool.query<List>(`select ${listColumns} from lists where board_id = $1 order by position`, [
     boardId,
   ]);
-  // There are no Cards yet.
-  return rows.map((list) => ({ ...list, cards: [] }));
+  const cards = await cardsOn(pool, boardId);
+  return rows.map((list) => ({ ...list, cards: cards.filter((card) => card.listId === list.id) }));
 }
 
 export function listRoutes(pool: pg.Pool) {
@@ -27,35 +27,10 @@ export function listRoutes(pool: pg.Pool) {
   const requireBoard = boardAccess(pool);
   const requireList = listAccess(pool);
 
-  /**
-   * Runs `work` while no one else can change the positions of the Board's Lists, so that
-   * changes made at the same moment take turns and leave no duplicates or gaps.
-   * The User must still be a Member by then, and stays one until the work is done.
-   */
-  function withListsLocked<T>(
-    boardId: number,
-    userId: number,
-    notFound: () => ApiError,
-    work: (client: pg.PoolClient) => Promise<T>,
-  ) {
-    return inTransaction(pool, async (client) => {
-      // The Board before the membership, in the order that deleting a Board locks them.
-      // Not "for update", which would also hold up adding Members.
-      await client.query("select 1 from boards where id = $1 for no key update", [boardId]);
-      const { rowCount } = await client.query(
-        "select 1 from board_members where board_id = $1 and user_id = $2 for share",
-        [boardId, userId],
-      );
-      // Removed, or the Board deleted, since it was looked up.
-      if (!rowCount) throw notFound();
-      return work(client);
-    });
-  }
-
   router.post("/boards/:id/lists", async (req, res) => {
     const { board, user } = await requireBoard(req);
     const name = listName(req.body);
-    const list = await withListsLocked(board.id, user.id, boardNotFound, async (client) => {
+    const list = await withBoardLocked(pool, board.id, user.id, boardNotFound, async (client) => {
       const { rows } = await client.query<List>(
         `insert into lists (board_id, name, position)
          select $1, $2, count(*) from lists where board_id = $1
@@ -80,7 +55,7 @@ export function listRoutes(pool: pg.Pool) {
       user,
     } = await requireList(req);
     const { name, position } = listChanges(req.body);
-    const changed = await withListsLocked(boardId, user.id, listNotFound, async (client) => {
+    const changed = await withBoardLocked(pool, boardId, user.id, listNotFound, async (client) => {
       const list = await currentList(client, id);
       let target = list.position;
       if (position !== undefined) {
@@ -111,7 +86,7 @@ export function listRoutes(pool: pg.Pool) {
       list: { id, boardId },
       user,
     } = await requireList(req);
-    await withListsLocked(boardId, user.id, listNotFound, async (client) => {
+    await withBoardLocked(pool, boardId, user.id, listNotFound, async (client) => {
       const { position } = await currentList(client, id);
       await client.query("delete from lists where id = $1", [id]);
       await client.query("update lists set position = position - 1 where board_id = $1 and position > $2", [
