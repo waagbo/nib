@@ -20,3 +20,5 @@ Create a new file in the directory the conventions above give it (creating the d
 ## When a skill says "fetch the relevant ticket"
 
 Read the file at the referenced path. The user will normally pass the path or the issue number directly.
+
+An outline is on the branch of its feature until the feature lands. When the path is missing here, read it from that branch, which is named after the feature's directory, with or without a prefix: `git show <branch>:<path>`.

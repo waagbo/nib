@@ -63,15 +63,27 @@ def issue_title(reference, cwd):
     return result.stdout.strip() if result.returncode == 0 else ""
 
 
-def first_heading(path):
+def tracker_file(path, cwd):
+    """A local issue's text. An outline is on its feature's branch, named after its folder."""
     try:
-        with open(path, encoding="utf-8") as file:
-            for line in file:
-                if line.startswith("#"):
-                    return line.lstrip("#").strip()
+        with open(os.path.join(cwd, path), encoding="utf-8") as file:
+            return file.read()
     except OSError:
         pass
-    return ""
+    branch = os.path.basename(os.path.dirname(path))
+    if not branch or not path.endswith(".md"):
+        return ""
+    try:
+        result = subprocess.run(
+            ["git", "show", f"{branch}:./{path}"], cwd=cwd, capture_output=True, text=True, timeout=4
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return ""
+    return result.stdout if result.returncode == 0 else ""
+
+
+def first_heading(text):
+    return next((line.lstrip("#").strip() for line in text.splitlines() if line.startswith("#")), "")
 
 
 def subject(args, cwd):
@@ -83,8 +95,9 @@ def subject(args, cwd):
         name = issue_title(reference, cwd)
         return f"#{(url or number).group(1)} {name}".strip()
     words = args.split()
-    if words and os.path.isfile(os.path.join(cwd, words[0])):
-        return first_heading(os.path.join(cwd, words[0])) or words[0]
+    text = tracker_file(words[0], cwd) if words else ""
+    if text:
+        return first_heading(text) or words[0]
     about = " ".join(words)
     # "a cool cat" reads as a title once capitalised; "iOS widget" already does.
     return about[:1].upper() + about[1:] if words and words[0].islower() else about

@@ -62,7 +62,16 @@ Iterate until the user approves.
 
 Write the outline from the template below and publish it to the issue tracker as one issue titled `Feature: <feature>`. Apply the `ready-for-agent` triage label.
 
-Then commit the documents this session wrote (glossary, ADRs, the architecture and security diagrams and their summary, user stories, a local outline) and nothing else, on the current branch: `/nib:implement` builds in a worktree, which holds only what is committed. Tell the user to push that commit before the feature's pull request merges, and that `/nib:implement <reference>` builds the first slice.
+Then commit the documents this session wrote (glossary, ADRs, the architecture and security diagrams and their summary, user stories, a local outline) and nothing else, on the feature's own branch, where `/nib:implement` continues:
+
+1. Create the branch with `git switch -c <name>`, named after the issue: `42-dark-mode`, or the folder of a local one. A cloud session told to push only the branch it started on stays on that branch.
+2. Commit, and push with `git push -u origin <name>` when the repository has a remote.
+3. Return with `git switch -`, also when the push failed. The user's branch is then as it was before.
+4. Name the branch on a `Branch:` line at the top of the issue, unless the issue is a file on that branch.
+
+A session that wrote no documents makes no branch.
+
+Tell the user which branch holds the documents, and that they reach the main branch together with the feature. `/nib:implement <reference>` builds the first slice: it finds that branch by itself, so the user stays on their own.
 
 <outline-template>
 

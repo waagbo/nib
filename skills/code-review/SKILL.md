@@ -62,6 +62,8 @@ Each smell reads *what it is* → *how to fix*; match it against the diff:
 
 Issue both sub-agent calls together, in the foreground, and aggregate the reports they return.
 
+When the caller says the change is **small**, start one sub-agent in place of the two. Give it both prompts, and have it report each axis under its own heading.
+
 **Standards sub-agent prompt** should include:
 
 - The full diff command and commit list.
