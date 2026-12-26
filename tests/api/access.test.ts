@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, test } from 'vitest';
 import { useApp } from './harness.js';
 
-const { request, signUp } = useApp();
+const { request, send, signUp } = useApp();
 
 let grace: Awaited<ReturnType<typeof signUp>>;
 let ids: { board: number; list: number; card: number };
@@ -49,12 +49,30 @@ describe('to someone who is not a member', () => {
     expect(theirs.status).toBe(404);
     expect(theirs.body).toEqual({ error: expect.any(String) });
 
-    for (const missing of [999999, 99999999999, 'abc']) {
+    for (const missing of [999999, 2147483647, 2147483648, 99999999999, 'abc']) {
       const none = { board: missing, list: missing, card: missing } as Ids;
       const response = await request(method, url(none), body(ids), grace.cookie);
 
       expect(response.status).toBe(404);
       expect(response.body).toEqual(theirs.body);
     }
+  });
+});
+
+// Access is settled before the body is looked at, so a bad body tells nothing.
+describe('to someone who is not a member, sending a bad body', () => {
+  const changes = requests.filter(([, method]) => method === 'POST');
+
+  test.each(changes)('%s still answers 404', async (_, _method, url) => {
+    const missing = { board: 999999, list: 999999, card: 999999 };
+    for (const target of [ids, missing]) {
+      expect((await request('POST', url(target), {}, grace.cookie)).status).toBe(404);
+      expect((await send(url(target), 'application/json', '{"name":', grace.cookie)).status).toBe(404);
+      expect((await send(url(target), 'text/plain', 'hello', grace.cookie)).status).toBe(404);
+    }
+  });
+
+  test.each(changes)('%s answers 401 first without a session', async (_, _method, url) => {
+    expect((await send(url(ids), 'application/json', '{"name":')).status).toBe(401);
   });
 });

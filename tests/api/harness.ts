@@ -5,7 +5,7 @@ import { connect, migrate, type Sql } from '../../src/server/db.js';
 import { createTestSchema } from '../database.js';
 
 /** Runs the server against its own schema for the duration of a test file. */
-export function useApp(options: { secureCookies?: boolean } = {}) {
+export function useApp(options: { secureCookies?: boolean; webRoot?: string } = {}) {
   let app: FastifyInstance;
   let sql: Sql;
   let drop: () => Promise<void>;
@@ -56,10 +56,19 @@ export function useApp(options: { secureCookies?: boolean } = {}) {
   }
 
   /** Sends a body exactly as written, for what `request` cannot express. */
-  async function send(url: string, contentType: string, payload: string) {
-    const response = await app.inject({ method: 'POST', url, headers: { 'content-type': contentType }, payload });
+  async function send(url: string, contentType: string, payload: string, cookie?: string) {
+    const headers = { 'content-type': contentType, ...(cookie ? { cookie } : {}) };
+    const response = await app.inject({ method: 'POST', url, headers, payload });
     return { status: response.statusCode, body: response.json() };
   }
 
-  return { request, send, signUp };
+  /** For breaking the database, to see how a failure inside the server is answered. */
+  const database = () => sql;
+
+  async function page(url: string) {
+    const response = await app.inject({ method: 'GET', url });
+    return { status: response.statusCode, text: response.body };
+  }
+
+  return { request, send, page, signUp, database };
 }

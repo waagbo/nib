@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { Board } from '../shared/types.js';
 import { AddForm } from './AddForm.js';
-import { api, ApiError } from './api.js';
+import { api, report } from './api.js';
 import styles from './BoardsScreen.module.css';
 import { Link, navigate } from './navigation.js';
 
@@ -9,10 +9,7 @@ export function BoardsScreen({ onSignedOut }: { onSignedOut: () => void }) {
   const [boards, setBoards] = useState<Board[]>();
   const [error, setError] = useState<string>();
 
-  function fail(failure: unknown) {
-    if (failure instanceof ApiError && failure.status === 401) onSignedOut();
-    else setError(failure instanceof Error ? failure.message : 'something went wrong');
-  }
+  const fail = (failure: unknown) => report(failure, onSignedOut, setError);
 
   useEffect(() => {
     api.get<Board[]>('/api/boards').then(setBoards, fail);

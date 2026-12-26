@@ -20,7 +20,7 @@ function moveCard(board: BoardContents, cardId: number, listId: number, position
 }
 
 export function BoardScreen({ boardId, onSignedOut }: { boardId: number; onSignedOut: () => void }) {
-  const { board, missing, error, change } = useBoard(boardId, onSignedOut);
+  const { board, missing, error, loadFailed, change, retry } = useBoard(boardId, onSignedOut);
 
   if (missing) return <p className={styles.message}>This board does not exist, or you are not a member of it.</p>;
 
@@ -54,10 +54,17 @@ export function BoardScreen({ boardId, onSignedOut }: { boardId: number; onSigne
 
   return (
     <main className={styles.screen}>
-      {error && (
-        <p role="alert" className={styles.error}>
+      {(error || loadFailed) && (
+        <div role="alert" className={styles.error}>
           {error}
-        </p>
+          {loadFailed && (
+            <>
+              {' '}
+              — the board could not be loaded.{board && ' What you see may be out of date.'}{' '}
+              <button onClick={retry}>Try again</button>
+            </>
+          )}
+        </div>
       )}
       {board && (
         <>

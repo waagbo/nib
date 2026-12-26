@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import { describe, expect, test } from 'vitest';
 import { useApp } from './harness.js';
 
@@ -46,6 +47,23 @@ describe('sign-up', () => {
     ['a NUL character', { ...ada, email: 'nul@example.com', name: 'a\u0000b' }],
   ])('refuses %s with 400', async (_, body) => {
     const response = await request('POST', '/api/signup', body);
+
+    expect(response.status).toBe(400);
+    expect(response.body).toEqual({ error: expect.any(String) });
+  });
+});
+
+describe('the length of an email', () => {
+  const emailOf = (length: number) => `${randomBytes(length).toString('hex').slice(0, length - 12)}@example.com`;
+
+  test('may be up to 254 characters', async () => {
+    const response = await request('POST', '/api/signup', { ...ada, email: emailOf(254) });
+
+    expect(response.status).toBe(201);
+  });
+
+  test.each([255, 8000])('is refused at %i characters with 400', async (length) => {
+    const response = await request('POST', '/api/signup', { ...ada, email: emailOf(length) });
 
     expect(response.status).toBe(400);
     expect(response.body).toEqual({ error: expect.any(String) });

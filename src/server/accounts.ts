@@ -53,7 +53,8 @@ export function accounts(app: FastifyInstance, sql: Sql, secureCookies: boolean)
     {
       schema: bodyOf({
         name: requiredText,
-        email: { type: 'string', pattern: '^\\s*[^\\s@\\u0000]+@[^\\s@\\u0000]+\\s*$' },
+        // 254 is the longest address mail can carry, and keeps within what the index holds.
+        email: { type: 'string', maxLength: 254, pattern: '^\\s*[^\\s@\\u0000]+@[^\\s@\\u0000]+\\s*$' },
         password: { type: 'string', minLength: 8 },
       }),
     },

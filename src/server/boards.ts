@@ -8,41 +8,60 @@ import { bodyOf, requiredText } from './schemas.js';
 /** The largest id PostgreSQL's `integer` holds. */
 const MAX_ID = 2 ** 31 - 1;
 
-const notFound = (what: 'board' | 'list' | 'card') => new HttpError(404, `no such ${what}`);
+/** What an id in a request names. */
+type Resource = 'board' | 'list' | 'card';
+
+const notFound = (what: Resource) => new HttpError(404, `no such ${what}`);
 
 /** The `:id` in the path. Anything that cannot be an id names nothing. */
-function idFrom(request: FastifyRequest, what: 'board' | 'list' | 'card'): number {
+function idFrom(request: FastifyRequest, what: Resource): number {
   const { id } = request.params as { id: string };
   if (!/^\d+$/.test(id) || Number(id) > MAX_ID) throw notFound(what);
   return Number(id);
 }
 
 export function boards(app: FastifyInstance, sql: Sql, { requireUser }: Accounts): void {
-  const guarded = { onRequest: requireUser };
+  const signedIn = { onRequest: requireUser };
 
+  const boardColumns = sql`b.id, b.name, b.owner_id as "ownerId"`;
   const cardColumns = sql`
     c.id, c.list_id as "listId", c.title, c.description, c.due_date::text as "dueDate",
     c.assignee_id as "assigneeId", c.position`;
 
-  // Non-members get the same answer as for something that does not exist, so
-  // every lookup joins on membership.
+  /** The boards a user is a member of, as `b`. */
+  const boardsOf = (userId: number) => sql`boards b join members m on m.board_id = b.id and m.user_id = ${userId}`;
 
-  async function boardFor(tx: Tx, boardId: number, userId: number): Promise<Board | undefined> {
-    const [board] = await tx<Board[]>`
-      select b.id, b.name, b.owner_id as "ownerId"
-      from boards b join members m on m.board_id = b.id
-      where b.id = ${boardId} and m.user_id = ${userId}`;
-    return board;
-  }
+  const within = {
+    board: { join: sql``, id: sql`b.id` },
+    list: { join: sql`join lists l on l.board_id = b.id`, id: sql`l.id` },
+    card: { join: sql`join lists l on l.board_id = b.id join cards c on c.list_id = l.id`, id: sql`c.id` },
+  };
 
-  async function boardIdOfList(tx: Tx, listId: number, userId: number): Promise<number> {
-    const [row] = await tx<{ boardId: number }[]>`
-      select l.board_id as "boardId"
-      from lists l join members m on m.board_id = l.board_id
-      where l.id = ${listId} and m.user_id = ${userId}`;
-    if (!row) throw notFound('list');
+  /**
+   * The board that the thing is on. Non-members get the same 404 as for
+   * something that does not exist.
+   */
+  async function boardIdOf(db: Sql | Tx, what: Resource, id: number, userId: number): Promise<number> {
+    const [row] = await db<{ boardId: number }[]>`
+      select b.id as "boardId" from ${boardsOf(userId)} ${within[what].join}
+      where ${within[what].id} = ${id}`;
+    if (!row) throw notFound(what);
     return row.boardId;
   }
+
+  /**
+   * For routes on one thing. Access is settled in `onRequest`, before the body is
+   * read, so that a bad body tells a non-member nothing. Handlers that change
+   * something look again inside their transaction.
+   */
+  const memberOnly = (what: Resource) => ({
+    onRequest: [
+      requireUser,
+      async (request: FastifyRequest) => {
+        await boardIdOf(sql, what, idFrom(request, what), request.userId);
+      },
+    ],
+  });
 
   /**
    * Makes changes of order on one board take turns until the transaction ends.
@@ -67,22 +86,18 @@ export function boards(app: FastifyInstance, sql: Sql, { requireUser }: Accounts
     return rows.map((row) => row.id);
   }
 
-  app.get('/api/boards', guarded, async (request) => {
-    return sql<Board[]>`
-      select b.id, b.name, b.owner_id as "ownerId"
-      from boards b join members m on m.board_id = b.id
-      where m.user_id = ${request.userId}
-      order by b.id`;
+  app.get('/api/boards', signedIn, async (request) => {
+    return sql<Board[]>`select ${boardColumns} from ${boardsOf(request.userId)} order by b.id`;
   });
 
   app.post<{ Body: { name: string } }>(
     '/api/boards',
-    { ...guarded, schema: bodyOf({ name: requiredText }) },
+    { ...signedIn, schema: bodyOf({ name: requiredText }) },
     async (request, reply) => {
       const board = await sql.begin(async (tx) => {
         const [created] = await tx<Board[]>`
-          insert into boards (name, owner_id) values (${request.body.name.trim()}, ${request.userId})
-          returning id, name, owner_id as "ownerId"`;
+          insert into boards as b (name, owner_id) values (${request.body.name.trim()}, ${request.userId})
+          returning ${boardColumns}`;
         await tx`insert into members (board_id, user_id) values (${created!.id}, ${request.userId})`;
         return created!;
       });
@@ -90,12 +105,13 @@ export function boards(app: FastifyInstance, sql: Sql, { requireUser }: Accounts
     },
   );
 
-  app.get('/api/boards/:id', guarded, async (request): Promise<BoardContents> => {
+  app.get('/api/boards/:id', memberOnly('board'), async (request): Promise<BoardContents> => {
     const boardId = idFrom(request, 'board');
 
     // One snapshot, so that a card moving meanwhile is seen exactly once.
     return sql.begin('isolation level repeatable read read only', async (tx) => {
-      const board = await boardFor(tx, boardId, request.userId);
+      const [board] = await tx<Board[]>`
+        select ${boardColumns} from ${boardsOf(request.userId)} where b.id = ${boardId}`;
       if (!board) throw notFound('board');
 
       const members = await tx<User[]>`
@@ -117,12 +133,11 @@ export function boards(app: FastifyInstance, sql: Sql, { requireUser }: Accounts
 
   app.post<{ Body: { name: string } }>(
     '/api/boards/:id/lists',
-    { ...guarded, schema: bodyOf({ name: requiredText }) },
+    { ...memberOnly('board'), schema: bodyOf({ name: requiredText }) },
     async (request, reply) => {
       const boardId = idFrom(request, 'board');
       const list = await sql.begin(async (tx) => {
-        if (!(await boardFor(tx, boardId, request.userId))) throw notFound('board');
-        await lockBoard(tx, boardId);
+        await lockBoard(tx, await boardIdOf(tx, 'board', boardId, request.userId));
 
         const [created] = await tx<List[]>`
           insert into lists (board_id, name, position)
@@ -136,11 +151,11 @@ export function boards(app: FastifyInstance, sql: Sql, { requireUser }: Accounts
 
   app.post<{ Body: { title: string } }>(
     '/api/lists/:id/cards',
-    { ...guarded, schema: bodyOf({ title: requiredText }) },
+    { ...memberOnly('list'), schema: bodyOf({ title: requiredText }) },
     async (request, reply) => {
       const listId = idFrom(request, 'list');
       const card = await sql.begin(async (tx) => {
-        await lockBoard(tx, await boardIdOfList(tx, listId, request.userId));
+        await lockBoard(tx, await boardIdOf(tx, 'list', listId, request.userId));
 
         const [created] = await tx<Card[]>`
           insert into cards as c (list_id, title, position)
@@ -155,7 +170,7 @@ export function boards(app: FastifyInstance, sql: Sql, { requireUser }: Accounts
   app.post<{ Body: { listId: number; position: number } }>(
     '/api/cards/:id/move',
     {
-      ...guarded,
+      ...memberOnly('card'),
       schema: bodyOf({
         listId: { type: 'integer', minimum: 1, maximum: MAX_ID },
         position: { type: 'integer', minimum: 0 },
@@ -167,19 +182,13 @@ export function boards(app: FastifyInstance, sql: Sql, { requireUser }: Accounts
 
       return sql.begin(async (tx) => {
         // A card never leaves its board, so the board can be found before locking it.
-        const [found] = await tx<{ boardId: number }[]>`
-          select l.board_id as "boardId"
-          from cards c
-          join lists l on l.id = c.list_id
-          join members m on m.board_id = l.board_id
-          where c.id = ${cardId} and m.user_id = ${request.userId}`;
-        if (!found) throw notFound('card');
-        await lockBoard(tx, found.boardId);
+        const boardId = await boardIdOf(tx, 'card', cardId, request.userId);
+        await lockBoard(tx, boardId);
 
         const [card] = await tx<{ listId: number }[]>`
           select list_id as "listId" from cards where id = ${cardId}`;
         if (!card) throw notFound('card');
-        if ((await boardIdOfList(tx, listId, request.userId)) !== found.boardId) {
+        if ((await boardIdOf(tx, 'list', listId, request.userId)) !== boardId) {
           throw new HttpError(400, 'a card can only move to a list on its own board');
         }
 

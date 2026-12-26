@@ -4,7 +4,7 @@ import { useApp } from './harness.js';
 const { signUp } = useApp();
 
 describe('boards', () => {
-  test('the creator of a board is its owner and a member', async () => {
+  test('whoever makes a board is its owner and a member', async () => {
     const ada = await signUp('Ada');
 
     const created = await ada.post('/api/boards', { name: 'Release' });

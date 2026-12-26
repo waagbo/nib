@@ -28,3 +28,11 @@ export const api = {
   get: <T,>(url: string) => request<T>('GET', url),
   post: <T,>(url: string, body: unknown) => request<T>('POST', url, body),
 };
+
+export const messageOf = (failure: unknown) => (failure instanceof ApiError ? failure.message : 'something went wrong');
+
+/** A failed request either means signing in again, or has something to show. */
+export function report(failure: unknown, onSignedOut: () => void, show: (message: string) => void) {
+  if (failure instanceof ApiError && failure.status === 401) onSignedOut();
+  else show(messageOf(failure));
+}

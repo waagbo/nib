@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { api, ApiError } from './api.js';
+import { api, messageOf } from './api.js';
 import styles from './SignUpScreen.module.css';
 
 export function SignUpScreen({ onSignedUp }: { onSignedUp: () => void }) {
@@ -15,7 +15,7 @@ export function SignUpScreen({ onSignedUp }: { onSignedUp: () => void }) {
       await api.post('/api/signup', fields);
       onSignedUp();
     } catch (failure) {
-      setError(failure instanceof ApiError ? failure.message : 'something went wrong');
+      setError(messageOf(failure));
       setBusy(false);
     }
   }

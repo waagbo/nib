@@ -1,61 +1,15 @@
-import { randomBytes } from 'node:crypto';
-import { expect, test, type Locator, type Page } from '@playwright/test';
-
-const newEmail = () => `${randomBytes(6).toString('hex')}@example.com`;
-
-async function signUp(page: Page, email = newEmail()) {
-  await page.getByLabel('Name', { exact: true }).fill('Ada');
-  await page.getByLabel('Email').fill(email);
-  await page.getByLabel('Password').fill('correct horse');
-  await page.getByRole('button', { name: 'Sign up' }).click();
-}
-
-async function createBoard(page: Page, name: string) {
-  await page.getByLabel('Board name').fill(name);
-  await page.getByRole('button', { name: 'Create board' }).click();
-  await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible();
-}
-
-const list = (page: Page, name: string) => page.getByRole('region', { name });
-const cards = (page: Page, listName: string) => list(page, listName).getByRole('listitem');
-
-async function addList(page: Page, name: string) {
-  await page.getByLabel('List name').fill(name);
-  await page.getByRole('button', { name: 'Add list' }).click();
-  await expect(list(page, name)).toBeVisible();
-}
-
-async function addCard(page: Page, listName: string, title: string) {
-  await list(page, listName).getByLabel('Card title').fill(title);
-  await list(page, listName).getByRole('button', { name: 'Add card' }).click();
-  await expect(cards(page, listName).filter({ hasText: title })).toBeVisible();
-}
-
-/** Drags with the mouse, in steps, as the drag and drop library expects of a person. */
-async function drag(page: Page, from: Locator, to: Locator) {
-  const start = (await from.boundingBox())!;
-  const end = (await to.boundingBox())!;
-  const x = start.x + start.width / 2;
-  const y = start.y + start.height / 2;
-  await page.mouse.move(x, y);
-  await page.mouse.down();
-  await page.mouse.move(x + 10, y + 10, { steps: 5 });
-  await page.mouse.move(end.x + end.width / 2, end.y + end.height / 2, { steps: 20 });
-  // Wait for the other cards to make room before letting go.
-  await page.waitForTimeout(300);
-  await page.mouse.up();
-}
-
-const moved = (page: Page) =>
-  page.waitForResponse((response) => response.url().endsWith('/move') && response.ok());
-
-async function boardWithTwoLists(page: Page) {
-  await page.goto('/');
-  await signUp(page);
-  await createBoard(page, 'Release');
-  await addList(page, 'To do');
-  await addList(page, 'Done');
-}
+import { expect, test } from '@playwright/test';
+import {
+  addCard,
+  addCardElsewhere,
+  boardWithTwoLists,
+  cards,
+  drag,
+  list,
+  moved,
+  newEmail,
+  signUp,
+} from './board-page.js';
 
 test('sign up, make a board, and move a card that stays moved after a reload', async ({ page }) => {
   await boardWithTwoLists(page);
@@ -85,14 +39,6 @@ test('a card dragged within its list keeps its new place', async ({ page }) => {
 
   await expect(cards(page, 'To do')).toHaveText(['B', 'C', 'A']);
 });
-
-/** Adds a card behind the page's back, as someone else would. */
-async function addCardElsewhere(page: Page, listName: string, title: string) {
-  const boardId = page.url().split('/').pop();
-  const board = await (await page.request.get(`/api/boards/${boardId}`)).json();
-  const { id } = board.lists.find((l: { name: string }) => l.name === listName);
-  await page.request.post(`/api/lists/${id}/cards`, { data: { title } });
-}
 
 test('a failed move reloads the board', async ({ page }) => {
   await boardWithTwoLists(page);
@@ -146,4 +92,41 @@ test('a board is hidden from the signed-out and from non-members', async ({ page
 
   await expect(other.getByText('This board does not exist')).toBeVisible();
   await expect(other.getByText('To do')).toHaveCount(0);
+});
+
+test('when the reload fails too, unsaved changes are not shown as saved, and can be retried', async ({ page }) => {
+  await boardWithTwoLists(page);
+  await addCard(page, 'To do', 'Write notes');
+  await addCard(page, 'To do', 'Already moved');
+  const saved = moved(page);
+  await drag(page, cards(page, 'To do').nth(1), list(page, 'Done').getByRole('list'));
+  await saved;
+  await addCardElsewhere(page, 'Done', 'Added elsewhere');
+  await page.route('**/api/cards/*/move', (route) => route.abort());
+  await page.route('**/api/boards/*', (route) => route.abort());
+
+  await drag(page, cards(page, 'To do').first(), list(page, 'Done').getByRole('list'));
+
+  await expect(page.getByRole('alert')).toContainText('could not be loaded');
+  await expect(cards(page, 'To do')).toHaveText(['Write notes']);
+  await expect(cards(page, 'Done')).toHaveText(['Already moved']);
+
+  await page.unroute('**/api/boards/*');
+  await page.getByRole('button', { name: 'Try again' }).click();
+
+  await expect(cards(page, 'Done')).toHaveText(['Already moved', 'Added elsewhere']);
+  await expect(page.getByRole('alert')).toHaveCount(0);
+});
+
+test('a board that fails to load can be retried', async ({ page }) => {
+  await boardWithTwoLists(page);
+  await page.route('**/api/boards/*', (route) => route.abort());
+  await page.reload();
+  await expect(page.getByRole('alert')).toContainText('could not reach the server');
+
+  await page.unroute('**/api/boards/*');
+  await page.getByRole('button', { name: 'Try again' }).click();
+
+  await expect(list(page, 'To do')).toBeVisible();
+  await expect(page.getByRole('alert')).toHaveCount(0);
 });
