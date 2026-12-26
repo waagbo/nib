@@ -34,6 +34,8 @@ main {
 }
 
 input,
+textarea,
+select,
 button {
   font: inherit;
   padding: 0.4rem 0.6rem;
@@ -185,4 +187,61 @@ div.error {
 
 .empty {
   color: #6b7280;
+}
+
+.card .meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.75rem;
+  margin-top: 0.35rem;
+  color: #6b7280;
+  font-size: 0.85rem;
+}
+
+.card .overdue {
+  color: #a4161a;
+  font-weight: 600;
+}
+
+.card-dialog {
+  width: min(32rem, calc(100% - 2rem));
+  border: 1px solid #c3cad5;
+  border-radius: 10px;
+}
+
+.card-dialog h2 {
+  margin: 0 0 0.75rem;
+  font-size: 1.1rem;
+}
+
+.card-dialog form,
+.card-dialog .field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.card-dialog form {
+  gap: 0.75rem;
+}
+
+.card-dialog textarea {
+  resize: vertical;
+}
+
+.card-dialog p {
+  margin: 0;
+}
+
+.card-dialog .row,
+.card-dialog .actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.5rem;
+}
+
+.card-dialog .delete {
+  margin-left: auto;
+  color: #a4161a;
 }

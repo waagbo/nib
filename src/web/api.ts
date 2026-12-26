@@ -19,7 +19,7 @@ export function whenSessionEnds(handler: () => void) {
   onSessionEnd = handler;
 }
 
-export async function request<T>(method: 'GET' | 'POST' | 'DELETE', path: string, body?: unknown): Promise<T> {
+export async function request<T>(method: 'GET' | 'POST' | 'PATCH' | 'DELETE', path: string, body?: unknown): Promise<T> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
   let response: Response;
@@ -51,5 +51,8 @@ export async function request<T>(method: 'GET' | 'POST' | 'DELETE', path: string
   const message = (answer as { error?: string } | undefined)?.error;
   throw new ApiError(response.status, message ?? 'Something went wrong.');
 }
+
+/** True when a change may have been saved: there was no answer, or the server failed. */
+export const outcomeUnknown = (error: unknown) => error instanceof ApiError && (error.status === 0 || error.status >= 500);
 
 export const messageOf = (error: unknown) => (error instanceof Error ? error.message : 'Something went wrong.');

@@ -3,9 +3,11 @@ import { CollisionPriority } from '@dnd-kit/abstract';
 import { move } from '@dnd-kit/helpers';
 import { DragDropProvider, useDroppable } from '@dnd-kit/react';
 import { useSortable } from '@dnd-kit/react/sortable';
+import { KeyboardSensor, PointerActivationConstraints, PointerSensor } from '@dnd-kit/dom';
 import { useRef, useState, type ReactNode } from 'react';
-import type { Card, ListWithCards } from '../shared/types.js';
+import type { Card, ListWithCards, User } from '../shared/types.js';
 import { AddForm } from './components.js';
+import { formatDay, useToday } from './days.js';
 import type { Move } from './moveCard.js';
 
 /** The ids of the cards of each list, in order. */
@@ -15,20 +17,45 @@ const listKey = (listId: number) => `list-${listId}`;
 const orderOf = (lists: ListWithCards[]): Order =>
   Object.fromEntries(lists.map((list) => [listKey(list.id), list.cards.map((card) => card.id)]));
 
+// A press that does not move is a click, which opens the card. Enter opens it too, so only Space picks it up.
+const SENSORS = [
+  PointerSensor.configure({
+    activationConstraints: (event) =>
+      event.pointerType === 'mouse'
+        ? [new PointerActivationConstraints.Distance({ value: 5 })]
+        : [new PointerActivationConstraints.Delay({ value: 250, tolerance: 5 })],
+  }),
+  KeyboardSensor.configure({
+    keyboardCodes: {
+      start: ['Space'],
+      cancel: ['Escape'],
+      end: ['Space', 'Enter', 'Tab'],
+      up: ['ArrowUp'],
+      down: ['ArrowDown'],
+      left: ['ArrowLeft'],
+      right: ['ArrowRight'],
+    },
+  }),
+];
+
 interface Props {
   lists: ListWithCards[];
   /** True while a move is being saved: the next one waits. */
   saving: boolean;
   onMove: (move: Move) => void;
+  /** To name the assignees. */
+  members: User[];
+  onOpen: (card: Card) => void;
   onAddCard: (listId: number, title: string) => Promise<void>;
   children: ReactNode;
 }
 
-export function Lists({ lists, saving, onMove, onAddCard, children }: Props) {
+export function Lists({ lists, members, saving, onMove, onOpen, onAddCard, children }: Props) {
   // The order under the pointer, while a card is being dragged.
   const [dragged, setDragged] = useState<Order>();
   const latest = useRef<Order>({});
   const order = dragged ?? orderOf(lists);
+  const today = useToday();
   const cards = new Map(lists.flatMap((list) => list.cards).map((card) => [card.id, card]));
 
   function drop(cardId: number) {
@@ -43,6 +70,7 @@ export function Lists({ lists, saving, onMove, onAddCard, children }: Props) {
 
   return (
     <DragDropProvider
+      sensors={SENSORS}
       onDragStart={() => {
         latest.current = orderOf(lists);
         setDragged(latest.current);
@@ -61,7 +89,20 @@ export function Lists({ lists, saving, onMove, onAddCard, children }: Props) {
           <ListSection key={list.id} list={list} onAddCard={(title) => onAddCard(list.id, title)}>
             {order[listKey(list.id)]?.map((id, index) => {
               const card = cards.get(id);
-              return card && <CardItem key={id} card={card} listId={list.id} index={index} disabled={saving} />;
+              return (
+                card && (
+                  <CardItem
+                    key={id}
+                    card={card}
+                    assignee={members.find((member) => member.id === card.assigneeId)?.name}
+                    today={today}
+                    listId={list.id}
+                    index={index}
+                    disabled={saving}
+                    onOpen={() => onOpen(card)}
+                  />
+                )
+              );
             })}
           </ListSection>
         ))}
@@ -91,7 +132,17 @@ function ListSection(props: { list: ListWithCards; onAddCard: (title: string) =>
   );
 }
 
-function CardItem({ card, listId, index, disabled }: { card: Card; listId: number; index: number; disabled: boolean }) {
+interface CardProps {
+  card: Card;
+  assignee: string | undefined;
+  today: string;
+  listId: number;
+  index: number;
+  disabled: boolean;
+  onOpen: () => void;
+}
+
+function CardItem({ card, assignee, today, listId, index, disabled, onOpen }: CardProps) {
   // The handle carries the button role for keyboard dragging, so that the item stays a list item.
   const { ref, handleRef, isDragSource } = useSortable({
     id: card.id,
@@ -101,10 +152,35 @@ function CardItem({ card, listId, index, disabled }: { card: Card; listId: numbe
     accept: 'card',
     disabled,
   });
+  const overdue = card.dueDate !== null && card.dueDate < today;
   return (
     <li ref={ref} className={isDragSource ? 'card dragging' : 'card'}>
-      <div ref={handleRef} className="handle">
-        {card.title}
+      <div
+        ref={handleRef}
+        className="handle"
+        role="button"
+        tabIndex={0}
+        // A drag ends with a click too, which it marks as handled.
+        onClick={(event) => !event.defaultPrevented && onOpen()}
+        onKeyDown={(event) => {
+          if (event.key !== 'Enter' || isDragSource) return;
+          // Or the same key press reaches the dialog that opens.
+          event.preventDefault();
+          onOpen();
+        }}
+      >
+        <div>{card.title}</div>
+        {(card.dueDate || assignee) && (
+          <div className="meta">
+            {card.dueDate && (
+              <span className={overdue ? 'due overdue' : 'due'}>
+                {overdue && 'Overdue: '}
+                {formatDay(card.dueDate)}
+              </span>
+            )}
+            {assignee && <span className="assignee">{assignee}</span>}
+          </div>
+        )}
       </div>
     </li>
   );

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import type { FullBoard, User } from '../shared/types.js';
-import { ApiError, messageOf, request } from './api.js';
+import type { Card, CardFields, FullBoard, User } from '../shared/types.js';
+import { ApiError, messageOf, outcomeUnknown, request } from './api.js';
+import { CardDialog } from './CardDialog.js';
 import { AddForm, LoadError, Loading } from './components.js';
 import { Header, type SignedInProps } from './Header.js';
 import { Lists } from './Lists.js';
@@ -20,6 +21,8 @@ export function BoardScreen({ boardId, tell, ...session }: Props) {
   // A move shows at once, on top of what the server last sent.
   const [pending, setPending] = useState<Move>();
   const [notice, setNotice] = useState<string>();
+  // The card that is open on top of the board, as it was when it was opened.
+  const [opened, setOpened] = useState<Card>();
 
   // False once the user has gone to another screen, while a request of this one still runs.
   const onScreen = useRef(true);
@@ -70,8 +73,7 @@ export function BoardScreen({ boardId, tell, ...session }: Props) {
     try {
       await request('DELETE', `/api/boards/${boardId}/members/${member.id}`);
     } catch (caught) {
-      // Without an answer, or with a failure of the server, the change may have been saved.
-      const unknown = caught instanceof ApiError && (caught.status === 0 || caught.status >= 500);
+      const unknown = outcomeUnknown(caught);
       let what: string;
       if (leaving) what = unknown ? `It is not known whether you left ${named}.` : `You did not leave ${named}.`;
       else if (unknown) what = `It is not known whether ${member.name} was removed from ${named}.`;
@@ -91,6 +93,43 @@ export function BoardScreen({ boardId, tell, ...session }: Props) {
       setData((current) => current && { ...current, members: current.members.filter((each) => each.id !== member.id) });
       await reload();
     }
+  }
+
+  /** What to say when a change of a card failed. `name` is left out while the card is open. */
+  function failureOf(done: 'saved' | 'deleted', caught: unknown, name?: string) {
+    const which = name === undefined ? 'the card' : `the card “${name}”`;
+    const what = outcomeUnknown(caught)
+      ? `It is not known whether ${which} was ${done}.`
+      : `${which[0]!.toUpperCase()}${which.slice(1)} was not ${done}.`;
+    return `${what} ${messageOf(caught)}`;
+  }
+
+  async function saveCard(cardId: number, changes: Partial<CardFields>) {
+    try {
+      const saved = await request<Card>('PATCH', `/api/cards/${cardId}`, changes);
+      const { title, description, dueDate, assigneeId } = saved;
+      // Shown also when the reload fails. Its place is left to the reload.
+      setData((current) => current && withCard(current, cardId, { title, description, dueDate, assigneeId }));
+    } finally {
+      // Also after a failure, which may mean that the card, or the access to the board, is gone.
+      void reload();
+    }
+  }
+
+  async function deleteCard(cardId: number) {
+    try {
+      await request('DELETE', `/api/cards/${cardId}`);
+      setData((current) => current && withoutCard(current, cardId));
+    } finally {
+      void reload();
+    }
+  }
+
+  /** Reports the failure of a change to a card that is no longer open. */
+  function reportElsewhere(done: 'saved' | 'deleted', caught: unknown, name: string) {
+    const message = failureOf(done, caught, name);
+    if (onScreen.current) setNotice(message);
+    else tell(message);
   }
 
   const shown = board && pending ? moveCard(board, pending) : board;
@@ -118,7 +157,12 @@ export function BoardScreen({ boardId, tell, ...session }: Props) {
             <Lists
               lists={shown.lists}
               saving={pending !== undefined}
+              members={shown.members}
               onMove={saveMove}
+              onOpen={(card) => {
+                setNotice(undefined);
+                setOpened(card);
+              }}
               onAddCard={(listId, title) => add(`/api/lists/${listId}/cards`, { title })}
             >
               <div className="list new-list">
@@ -127,7 +171,35 @@ export function BoardScreen({ boardId, tell, ...session }: Props) {
             </Lists>
           </>
         )}
+        {shown && opened && (
+          <CardDialog
+            key={opened.id}
+            opened={opened}
+            card={shown.lists.flatMap((list) => list.cards).find((card) => card.id === opened.id)}
+            members={shown.members}
+            onSave={(changes) => saveCard(opened.id, changes)}
+            onDelete={() => deleteCard(opened.id)}
+            describeFailure={failureOf}
+            onFailedElsewhere={reportElsewhere}
+            onAlreadyDeleted={(title) => setNotice(`The card “${title}” had already been deleted.`)}
+            onClose={() => setOpened(undefined)}
+          />
+        )}
       </main>
     </>
   );
+}
+
+/** The board with `change` made to one card. */
+function withCard(board: FullBoard, cardId: number, change: Partial<Card>): FullBoard {
+  const lists = board.lists.map((list) => ({
+    ...list,
+    cards: list.cards.map((card) => (card.id === cardId ? { ...card, ...change } : card)),
+  }));
+  return { ...board, lists };
+}
+
+function withoutCard(board: FullBoard, cardId: number): FullBoard {
+  const lists = board.lists.map((list) => ({ ...list, cards: list.cards.filter((card) => card.id !== cardId) }));
+  return { ...board, lists };
 }
