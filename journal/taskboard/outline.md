@@ -38,7 +38,7 @@ The stack is in [ADR 0001](../../docs/adr/0001-tech-stack.md), the parts and sec
 
 ### Test seams
 
-No code or tests exist yet.
+[The testing document](../../docs/testing.md) says what the tests cover.
 
 - **HTTP API** (main seam), Vitest against a real PostgreSQL: rules, permissions, ordering, sessions and rate limits. The server takes a controllable clock so that expiry and limits can be tested.
 - **Browser**, Playwright: drag and drop, the screens, overdue marking and phone width.
@@ -69,9 +69,12 @@ Labels, comments, attachments, notifications, search and live updates. Sending e
   - Vitest and Playwright each run against a real PostgreSQL
   - The screens look tidy and are pleasant to use (by hand)
 - [ ] **2. Log in and out**: a user comes back, logs in, and logs out.
-  - Login, logout and `GET /api/me` answer as in the design; logout ends the session on the server
-  - A session ends 30 days after its last use
-  - Repeated failed logins and sign-ups answer 429
+  - `POST /api/login` answers 200 with the user and starts a session, taking the email in any letter case; a wrong password and an unknown email get the same 401
+  - `POST /api/logout` answers 204 and ends the session on the server, so the old cookie gets 401; `GET /api/me` answers 200 with the user, or 401
+  - A session ends 30 days after its last use: it still works just before, not after, and each use renews the session and its cookie. The server takes a controllable clock
+  - Repeated failed logins per email and IP address, and sign-ups per IP address, answer 429, and work again after the window. A host's forwarded address is trusted only when configured
+  - The web app offers both log in and sign up, has a log out control, and returns to these when the session ends
+  - My boards can be retried when it fails to load
   - The server must not be exposed publicly before this slice lands
 - [ ] **3. Share a board**: the owner invites people who have signed up, and they work on the board together.
   - The owner invites by email, in any letter case, and removes members; an unknown email answers 404
