@@ -3,12 +3,12 @@ import { moveCard, type Lists } from './moveCard';
 
 const place = (lists: Lists, cardId: number) => {
   const list = lists.findIndex((list) => list.cards.some((card) => card.id === cardId));
-  return { list, position: lists[list]?.cards.findIndex((card) => card.id === cardId) ?? -1 };
+  return { list, listId: lists[list]?.id, position: lists[list]?.cards.findIndex((card) => card.id === cardId) ?? -1 };
 };
 
 /** Space picks a card up, the arrows move it, Space puts it down and Esc puts it back. */
 export function useKeyboardMove(lists: Lists, move: (cardId: number, listId: number, position: number) => void, open: (cardId: number) => void) {
-  const [held, setHeld] = useState<{ cardId: number; lists: Lists } | null>(null);
+  const [held, setHeld] = useState<{ cardId: number; lists: Lists; from: ReturnType<typeof place> } | null>(null);
   const [said, say] = useState('');
 
   useEffect(() => {
@@ -24,7 +24,7 @@ export function useKeyboardMove(lists: Lists, move: (cardId: number, listId: num
     if (!held) {
       if (event.key === 'Enter') open(cardId);
       else if (event.key === ' ') {
-        setHeld({ cardId, lists });
+        setHeld({ cardId, lists, from: place(lists, cardId) });
         say('Card picked up. Move it with the arrow keys, put it down with Space, or press Escape.');
       } else return;
       return event.preventDefault();
@@ -37,12 +37,12 @@ export function useKeyboardMove(lists: Lists, move: (cardId: number, listId: num
       const position = at.position + step[1]!;
       if (list && position >= 0) {
         const next = moveCard(held.lists, held.cardId, list.id, position);
-        setHeld({ cardId: held.cardId, lists: next });
+        setHeld({ ...held, lists: next });
         say(`${list.name}, place ${place(next, held.cardId).position + 1}`);
       }
     } else if (event.key === ' ' || event.key === 'Enter') {
-      const before = place(lists, held.cardId);
-      if (before.list !== at.list || before.position !== at.position) move(held.cardId, held.lists[at.list]!.id, at.position);
+      // Against where it was picked up: others may have changed the board since.
+      if (held.from.listId !== at.listId || held.from.position !== at.position) move(held.cardId, at.listId!, at.position);
       setHeld(null);
       say('Card put down.');
     } else if (event.key === 'Escape') {

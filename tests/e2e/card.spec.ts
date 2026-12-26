@@ -114,3 +114,44 @@ test('reloading or closing the tab with unsaved text asks first', async ({ page 
   await question.dismiss();
   await expect(page.getByLabel('New card title')).toHaveValue('Half typed');
 });
+
+test('a save that ends after its card was closed leaves the next card alone', async ({ page }) => {
+  await openBoard(page, { 'To do': ['first', 'second'] });
+  await card(page, 'first').click();
+  let release = () => {};
+  await page.route('**/api/cards/*', async (route) => {
+    await new Promise<void>((resolve) => (release = resolve));
+    await route.continue();
+  });
+  await dialog(page).getByLabel('Title').fill('saved late');
+  await dialog(page).getByRole('button', { name: 'Save' }).click();
+  page.once('dialog', (question) => question.accept());
+  await dialog(page).getByRole('button', { name: 'Close' }).click();
+  await card(page, 'second').click();
+  await dialog(page).getByLabel('Description').fill('Precious words');
+  release();
+  await expect(page.locator('[data-card]').filter({ hasText: 'saved late' })).toBeAttached();
+  await expect(dialog(page).getByLabel('Description')).toHaveValue('Precious words');
+});
+
+test('a deleted card is reported even when the board cannot be read again', async ({ page }) => {
+  const board = await openBoard(page, { 'To do': ['Write docs'] });
+  await card(page, 'Write docs').click();
+  await dialog(page).getByLabel('Description').fill('Precious words');
+  await page.request.delete(`/api/cards/${board.cards['Write docs']}`);
+  await page.route(`**/api/boards/${board.id}`, (route) => route.abort());
+  await dialog(page).getByRole('button', { name: 'Save' }).click();
+  await expect(dialog(page).getByRole('alert')).toContainText('was deleted');
+  await expect(dialog(page).getByLabel('Description')).toHaveValue('Precious words');
+});
+
+test('the link to the screen you are on asks nothing and keeps the text', async ({ page }) => {
+  await openBoard(page);
+  await page.getByRole('link', { name: 'My boards' }).click();
+  await page.getByLabel('New board name').fill('Half typed');
+  let asked = 0;
+  page.on('dialog', (question) => (asked++, question.dismiss()));
+  await page.getByRole('link', { name: 'My boards' }).click();
+  await expect(page.getByLabel('New board name')).toHaveValue('Half typed');
+  expect(asked).toBe(0);
+});

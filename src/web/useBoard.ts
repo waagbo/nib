@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { FullBoard } from '../shared/types';
 import { api, ApiError, message } from './api';
 import { moveCard, type Lists } from './moveCard';
-import { leaveFor, setNotice } from './router';
+import { addNotice, leaveFor } from './router';
 import { confirmLeave, unsavedTexts } from './unsaved';
 
 const gone = (failure: unknown) => failure instanceof ApiError && failure.status === 404;
@@ -14,7 +14,9 @@ export function useBoard(boardId: number) {
   const [error, setError] = useState('');
   const current = useRef<FullBoard>(undefined);
   const latest = useRef(0);
-  const moves = useRef({ waiting: 0, failed: false, queue: Promise.resolve() });
+  // The board as the server is last known to have it: without the moves it has not taken.
+  const confirmed = useRef<FullBoard>(undefined);
+  const moves = useRef({ waiting: 0, queue: Promise.resolve() });
   const left = useRef(false);
 
   function show(next: FullBoard) {
@@ -22,7 +24,7 @@ export function useBoard(boardId: number) {
     for (const list of current.current?.lists ?? []) {
       if (next.lists.some((other) => other.id === list.id)) continue;
       const typed = unsavedTexts(`list:${list.id}`);
-      if (typed.length) setNotice(`The list “${list.name}” was deleted. You had typed: ${quoted(typed)}`);
+      if (typed.length) addNotice(`The list “${list.name}” was deleted. You had typed: ${quoted(typed)}`);
     }
     current.current = next;
     setBoard(next);
@@ -44,7 +46,7 @@ export function useBoard(boardId: number) {
     try {
       const next = await api<FullBoard>('GET', `/boards/${boardId}`);
       // A later reload, or a move on its way, knows better than this answer.
-      if (mine === latest.current && !moves.current.waiting && !left.current) show(next);
+      if (mine === latest.current && !moves.current.waiting && !left.current) show((confirmed.current = next));
       return true;
     } catch (failure) {
       // The user may have left while the answer was on its way.
@@ -90,29 +92,30 @@ export function useBoard(boardId: number) {
 
   /** Shows the card in its new place at once, and puts it back if the server does not take it. */
   function move(cardId: number, listId: number, position: number) {
-    const before = current.current!;
+    const moved = (board: FullBoard) => ({ ...board, lists: moveCard(board.lists, cardId, listId, position) });
     setError('');
     latest.current++;
-    show({ ...before, lists: moveCard(before.lists, cardId, listId, position) });
+    show(moved(current.current!));
     const state = moves.current;
     state.waiting++;
     // One after the other, so that they arrive in the order they were made.
     state.queue = state.queue.then(async () => {
       try {
         await api('POST', `/cards/${cardId}/move`, { listId, position });
+        confirmed.current = moved(confirmed.current!);
       } catch (failure) {
-        state.failed = true;
         setError(`The card could not be moved. ${message(failure)}`);
       }
       if (--state.waiting > 0) return;
-      const reread = await reload();
-      if (!reread && state.failed && !left.current) show(before);
-      state.failed = false;
+      // Without the board from the server, show what it is known to have.
+      if (!(await reload()) && !left.current) show(confirmed.current!);
     });
   }
 
   useEffect(() => {
     void reload();
+    // Once the screen is gone, late answers must not move the user or speak up.
+    return () => void (left.current = true);
   }, []);
 
   const retry = () => (setError(''), void reload());

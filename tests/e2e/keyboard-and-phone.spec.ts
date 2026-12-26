@@ -89,3 +89,22 @@ test('putting down a card that was deleted meanwhile says so', async ({ page }) 
   await expect(card(page, 'one')).toHaveCount(0);
   await expect(card(page, 'two')).toBeVisible();
 });
+
+test('a card is put down where it was carried, also when the lists were reordered meanwhile', async ({ page }) => {
+  const board = await openBoard(page, { 'To do': ['one'], Done: [] });
+  let release = () => {};
+  const gate = new Promise<void>((resolve) => (release = resolve));
+  await page.route('**/api/lists/*/cards', async (route) => (await gate, route.continue()));
+  await list(page, 'Done').getByLabel('New card title').fill('two');
+  await list(page, 'Done').getByRole('button', { name: 'Add card' }).click();
+  await card(page, 'one').focus();
+  await page.keyboard.press('Space');
+  await page.keyboard.press('ArrowRight');
+  await page.request.patch(`/api/lists/${board.lists['To do']}`, { data: { position: 1 } });
+  const reread = page.waitForResponse((response) => response.url().endsWith(`/api/boards/${board.id}`));
+  release();
+  await reread;
+  await page.keyboard.press('Space');
+  await expect(titles(page, 'Done')).toContainText(['one']);
+  await expect(titles(page, 'To do')).toHaveText([]);
+});

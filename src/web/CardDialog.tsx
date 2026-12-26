@@ -3,7 +3,10 @@ import type { Card, FullBoard } from '../shared/types';
 import { api, ApiError, message } from './api';
 import { Modal } from './Modal';
 import type { BoardActions } from './useBoard';
+import { useMounted } from './useMounted';
 import { useUnsaved } from './unsaved';
+
+const DELETED = 'This card was deleted by someone else. Your text is still here, so you can copy it.';
 
 type Fields = Pick<Card, 'title' | 'description' | 'dueDate' | 'assigneeId'>;
 
@@ -22,6 +25,8 @@ export function CardDialog({ cardId, board, actions, onClose }: { cardId: number
   const [busy, setBusy] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const deleted = !found && !deleting;
+  const mounted = useMounted();
+  const done = () => void (mounted.current && onClose());
 
   const shown: Fields = { ...card, ...draft };
   const differing = (from: Partial<Fields>) =>
@@ -33,14 +38,14 @@ export function CardDialog({ cardId, board, actions, onClose }: { cardId: number
   const edit = <K extends keyof Fields>(key: K, value: Fields[K]) => setDraft((draft) => ({ ...draft, [key]: value }));
   const close = () => (!dirty || window.confirm('Close without saving your changes?')) && onClose();
   const report = (failure: unknown) => {
-    // For a deleted card the notice below says it all.
-    if (!(failure instanceof ApiError && failure.status === 404)) setError(message(failure));
+    // The board is read again after a 404, but that can fail: say it here as well.
+    setError(failure instanceof ApiError && failure.status === 404 ? DELETED : message(failure));
   };
 
   async function save(event: FormEvent) {
     event.preventDefault();
     if (busy || deleted) return;
-    if (!dirty) return onClose();
+    if (!dirty) return done();
     const sent = changes;
     setBusy(true);
     setError('');
@@ -51,7 +56,7 @@ export function CardDialog({ cardId, board, actions, onClose }: { cardId: number
         Object.entries(typed.current).filter(([key, value]) => value !== sent[key as keyof Fields]),
       ) as Partial<Fields>;
       setDraft(rest);
-      if (Object.keys(rest).length === 0) onClose();
+      if (Object.keys(rest).length === 0) done();
     } catch (failure) {
       report(failure);
     } finally {
@@ -64,7 +69,7 @@ export function CardDialog({ cardId, board, actions, onClose }: { cardId: number
     setDeleting(true);
     try {
       await actions.change(() => api('DELETE', `/cards/${cardId}`));
-      onClose();
+      done();
     } catch (failure) {
       setDeleting(false);
       report(failure);
@@ -97,8 +102,8 @@ export function CardDialog({ cardId, board, actions, onClose }: { cardId: number
             ))}
           </select>
         </label>
-        {deleted && <p role="alert">This card was deleted by someone else. Your text is still here, so you can copy it.</p>}
-        {error && <p role="alert">{error}</p>}
+        {deleted && <p role="alert">{DELETED}</p>}
+        {error && !(deleted && error === DELETED) && <p role="alert">{error}</p>}
         <div className="buttons">
           <button className="primary" disabled={busy || deleted}>Save</button>
           <button type="button" onClick={close}>Close</button>

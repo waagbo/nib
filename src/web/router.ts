@@ -23,10 +23,13 @@ function go(next: string, message: string) {
   changed();
 }
 
-export const navigate = (next: string) => void (confirmLeave() && go(next, ''));
+// Going where you already are leaves nothing behind, so there is nothing to ask.
+export const navigate = (next: string) => void (next !== path && confirmLeave() && go(next, ''));
 /** Leaves a screen that is no longer there, and says why. */
 export const leaveFor = (next: string, message = '') => go(next, message);
 export const setNotice = (message: string) => ((notice = message), changed());
+/** Says something more, without taking away what has not been read yet. */
+export const addNotice = (message: string) => setNotice(notice ? `${notice} ${message}` : message);
 
 export const usePath = () => useSyncExternalStore(subscribe, () => path);
 export const useNotice = () => useSyncExternalStore(subscribe, () => notice);

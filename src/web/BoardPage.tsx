@@ -88,7 +88,8 @@ export function BoardPage({ boardId, user }: { boardId: number; user: User }) {
           </button>
         )}
       </div>
-      {showMembers && <Members board={board} user={user} actions={actions} />}
+      {/* Only hidden when closed, so that what was typed to invite someone stays. */}
+      <Members hidden={!showMembers} board={board} user={user} actions={actions} />
       {error && <p role="alert">{error}</p>}
       {lists.length === 0 && <p>This board has no lists yet. Add one to start.</p>}
       <p className="hidden" aria-live="polite">{keyboard.said}</p>

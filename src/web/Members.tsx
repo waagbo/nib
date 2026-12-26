@@ -3,13 +3,15 @@ import { api } from './api';
 import { InlineForm } from './InlineForm';
 import type { BoardActions } from './useBoard';
 
-export function Members({ board, user, actions }: { board: FullBoard; user: User; actions: BoardActions }) {
+type Props = { board: FullBoard; user: User; actions: BoardActions; hidden: boolean };
+
+export function Members({ board, user, actions, hidden }: Props) {
   const { change, attempt, quit } = actions;
   const path = `/boards/${board.id}/members`;
   const owner = board.ownerId === user.id;
 
   return (
-    <section className="members" aria-label="Members">
+    <section className="members" aria-label="Members" hidden={hidden}>
       <ul>
         {board.members.map((member) => (
           <li key={member.id}>

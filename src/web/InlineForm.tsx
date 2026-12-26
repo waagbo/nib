@@ -1,5 +1,6 @@
 import { useRef, useState, type FormEvent } from 'react';
 import { message } from './api';
+import { useMounted } from './useMounted';
 import { useUnsaved } from './unsaved';
 
 type Props = {
@@ -24,6 +25,7 @@ export function InlineForm({ label, button, onSubmit, type = 'text', initial = '
   latest.current = typed;
   const dirty = value !== initial;
   useUnsaved(dirty ? value : null, scope);
+  const mounted = useMounted();
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -34,7 +36,7 @@ export function InlineForm({ label, button, onSubmit, type = 'text', initial = '
     try {
       await onSubmit(value);
       // Text typed while saving is the next entry: leave it.
-      if (latest.current === sent) {
+      if (mounted.current && latest.current === sent) {
         setTyped(null);
         onCancel?.();
       }

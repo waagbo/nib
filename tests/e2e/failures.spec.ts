@@ -77,3 +77,21 @@ test('a request with no answer fails after 10 seconds', async ({ page }) => {
   expect(Date.now() - started).toBeGreaterThan(9_000);
   await expect(page.getByLabel('New card title')).toHaveValue('My idea');
 });
+
+test('two drags that fail while the board cannot be read put both cards back', async ({ page }) => {
+  const board = await openBoard(page, { 'To do': ['one', 'two'], Done: [] });
+  let release = () => {};
+  const gate = new Promise<void>((resolve) => (release = resolve));
+  await page.route('**/api/cards/*/move', async (route) => (await gate, route.abort()));
+  await page.route(`**/api/boards/${board.id}`, (route) => route.abort());
+  for (const title of ['one', 'two']) {
+    await card(page, title).focus();
+    await page.keyboard.press('Space');
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('Space');
+  }
+  await expect(titles(page, 'To do')).toHaveText([]);
+  release();
+  await expect(titles(page, 'To do')).toHaveText(['one', 'two']);
+  await expect(titles(page, 'Done')).toHaveText([]);
+});

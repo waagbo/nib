@@ -128,3 +128,67 @@ test('an untouched rename box follows a rename by someone else', async ({ page }
   await page.getByRole('button', { name: 'Add card' }).click();
   await expect(page.getByLabel('Board name', { exact: true })).toHaveValue('Theirs');
 });
+
+test('text typed to invite someone is still there after closing and opening the members', async ({ page }) => {
+  await openBoard(page);
+  await page.getByRole('button', { name: 'Members' }).click();
+  await page.getByLabel('Invite by email').fill('half@example');
+  await page.getByRole('button', { name: 'Members' }).click();
+  await expect(page.getByRole('region', { name: 'Members' })).toBeHidden();
+  await page.getByRole('button', { name: 'Members' }).click();
+  await expect(page.getByLabel('Invite by email')).toHaveValue('half@example');
+});
+
+test('a rename that ends after its box was cancelled leaves a new box alone', async ({ page }) => {
+  await openBoard(page, { 'To do': [] });
+  let release = () => {};
+  await page.route('**/api/lists/*', async (route) => {
+    await new Promise<void>((resolve) => (release = resolve));
+    await route.continue();
+  });
+  const name = page.getByLabel('List name', { exact: true });
+  await page.getByRole('button', { name: 'Rename list' }).click();
+  await name.fill('Saved late');
+  await page.getByRole('button', { name: 'Save name' }).click();
+  page.once('dialog', (question) => question.accept());
+  await page.getByRole('button', { name: 'Cancel' }).click();
+  await page.getByRole('button', { name: 'Rename list' }).click();
+  await name.fill('Half typed');
+  release();
+  await expect(list(page, 'Saved late')).toBeVisible();
+  await expect(name).toHaveValue('Half typed');
+});
+
+test('text typed into several lists that someone else deletes is all shown', async ({ page }) => {
+  const board = await openBoard(page, { 'To do': [], Doing: [], Done: [] });
+  await list(page, 'To do').getByLabel('New card title').fill('First idea');
+  await list(page, 'Doing').getByLabel('New card title').fill('Second idea');
+  await page.request.delete(`/api/lists/${board.lists['To do']}`);
+  await page.request.delete(`/api/lists/${board.lists['Doing']}`);
+  await list(page, 'Done').getByLabel('New card title').fill('x');
+  await list(page, 'Done').getByRole('button', { name: 'Add card' }).click();
+  const notice = page.getByRole('status', { name: 'Notice' });
+  await expect(notice).toContainText('First idea');
+  await expect(notice).toContainText('Second idea');
+});
+
+test('a board you have left the screen of does not call you back', async ({ page, browser }) => {
+  const board = await openBoard(page, { 'To do': [] });
+  const mia = await member(browser, page, board.id);
+  let release = () => {};
+  const gate = new Promise<void>((resolve) => (release = resolve));
+  await mia.page.route(`**/api/boards/${board.id}`, async (route) => (await gate, route.continue()));
+  await mia.page.goto(`/boards/${board.id}`);
+  await expect(mia.page.getByText('Loading…')).toBeVisible();
+  await mia.page.getByRole('link', { name: 'My boards' }).click();
+  await mia.page.getByLabel('New board name').fill('Mine');
+  await page.request.delete(`/api/boards/${board.id}/members/${mia.user.id}`);
+  const answered = mia.page.waitForResponse((response) => response.url().endsWith(`/api/boards/${board.id}`));
+  release();
+  await (await answered).finished();
+  // Time for the screen to act on the answer.
+  await mia.page.waitForTimeout(300);
+  await expect(mia.page.getByRole('status', { name: 'Notice' })).toHaveCount(0);
+  await expect(mia.page.getByLabel('New board name')).toHaveValue('Mine');
+  await mia.close();
+});
