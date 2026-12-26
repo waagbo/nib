@@ -78,9 +78,8 @@ export function App() {
         if (!stale) showBoards(user);
       } catch (failure) {
         if (stale) return;
-        const { status, message } = failure as ApiError;
-        if (status === 401) showAuth(true);
-        else setError(message);
+        // The screen reloads on focus too, and reports anything else that's wrong.
+        if ((failure as ApiError).status === 401) showAuth(true);
       }
     };
     window.addEventListener("focus", check);

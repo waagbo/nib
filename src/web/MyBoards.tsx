@@ -1,11 +1,11 @@
 import { useState, type FormEvent } from "react";
-import { api, type ApiError, type Board } from "./api.js";
+import { api, type Board } from "./api.js";
 import { boardLink } from "./useBoardId.js";
-import { useServerData } from "./useServerData.js";
+import { useServerData, type OnFailure } from "./useServerData.js";
 
 interface Props {
   notice: string;
-  onFailure: (failure: ApiError) => string | undefined;
+  onFailure: OnFailure;
 }
 
 export function MyBoards({ notice, onFailure }: Props) {
@@ -17,8 +17,10 @@ export function MyBoards({ notice, onFailure }: Props) {
     event.preventDefault();
     setBusy(true);
     await change(async () => {
+      const from = window.location.hash;
       const board = await api<Board>("POST", "/api/boards", { name });
-      window.location.hash = boardLink(board.id);
+      // A slow answer mustn't pull the User away from wherever they have gone since.
+      if (window.location.hash === from) window.location.hash = boardLink(board.id);
     });
     setBusy(false);
   }

@@ -31,7 +31,7 @@ async function addedMember(boardId: number) {
 }
 
 describe("creating a Board", () => {
-  it("answers 201 with the Board, owned by its creator, and lists it", async () => {
+  it("answers 201 with the Board, with the User as its Owner, and lists it", async () => {
     const { browser, user } = await signedUp();
     const created = await browser.post("/api/boards", { name: "Launch" });
     expect(created.status).toBe(201);
@@ -53,7 +53,7 @@ async function ownedBoard(name = "Launch") {
 const notFound = { status: 404, body: { error: "That board is no longer available" } };
 
 describe("opening a Board", () => {
-  it("shows a new Board with no Lists and its creator as its only Member", async () => {
+  it("shows a new Board with no Lists and its Owner as its only Member", async () => {
     const { browser, user, board, path } = await ownedBoard();
     const opened = await browser.get(path);
     expect(opened.status).toBe(200);

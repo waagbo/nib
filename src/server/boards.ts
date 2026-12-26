@@ -12,7 +12,7 @@ interface Board {
 
 type BoardRequest = { Params: { id: string } };
 
-const BOARD = 'boards.id, boards.name, boards.owner_id AS "ownerId"';
+const BOARD_COLUMNS = 'boards.id, boards.name, boards.owner_id AS "ownerId"';
 
 // A non-Member gets the same answer as for a Board that was never there.
 const notFound = () => new HttpError(404, "That board is no longer available");
@@ -25,7 +25,7 @@ export function boardRoutes(app: FastifyInstance, pool: pg.Pool, sessionStore: S
     // Anything else can't be an id, and PostgreSQL would reject it as an integer.
     if (!/^\d+$/.test(request.params.id) || id > 2 ** 31 - 1) throw notFound();
     const { rows } = await pool.query<Board>(
-      `SELECT ${BOARD} FROM boards JOIN board_members ON board_members.board_id = boards.id
+      `SELECT ${BOARD_COLUMNS} FROM boards JOIN board_members ON board_members.board_id = boards.id
         WHERE boards.id = $1 AND board_members.user_id = $2`,
       [id, user.id],
     );
@@ -36,7 +36,7 @@ export function boardRoutes(app: FastifyInstance, pool: pg.Pool, sessionStore: S
   app.get("/api/boards", async (request) => {
     const user = await sessionStore.requireUser(request);
     const { rows } = await pool.query<Board>(
-      `SELECT ${BOARD} FROM boards JOIN board_members ON board_members.board_id = boards.id
+      `SELECT ${BOARD_COLUMNS} FROM boards JOIN board_members ON board_members.board_id = boards.id
         WHERE board_members.user_id = $1 ORDER BY boards.id`,
       [user.id],
     );
@@ -50,7 +50,7 @@ export function boardRoutes(app: FastifyInstance, pool: pg.Pool, sessionStore: S
     const { rows } = await pool.query<Board>(
       `WITH board AS (INSERT INTO boards (name, owner_id) VALUES ($1, $2) RETURNING *),
             member AS (INSERT INTO board_members (board_id, user_id) SELECT id, owner_id FROM board)
-       SELECT ${BOARD} FROM board AS boards`,
+       SELECT ${BOARD_COLUMNS} FROM board AS boards`,
       [name, user.id],
     );
     return reply.code(201).send(rows[0]);
@@ -71,7 +71,7 @@ export function boardRoutes(app: FastifyInstance, pool: pg.Pool, sessionStore: S
   app.patch<BoardRequest>("/api/boards/:id", async (request) => {
     const { board } = await requireBoard(request);
     const name = requiredText(fields(request.body).name, "Name");
-    const { rows } = await pool.query<Board>(`UPDATE boards SET name = $1 WHERE id = $2 RETURNING ${BOARD}`, [
+    const { rows } = await pool.query<Board>(`UPDATE boards SET name = $1 WHERE id = $2 RETURNING ${BOARD_COLUMNS}`, [
       name,
       board.id,
     ]);
