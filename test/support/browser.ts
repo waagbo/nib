@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 
 export const password = "analytical";
 
@@ -13,3 +13,17 @@ export async function signUp(page: Page, url: string, email: string, name = "Ada
 
 /** How far the page scrolls sideways, which on a phone it should not. */
 export const overflow = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+
+export async function createBoard(page: Page, name: string) {
+  await page.getByLabel("New board name").fill(name);
+  await page.getByRole("button", { name: "Create board" }).click();
+  await expect(page.getByRole("heading", { name, exact: true })).toBeVisible();
+}
+
+/** The list of Members on the Board screen. */
+export const members = (page: Page) => page.getByRole("list", { name: "Members" });
+
+export async function addMember(page: Page, email: string) {
+  await page.getByLabel("Add a member by email").fill(email);
+  await page.getByRole("button", { name: "Add member" }).click();
+}

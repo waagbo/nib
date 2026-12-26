@@ -1,6 +1,7 @@
 import { useEffect, useState, type SubmitEvent } from "react";
 import { isAt, navigate } from "./address";
-import { api, type Board, type User } from "./api";
+import { api, type Board, type OpenBoard, type User } from "./api";
+import { Members } from "./Members";
 
 interface Props {
   id: string;
@@ -11,7 +12,7 @@ interface Props {
 
 export function BoardScreen({ id, user, onMissing }: Props) {
   // undefined until loaded
-  const [board, setBoard] = useState<Board>();
+  const [board, setBoard] = useState<OpenBoard>();
   // The name being typed, or undefined when not renaming
   const [newName, setNewName] = useState<string>();
   const [error, setError] = useState("");
@@ -20,7 +21,7 @@ export function BoardScreen({ id, user, onMissing }: Props) {
   useEffect(() => {
     // An answer that arrives after the User has moved on is ignored.
     let current = true;
-    api<Board>("GET", `/boards/${id}`).then(
+    api<OpenBoard>("GET", `/boards/${id}`).then(
       (loaded) => current && setBoard(loaded),
       (failure) => {
         if (!current) return;
@@ -32,6 +33,10 @@ export function BoardScreen({ id, user, onMissing }: Props) {
       current = false;
     };
   }, [id, onMissing]);
+
+  async function reload() {
+    setBoard(await api<OpenBoard>("GET", `/boards/${id}`));
+  }
 
   async function attempt(action: () => Promise<void>) {
     setError("");
@@ -47,7 +52,8 @@ export function BoardScreen({ id, user, onMissing }: Props) {
   function rename(event: SubmitEvent) {
     event.preventDefault();
     attempt(async () => {
-      setBoard(await api<Board>("PATCH", `/boards/${id}`, { name: newName }));
+      const renamed = await api<Board>("PATCH", `/boards/${id}`, { name: newName });
+      setBoard((current) => current && { ...current, ...renamed });
       setNewName(undefined);
     });
   }
@@ -104,6 +110,7 @@ export function BoardScreen({ id, user, onMissing }: Props) {
               </button>
             </form>
           )}
+          <Members board={board} user={user} onChange={reload} />
           <p className="muted">This board has no lists yet.</p>
         </>
       )}

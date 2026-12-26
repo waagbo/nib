@@ -71,6 +71,37 @@ export function boardRoutes(pool: pg.Pool) {
     res.json({ ...board, members, lists: [] });
   });
 
+  router.post("/boards/:id/members", async (req, res) => {
+    const { board } = await requireBoard(req);
+    const email = textField(req.body, "email").trim();
+    if (!email) throw new ApiError(400, "Enter an email address");
+    const { rows } = await pool.query<User>("select id, name, email from users where lower(email) = lower($1)", [email]);
+    const added = rows[0];
+    if (!added) throw new ApiError(404, "No user with that email");
+    const { rowCount } = await pool.query(
+      "insert into board_members (board_id, user_id) values ($1, $2) on conflict do nothing",
+      [board.id, added.id],
+    );
+    if (!rowCount) throw new ApiError(409, "That user is already a member");
+    res.status(201).json(added);
+  });
+
+  // A Member leaves by removing themselves.
+  router.delete("/boards/:id/members/:userId", async (req, res) => {
+    const { board, user } = await requireBoard(req);
+    const userId = idParam(req.params.userId);
+    if (userId === board.ownerId) throw new ApiError(403, "The owner cannot leave or be removed");
+    if (userId !== user.id && board.ownerId !== user.id) {
+      throw new ApiError(403, "Only the owner can remove other members");
+    }
+    const { rowCount } = await pool.query("delete from board_members where board_id = $1 and user_id = $2", [
+      board.id,
+      userId,
+    ]);
+    if (!rowCount) throw new ApiError(404, "That user is not a member");
+    res.status(204).end();
+  });
+
   router.patch("/boards/:id", async (req, res) => {
     const { board } = await requireBoard(req);
     const { rows } = await pool.query<Board>(`update boards set name = $2 where id = $1 returning ${boardColumns}`, [

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { overflow, password, signUp } from "../support/browser.js";
+import { addMember, createBoard, members, overflow, password, signUp } from "../support/browser.js";
 import { startTestServer, type TestServer } from "../support/server.js";
 
 let server: TestServer;
@@ -10,12 +10,6 @@ test.afterAll(() => server?.close());
 
 const heading = (page: Page, name: string) => page.getByRole("heading", { name, exact: true });
 const noBoards = (page: Page) => page.getByText("You have no boards yet");
-
-async function createBoard(page: Page, name: string) {
-  await page.getByLabel("New board name").fill(name);
-  await page.getByRole("button", { name: "Create board" }).click();
-  await expect(heading(page, name)).toBeVisible();
-}
 
 test("a User creates a Board, opens it again, renames it and deletes it", async ({ page }) => {
   await signUp(page, server.url, "ada@example.com");
@@ -55,13 +49,12 @@ test("a User creates a Board, opens it again, renames it and deletes it", async 
 test("a Member who is not the Owner can rename a Board but is not offered to delete it", async ({ page, browser }) => {
   await signUp(page, server.url, "owner@example.com");
   await createBoard(page, "Shared");
-  const boardId = Number(page.url().split("/").pop());
 
   const other = await (await browser.newContext()).newPage();
   await signUp(other, server.url, "grace@example.com", "Grace Hopper");
   await expect(noBoards(other)).toBeVisible();
-  const me = await (await other.request.get(`${server.url}/api/me`)).json();
-  await server.addMember(boardId, me.id);
+  await addMember(page, "grace@example.com");
+  await expect(members(page)).toContainText("Grace Hopper");
   await other.reload();
   await other.getByRole("link", { name: "Shared" }).click();
 

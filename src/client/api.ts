@@ -10,6 +10,11 @@ export interface Board {
   ownerId: number;
 }
 
+/** A Board as opened, with what is on it. */
+export interface OpenBoard extends Board {
+  members: User[];
+}
+
 export class RequestError extends Error {
   constructor(
     readonly status: number,

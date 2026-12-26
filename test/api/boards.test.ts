@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { apiClient } from "../support/client.js";
+import { boardWithPeople, newUser } from "../support/people.js";
 import { startTestServer, type TestServer } from "../support/server.js";
 
 let server: TestServer;
@@ -10,18 +11,9 @@ afterAll(() => server?.close());
 
 const visitor = () => apiClient(() => server.url);
 
-let signups = 0;
-/** A client logged in as a new User. */
-async function newUser(name = "Ada Lovelace") {
-  const client = visitor();
-  const email = `user${++signups}@example.com`;
-  const signup = await client.post("/api/signup", { name, email, password: "analytical" });
-  return Object.assign(client, { user: signup.body as { id: number; name: string; email: string } });
-}
-
 describe("creating and listing Boards", () => {
   test("a new User has no Boards", async () => {
-    const ada = await newUser();
+    const ada = await newUser(server);
 
     const boards = await ada.get("/api/boards");
 
@@ -30,7 +22,7 @@ describe("creating and listing Boards", () => {
   });
 
   test("creating a Board makes the User its Owner", async () => {
-    const ada = await newUser();
+    const ada = await newUser(server);
 
     const created = await ada.post("/api/boards", { name: "  Engine  " });
 
@@ -40,8 +32,8 @@ describe("creating and listing Boards", () => {
   });
 
   test("lists only the Boards the User is a Member of", async () => {
-    const ada = await newUser();
-    const grace = await newUser("Grace Hopper");
+    const ada = await newUser(server);
+    const grace = await newUser(server, "Grace Hopper");
     const hers = (await ada.post("/api/boards", { name: "Engine" })).body;
     const theirs = (await grace.post("/api/boards", { name: "Compiler" })).body;
 
@@ -53,7 +45,7 @@ describe("creating and listing Boards", () => {
     ["a blank name", { name: "   " }],
     ["no name", {}],
   ])("answers 400 for %s", async (_case, body) => {
-    const ada = await newUser();
+    const ada = await newUser(server);
 
     const response = await ada.post("/api/boards", body);
 
@@ -63,19 +55,9 @@ describe("creating and listing Boards", () => {
   });
 });
 
-/** A Board with its Owner, another Member and a User who is neither. */
-async function boardWithPeople() {
-  const owner = await newUser("Ada Lovelace");
-  const member = await newUser("Grace Hopper");
-  const outsider = await newUser("Mallory");
-  const board = (await owner.post("/api/boards", { name: "Engine" })).body;
-  await server.addMember(board.id, member.user.id);
-  return { owner, member, outsider, board, path: `/api/boards/${board.id}` };
-}
-
 describe("opening a Board", () => {
   test("answers with its Members and its Lists, none to start with", async () => {
-    const { owner, member, board, path } = await boardWithPeople();
+    const { owner, member, board, path } = await boardWithPeople(server);
 
     const opened = await member.get(path);
 
@@ -86,7 +68,7 @@ describe("opening a Board", () => {
 
 describe("renaming a Board", () => {
   test.each(["owner", "member"] as const)("is allowed for the %s", async (who) => {
-    const people = await boardWithPeople();
+    const people = await boardWithPeople(server);
 
     const renamed = await people[who].patch(people.path, { name: " Difference engine " });
 
@@ -96,7 +78,7 @@ describe("renaming a Board", () => {
   });
 
   test("answers 400 for a blank name and keeps the old one", async () => {
-    const { owner, path } = await boardWithPeople();
+    const { owner, path } = await boardWithPeople(server);
 
     const response = await owner.patch(path, { name: "  " });
 
@@ -108,7 +90,7 @@ describe("renaming a Board", () => {
 
 describe("deleting a Board", () => {
   test("by the Owner removes it for every Member", async () => {
-    const { owner, member, path } = await boardWithPeople();
+    const { owner, member, path } = await boardWithPeople(server);
 
     const deleted = await owner.delete(path);
 
@@ -118,7 +100,7 @@ describe("deleting a Board", () => {
   });
 
   test("by another Member is refused with 403", async () => {
-    const { member, board, path } = await boardWithPeople();
+    const { member, board, path } = await boardWithPeople(server);
 
     const response = await member.delete(path);
 
@@ -139,7 +121,7 @@ const boardRequests: [string, Send][] = [
 
 describe("a Board is hidden from others", () => {
   test.each(boardRequests)("%s answers 404 to a non-Member, the same as for no Board", async (_method, send) => {
-    const { owner, outsider, board, path } = await boardWithPeople();
+    const { owner, outsider, board, path } = await boardWithPeople(server);
 
     const response = await send(outsider, path);
 
@@ -150,7 +132,7 @@ describe("a Board is hidden from others", () => {
   });
 
   test.each(["abc", "1.5", "-1", "0x1", "99999999999999999999"])("the address of Board %s answers 404", async (id) => {
-    const ada = await newUser();
+    const ada = await newUser(server);
 
     const response = await ada.get(`/api/boards/${id}`);
 
@@ -159,7 +141,7 @@ describe("a Board is hidden from others", () => {
   });
 
   test.each(boardRequests)("%s answers 401 to a visitor", async (_method, send) => {
-    const { path } = await boardWithPeople();
+    const { path } = await boardWithPeople(server);
 
     expect((await send(visitor(), path)).status).toBe(401);
   });
@@ -173,7 +155,7 @@ describe("a Board is hidden from others", () => {
 });
 
 test("a restart keeps Boards and their Members", async () => {
-  const { member, board } = await boardWithPeople();
+  const { member, board } = await boardWithPeople(server);
 
   await server.restart();
 
