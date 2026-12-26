@@ -48,6 +48,8 @@ The web app described in [the design](../../docs/design.md). Users sign up, make
 - A card is overdue from the day after its due date, by the viewer's clock.
 - Controls are at least 44 CSS pixels where any pointer is coarse, also on a computer with a touch screen.
 - Where the main pointer is coarse, a card opens with the focus on the dialog, not on a field. The rename dialog still focuses its field.
+- During a drag, the lists scroll at most 6 pixels a step (about 360 a second at 60 Hz), with a mouse too.
+- Up to 40rem wide, the header has the title on its own row, below My boards, the user's name and Log out. A long name is cut short.
 - Names have at most 100 characters, card titles 200 and descriptions 10,000, all plain text. Names and titles are trimmed, and a blank one is refused.
 - An email has at most 254 characters.
 
@@ -127,7 +129,7 @@ Labels, comments, attachments, notifications, search, live updates, email of any
   - A description of the maximum length still fits in the body limit, as `JSON.stringify` writes it.
   - The README says how to run the app and its tests, and how to deploy it behind a proxy. It says to stop the server by running `node dist/server/main.js` directly or signalling the process group: SIGTERM to `npm start` alone leaves it running.
 - [ ] **6. Phone and look**: the board is pleasant to use on a phone and on a computer.
-  - Built and tested. Only the two criteria marked (by hand) are still to be checked.
+  - Built and tested. Checked by hand on a computer and an emulated phone (390 px, touch), not on a real phone. That found two faults, both fixed since: the lists scrolled too fast during a drag, and Log out fell to a row of its own. Still to check: dragging, the date field and "Clear date" on a real phone, and the look after the fixes.
   - The small list buttons are large enough to tap.
   - On a narrow screen, lists scroll sideways, and press-and-hold starts a drag while a swipe still scrolls.
   - Opening a card on a phone does not cover it with the keyboard at once.

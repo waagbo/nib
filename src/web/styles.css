@@ -18,7 +18,7 @@ body {
   margin: 0;
 }
 
-/* One row on every width: the title and the user's name give way, and the controls never move down. */
+/* The controls never move down: the title and the user's name give way. */
 header {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) fit-content(22%) auto;
@@ -46,10 +46,38 @@ header h1 {
   overflow-wrap: anywhere;
 }
 
-/* What is said below the row. */
-header p {
+/* What is said goes below. */
+header p,
+header .notice {
   grid-column: 1 / -1;
   margin: 0;
+}
+
+/* A narrow screen has no room for the title beside the rest, so it gets a row of its own. */
+@media (max-width: 40rem) {
+  header {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+
+  header nav,
+  header .who,
+  header button {
+    grid-row: 1;
+  }
+
+  header .who {
+    grid-column: 2;
+    justify-self: end;
+  }
+
+  header button {
+    grid-column: 3;
+  }
+
+  header h1 {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
 }
 
 main {

@@ -27,7 +27,7 @@ const orderOf = (lists: ListWithCards[]): Order =>
 const nonce = document.querySelector<HTMLMetaElement>('meta[name="csp-nonce"]')?.content;
 // How far one step of scrolling goes, with a card at the very edge. The default, 25, runs through every
 // list of a narrow screen before a finger can stop.
-const SCROLL_STEP = 8;
+const SCROLL_STEP = 6;
 const PLUGINS: ComponentProps<typeof DragDropProvider>['plugins'] = (defaults) => [
   ...defaults,
   StyleInjector.configure({ nonce }),

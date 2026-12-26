@@ -1,5 +1,5 @@
 import { expect, type Locator, type Page } from '@playwright/test';
-import { card, cardsIn, list, openBoard, post, signedUp, test, violations } from './helpers.js';
+import { card, cardsIn, list, openBoard, post, signedUp, test, violations, down } from './helpers.js';
 
 /** A small phone, worked with a finger. */
 test.use({ viewport: { width: 360, height: 740 }, hasTouch: true, isMobile: true });
@@ -8,8 +8,8 @@ test.use({ viewport: { width: 360, height: 740 }, hasTouch: true, isMobile: true
 const TAP_SIZE = 44;
 
 /** The controls on the screen that are too small to tap, with their size. */
-const tooSmall = (page: Page) =>
-  page.locator('button:visible, [role=button]:visible, input:visible, select:visible, textarea:visible, a:visible').evaluateAll(
+const tooSmall = (scope: Page | Locator) =>
+  scope.locator('button:visible, [role=button]:visible, input:visible, select:visible, textarea:visible, a:visible').evaluateAll(
     (controls, size) =>
       controls.flatMap((control) => {
         const { width, height } = control.getBoundingClientRect();
@@ -177,18 +177,30 @@ test('a card held at the edge scrolls the lists slowly enough to stop at one tha
 });
 
 for (const width of [320, 390]) {
-  test(`at ${width} pixels the header keeps to one row, also with a long name`, async ({ page }) => {
+  test(`at ${width} pixels Log out shares its row, and a long title has the whole width`, async ({ page }) => {
     await page.setViewportSize({ width, height: 740 });
     await signedUp(page, 'Alexandra Konstantinopoulou');
-    await page.goto('/');
+    const board = await post(page, '/api/boards', { name: 'Website relaunch and summer campaign' });
+    await page.goto(`/boards/${board.id}`);
 
     const header = page.getByRole('banner');
-    const centre = async (locator: Locator) => (await middle(locator)).y;
-    const row = await centre(header.getByRole('link', { name: 'My boards' }));
-    for (const part of [header.getByRole('heading'), header.getByRole('button', { name: 'Log out' })]) {
-      expect(Math.abs((await centre(part)) - row)).toBeLessThan(4);
-    }
+    const title = header.getByRole('heading', { name: 'Website relaunch' });
+    await expect(title).toBeVisible();
+    const link = header.getByRole('link', { name: 'My boards' });
+    const logOut = header.getByRole('button', { name: 'Log out' });
+    expect(Math.abs((await middle(logOut)).y - (await middle(link)).y)).toBeLessThan(4);
+    // The screen, less the margin of 16 pixels on each side.
+    expect((await title.boundingBox())!.width).toBe(width - 32);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
-    expect(await tooSmall(page)).toEqual([]);
+    expect(await tooSmall(page.locator('header'))).toEqual([]);
+
+    await page.route('**/api/logout', down);
+    await logOut.click();
+    const failure = header.getByRole('alert');
+    await expect(failure).toContainText('You are still logged in');
+    const box = (await failure.boundingBox())!;
+    expect(box.width).toBe(width - 32);
+    expect(box.y).toBeGreaterThan((await title.boundingBox())!.y);
+    await expect(failure).toHaveCSS('margin-bottom', '0px');
   });
 }
