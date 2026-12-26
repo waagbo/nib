@@ -9,7 +9,7 @@ Before a merge, run `npm test` with `TEST_DATABASE_URL` set. The type check, the
 | Type | Command | Runs | Catches | Fakes |
 | ---- | ------- | ---- | ------- | ----- |
 | Type check | `npm run typecheck` | by hand, and in `npm run build` | wrong types | nothing |
-| API tests | `npm run test:api` | by hand | wrong answers, lost or half-done data, start-up errors | a proxy breaks the database connection, some tests change rows or add triggers |
+| API tests | `npm run test:api` | by hand | wrong answers, lost or half-done data, start-up errors | a proxy breaks or abandons the database connection, some tests change rows or add triggers |
 | Screen tests | `npm run test:e2e` | by hand | wrong screens, drag, keyboard and phone use | some tests fake a failed or slow answer |
 
 `npm test` runs `npm run build`, then the API tests, then the screen tests. If you run one test type alone, run `npm run build` first. The tests of the server process and the screen tests use the built app.
@@ -20,11 +20,11 @@ The tests use the database in `TEST_DATABASE_URL`. They stop if it is the same a
 
 | Part | API tests | Screen tests | By hand | Not covered |
 | ---- | --------- | ------------ | ------- | ----------- |
-| Screens | | the first path, card edits, due dates, moves, typed text, ended login, removed user, loading and failure | real phone, screen reader | Firefox and Safari, very large boards |
-| Web server | headers, JSON bodies only, start and stop, settings | | | HTTPS behind a real proxy |
+| Screens | | the first path, card edits, due dates, moves, typed text, unsent changes, two people renaming, focus, ended login, removed user, loading and failure | real phone, screen reader | Firefox and Safari, very large boards |
+| Web server | headers, broken addresses, JSON bodies only, start and stop, settings | | | HTTPS behind a real proxy |
 | Accounts | sign-up, login, logout, limits, lockout, cookie, 30 days | wrong password, log out | | many sign-ups from one source |
 | Boards | roles, not found, text limits, positions, changes at the same time | invite, remove, leave, delete | | many users on one board |
-| Database access | lost or silent database, a change cut off, a lock that waits | | restart of PostgreSQL | a lost answer to `COMMIT`, a table change that fails |
+| Database access | lost or silent database, a change cut off, a lock that waits, a server that vanishes during a change | | restart of PostgreSQL | a lost answer to `COMMIT`, a table change that fails |
 
 ## Manual checks
 

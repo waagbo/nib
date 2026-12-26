@@ -6,8 +6,8 @@ A team keeps its work on shared boards. The screens run in the browser and send 
 
 ## Parts
 
-- **Screens** (`src/client`): show boards, hold text that is not saved, and show a move before the server answers.
-- **Web server** (`src/server/app.ts`, `index.ts`): sends the screens, sets security headers, accepts only JSON bodies and turns errors into status codes.
+- **Screens** (`src/client`): show boards, hold text that is not saved, show a move before the server answers, and put a failed move back.
+- **Web server** (`src/server/app.ts`, `index.ts`): sends the screens, sets security headers on every answer, accepts only JSON bodies and turns errors into status codes.
 - **Accounts** (`src/server/routes/accounts.ts`, `sessions.ts`, `passwords.ts`): sign-up, login, the failure limit and sessions.
 - **Boards** (`src/server/routes`, `access.ts`, `order.ts`): boards, members, lists and cards, who can see them and their order.
 - **Database access** (`src/server/db.ts`, `migrations`): transactions, timeouts and the numbered table changes.
@@ -26,6 +26,7 @@ A team keeps its work on shared boards. The screens run in the browser and send 
 - Every database change that has more than one statement uses a transaction.
 - A board and everything on it answers "not found" to a user who is not a member.
 - A database that does not answer gives a 503 in less than 10 seconds. The timeouts are in `db.ts`.
+- The database ends a transaction that stays idle for 5 seconds. Thus a server that vanishes does not keep a board locked.
 - The stack is in [ADR 0001](adr/0001-tech-stack.md).
 
 ## Security
