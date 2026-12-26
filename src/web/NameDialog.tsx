@@ -6,7 +6,7 @@ import { useModalDialog } from './dialog.js';
 interface Props {
   thing: 'board' | 'list';
   /** The name when the dialog was opened. */
-  opened: string;
+  initialName: string;
   /** The name as the board has it now, or undefined when the thing has been deleted. */
   name: string | undefined;
   /** Why the board could not be loaded again, if it could not. */
@@ -21,7 +21,7 @@ interface Props {
 
 export function NameDialog(props: Props) {
   const { thing } = props;
-  const [last, setLast] = useState(props.opened);
+  const [last, setLast] = useState(props.initialName);
   if (props.name !== undefined && props.name !== last) setLast(props.name);
   const current = props.name ?? last;
   const gone = props.name === undefined;

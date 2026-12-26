@@ -87,6 +87,19 @@ describe('a database that fails later', () => {
     expect(await titlesOn(ada, board.id)).toEqual([['a'], ['x']]);
   });
 
+  it.each([
+    ['rename', 'PATCH', { name: 'Release' }, 'UPDATE boards'],
+    ['deletion', 'DELETE', undefined, 'DELETE FROM boards'],
+  ])('writes nothing of a board %s when the connection is lost before the commit', async (_, method, body, after) => {
+    const ada = await signedUp(app.url);
+    const board = await boardWith(ada, { 'To do': ['a'] });
+    proxy.cutBefore('COMMIT', after);
+    expect(await ada.send(method, `/api/boards/${board.id}`, body)).toMatchObject(unavailable);
+    expect(proxy.waitingToCut).toBe(false);
+    expect((await ada.send('GET', `/api/boards/${board.id}`)).body.name).toBe('Work');
+    expect(await titlesOn(ada, board.id)).toEqual([['a']]);
+  });
+
   it('writes nothing of a list move when the connection is lost before the commit', async () => {
     const ada = await signedUp(app.url);
     const board = await boardWith(ada, { 'To do': ['a'], Done: ['x'] });

@@ -265,8 +265,13 @@ div.error {
   color: #a4161a;
 }
 
-button:disabled {
+button:disabled,
+button[aria-disabled='true'] {
   cursor: default;
+}
+
+button[aria-disabled='true'] {
+  opacity: 0.4;
 }
 
 .popup .delete {

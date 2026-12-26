@@ -4,6 +4,7 @@ import {
   card,
   cardsIn,
   down,
+  drag,
   holdBack,
   list,
   loseAnswer,
@@ -51,6 +52,13 @@ async function confirmed(page: Page, label: string) {
 const serverRenames = async (page: Page, path: string, to: string) =>
   expect((await page.request.patch(path, { data: { name: to } })).status()).toBe(200);
 const serverDeletes = async (page: Page, path: string) => expect((await page.request.delete(path)).status()).toBe(204);
+
+const listNotFound = (list: string) =>
+  `The list “${list}” was not found. It may have been deleted, or you may no longer have access to the board.`;
+
+/** Loads of the board fail from now on; changes still reach the server. */
+const failLoads = (page: Page) =>
+  page.route(BOARD, (route) => (route.request().method() === 'GET' ? down(route) : route.fallback()));
 
 const gone = 'The board “Work” has been deleted, or you no longer have access to it.';
 
@@ -340,7 +348,7 @@ test.describe('what someone else has deleted', () => {
       const { listIds } = await openBoard(page, { 'To do': [], Done: [] });
       await serverDeletes(page, `/api/lists/${listIds[0]}`);
       await act(page);
-      await expect(page.getByRole('alert')).toHaveText('The list “To do” had already been deleted.');
+      await expect(page.getByRole('alert')).toHaveText(listNotFound('To do'));
       await expect(listNames(page)).toHaveText(['Done']);
     });
   }
@@ -351,7 +359,7 @@ test.describe('what someone else has deleted', () => {
     await list(page, 'To do').getByLabel('New card').fill('Write');
     await list(page, 'To do').getByRole('button', { name: 'Add card' }).click();
     await expect(listNames(page)).toHaveText(['Done']);
-    await expect(page.getByRole('alert')).toHaveText('The list “To do” has been deleted. The card “Write” was not added.');
+    await expect(page.getByRole('alert')).toHaveText(`The card “Write” was not added. ${listNotFound('To do')}`);
   });
 
   const actions: Record<string, (page: Page) => Promise<unknown>> = {
@@ -446,4 +454,164 @@ test.describe('a slow change does not pull the user back', () => {
       'It is not known whether the list “a” was renamed. The database cannot be reached.',
     );
   });
+});
+
+test.describe('a change that was saved still shows when the board cannot be loaded again', () => {
+  for (const [thing, opener, shown] of [
+    ['board', 'Rename board', title],
+    ['list', 'Rename list a', listNames],
+  ] as const) {
+    test(`a new name of a ${thing}`, async ({ page }) => {
+      await openBoard(page, { a: [] });
+      await failLoads(page);
+      await rename(page, opener, 'mine');
+      await expect(dialog(page)).toHaveCount(0);
+      await expect(button(page, 'Try again')).toBeVisible();
+      await expect(shown(page)).toHaveText('mine');
+    });
+  }
+
+  test('a new place of a list', async ({ page }) => {
+    await openBoard(page, { a: [], b: [] });
+    await failLoads(page);
+    await button(page, 'Move list a right').click();
+    await expect(button(page, 'Try again')).toBeVisible();
+    await expect(listNames(page)).toHaveText(['b', 'a']);
+  });
+});
+
+test('the arrows and delete buttons wait while a list is being changed', async ({ page }) => {
+  await openBoard(page, { a: [], b: [], c: [] });
+  const release = await holdBack(page, LIST);
+  await button(page, 'Move list b right').click();
+  for (const label of ['Move list a right', 'Move list b left', 'Move list c left', 'Delete list a']) {
+    await expect(button(page, label)).toBeDisabled();
+  }
+  // Pressing one does nothing meanwhile.
+  let requests = 0;
+  page.on('request', (request) => request.method() !== 'GET' && requests++);
+  await button(page, 'Move list a right').click({ force: true });
+  await button(page, 'Delete list a').click({ force: true });
+  expect(requests).toBe(0);
+  release();
+  await expect(listNames(page)).toHaveText(['a', 'c', 'b']);
+  await expect(button(page, 'Move list a right')).toBeEnabled();
+});
+
+test('the only list of a board cannot be moved', async ({ page }) => {
+  await openBoard(page, { a: [] });
+  await expect(button(page, 'Move list a left')).toBeDisabled();
+  await expect(button(page, 'Move list a right')).toBeDisabled();
+  await confirmed(page, 'Delete list a');
+  await expect(page.getByText('No lists yet')).toBeVisible();
+});
+
+test.describe('the keyboard keeps its place', () => {
+  async function press(page: Page, label: string) {
+    await button(page, label).focus();
+    await page.keyboard.press('Enter');
+  }
+
+  test('on the arrow of a list that moves, also to the end', async ({ page }) => {
+    await openBoard(page, { a: [], b: [], c: [] });
+    await press(page, 'Move list a right');
+    await expect(listNames(page)).toHaveText(['b', 'a', 'c']);
+    await expect(button(page, 'Move list a right')).toBeEnabled();
+    await expect(button(page, 'Move list a right')).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(listNames(page)).toHaveText(['b', 'c', 'a']);
+    await expect(button(page, 'Move list c left')).toBeEnabled();
+    await expect(button(page, 'Move list a right')).toBeFocused();
+    await press(page, 'Move list a left');
+    await expect(listNames(page)).toHaveText(['b', 'a', 'c']);
+    await expect(button(page, 'Move list c left')).toBeEnabled();
+    await expect(button(page, 'Move list a left')).toBeFocused();
+  });
+
+  test('on the arrow when the move fails', async ({ page }) => {
+    await openBoard(page, { a: [], b: [] });
+    await page.route(LIST, down);
+    await press(page, 'Move list a right');
+    await expect(page.getByRole('alert')).toBeVisible();
+    await expect(button(page, 'Move list a right')).toBeEnabled();
+    await expect(button(page, 'Move list a right')).toBeFocused();
+  });
+
+  test('on the next list, the one before, or the new list field after a delete', async ({ page }) => {
+    await openBoard(page, { a: [], b: [], c: [] });
+    const remove = async (label: string) => {
+      const question = answerNextQuestion(page, 'yes');
+      await press(page, label);
+      await question;
+    };
+    await remove('Delete list b');
+    await expect(button(page, 'Rename list c')).toBeFocused();
+    await remove('Delete list c');
+    await expect(button(page, 'Rename list a')).toBeFocused();
+    await remove('Delete list a');
+    await expect(page.getByLabel('New list')).toBeFocused();
+  });
+
+  test('on Delete board when that fails', async ({ page }) => {
+    await openBoard(page, {});
+    await page.route(BOARD, (route) => (route.request().method() === 'DELETE' ? down(route) : route.fallback()));
+    const question = answerNextQuestion(page, 'yes');
+    await press(page, 'Delete board');
+    await question;
+    await expect(page.getByRole('alert')).toBeVisible();
+    await expect(button(page, 'Delete board')).toBeEnabled();
+    await expect(button(page, 'Delete board')).toBeFocused();
+  });
+});
+
+test.describe('deleting a board that has been deleted already', () => {
+  const already = 'The board “Work” had already been deleted.';
+
+  for (const [when, prepare] of [
+    ['', async () => {}],
+    [', also when the board cannot be loaded again', failLoads],
+  ] as const) {
+    test(`says so and leaves${when}`, async ({ page }) => {
+      const { id } = await openBoard(page, {});
+      await serverDeletes(page, `/api/boards/${id}`);
+      await prepare(page);
+      await confirmed(page, 'Delete board');
+      await expect(page).toHaveURL('/');
+      await expect(page.getByRole('alert')).toHaveText(already);
+    });
+  }
+
+  test('says so where the user has gone', async ({ page }) => {
+    const { id } = await openBoard(page, {});
+    await serverDeletes(page, `/api/boards/${id}`);
+    const release = await holdBack(page, `**/api/boards/${id}`);
+    await confirmed(page, 'Delete board');
+    await page.getByRole('link', { name: 'My boards' }).click();
+    await expect(page.getByText('No boards yet')).toBeVisible();
+    release();
+    await expect(page.getByRole('alert')).toHaveText(already);
+  });
+});
+
+test.describe('a list that someone else has deleted, when the board cannot be loaded again', () => {
+  test('is not claimed to be deleted when the user may have lost the board', async ({ page, browser }) => {
+    const { id, grace } = await sharedBoard(page, browser, { a: [], b: [] });
+    const { members } = await (await page.request.get(`/api/boards/${id}`)).json();
+    await serverDeletes(page, `/api/boards/${id}/members/${members[1].id}`);
+    await failLoads(grace.page);
+    await button(grace.page, 'Move list a right').click();
+    await expect(grace.page.getByText(listNotFound('a'))).toBeVisible();
+    await grace.close();
+  });
+});
+
+test('a card dragged into a list that someone else has deleted stays, and the message names both', async ({ page }) => {
+  const { listIds } = await openBoard(page, { 'To do': ['alpha'], Done: [] });
+  await serverDeletes(page, `/api/lists/${listIds[1]}`);
+  await drag(page, card(page, 'alpha'), list(page, 'Done'));
+  await expect(listNames(page)).toHaveText(['To do']);
+  await expect(page.getByRole('alert')).toHaveText(
+    'The card “alpha” was not moved. The list “Done” is no longer on this board.',
+  );
+  await expect(cardsIn(page, 'To do')).toHaveText(['alpha']);
 });

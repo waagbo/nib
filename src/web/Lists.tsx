@@ -4,7 +4,7 @@ import { move } from '@dnd-kit/helpers';
 import { DragDropProvider, useDroppable } from '@dnd-kit/react';
 import { useSortable } from '@dnd-kit/react/sortable';
 import { KeyboardSensor, PointerActivationConstraints, PointerSensor } from '@dnd-kit/dom';
-import { useRef, useState, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import type { Card, ListWithCards, User } from '../shared/types.js';
 import { AddForm } from './components.js';
 import { formatDay, useToday } from './days.js';
@@ -51,7 +51,8 @@ interface Props {
   changingList: boolean;
   onRenameList: (list: ListWithCards) => void;
   onMoveList: (list: ListWithCards, position: number) => void;
-  onDeleteList: (list: ListWithCards) => void;
+  /** False when nothing is deleted, because the user says no. */
+  onDeleteList: (list: ListWithCards) => boolean;
   children: ReactNode;
 }
 
@@ -63,6 +64,7 @@ export function Lists(props: Props) {
   const order = dragged ?? orderOf(lists);
   const today = useToday();
   const cards = new Map(lists.flatMap((list) => list.cards).map((card) => [card.id, card]));
+  const area = useKeptFocus(lists.length, props.changingList);
 
   function drop(cardId: number) {
     for (const list of lists) {
@@ -90,7 +92,7 @@ export function Lists(props: Props) {
         if (!event.canceled && event.operation.source) drop(Number(event.operation.source.id));
       }}
     >
-      <div className="lists">
+      <div className="lists" ref={area.ref}>
         {lists.map((list) => (
           <ListSection
             key={list.id}
@@ -98,8 +100,13 @@ export function Lists(props: Props) {
             count={lists.length}
             changing={props.changingList}
             onRename={() => props.onRenameList(list)}
-            onMove={(position) => props.onMoveList(list, position)}
-            onDelete={() => props.onDeleteList(list)}
+            onMove={(button, position) => {
+              area.keep(button, list.position);
+              props.onMoveList(list, position);
+            }}
+            onDelete={(button) => {
+              if (props.onDeleteList(list)) area.keep(button, list.position);
+            }}
             onAddCard={(title) => onAddCard(list, title)}
           >
             {order[listKey(list.id)]?.map((id, index) => {
@@ -127,20 +134,52 @@ export function Lists(props: Props) {
   );
 }
 
+/**
+ * A change of the lists moves or removes the button that was pressed, and the focus would fall to the page.
+ * This gives it back to the button, or to a neighbour of a list that is gone.
+ */
+function useKeptFocus(count: number, changing: boolean) {
+  const ref = useRef<HTMLDivElement>(null);
+  const pressed = useRef<{ button: HTMLElement; position: number }>(undefined);
+  useLayoutEffect(() => {
+    const from = pressed.current;
+    if (!from) return;
+    // Not when the user has gone on to something else.
+    if (document.activeElement === document.body) {
+      const neighbours = ref.current!.querySelectorAll<HTMLElement>('[data-rename]');
+      const neighbour = neighbours[Math.min(from.position, count - 1)];
+      const next = from.button.isConnected ? from.button : (neighbour ?? ref.current!.querySelector<HTMLElement>('.new-list input'));
+      next?.focus();
+    }
+    if (!changing) pressed.current = undefined;
+  });
+  const keep = (button: HTMLElement, position: number) => {
+    pressed.current = { button, position };
+  };
+  return { ref, keep };
+}
+
 interface ListProps {
   list: ListWithCards;
   /** How many lists the board has. */
   count: number;
   changing: boolean;
   onRename: () => void;
-  onMove: (position: number) => void;
-  onDelete: () => void;
+  onMove: (button: HTMLElement, position: number) => void;
+  onDelete: (button: HTMLElement) => void;
   onAddCard: (title: string) => Promise<void>;
   children: ReactNode;
 }
 
 function ListSection(props: ListProps) {
-  const { list } = props;
+  const { list, changing } = props;
+  // Such a button is only marked as disabled: `disabled` would take the keyboard focus away.
+  const tool = (off: boolean, act: (button: HTMLElement) => void) => ({
+    'aria-disabled': off,
+    onClick: (event: MouseEvent<HTMLButtonElement>) => {
+      if (!off) act(event.currentTarget);
+    },
+  });
   // The whole list takes a drop, so that an empty list can. A card under the pointer counts first.
   const { ref } = useDroppable({
     id: listKey(list.id),
@@ -153,22 +192,20 @@ function ListSection(props: ListProps) {
     <section ref={ref} className="list" aria-labelledby={`heading-${list.id}`}>
       <h2 id={`heading-${list.id}`}>{list.name}</h2>
       <div className="list-actions">
-        <button type="button" aria-label={`Rename list ${list.name}`} onClick={props.onRename}>
+        <button type="button" data-rename aria-label={`Rename list ${list.name}`} onClick={props.onRename}>
           Rename
         </button>
         <button
           type="button"
           aria-label={`Move list ${list.name} left`}
-          disabled={props.changing || list.position === 0}
-          onClick={() => props.onMove(list.position - 1)}
+          {...tool(changing || list.position === 0, (button) => props.onMove(button, list.position - 1))}
         >
           ←
         </button>
         <button
           type="button"
           aria-label={`Move list ${list.name} right`}
-          disabled={props.changing || list.position === props.count - 1}
-          onClick={() => props.onMove(list.position + 1)}
+          {...tool(changing || list.position === props.count - 1, (button) => props.onMove(button, list.position + 1))}
         >
           →
         </button>
@@ -176,8 +213,7 @@ function ListSection(props: ListProps) {
           type="button"
           className="delete"
           aria-label={`Delete list ${list.name}`}
-          disabled={props.changing}
-          onClick={props.onDelete}
+          {...tool(changing, props.onDelete)}
         >
           Delete
         </button>

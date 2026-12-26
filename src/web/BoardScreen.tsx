@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Board, Card, CardFields, FullBoard, List, ListWithCards, User } from '../shared/types.js';
 import { ApiError, failureOf, messageOf, outcomeUnknown, request } from './api.js';
+import { withCard, withListAt, withListName, withoutCard, withoutList } from './boardChanges.js';
 import { CardDialog, type Change } from './CardDialog.js';
 import { AddForm, LoadError, Loading } from './components.js';
 import { Header, type SignedInProps } from './Header.js';
@@ -10,6 +11,15 @@ import { moveCard, type Move } from './moveCard.js';
 import { NameDialog } from './NameDialog.js';
 import { navigate } from './navigation.js';
 import { useLoad } from './useLoad.js';
+
+/** What is being renamed. */
+type RenameTarget = { thing: 'board' } | { thing: 'list'; listId: number };
+
+/** A board or a list that is not found may be gone, or the whole board may be out of reach. */
+const listNotFound = (name: string) =>
+  `The list “${name}” was not found. It may have been deleted, or you may no longer have access to the board.`;
+
+const isNotFound = (error: unknown) => error instanceof ApiError && error.status === 404;
 
 interface Props extends SignedInProps {
   boardId: number;
@@ -24,8 +34,8 @@ export function BoardScreen({ boardId, tell, ...session }: Props) {
   const [notice, setNotice] = useState<string>();
   // The card that is open on top of the board, as it was when it was opened.
   const [opened, setOpened] = useState<Card>();
-  // The board or the list that is being renamed, with its name from when that began.
-  const [renaming, setRenaming] = useState<{ listId?: number; name: string }>();
+  // What is being renamed, with its name from when that began.
+  const [renaming, setRenaming] = useState<RenameTarget & { initialName: string }>();
   const [changingList, setChangingList] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
@@ -52,7 +62,14 @@ export function BoardScreen({ boardId, tell, ...session }: Props) {
       await request('POST', `/api/cards/${move.cardId}/move`, { listId: move.listId, position: move.position });
       setData((current) => current && moveCard(current, move));
     } catch (caught) {
-      setNotice(failureOf('the card', 'moved', caught));
+      // The server refuses a move from here only when the list is not on the board any more.
+      const list = board?.lists.find((each) => each.id === move.listId);
+      const card = board?.lists.flatMap((each) => each.cards).find((each) => each.id === move.cardId);
+      if (caught instanceof ApiError && caught.status === 400 && list && card) {
+        setNotice(`The card “${card.title}” was not moved. The list “${list.name}” is no longer on this board.`);
+      } else {
+        setNotice(failureOf('the card', 'moved', caught));
+      }
     } finally {
       setPending(undefined);
       void reload();
@@ -131,10 +148,8 @@ export function BoardScreen({ boardId, tell, ...session }: Props) {
     try {
       await add(`/api/lists/${list.id}/cards`, { title });
     } catch (caught) {
-      // The list takes its field and message with it, so this is said above the board.
-      if (caught instanceof ApiError && caught.status === 404) {
-        report(`The list “${list.name}” has been deleted. The card “${title}” was not added.`);
-      }
+      // The list may take its field and message with it, so this is said above the board.
+      if (isNotFound(caught)) report(`The card “${title}” was not added. ${listNotFound(list.name)}`);
       throw caught;
     }
   }
@@ -165,8 +180,7 @@ export function BoardScreen({ boardId, tell, ...session }: Props) {
     try {
       await work();
     } catch (caught) {
-      const gone = caught instanceof ApiError && caught.status === 404;
-      report(gone ? `The list “${list.name}” had already been deleted.` : failureOf(`the list “${list.name}”`, done, caught));
+      report(isNotFound(caught) ? listNotFound(list.name) : failureOf(`the list “${list.name}”`, done, caught));
     } finally {
       // Before the buttons work again, so that the next move starts from what the server has.
       await reload();
@@ -180,12 +194,14 @@ export function BoardScreen({ boardId, tell, ...session }: Props) {
       setData((current) => current && withListAt(current, list.id, position));
     });
 
-  function deleteList(list: List) {
-    if (!window.confirm(`Delete the list “${list.name}” and every card on it? This cannot be undone.`)) return;
+  /** False when the user answers no. */
+  function deleteList(list: List): boolean {
+    if (!window.confirm(`Delete the list “${list.name}” and every card on it? This cannot be undone.`)) return false;
     void changeList(list, 'deleted', async () => {
       await request('DELETE', `/api/lists/${list.id}`);
       setData((current) => current && withoutList(current, list.id));
     });
+    return true;
   }
 
   async function deleteBoard(name: string) {
@@ -196,6 +212,12 @@ export function BoardScreen({ boardId, tell, ...session }: Props) {
     try {
       await request('DELETE', `/api/boards/${boardId}`);
     } catch (caught) {
+      // Only the owner deletes, and the owner cannot lose access: not found means deleted before.
+      if (isNotFound(caught)) {
+        if (onScreen.current) navigate('/');
+        tell(`The board “${name}” had already been deleted.`);
+        return;
+      }
       report(failureOf(`the board “${name}”`, 'deleted', caught));
       setDeleting(false);
       // Finds nothing when it is gone after all, which leaves the screen.
@@ -207,6 +229,19 @@ export function BoardScreen({ boardId, tell, ...session }: Props) {
   }
 
   const shown = board && pending ? moveCard(board, pending) : board;
+
+  /** What the rename dialog needs to know of its target. */
+  function renameDialog(target: RenameTarget & { initialName: string }, current: FullBoard) {
+    const { thing, initialName } = target;
+    return {
+      thing,
+      initialName,
+      name: target.thing === 'board' ? current.name : current.lists.find((list) => list.id === target.listId)?.name,
+      onSave: (name: string) => (target.thing === 'board' ? renameBoard(name) : renameList(target.listId, name)),
+      describeFailure: (caught: unknown) => failureOf(`the ${thing}`, 'renamed', caught),
+      onFailedElsewhere: (caught: unknown, name: string) => report(failureOf(`the ${thing} “${name}”`, 'renamed', caught)),
+    };
+  }
 
   return (
     <>
@@ -223,10 +258,16 @@ export function BoardScreen({ boardId, tell, ...session }: Props) {
           <>
             {session.user.id === shown.ownerId && (
               <div className="board-actions">
-                <button type="button" onClick={() => setRenaming({ name: shown.name })}>
+                <button type="button" onClick={() => setRenaming({ thing: 'board', initialName: shown.name })}>
                   Rename board
                 </button>
-                <button type="button" className="delete" disabled={deleting} onClick={() => void deleteBoard(shown.name)}>
+                {/* Not `disabled`, which would take the keyboard focus away. */}
+                <button
+                  type="button"
+                  className="delete"
+                  aria-disabled={deleting}
+                  onClick={() => !deleting && void deleteBoard(shown.name)}
+                >
                   Delete board
                 </button>
               </div>
@@ -251,7 +292,7 @@ export function BoardScreen({ boardId, tell, ...session }: Props) {
               changingList={changingList}
               onRenameList={(list) => {
                 setNotice(undefined);
-                setRenaming({ listId: list.id, name: list.name });
+                setRenaming({ thing: 'list', listId: list.id, initialName: list.name });
               }}
               onMoveList={(list, position) => void moveList(list, position)}
               onDeleteList={deleteList}
@@ -280,18 +321,9 @@ export function BoardScreen({ boardId, tell, ...session }: Props) {
         )}
         {shown && renaming && (
           <NameDialog
-            thing={renaming.listId === undefined ? 'board' : 'list'}
-            opened={renaming.name}
-            name={renaming.listId === undefined ? shown.name : shown.lists.find((list) => list.id === renaming.listId)?.name}
+            {...renameDialog(renaming, shown)}
             loadError={error?.message}
             onReload={reload}
-            onSave={(name) => (renaming.listId === undefined ? renameBoard(name) : renameList(renaming.listId, name))}
-            describeFailure={(caught) =>
-              failureOf(renaming.listId === undefined ? 'the board' : 'the list', 'renamed', caught)
-            }
-            onFailedElsewhere={(caught, name) =>
-              report(failureOf(`the ${renaming.listId === undefined ? 'board' : 'list'} “${name}”`, 'renamed', caught))
-            }
             onClose={() => setRenaming(undefined)}
           />
         )}
@@ -299,38 +331,3 @@ export function BoardScreen({ boardId, tell, ...session }: Props) {
     </>
   );
 }
-
-/** The board with `change` made to one card. */
-function withCard(board: FullBoard, cardId: number, change: Partial<Card>): FullBoard {
-  const lists = board.lists.map((list) => ({
-    ...list,
-    cards: list.cards.map((card) => (card.id === cardId ? { ...card, ...change } : card)),
-  }));
-  return { ...board, lists };
-}
-
-function withoutCard(board: FullBoard, cardId: number): FullBoard {
-  const lists = board.lists.map((list) => ({ ...list, cards: list.cards.filter((card) => card.id !== cardId) }));
-  return { ...board, lists };
-}
-
-function withListName(board: FullBoard, listId: number, name: string): FullBoard {
-  return { ...board, lists: board.lists.map((list) => (list.id === listId ? { ...list, name } : list)) };
-}
-
-/** The board with these lists, in this order. */
-const withLists = (board: FullBoard, lists: ListWithCards[]): FullBoard => ({
-  ...board,
-  lists: lists.map((list, position) => ({ ...list, position })),
-});
-
-function withListAt(board: FullBoard, listId: number, position: number): FullBoard {
-  const moved = board.lists.find((list) => list.id === listId);
-  if (!moved) return board;
-  const lists = board.lists.filter((list) => list !== moved);
-  lists.splice(position, 0, moved);
-  return withLists(board, lists);
-}
-
-const withoutList = (board: FullBoard, listId: number) =>
-  withLists(board, board.lists.filter((list) => list.id !== listId));
