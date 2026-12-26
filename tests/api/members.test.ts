@@ -43,12 +43,15 @@ describe('inviting a User', () => {
     }
   })
 
-  it('answers 400 without an email', async () => {
+  it.each([
+    ['missing', {}, 'email is required'],
+    ['blank', { email: '   ' }, 'email must not be empty'],
+  ])('answers 400 when the email is %s', async (_, body, error) => {
     const { ada, board } = await adasBoard()
 
-    const invited = await ada.post(`/api/boards/${board.id}/members`, {})
+    const invited = await ada.post(`/api/boards/${board.id}/members`, body)
 
-    expect([invited.status, invited.body]).toEqual([400, { error: 'email is required' }])
+    expect([invited.status, invited.body]).toEqual([400, { error }])
   })
 
   it('answers 403 to a Member who is not the Owner, and invites nobody', async () => {

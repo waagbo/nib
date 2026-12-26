@@ -9,12 +9,13 @@ interface Props {
   board: BoardContents
   user: User
   onMembers: (update: (members: User[]) => User[]) => void
-  checkStillThere: () => Promise<boolean>
+  reloadOrLeave: () => Promise<boolean>
+  saving: Parameters<typeof useChange>[1]
 }
 
-export function Members({ path, board, user, onMembers, checkStillThere }: Props) {
+export function Members({ path, board, user, onMembers, reloadOrLeave, saving }: Props) {
   const navigate = useNavigate()
-  const { change, busy, error } = useChange(checkStillThere)
+  const { change, busy, error } = useChange(reloadOrLeave, saving)
   const isOwner = board.ownerId === user.id
 
   async function invite(event: FormEvent<HTMLFormElement>) {

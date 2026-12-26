@@ -16,13 +16,14 @@ function OpenBoard({ path, user }: { path: string; user: User }) {
   const { data: board, setData: setBoard, failure } = useLoad<BoardContents>(path)
   const navigate = useNavigate()
   const [renaming, setRenaming] = useState(false)
-  const { change, busy, error, clearError } = useChange(checkStillThere)
+  const saving = useState(false)
+  const { change, busy, error, clearError } = useChange(reloadOrLeave, saving)
 
   /**
-   * Something was not there. Reloads the Board, or if that has gone too (say this
+   * Reloads the Board, or if it has gone (say this
    * User has been removed) goes to "My boards". Says whether the Board remains.
    */
-  async function checkStillThere() {
+  async function reloadOrLeave() {
     try {
       setBoard(await api<BoardContents>('GET', path))
     } catch (failed) {
@@ -128,7 +129,8 @@ function OpenBoard({ path, user }: { path: string; user: User }) {
         board={board}
         user={user}
         onMembers={(update) => setBoard((current) => current && { ...current, members: update(current.members) })}
-        checkStillThere={checkStillThere}
+        reloadOrLeave={reloadOrLeave}
+        saving={saving}
       />
     </>
   )

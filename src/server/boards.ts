@@ -36,6 +36,11 @@ export async function findBoard(pool: pg.Pool, id: string, userId: number): Prom
 
 export const boardNotFound = () => new HttpError(404, 'board not found')
 
+/** For what only the Owner may do: 403 with `refusal` to any other Member. */
+export function requireOwner(board: Board, userId: number, refusal: string) {
+  if (board.ownerId !== userId) throw new HttpError(403, refusal)
+}
+
 export function boardRoutes(api: FastifyInstance, pool: pg.Pool) {
   api.get('/boards', async (request) => {
     const { rows } = await pool.query<Board>(
@@ -86,7 +91,7 @@ export function boardRoutes(api: FastifyInstance, pool: pg.Pool) {
 
   api.delete<BoardParams>('/boards/:id', async (request, reply) => {
     const board = await findBoard(pool, request.params.id, request.user!.id)
-    if (board.ownerId !== request.user!.id) throw new HttpError(403, 'only the Owner can delete a board')
+    requireOwner(board, request.user!.id, 'only the Owner can delete a board')
     await pool.query('DELETE FROM boards WHERE id = $1', [board.id])
     return reply.code(204).send()
   })

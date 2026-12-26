@@ -111,3 +111,37 @@ test('removing someone who has already left says so and updates the Members', as
   await expect(page.getByRole('alert')).toHaveText('Member not found')
   await expect(members(page)).toHaveCount(1)
 })
+
+test('inviting someone who was invited elsewhere shows them among the Members', async ({ page, context, browser }) => {
+  const grace = await someoneElse(browser, 'Grace Hopper')
+  const otherTab = await context.newPage()
+  await otherTab.goto(page.url())
+  await invite(otherTab, grace.user.email)
+  await expect(members(otherTab)).toHaveCount(2)
+
+  await invite(page, grace.user.email)
+
+  await expect(page.getByRole('alert')).toHaveText('That user is already a member')
+  await expect(members(page)).toHaveCount(2)
+})
+
+test('a Member cannot leave while another change is being saved', async ({ page, browser }) => {
+  const grace = await someoneElse(browser, 'Grace Hopper')
+  await invite(page, grace.user.email)
+  await expect(members(page)).toHaveCount(2)
+  await grace.page.reload()
+  await grace.page.getByRole('link', { name: 'Launch' }).click()
+  let release = () => {}
+  const held = new Promise<void>((resolve) => (release = resolve))
+  await grace.page.route('**/api/boards/*', async (route) => {
+    if (route.request().method() === 'PATCH') await held
+    await route.continue()
+  })
+
+  await grace.page.getByRole('button', { name: 'Rename' }).click()
+  await grace.page.getByRole('button', { name: 'Save' }).click()
+
+  await expect(grace.page.getByRole('button', { name: 'Leave board' })).toBeDisabled()
+  release()
+  await expect(grace.page.getByRole('button', { name: 'Leave board' })).toBeEnabled()
+})

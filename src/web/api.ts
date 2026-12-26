@@ -20,6 +20,8 @@ export const isNotLoggedIn = (error: unknown) => error instanceof RequestError &
 
 export const isNotFound = (error: unknown) => error instanceof RequestError && error.status === 404
 
+export const isConflict = (error: unknown) => error instanceof RequestError && error.status === 409
+
 /** A message fit to show on screen. */
 export function messageFor(error: unknown) {
   if (!(error instanceof RequestError)) return 'Could not reach the server. Please try again.'

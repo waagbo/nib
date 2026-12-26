@@ -1,13 +1,18 @@
+import type { Dispatch, SetStateAction } from 'react'
 import { useState } from 'react'
-import { isNotFound, messageFor } from './api'
+import { isConflict, isNotFound, messageFor } from './api'
 
 /**
  * For the requests that change something. `change` makes one and says whether it
- * worked. When something was not there, `checkStillThere` decides whether the
- * screen has been left, and otherwise the error is shown like any other.
+ * worked. When the screen turns out to be out of date (something is not there, or
+ * is there already), `reloadOrLeave` catches it up and says whether this screen
+ * remains, to show the error on. `saving` is shared by everything on the screen,
+ * so that only one change is made at a time.
  */
-export function useChange(checkStillThere: () => Promise<boolean>) {
-  const [busy, setBusy] = useState(false)
+export function useChange(
+  reloadOrLeave: () => Promise<boolean>,
+  [busy, setBusy]: [boolean, Dispatch<SetStateAction<boolean>>],
+) {
   const [error, setError] = useState<string>()
 
   async function change(request: () => Promise<void>) {
@@ -17,7 +22,8 @@ export function useChange(checkStillThere: () => Promise<boolean>) {
       await request()
       return true
     } catch (failed) {
-      if (!isNotFound(failed) || (await checkStillThere())) setError(messageFor(failed))
+      const outOfDate = isNotFound(failed) || isConflict(failed)
+      if (!outOfDate || (await reloadOrLeave())) setError(messageFor(failed))
       return false
     } finally {
       setBusy(false)

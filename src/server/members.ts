@@ -1,15 +1,15 @@
 import type { FastifyInstance } from 'fastify'
 import type pg from 'pg'
-import type { User } from '../shared/api.js'
-import { boardNotFound, findBoard, isId, type BoardParams } from './boards.js'
+import { LIMITS, type User } from '../shared/api.js'
+import { boardNotFound, findBoard, isId, requireOwner, type BoardParams } from './boards.js'
 import { HttpError } from './errors.js'
-import { readBody, readString } from './validation.js'
+import { readBody, readTrimmed } from './validation.js'
 
 export function memberRoutes(api: FastifyInstance, pool: pg.Pool) {
   api.post<BoardParams>('/boards/:id/members', async (request, reply) => {
     const board = await findBoard(pool, request.params.id, request.user!.id)
-    if (board.ownerId !== request.user!.id) throw new HttpError(403, 'only the Owner can invite members')
-    const email = readString(readBody(request.body), 'email').trim()
+    requireOwner(board, request.user!.id, 'only the Owner can invite members')
+    const email = readTrimmed(readBody(request.body), 'email', LIMITS.email)
 
     const { rows } = await pool.query<User>('SELECT id, name, email FROM users WHERE lower(email) = lower($1)', [email])
     const user = rows[0]
@@ -33,9 +33,7 @@ export function memberRoutes(api: FastifyInstance, pool: pg.Pool) {
     const board = await findBoard(pool, request.params.id, request.user!.id)
     const { userId } = request.params
     const leaving = userId === String(request.user!.id)
-    if (!leaving && board.ownerId !== request.user!.id) {
-      throw new HttpError(403, 'only the Owner can remove other members')
-    }
+    if (!leaving) requireOwner(board, request.user!.id, 'only the Owner can remove other members')
     if (userId === String(board.ownerId)) throw new HttpError(403, 'the Owner cannot leave or be removed')
 
     const removed = isId(userId)
