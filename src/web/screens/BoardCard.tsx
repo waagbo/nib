@@ -7,7 +7,7 @@ interface Props {
   card: Card;
   listId: string;
   index: number;
-  /** The name of who has the card, if anyone. */
+  /** The assignee's name, if any. */
   assignee?: string;
   today: string;
   onOpen: () => void;

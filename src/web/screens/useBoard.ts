@@ -6,6 +6,7 @@ import type {
   CreateListBody,
   InviteMemberBody,
   List,
+  ListWithCards,
   MoveCardBody,
   UpdateCardBody,
   User,
@@ -67,6 +68,14 @@ export function useBoard(boardId: string) {
 
   useEffect(() => void enqueue(reload), [enqueue, reload]);
 
+  // A saved card comes back with its assignee, who may have joined since the board was read.
+  const unknownAssignee = board?.lists
+    .flatMap((list) => list.cards)
+    .find(({ assigneeId }) => assigneeId && !board.members.some((member) => member.id === assigneeId))?.assigneeId;
+  useEffect(() => {
+    if (unknownAssignee) void enqueue(reload);
+  }, [unknownAssignee, enqueue, reload]);
+
   function change<T>(request: () => Promise<T>, apply: (board: BoardDetails, answer: T) => BoardDetails) {
     return enqueue(async () => {
       try {
@@ -98,10 +107,7 @@ export function useBoard(boardId: string) {
     addCard: (listId: string, title: string) =>
       change(
         () => api<Card>('POST', `/api/lists/${listId}/cards`, { title } satisfies CreateCardBody),
-        (current, card) => ({
-          ...current,
-          lists: current.lists.map((list) => (list.id === listId ? { ...list, cards: [...list.cards, card] } : list)),
-        }),
+        (current, card) => mapCards(current, (cards, list) => (list.id === listId ? [...cards, card] : cards)),
       ),
 
     editCard: (cardId: string, changes: UpdateCardBody) =>
@@ -150,51 +156,41 @@ export function useBoard(boardId: string) {
   };
 }
 
+/** The board with each list's cards replaced by what `map` makes of them. */
+function mapCards(board: BoardDetails, map: (cards: Card[], list: ListWithCards) => Card[]): BoardDetails {
+  return { ...board, lists: board.lists.map((list) => ({ ...list, cards: map(list.cards, list) })) };
+}
+
+const numbered = (cards: Card[]) => cards.map((card, position) => ({ ...card, position }));
+
 /**
  * Takes over what an edit can change, and leaves the card where it is on screen: a move made since
  * may not have reached the server yet.
  */
 function withEdited(board: BoardDetails, { id, title, description, dueDate, assigneeId }: Card): BoardDetails {
-  return {
-    ...board,
-    lists: board.lists.map((list) => ({
-      ...list,
-      cards: list.cards.map((card) => (card.id === id ? { ...card, title, description, dueDate, assigneeId } : card)),
-    })),
-  };
+  return mapCards(board, (cards) =>
+    cards.map((card) => (card.id === id ? { ...card, title, description, dueDate, assigneeId } : card)),
+  );
 }
 
 function withoutCard(board: BoardDetails, cardId: string): BoardDetails {
-  return {
-    ...board,
-    lists: board.lists.map((list) => ({
-      ...list,
-      cards: list.cards.filter((card) => card.id !== cardId).map((card, position) => ({ ...card, position })),
-    })),
-  };
+  return mapCards(board, (cards) => numbered(cards.filter((card) => card.id !== cardId)));
 }
 
 /** Their cards become unassigned, as on the server. */
 function withoutMember(board: BoardDetails, userId: string): BoardDetails {
-  return {
-    ...board,
-    members: board.members.filter((member) => member.id !== userId),
-    lists: board.lists.map((list) => ({
-      ...list,
-      cards: list.cards.map((card) => (card.assigneeId === userId ? { ...card, assigneeId: null } : card)),
-    })),
-  };
+  const unassigned = mapCards(board, (cards) =>
+    cards.map((card) => (card.assigneeId === userId ? { ...card, assigneeId: null } : card)),
+  );
+  return { ...unassigned, members: board.members.filter((member) => member.id !== userId) };
 }
 
 function withCardAt(board: BoardDetails, cardId: string, listId: string, position: number): BoardDetails {
   const card = board.lists.flatMap((list) => list.cards).find((c) => c.id === cardId);
   if (!card) return board;
-  return {
-    ...board,
-    lists: board.lists.map((list) => {
-      const cards = list.cards.filter((c) => c.id !== cardId);
-      if (list.id === listId) cards.splice(position, 0, { ...card, listId });
-      return { ...list, cards: cards.map((c, index) => ({ ...c, position: index })) };
-    }),
-  };
+  return mapCards(board, (cards, list) => {
+    const others = cards.filter((c) => c.id !== cardId);
+    if (list.id === listId) others.splice(position, 0, { ...card, listId });
+    return numbered(others);
+  });
 }

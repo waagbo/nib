@@ -35,11 +35,12 @@ const columnsOf = ({ title, description, dueDate, assigneeId }: UpdateCardBody) 
 });
 
 export async function addCard(tx: Tx, boardId: string, listId: string, fields: CreateCardBody): Promise<Card> {
-  await requireMember(tx, boardId, fields.assigneeId);
+  const { title, ...rest } = fields;
+  await requireMember(tx, boardId, rest.assigneeId);
   const position = await nextPosition(tx, { kind: 'list', id: listId });
   return tx
     .insertInto('cards')
-    .values({ due_date: null, assignee_id: null, ...columnsOf(fields), title: fields.title.trim(), list_id: listId, position })
+    .values({ due_date: null, assignee_id: null, ...columnsOf(rest), title: title.trim(), list_id: listId, position })
     .returning(cardColumns)
     .executeTakeFirstOrThrow();
 }

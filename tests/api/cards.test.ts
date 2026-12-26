@@ -1,6 +1,5 @@
-import pg from 'pg';
 import { afterAll, beforeAll, expect, test } from 'vitest';
-import { client, signedUp, startTestApp, type Client, type TestApp } from '../support/app.js';
+import { client, create, lockAwaited, startTestApp, userMaker, withDatabase, type TestApp } from '../support/app.js';
 
 let testApp: TestApp;
 beforeAll(async () => {
@@ -8,14 +7,7 @@ beforeAll(async () => {
 });
 afterAll(() => testApp.close());
 
-let users = 0;
-const newUser = (name = 'Ada') => signedUp(testApp, `card${++users}@example.com`, name);
-
-async function create(by: Client, url: string, body: object) {
-  const answer = await by.request('POST', url, body);
-  expect(answer.status, JSON.stringify(answer.body)).toBe(201);
-  return answer.body;
-}
+const newUser = userMaker(() => testApp);
 
 /** A board with a second member, Bo, and one list. */
 async function newBoard() {
@@ -179,9 +171,7 @@ for (const how of ['edit', 'create'] as const) {
   test(`assigning by ${how} waits for a removal in progress, and is then refused`, async () => {
     const board = await newBoard();
     const card = await board.add('Write');
-    const db = new pg.Client({ connectionString: testApp.databaseUrl });
-    await db.connect();
-    try {
+    await withDatabase(testApp, async (db) => {
       // A removal in progress: it holds the board, as the server's does, and has not committed.
       await db.query('begin');
       await db.query('select id from boards where id = $1 for update', [board.id]);
@@ -191,21 +181,12 @@ for (const how of ['edit', 'create'] as const) {
         how === 'edit'
           ? board.owner.request('PATCH', `/api/cards/${card.id}`, { assigneeId })
           : board.owner.request('POST', board.cards, { title: 'Too late', assigneeId });
-      await expect
-        .poll(async () => {
-          const waiting = await db.query(
-            "select 1 from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock'",
-          );
-          return waiting.rowCount;
-        })
-        .toBe(1);
+      await lockAwaited(db);
       await db.query('commit');
 
       expect((await assigning).status).toBe(400);
       expect(await board.onBoard()).toEqual([card]);
-    } finally {
-      await db.end();
-    }
+    });
   });
 }
 

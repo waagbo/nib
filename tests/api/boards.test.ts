@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, expect, test } from 'vitest';
-import { client, signedUp, startTestApp, type Client, type TestApp } from '../support/app.js';
+import { client, create, startTestApp, userMaker, type Client, type TestApp } from '../support/app.js';
 
 let testApp: TestApp;
 beforeAll(async () => {
@@ -7,14 +7,7 @@ beforeAll(async () => {
 });
 afterAll(() => testApp.close());
 
-let users = 0;
-const newUser = () => signedUp(testApp, `user${++users}@example.com`);
-
-async function create(by: Client, url: string, body: object) {
-  const answer = await by.request('POST', url, body);
-  expect(answer.status, JSON.stringify(answer.body)).toBe(201);
-  return answer.body;
-}
+const newUser = userMaker(() => testApp);
 
 test('the user who creates a board is its owner, and only they see it on My boards', async () => {
   const ada = await newUser();

@@ -1,3 +1,5 @@
+import { expect } from 'vitest';
+import pg from 'pg';
 import { buildApp } from '../../src/server/app.js';
 import { createDatabase } from './database.js';
 
@@ -49,4 +51,38 @@ export async function signedUp(testApp: TestApp, email = 'ada@example.com', name
   const { status, body } = await visitor.request('POST', '/api/signup', { name, email, password: 'correct horse' });
   if (status !== 201) throw new Error(`sign-up failed: ${status} ${JSON.stringify(body)}`);
   return Object.assign(visitor, { user: body as { id: string; name: string; email: string } });
+}
+
+/** Signs up users with addresses of their own, for one test file's app. */
+export function userMaker(testApp: () => TestApp) {
+  let users = 0;
+  return (name = 'Ada') => signedUp(testApp(), `user${++users}@example.com`, name);
+}
+
+/** Posts, expecting 201, and answers what was created. */
+export async function create(by: Client, url: string, body: object) {
+  const answer = await by.request('POST', url, body);
+  expect(answer.status, JSON.stringify(answer.body)).toBe(201);
+  return answer.body;
+}
+
+/** Goes to the database, for what the API can't do: a change held half done. */
+export async function withDatabase<T>(testApp: TestApp, use: (db: pg.Client) => Promise<T>) {
+  const db = new pg.Client({ connectionString: testApp.databaseUrl });
+  await db.connect();
+  try {
+    return await use(db);
+  } finally {
+    await db.end();
+  }
+}
+
+/** Waits until one request is waiting for a lock. */
+export async function lockAwaited(db: pg.Client) {
+  await expect
+    .poll(async () => {
+      const waiting = await db.query("select 1 from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock'");
+      return waiting.rowCount;
+    })
+    .toBe(1);
 }

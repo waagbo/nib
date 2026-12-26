@@ -1,5 +1,5 @@
-import { expect, test, type Locator, type Page } from '@playwright/test';
-import { addCard, addList, card, centre, createBoard, drag, failure, list, signUp, titles, touch } from '../support/board.js';
+import { expect, test, type Browser, type Locator, type Page } from '@playwright/test';
+import { addCard, addList, card, centre, createBoard, drag, dragWithoutWaiting, failure, list, signUp, titles, touch } from '../support/board.js';
 
 async function boardWithCard(page: Page) {
   await signUp(page);
@@ -421,4 +421,199 @@ test('a slow click opens a card', async ({ page, hasTouch }) => {
   await page.waitForTimeout(600);
   await page.mouse.up();
   await expect(dialog(page)).toBeVisible();
+});
+
+/** Signs someone up in a browser of their own, leaving `page` as it is. */
+async function otherUser(browser: Browser, name: string) {
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  const { email } = await signUp(page, name);
+  return { context, page, email };
+}
+
+/** Invites by the API, behind the screen's back. */
+async function invite(page: Page, email: string): Promise<{ id: string }> {
+  const { boardId } = await server(page);
+  return (await page.request.post(`/api/boards/${boardId}/members`, { data: { email } })).json();
+}
+
+/** Changes the one card by the API, behind the screen's back. */
+async function changeElsewhere(page: Page, data: object) {
+  const { id } = await (await server(page)).firstCard();
+  expect((await page.request.patch(`/api/cards/${id}`, { data })).ok()).toBe(true);
+}
+
+test("a card shows another member's name", async ({ page, browser }) => {
+  await boardWithCard(page);
+  const bo = await otherUser(browser, 'Bo');
+  await changeElsewhere(page, { assigneeId: (await invite(page, bo.email)).id });
+  await page.reload();
+  await expect(card(page, 'Write')).toContainText('Bo');
+  await bo.context.close();
+});
+
+test('a saved card shows an assignee who joined after the board was loaded', async ({ page, hasTouch, browser }) => {
+  await boardWithCard(page);
+  const bo = await otherUser(browser, 'Bo');
+  await changeElsewhere(page, { assigneeId: (await invite(page, bo.email)).id });
+
+  await open(page, hasTouch);
+  await title(page).fill('Rewrite');
+  await save(page).click();
+
+  await expect(card(page, 'Rewrite')).toContainText('Bo');
+  await expect(page.getByRole('region', { name: 'Members' })).toContainText('Bo');
+  await bo.context.close();
+});
+
+test('an edit of the title sends nothing else of a card that has every field', async ({ page, hasTouch }) => {
+  await boardWithCard(page);
+  const me = await (await page.request.get('/api/me')).json();
+  const fields = { description: 'Line\r\nLine', dueDate: '2099-03-01', assigneeId: me.id };
+  await changeElsewhere(page, fields);
+  await page.reload();
+  const sent = edits(page);
+
+  await open(page, hasTouch);
+  await title(page).fill('Rewrite');
+  await save(page).click();
+
+  await expect(dialog(page)).toHaveCount(0);
+  expect(sent).toEqual([{ title: 'Rewrite' }]);
+  expect(await (await server(page)).firstCard()).toMatchObject({ title: 'Rewrite', ...fields });
+});
+
+test('a field put back after a save whose answer was lost is saved as put back', async ({ page, hasTouch }) => {
+  await boardWithCard(page);
+  const api = await server(page);
+  await open(page, hasTouch);
+  await title(page).fill('Rewrite');
+  await dueDate(page).fill('2099-03-01');
+  // The server gets the change, and its answer never arrives.
+  await page.route(
+    '**/api/cards/*',
+    async (route) => {
+      await route.fetch();
+      await route.abort();
+    },
+    { times: 1 },
+  );
+  await save(page).click();
+  await expect(dialog(page).getByRole('alert')).toHaveText('Not saved: could not reach the server');
+  expect(await api.firstCard()).toMatchObject({ title: 'Rewrite', dueDate: '2099-03-01' });
+
+  await title(page).fill('Write');
+  await dialog(page).getByRole('button', { name: 'Clear date' }).click();
+  await save(page).click();
+
+  await expect(dialog(page)).toHaveCount(0);
+  expect(await api.firstCard()).toMatchObject({ title: 'Write', dueDate: null });
+  await expect(card(page, 'Write')).toHaveText('Write');
+});
+
+for (const before of [null, '2027-03-01']) {
+  test(`a half-typed date can be cleared, on a card ${before ? 'with' : 'without'} a date`, async ({ page, hasTouch }) => {
+    test.skip(hasTouch, 'typed with a keyboard into the desktop date field');
+    await boardWithCard(page);
+    if (before) await changeElsewhere(page, { dueDate: before });
+    await page.reload();
+    await open(page, hasTouch);
+    await dueDate(page).focus();
+    // 30 February over a date; a month alone where there is none.
+    await page.keyboard.type(before ? '02302027' : '02');
+    await save(page).click();
+    await expect(dialog(page).getByRole('alert')).toHaveText('Enter a whole date that exists, or clear it.');
+
+    await dialog(page).getByRole('button', { name: 'Clear date' }).click();
+    await save(page).click();
+
+    await expect(dialog(page)).toHaveCount(0);
+    expect(await (await server(page)).firstCard()).toMatchObject({ dueDate: null });
+  });
+}
+
+test('deleting a card already deleted elsewhere says so and reloads the board', async ({ page, hasTouch }) => {
+  await boardWithCard(page);
+  const api = await server(page);
+  await open(page, hasTouch);
+  await page.request.delete(`/api/cards/${(await api.firstCard()).id}`);
+  page.on('dialog', (question) => void question.accept());
+
+  await dialog(page).getByRole('button', { name: 'Delete card' }).click();
+
+  await expect(dialog(page).getByRole('alert')).toHaveText('Not deleted: card not found');
+  await expect(page.getByTestId('card')).toHaveCount(0);
+});
+
+test('someone removed from the board while a card is open keeps what they typed', async ({ page, hasTouch, browser }) => {
+  await boardWithCard(page);
+  const bo = await otherUser(browser, 'Bo');
+  const { id } = await invite(page, bo.email);
+  const { boardId } = await server(page);
+  // Bo is on this test's device, and Ada removes them.
+  await page.context().addCookies(await bo.context.cookies());
+  await page.goto(`/boards/${boardId}`);
+  await open(page, hasTouch);
+  await description(page).fill('Long thought');
+  const removed = await bo.page.request.delete(`/api/boards/${boardId}/members/${id}`);
+  expect(removed.status()).toBe(204);
+
+  await save(page).click();
+
+  await expect(dialog(page).getByRole('alert')).toHaveText('Not saved: card not found');
+  await expect(description(page)).toHaveValue('Long thought');
+  await dialog(page).getByRole('button', { name: 'Cancel' }).click();
+  await expect(page.getByRole('alert')).toHaveText('board not found');
+  await bo.context.close();
+});
+
+test('a description of 10000 characters is accepted', async ({ page, hasTouch }) => {
+  await boardWithCard(page);
+  await open(page, hasTouch);
+  await description(page).fill('a'.repeat(10_000));
+  await save(page).click();
+  await expect(dialog(page)).toHaveCount(0);
+  expect((await (await server(page)).firstCard()).description).toHaveLength(10_000);
+});
+
+test('an edit saved behind a queued move leaves the card where it was moved', async ({ page, hasTouch }) => {
+  await boardWithCard(page);
+  await addCard(page, 'To do', 'Ship');
+  let send = () => {};
+  const held = new Promise<void>((resolve) => (send = resolve));
+  await page.route('**/move', async (route) => {
+    await held;
+    await route.continue();
+  });
+  await dragWithoutWaiting(page, hasTouch, await centre(card(page, 'Ship')), await centre(card(page, 'Write')));
+  await expect(titles(page, 'To do')).toHaveText(['Ship', 'Write']);
+  await open(page, hasTouch, 'Ship');
+  await title(page).fill('Shipped');
+  await save(page).click();
+
+  send();
+
+  await expect(dialog(page)).toHaveCount(0);
+  await expect(titles(page, 'To do')).toHaveText(['Shipped', 'Write']);
+  await page.reload();
+  await expect(titles(page, 'To do')).toHaveText(['Shipped', 'Write']);
+});
+
+test.describe('with the page asleep over midnight', () => {
+  test.use({ timezoneId: 'Europe/Helsinki' });
+
+  test('a card due that day is overdue on coming back to it', async ({ page }) => {
+    await page.clock.install({ time: new Date('2027-03-01T10:00:00Z') });
+    await boardWithCard(page);
+    await changeElsewhere(page, { dueDate: '2027-03-01' });
+    await page.reload();
+    await expect(card(page, 'Write')).toContainText('Mar 1, 2027');
+    await expect(card(page, 'Write')).not.toContainText('Overdue');
+
+    // The clock jumps without any timer running, as after sleep.
+    await page.clock.setSystemTime(new Date('2027-03-02T10:00:00Z'));
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+
+    await expect(card(page, 'Write')).toContainText('Overdue');
+  });
 });

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { maxCardDescription, maxCardTitle, type Card, type UpdateCardBody, type User } from '../../shared/api';
-import { message } from '../api';
+import { message, RequestError } from '../api';
 import styles from './CardDialog.module.css';
 
 interface Props {
@@ -32,6 +32,11 @@ export function CardDialog({ card, members, onSave, onDelete, onClose }: Props) 
   const [busy, setBusy] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
   const date = useRef<HTMLInputElement>(null);
+  /**
+   * Fields sent by a save whose answer never came, or was a server error. The server may hold
+   * them, so they are sent again even if put back to how they were.
+   */
+  const unsure = useRef(new Set<keyof UpdateCardBody>());
 
   useEffect(() => {
     const element = dialog.current!;
@@ -65,17 +70,41 @@ export function CardDialog({ card, members, onSave, onDelete, onClose }: Props) 
     }
   }
 
+  async function send(changes: UpdateCardBody) {
+    try {
+      await onSave(changes);
+    } catch (failure) {
+      // A 4xx is a refusal: nothing was saved. No answer (0) or a 5xx leaves it open.
+      if (!(failure instanceof RequestError && failure.status >= 400 && failure.status < 500)) {
+        for (const field of Object.keys(changes) as (keyof UpdateCardBody)[]) unsure.current.add(field);
+      }
+      throw failure;
+    }
+  }
+
+  /** Emptying the state is not enough: a half-typed date is already empty there. */
+  function clearDate() {
+    const input = date.current!;
+    // Chrome ignores emptying a field with no value, so give it one first.
+    input.value = '2000-01-01';
+    input.value = '';
+    setDueDate('');
+    setError('');
+  }
+
   function submit(event: FormEvent) {
     event.preventDefault();
     const problem = problemWith(title, description, date.current!);
     if (problem) return setError(problem);
-    const changes: UpdateCardBody = {};
-    if (title.trim() !== card.title) changes.title = title.trim();
-    if (description !== card.description) changes.description = description;
-    if ((dueDate || null) !== card.dueDate) changes.dueDate = dueDate || null;
-    if ((assigneeId || null) !== card.assigneeId) changes.assigneeId = assigneeId || null;
+    const now = { title: title.trim(), description, dueDate: dueDate || null, assigneeId: assigneeId || null };
+    const changes: UpdateCardBody = Object.fromEntries(
+      Object.entries(now).filter(([key]) => {
+        const field = key as keyof typeof now;
+        return now[field] !== card[field] || unsure.current.has(field);
+      }),
+    );
     if (Object.keys(changes).length === 0) return close();
-    void attempt(() => onSave(changes), 'Not saved');
+    void attempt(() => send(changes), 'Not saved');
   }
 
   function remove() {
@@ -95,7 +124,7 @@ export function CardDialog({ card, members, onSave, onDelete, onClose }: Props) 
         if (!event.currentTarget.open) onClose();
       }}
     >
-      <form className={styles.form} onSubmit={submit} noValidate>
+      <form onSubmit={submit} noValidate>
         <fieldset className={styles.fields} disabled={busy}>
           <label>
             Title
@@ -115,11 +144,10 @@ export function CardDialog({ card, members, onSave, onDelete, onClose }: Props) 
               value={dueDate}
               onChange={(e) => setDueDate(e.target.value)}
             />
-            {dueDate && (
-              <button type="button" onClick={() => setDueDate('')}>
-                Clear date
-              </button>
-            )}
+            {/* Always there: a half-typed date reads as empty, and needs clearing all the same. */}
+            <button type="button" onClick={clearDate}>
+              Clear date
+            </button>
           </div>
           <label>
             Assignee

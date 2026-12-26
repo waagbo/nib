@@ -50,9 +50,26 @@ export function BoardScreen({ boardId, userId }: { boardId: string; userId: stri
     setDragged(order);
   }
 
+  // Outside the board, so that a card stays open, with what was typed in it, when the board is
+  // lost under it, as when its reader is removed.
+  const dialog = opened && (
+    <CardDialog
+      key={opened.id}
+      card={opened}
+      members={board?.members ?? []}
+      onSave={(changes) => editCard(opened.id, changes)}
+      onDelete={() => deleteCard(opened.id)}
+      onClose={() => setOpened(null)}
+    />
+  );
+
   if (!board) {
-    if (error) return <p role="alert">{error}</p>;
-    return loadError ? <LoadError text={loadError} onRetry={retry} /> : null;
+    return (
+      <>
+        {error ? <p role="alert">{error}</p> : loadError ? <LoadError text={loadError} onRetry={retry} /> : null}
+        {dialog}
+      </>
+    );
   }
 
   async function leave() {
@@ -65,67 +82,60 @@ export function BoardScreen({ boardId, userId }: { boardId: string; userId: stri
   const cards = new Map(board.lists.flatMap((list) => list.cards).map((card) => [card.id, card]));
 
   return (
-    <div className={styles.screen}>
-      <h1 className={styles.name}>{board.name}</h1>
-      {error && <p role="alert">{error}</p>}
-      {loadError && <LoadError text={`Could not load the board: ${loadError}`} onRetry={retry} />}
-      <Members
-        members={board.members}
-        ownerId={board.ownerId}
-        userId={userId}
-        onInvite={invite}
-        onRemove={removeMember}
-        onLeave={leave}
-      />
-      <DragDropProvider
-        sensors={sensors}
-        onDragStart={() => show(orderOf(board))}
-        onDragOver={(event) => {
-          if (draggedRef.current) show(move(draggedRef.current, event));
-        }}
-        onDragEnd={(event) => {
-          const { source, canceled } = event.operation;
-          const current = draggedRef.current;
-          show(null);
-          if (canceled || !source || !current) return;
-          const cardId = String(source.id);
-          const final = move(current, event);
-          for (const [listId, ids] of Object.entries(final)) {
-            const position = ids.indexOf(cardId);
-            if (position < 0) continue;
-            const card = cards.get(cardId);
-            if (card && (card.listId !== listId || card.position !== position)) moveCard(cardId, listId, position);
-          }
-        }}
-      >
-        <div className={styles.lists} data-testid="lists">
-          {board.lists.map((list) => (
-            <BoardList
-              key={list.id}
-              list={list}
-              cards={(order[list.id] ?? []).flatMap((id) => cards.get(id) ?? [])}
-              members={board.members}
-              today={today}
-              onAddCard={(title) => addCard(list.id, title)}
-              onOpenCard={setOpened}
-            />
-          ))}
-          <div className={styles.addList}>
-            <AddForm label="New list name" button="Add list" onAdd={addList} />
-          </div>
-        </div>
-      </DragDropProvider>
-      {opened && (
-        <CardDialog
-          key={opened.id}
-          card={opened}
+    <>
+      <div className={styles.screen}>
+        <h1 className={styles.name}>{board.name}</h1>
+        {error && <p role="alert">{error}</p>}
+        {loadError && <LoadError text={`Could not load the board: ${loadError}`} onRetry={retry} />}
+        <Members
           members={board.members}
-          onSave={(changes) => editCard(opened.id, changes)}
-          onDelete={() => deleteCard(opened.id)}
-          onClose={() => setOpened(null)}
+          ownerId={board.ownerId}
+          userId={userId}
+          onInvite={invite}
+          onRemove={removeMember}
+          onLeave={leave}
         />
-      )}
-    </div>
+        <DragDropProvider
+          sensors={sensors}
+          onDragStart={() => show(orderOf(board))}
+          onDragOver={(event) => {
+            if (draggedRef.current) show(move(draggedRef.current, event));
+          }}
+          onDragEnd={(event) => {
+            const { source, canceled } = event.operation;
+            const current = draggedRef.current;
+            show(null);
+            if (canceled || !source || !current) return;
+            const cardId = String(source.id);
+            const final = move(current, event);
+            for (const [listId, ids] of Object.entries(final)) {
+              const position = ids.indexOf(cardId);
+              if (position < 0) continue;
+              const card = cards.get(cardId);
+              if (card && (card.listId !== listId || card.position !== position)) moveCard(cardId, listId, position);
+            }
+          }}
+        >
+          <div className={styles.lists} data-testid="lists">
+            {board.lists.map((list) => (
+              <BoardList
+                key={list.id}
+                list={list}
+                cards={(order[list.id] ?? []).flatMap((id) => cards.get(id) ?? [])}
+                members={board.members}
+                today={today}
+                onAddCard={(title) => addCard(list.id, title)}
+                onOpenCard={setOpened}
+              />
+            ))}
+            <div className={styles.addList}>
+              <AddForm label="New list name" button="Add list" onAdd={addList} />
+            </div>
+          </div>
+        </DragDropProvider>
+      </div>
+      {dialog}
+    </>
   );
 }
 

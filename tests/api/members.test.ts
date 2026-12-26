@@ -1,6 +1,5 @@
-import pg from 'pg';
 import { afterAll, beforeAll, expect, test } from 'vitest';
-import { client, signedUp, startTestApp, type Client, type TestApp } from '../support/app.js';
+import { client, create, lockAwaited, signedUp, startTestApp, userMaker, withDatabase, type Client, type TestApp } from '../support/app.js';
 
 let testApp: TestApp;
 beforeAll(async () => {
@@ -8,14 +7,7 @@ beforeAll(async () => {
 });
 afterAll(() => testApp.close());
 
-let users = 0;
-const newUser = (name = 'Ada') => signedUp(testApp, `user${++users}@example.com`, name);
-
-async function create(by: Client, url: string, body: object) {
-  const answer = await by.request('POST', url, body);
-  expect(answer.status, JSON.stringify(answer.body)).toBe(201);
-  return answer.body;
-}
+const newUser = userMaker(() => testApp);
 
 /** A board with one list and one card, owned by a new user. */
 async function newBoard() {
@@ -242,17 +234,6 @@ test('an email of 254 characters, the longest there is, can be invited', async (
   expect(answer.body).toEqual(longest.user);
 });
 
-/** For what the API can't do: a change held half done. */
-async function database<T>(use: (db: pg.Client) => Promise<T>) {
-  const db = new pg.Client({ connectionString: testApp.databaseUrl });
-  await db.connect();
-  try {
-    return await use(db);
-  } finally {
-    await db.end();
-  }
-}
-
 for (const how of ['is removed', 'leaves'] as const) {
   test(`when a member ${how}, their cards on that board, and only those, become unassigned`, async () => {
     const board = await newBoard();
@@ -286,20 +267,13 @@ test('a change still waiting for the board when its author is removed is refused
   const bo = await newUser('Bo');
   await board.invite(bo.user.email);
 
-  await database(async (db) => {
+  await withDatabase(testApp, async (db) => {
     // A removal in progress: it holds the board, as the server's does, and has not committed.
     await db.query('begin');
     await db.query('select id from boards where id = $1 for update', [board.id]);
     await db.query('delete from board_members where board_id = $1 and user_id = $2', [board.id, bo.user.id]);
     const change = bo.request('POST', `/api/lists/${board.list}/cards`, { title: 'Too late' });
-    await expect
-      .poll(async () => {
-        const waiting = await db.query(
-          "select 1 from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock'",
-        );
-        return waiting.rowCount;
-      })
-      .toBe(1);
+    await lockAwaited(db);
     await db.query('commit');
 
     expect((await change).status).toBe(404);
