@@ -75,6 +75,19 @@ export function BoardScreen({ boardId, cardId, user }: { boardId: string; cardId
       await reload();
     });
 
+  /** A drag and drop move. Whatever went wrong, the Board is fetched again, to show where things are. */
+  const saveDrop = (failure: string, change: () => Promise<unknown>) =>
+    save(failure, async () => {
+      try {
+        await change();
+      } catch (error) {
+        // For a 404, `save` does it.
+        if (!(error instanceof ApiError && error.status === 404)) await reload();
+        throw error;
+      }
+      await reload();
+    });
+
   function deleteList(list: List) {
     if (!confirm(`Delete the list “${list.name}” and its cards? This cannot be undone.`)) return;
     void saveAndReload("The list was not deleted.", () => api.deleteList(list.id));
@@ -173,7 +186,11 @@ export function BoardScreen({ boardId, cardId, user }: { boardId: string; cardId
       )}
       {!board ? (
         // A failed save that found the board gone has already said why.
-        !(error && saveError.endsWith(error)) && <LoadState error={error} onRetry={() => void reload()} />
+        error && saveError.endsWith(error) ? (
+          <button onClick={() => void reload()}>Try again</button>
+        ) : (
+          <LoadState error={error} onRetry={() => void reload()} />
+        )
       ) : (
         <>
           {newName === undefined ? (
@@ -226,6 +243,10 @@ export function BoardScreen({ boardId, cardId, user }: { boardId: string; cardId
             onRename={(list, name) => saveAndReload("The new name was not saved.", () => api.changeList(list.id, { name }))}
             onMove={(list, position) => saveAndReload("The list was not moved.", () => api.changeList(list.id, { position }))}
             onDelete={deleteList}
+            onDropList={(list, position) => saveDrop("The list was not moved.", () => api.changeList(list.id, { position }))}
+            onDropCard={(card, listId, position) =>
+              saveDrop(`The card “${card.title}” was not moved.`, () => api.moveCard(card.id, listId, position))
+            }
             onAddCard={(list, title) => saveAndReload("The card was not added.", () => api.addCard(list.id, title))}
           />
           {open && (
