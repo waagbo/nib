@@ -41,7 +41,7 @@ The app described in `docs/design.md`: boards with lists and cards that members 
 - Deleting a board, list or card is permanent and asks for confirmation first.
 - A card is overdue when its due date is before today in the viewer's time zone, whichever list it is in.
 
-**Drag and drop.** `@dnd-kit/react` 0.5.4 works with React 19 (found in slice 1). A quick swipe scrolls the board, and press and hold (250 ms) drags. A card is a drop target only while the pointer is over its list. Whether this feels right on a real phone is checked by hand.
+**Drag and drop.** `@dnd-kit/react` 0.5.4 works with React 19 (found in slice 1). A quick swipe scrolls the board, and press and hold (250 ms) drags. A card is a drop target only while the pointer is over its list. Scrolling and dragging passed the check on a real phone after slice 4.
 
 **API answers.** Unknown fields, wrong types and NUL characters get 400, a taken email 409, a blocked login 429. Request and response types live in `src/shared/api.ts`.
 
@@ -64,12 +64,11 @@ Labels, comments, attachments, notifications, search, live updates, password res
 
 - How should dragging feel on a phone (scroll versus drag), and is a "move to…" menu also needed? Slice 5 decides.
 - What should the screens look like? Slice 5.
-
 - Should removing a member and leaving a board ask for confirmation? Both act at once today, and unassign cards. Slice 5.
 
 ## Slices
 
-- [ ] **1. First path**: a person signs up, logs in and out, creates a board, adds lists and cards, and drags a card to a new place that survives a reload.
+- [x] **1. First path**: a person signs up, logs in and out, creates a board, adds lists and cards, and drags a card to a new place that survives a reload.
   - `npm install`, `npm run build` and `npm start` run the app with only `DATABASE_URL` and `PORT` (3000 when unset), and the server prepares its own tables, also on a second start
   - Sign-up, login, logout and `GET /api/me` answer as in the design's API table, with errors as `{ "error": ... }`
   - The password, session, cookie and failed-login decisions above hold
