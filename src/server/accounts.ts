@@ -84,16 +84,22 @@ export function accounts(app: FastifyInstance, db: Db, now: () => Date) {
     return user;
   }
 
-  const email = { type: 'string', maxLength: 254, pattern: '^[^\\s@\\u0000]+@[^\\s@\\u0000]+$' };
+  const emailSchema = { type: 'string', maxLength: 254, pattern: '^[^\\s@\\u0000]+@[^\\s@\\u0000]+$' };
+
+  // Without a session, the answer is 401 also when the body is incorrect.
+  const loggedIn = { preValidation: async (request: FastifyRequest) => { await requireUser(request); } };
 
   app.post<{ Body: { name: string; email: string; password: string } }>(
     '/api/signup',
-    { schema: body({ name: text(100), email, password: { type: 'string', minLength: 8 } }) },
+    { schema: body({ name: text(100), email: emailSchema, password: { type: 'string', minLength: 8 } }) },
     async (request, reply) => {
+      // Small letters can make an email longer, so the schema limit is not sufficient.
+      const email = request.body.email.toLowerCase();
+      if (email.length > 254) throw new HttpError(400, 'the email is too long');
       const user = await db.insertInto('users')
         .values({
           name: request.body.name.trim(),
-          email: request.body.email.toLowerCase(),
+          email,
           password_hash: await hashPassword(request.body.password),
         })
         .onConflict((conflict) => conflict.column('email').doNothing())
@@ -107,26 +113,27 @@ export function accounts(app: FastifyInstance, db: Db, now: () => Date) {
 
   app.post<{ Body: { email: string; password: string } }>(
     '/api/login',
-    { schema: body({ email, password: { type: 'string' } }) },
+    { schema: body({ email: emailSchema, password: { type: 'string' } }) },
     async (request, reply) => {
-      const address = request.body.email.toLowerCase();
-      const succeeded = limiter.start(`${address} ${request.ip}`);
-      const found = await db.selectFrom('users').selectAll().where('email', '=', address).executeTakeFirst();
+      const email = request.body.email.toLowerCase();
+      const forgetFailure = limiter.start(`${email} ${request.ip}`);
+      const found = await db.selectFrom('users').selectAll().where('email', '=', email).executeTakeFirst();
       const correct = await passwordMatches(request.body.password, found?.password_hash ?? await noUserHash);
       if (!found || !correct) throw new HttpError(401, 'wrong email or password');
-      succeeded();
+      forgetFailure();
       await startSession(request, reply, found.id);
       return { id: found.id, name: found.name, email: found.email };
     },
   );
 
   app.post('/api/logout', async (request, reply) => {
-    const id = request.cookies[SESSION_COOKIE];
-    if (id) await db.deleteFrom('sessions').where('id_hash', '=', hashSessionId(id)).execute();
+    await requireUser(request);
+    const id = request.cookies[SESSION_COOKIE]!;
+    await db.deleteFrom('sessions').where('id_hash', '=', hashSessionId(id)).execute();
     return reply.clearCookie(SESSION_COOKIE, { path: '/' }).code(204).send();
   });
 
   app.get('/api/me', requireUser);
 
-  return { requireUser };
+  return { requireUser, loggedIn };
 }

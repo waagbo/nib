@@ -181,3 +181,41 @@ describe('access', () => {
     }
   });
 });
+
+describe('limits of the Board requests', () => {
+  test('a bad body without a session gets 401', async () => {
+    for (const url of ['/api/boards', '/api/boards/1/lists', '/api/lists/1/cards', '/api/cards/1/move']) {
+      expect((await client().request('POST', url, {})).status, url).toBe(401);
+    }
+  });
+
+  test('refuses blank List names and Card titles, and removes spaces around them', async () => {
+    const { ada, board, todo } = await boardWithCards();
+    expect((await ada.request('POST', `/api/boards/${board.id}/lists`, { name: ' ' })).status).toBe(400);
+    expect((await ada.request('POST', `/api/lists/${todo.id}/cards`, { title: ' ' })).status).toBe(400);
+    expect((await ada.request('POST', `/api/boards/${board.id}/lists`, { name: 'x'.repeat(100) })).status).toBe(201);
+    expect((await ada.request('POST', `/api/lists/${todo.id}/cards`, { title: ' E ' })).body.title).toBe('E');
+  });
+
+  test('accepts listId from 1 to the largest identifier, as a whole number only', async () => {
+    const { ada, cards } = await boardWithCards();
+    const status = async (listId: unknown, position: unknown = 0) =>
+      (await ada.request('POST', `/api/cards/${cards.A.id}/move`, { listId, position })).status;
+    expect(await status(0)).toBe(400);
+    expect(await status(2147483648)).toBe(400);
+    expect(await status(2147483647)).toBe(404);
+    expect(await status('1')).toBe(400);
+    expect(await status(1, '0')).toBe(400);
+  });
+
+  test('a URL accepts identifiers up to the largest one', async () => {
+    const ada = await signedUp();
+    for (const id of ['0', '2147483647', '2147483648']) {
+      expect((await ada.request('GET', `/api/boards/${id}`)).status, id).toBe(404);
+    }
+  });
+
+  test('an unknown API address gets 404', async () => {
+    expect(await client().request('GET', '/api/nothing')).toMatchObject({ status: 404, body: { error: 'not found' } });
+  });
+});

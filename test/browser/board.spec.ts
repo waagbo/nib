@@ -85,3 +85,101 @@ test('a User moves a Card with the keyboard only, and an address of a Board open
   await page.reload();
   await expect(cardsIn(page, 'To do')).toHaveText(['Card B', 'Card A']);
 });
+
+/** A new User with a Board that has the List "To do" with Card A and Card B. */
+async function boardPage(page: Page, email: string) {
+  await page.request.post('/api/signup', { data: { name: 'T', email, password: 'correct horse' } });
+  const board = await (await page.request.post('/api/boards', { data: { name: 'B' } })).json();
+  const todo = await (await page.request.post(`/api/boards/${board.id}/lists`, { data: { name: 'To do' } })).json();
+  for (const title of ['Card A', 'Card B']) {
+    await page.request.post(`/api/lists/${todo.id}/cards`, { data: { title } });
+  }
+  await page.goto(`/boards/${board.id}`);
+  await expect(card(page, 'Card B')).toBeVisible();
+}
+
+/** Drags with the mouse, and does not wait for the server. */
+async function dragNow(page: Page, title: string, x: number, y: number) {
+  const from = (await card(page, title).boundingBox())!;
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(x, y, { steps: 10 });
+  await page.mouse.up();
+}
+
+async function middle(page: Page, title: string) {
+  const box = (await card(page, title).boundingBox())!;
+  return [box.x + box.width / 2, box.y + box.height / 2] as const;
+}
+
+test('a drop below the last Card puts the Card last', async ({ page }) => {
+  await boardPage(page, 'below@example.com');
+  await drag(page, 'Card A', list(page, 'To do').getByLabel('New card'));
+  await page.reload();
+  await expect(cardsIn(page, 'To do')).toHaveText(['Card B', 'Card A']);
+});
+
+test('a second drag stays on the screen while the first move is saved', async ({ page }) => {
+  await boardPage(page, 'quick@example.com');
+  const waiting: (() => void)[] = [];
+  await page.route('**/move', async (route) => {
+    await new Promise<void>((go) => waiting.push(go));
+    await route.continue();
+  });
+  await dragNow(page, 'Card B', ...await middle(page, 'Card A'));
+  await expect(cardsIn(page, 'To do')).toHaveText(['Card B', 'Card A']);
+  await page.waitForTimeout(300); // The drop animation ends.
+  await dragNow(page, 'Card A', ...await middle(page, 'Card B'));
+  await expect(cardsIn(page, 'To do')).toHaveText(['Card A', 'Card B']);
+
+  await expect.poll(() => waiting.length).toBe(1);
+  waiting[0]();
+  await expect.poll(() => waiting.length).toBe(2);
+  // The server has only the first move. The screen must still show the two moves.
+  await page.waitForTimeout(500);
+  await expect(cardsIn(page, 'To do')).toHaveText(['Card A', 'Card B'], { timeout: 0 });
+  waiting[1]();
+  await page.waitForLoadState('networkidle');
+  await page.reload();
+  await expect(cardsIn(page, 'To do')).toHaveText(['Card A', 'Card B']);
+});
+
+test('a failed move shows the error and the order of the server', async ({ page }) => {
+  await boardPage(page, 'fail@example.com');
+  await page.route('**/move', (route) => route.fulfill({ status: 500, json: { error: 'something went wrong' } }));
+  await dragNow(page, 'Card B', ...await middle(page, 'Card A'));
+  await expect(page.getByRole('alert')).toHaveText('something went wrong');
+  await expect(cardsIn(page, 'To do')).toHaveText(['Card A', 'Card B']);
+});
+
+test('Escape stops a drag, and no move is sent', async ({ page }) => {
+  await boardPage(page, 'escape@example.com');
+  let moves = 0;
+  page.on('request', (r) => { if (r.url().endsWith('/move')) moves++; });
+  const from = await middle(page, 'Card B');
+  const to = await middle(page, 'Card A');
+  await page.mouse.move(...from);
+  await page.mouse.down();
+  await page.mouse.move(...to, { steps: 10 });
+  await page.keyboard.press('Escape');
+  await page.mouse.up();
+  await expect(cardsIn(page, 'To do')).toHaveText(['Card A', 'Card B']);
+  expect(moves).toBe(0);
+});
+
+test('a failed add keeps the text, and an ended session shows the login screen', async ({ page }) => {
+  await boardPage(page, 'ended@example.com');
+  const field = list(page, 'To do').getByLabel('New card');
+  const add = list(page, 'To do').getByRole('button', { name: 'Add card' });
+
+  await page.route('**/cards', (route) => route.fulfill({ status: 500, json: { error: 'something went wrong' } }));
+  await field.fill('Card C');
+  await add.click();
+  await expect(page.getByRole('alert')).toHaveText('something went wrong');
+  await expect(field).toHaveValue('Card C');
+
+  await page.unroute('**/cards');
+  await page.context().clearCookies();
+  await add.click();
+  await expect(page.getByRole('button', { name: 'Log in' })).toBeVisible();
+});

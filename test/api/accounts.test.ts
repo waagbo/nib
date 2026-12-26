@@ -109,3 +109,54 @@ describe('sign-up rules', () => {
     expect(second.status).toBe(409);
   });
 });
+
+describe('limits', () => {
+  const signup = (change: object) => client().request('POST', '/api/signup', {
+    name: 'Lim', email: `${Math.random().toString(36).slice(2)}@example.com`, password: '12345678', ...change,
+  });
+  /** An email of the given length. */
+  const email = (length: number, first = 'a') => `${first}${'a'.repeat(length - 13)}@example.com`;
+
+  test('accepts a name of 100 characters and an email of 254', async () => {
+    expect((await signup({ name: 'x'.repeat(100) })).status).toBe(201);
+    expect((await signup({ email: email(254) })).status).toBe(201);
+    expect((await signup({ email: email(255) })).status).toBe(400);
+  });
+
+  test('refuses an email that is too long after the change to small letters', async () => {
+    // The small letter of "İ" is two characters.
+    expect((await signup({ email: email(254, 'İ') })).status).toBe(400);
+  });
+
+  test('refuses the character NUL, and removes spaces around a name', async () => {
+    expect((await signup({ name: 'a\u0000b' })).status).toBe(400);
+    expect((await signup({ name: '  Ada  ' })).body.name).toBe('Ada');
+  });
+
+  test('a session stops exactly 30 days after login', async () => {
+    const c = client();
+    const start = clock.now;
+    await c.request('POST', '/api/signup', { name: 'S', email: 'thirty@example.com', password: '12345678' });
+    clock.now = new Date(start.getTime() + 30 * 24 * 3600_000 - 1);
+    expect((await c.request('GET', '/api/me')).status).toBe(200);
+    clock.now = new Date(start.getTime() + 30 * 24 * 3600_000);
+    expect((await c.request('GET', '/api/me')).status).toBe(401);
+    clock.now = start;
+  });
+
+  test('a failed login counts for 15 minutes', async () => {
+    const start = clock.now;
+    const attempt = () => client({ address: '10.0.0.9' })
+      .request('POST', '/api/login', { email: 'window@example.com', password: 'wrong horse' });
+    for (let i = 0; i < 10; i++) await attempt();
+    clock.now = new Date(start.getTime() + 15 * 60_000 - 1);
+    expect((await attempt()).status).toBe(429);
+    clock.now = new Date(start.getTime() + 15 * 60_000);
+    expect((await attempt()).status).toBe(401);
+    clock.now = start;
+  });
+
+  test('logout without a session gets 401', async () => {
+    expect((await client().request('POST', '/api/logout')).status).toBe(401);
+  });
+});

@@ -32,8 +32,8 @@ export async function buildApp(options: {
     return page ? reply.sendFile('index.html') : reply.code(404).send({ error: 'not found' });
   });
 
-  const { requireUser } = accounts(app, db, options.now ?? (() => new Date()));
-  boards(app, db, requireUser);
+  const session = accounts(app, db, options.now ?? (() => new Date()));
+  boards(app, db, session);
 
   return app;
 }

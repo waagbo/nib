@@ -9,23 +9,28 @@ type Params = { Params: { id: string } };
 
 const notFound = () => new HttpError(404, 'not found');
 
+const MAX_ID = 2147483647;
+
 /** An identifier from a URL. A value that cannot be an identifier is not found. */
 function idOf(request: FastifyRequest<Params>) {
-  if (!/^[1-9]\d{0,8}$/.test(request.params.id)) throw notFound();
-  return Number(request.params.id);
+  const id = Number(request.params.id);
+  if (!/^[1-9]\d*$/.test(request.params.id) || id > MAX_ID) throw notFound();
+  return id;
 }
+
+/** The Boards of which the User is a Member. */
+const boardsOf = (db: Db | Tx, user: User) => db.selectFrom('boards')
+  .innerJoin('members', 'members.board_id', 'boards.id')
+  .select(['boards.id', 'boards.name', 'boards.owner_id as ownerId'])
+  .where('members.user_id', '=', user.id);
 
 /**
  * The one access check. A User who is not a Member gets the same answer as for a
  * Board that does not exist.
  */
 async function requireMember(db: Db | Tx, boardId: number | undefined, user: User) {
-  const board = boardId !== undefined && await db.selectFrom('boards')
-    .innerJoin('members', 'members.board_id', 'boards.id')
-    .select(['boards.id', 'boards.name', 'boards.owner_id as ownerId'])
-    .where('boards.id', '=', boardId)
-    .where('members.user_id', '=', user.id)
-    .executeTakeFirst();
+  const board = boardId !== undefined
+    && await boardsOf(db, user).where('boards.id', '=', boardId).executeTakeFirst();
   if (!board) throw notFound();
   return board;
 }
@@ -39,7 +44,12 @@ const boardOfCard = async (db: Db | Tx, cardId: number) =>
 
 const cardColumns = ['id', 'list_id as listId', 'title', 'position'] as const;
 
-export function boards(app: FastifyInstance, db: Db, requireUser: (request: FastifyRequest) => Promise<User>) {
+export function boards(app: FastifyInstance, db: Db, session: {
+  requireUser: (request: FastifyRequest) => Promise<User>;
+  loggedIn: { preValidation: (request: FastifyRequest) => Promise<void> };
+}) {
+  const { requireUser, loggedIn } = session;
+
   /**
    * Runs a change of the order of one Board. The lock on the Board row lets only one
    * such change operate at a time. The access check is after the lock.
@@ -56,17 +66,12 @@ export function boards(app: FastifyInstance, db: Db, requireUser: (request: Fast
 
   app.get('/api/boards', async (request) => {
     const user = await requireUser(request);
-    return db.selectFrom('boards')
-      .innerJoin('members', 'members.board_id', 'boards.id')
-      .select(['boards.id', 'boards.name', 'boards.owner_id as ownerId'])
-      .where('members.user_id', '=', user.id)
-      .orderBy('boards.id')
-      .execute();
+    return boardsOf(db, user).orderBy('boards.id').execute();
   });
 
   app.post<{ Body: { name: string } }>(
     '/api/boards',
-    { schema: body({ name: text(100) }) },
+    { ...loggedIn, schema: body({ name: text(100) }) },
     async (request, reply) => {
       const user = await requireUser(request);
       const board = await db.transaction().execute(async (trx) => {
@@ -113,7 +118,7 @@ export function boards(app: FastifyInstance, db: Db, requireUser: (request: Fast
 
   app.post<Params & { Body: { name: string } }>(
     '/api/boards/:id/lists',
-    { schema: body({ name: text(100) }) },
+    { ...loggedIn, schema: body({ name: text(100) }) },
     async (request, reply) => {
       const user = await requireUser(request);
       const boardId = idOf(request);
@@ -131,7 +136,7 @@ export function boards(app: FastifyInstance, db: Db, requireUser: (request: Fast
 
   app.post<Params & { Body: { title: string } }>(
     '/api/lists/:id/cards',
-    { schema: body({ title: text(200) }) },
+    { ...loggedIn, schema: body({ title: text(200) }) },
     async (request, reply) => {
       const user = await requireUser(request);
       const listId = idOf(request);
@@ -149,7 +154,7 @@ export function boards(app: FastifyInstance, db: Db, requireUser: (request: Fast
 
   app.post<Params & { Body: { listId: number; position: number } }>(
     '/api/cards/:id/move',
-    { schema: body({ listId: { type: 'integer', minimum: 1, maximum: 2147483647 }, position: { type: 'integer', minimum: 0 } }) },
+    { ...loggedIn, schema: body({ listId: { type: 'integer', minimum: 1, maximum: MAX_ID }, position: { type: 'integer', minimum: 0 } }) },
     async (request) => {
       const user = await requireUser(request);
       const cardId = idOf(request);

@@ -25,13 +25,15 @@ export function BoardScreen({ id, onError }: { id: string; onError: (error: unkn
   const dragging = useRef(false);
   const latestLoad = useRef(0);
   const lastMove = useRef(Promise.resolve());
+  const movesToSave = useRef(0);
 
   const load = useCallback(async () => {
     const number = ++latestLoad.current;
     try {
       const loaded = await api<FullBoard>('GET', `/boards/${id}`);
       // An old answer must not replace a newer one, or change the Board during a drag.
-      if (number === latestLoad.current && !dragging.current) setBoard(loaded);
+      // It also must not undo a move that the server does not have yet.
+      if (number === latestLoad.current && !dragging.current && movesToSave.current === 0) setBoard(loaded);
     } catch (error) {
       onError(error);
     }
@@ -106,11 +108,16 @@ export function BoardScreen({ id, onError }: { id: string; onError: (error: unkn
       lists: board!.lists.map((l) => (l.id === list.id ? { ...l, cards: arrayMove(l.cards, from, position) } : l)),
     });
     const cardId = dragged.id;
+    movesToSave.current++;
+    latestLoad.current++; // A load that is on its way does not have this move.
     // One move at a time, so that the server gets them in the sequence of the drags.
     lastMove.current = lastMove.current
       .then(() => api('POST', `/cards/${cardId}/move`, { listId: list.id, position }))
       .catch(onError)
-      .then(load);
+      .then(() => {
+        movesToSave.current--;
+        return load();
+      });
   }
 
   return (
