@@ -58,7 +58,7 @@ A **batch** builds in subagents, one per slice, while you orchestrate. Start eac
 
 Judge the size of the run by its diff since the commit noted last. It is **small** when it changes fewer than 100 lines outside tests and documents, and touches no access check, no secret and no data migration.
 
-Call the Skill tool with "nib:code-review", giving it the commit noted last as the fixed point and the slice, or every slice just merged, as the specification. Say so when the run is small: one reviewer then covers both axes. Fix what it finds. When a fix changed the code, run typechecking and the full test suite again, and commit once both pass.
+Call the Skill tool with "nib:code-review", giving it the commit noted last as the fixed point and the slice, or every slice just merged, as the specification. Say so when the run is small: one reviewer then covers both axes. Fix what it finds, and write the test for every behaviour it reports as untested. When that changed the code or a test, run typechecking and the full test suite again, and commit once both pass.
 
 ## 5. Revise the outline
 
