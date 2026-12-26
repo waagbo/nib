@@ -223,3 +223,19 @@ test.describe("touch", () => {
     expect(sent).toEqual([]);
   });
 });
+
+test("a link clicked right after a drag changes the screen without loading the page anew", async ({ page }) => {
+  await page.clock.install();
+  await openBoard(page, start);
+  const link = (await page.getByRole("link", { name: "My boards" }).boundingBox())!;
+  // Gone if the page is loaded anew, as are unsaved text and error messages.
+  await page.evaluate(() => Object.assign(window, { samePage: true }));
+  // dnd-kit keeps the next click to itself until a timer of its own has run.
+  await page.clock.pauseAt(Date.now() + 60_000);
+
+  await drag(page, card(page, "one"), list(page, "Done"));
+  await page.mouse.click(link.x + link.width / 2, link.y + link.height / 2);
+
+  await expect(page.getByRole("heading", { name: "My boards" })).toBeVisible();
+  expect(await page.evaluate(() => "samePage" in window)).toBe(true);
+});
