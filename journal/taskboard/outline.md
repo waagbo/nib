@@ -107,6 +107,6 @@ Labels, comments, attachments, notifications, search and live updates. Sending e
   - Names keep to 100 characters, in the API (tested at both edges) and in the form fields
   - The web app has these controls, the board ones for the owner only, and reordered lists keep their order after a reload
   - The web app copes with the open board being deleted, and an open card closes when its list is gone
-- [ ] **6. Use it on a phone**: the board, its cards and drag and drop work by touch on a narrow screen.
+- [x] **6. Use it on a phone**: the board, its cards and drag and drop work by touch on a narrow screen.
   - Every board action is possible at phone width, among them dragging lists and cards, renaming, and confirming a deletion
   - Dragging and scrolling do not get in each other's way (by hand)
