@@ -51,6 +51,8 @@ The app described in `docs/design.md`: boards with lists and cards that members 
 
 **Managing.** Found in slice 4: lists are moved with "Move left" and "Move right" buttons, not dragged. List and board changes show once the server answers. Names and titles are trimmed before their length limits apply.
 
+**Look.** Found in slice 5: on a phone (at most 40rem wide, or a touch screen at most 30rem high) the board's members, invite form, rename and delete wait behind a "Board menu" button, and a failure in them shows even with the menu closed. The server words the errors a form can get. Colours are tokens in `src/web/global.css`.
+
 **Test seams.** See `docs/testing.md`.
 
 - The HTTP API, the main seam: Vitest calling the server in-process against a real PostgreSQL. Covers permissions, validation, order and transactions.
@@ -100,9 +102,9 @@ Labels, comments, attachments, notifications, search, live updates, password res
   - The owner renames and deletes a board (`PATCH` and `DELETE /api/boards/:id`), deletion after a confirmation; it is gone from everyone's My boards
   - An outsider gets 404 on each of these, a signed-out request 401
   - A member who is not the owner gets 403 on renaming or deleting a board
-- [ ] **5. Look and phone polish**: the four screens look tidy and work well on a phone.
+- [ ] **5. Look and phone polish**: the four screens look tidy and work well on a phone. Built; what is left is checked and decided by the user.
   - The look of log in / sign up, My boards, board (with its members and list menus) and card is agreed with the user (by hand)
-  - On a phone, the board's title, members and invite form leave most of the screen to the lists
-  - Form errors are worded for people (a blank sign-up name now shows the server's pattern message)
+  - [proven] On a phone, the board's title, members and invite form leave most of the screen to the lists
+  - [proven] Form errors are worded for people
   - On a real phone, tapping a card, the date picker, the card with the keyboard up and the back gesture work (by hand)
   - Scrolling and dragging on a real phone feel right, and the "move to…" question is decided (by hand)
