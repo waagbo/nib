@@ -1,6 +1,6 @@
 # Feature: Taskboard
 
-Status: ready-for-agent
+Status: done
 Category: enhancement
 
 ## Problem
@@ -69,6 +69,8 @@ The web app described in [the design](../../docs/design.md). Users sign up, make
 - A client that escapes every emoji as `\u` pairs can exceed 64 KB with a description of the maximum length, and gets 413. The web app does not do this.
 - Caps: 50 boards owned per user; 50 lists, 1,000 cards and 50 members per board; 64 KB per request body.
 - User text is always shown as plain text, and the server sends a strict Content Security Policy.
+- The plain, light design is tidy and pleasant enough, as the user judged on a computer and an emulated phone.
+- Sideways-scrolling lists and press-and-hold dragging work on an emulated phone. How they feel on a real phone is not known.
 
 ### Testing
 
@@ -82,11 +84,6 @@ Tests use `TEST_DATABASE_URL` and refuse to run without it.
 ## Out of scope
 
 Labels, comments, attachments, notifications, search, live updates, email of any kind (verification, password reset, invitations), account settings, admin screens, undo or archive, CI and the choice of a host.
-
-## Open questions
-
-- Does the plain, light design feel tidy and pleasant enough? (slice 6)
-- Do sideways-scrolling lists and press-and-hold dragging work well on a real phone? (slice 6)
 
 ## Slices
 
@@ -128,8 +125,8 @@ Labels, comments, attachments, notifications, search, live updates, email of any
   - The UI shows a clear message for a rate limit or a full cap, and keeps the typed text.
   - A description of the maximum length still fits in the body limit, as `JSON.stringify` writes it.
   - The README says how to run the app and its tests, and how to deploy it behind a proxy. It says to stop the server by running `node dist/server/main.js` directly or signalling the process group: SIGTERM to `npm start` alone leaves it running.
-- [ ] **6. Phone and look**: the board is pleasant to use on a phone and on a computer.
-  - Built and tested. Checked by hand on a computer and an emulated phone (390 px, touch), not on a real phone. That found two faults, both fixed since: the lists scrolled too fast during a drag, and Log out fell to a row of its own. Still to check: dragging, the date field and "Clear date" on a real phone, and the look after the fixes.
+- [x] **6. Phone and look**: the board is pleasant to use on a phone and on a computer.
+  - **No real phone was tried.** The user accepted the check on an emulated phone (390 px, touch) in place of the one on a real phone: dragging, also to a list off screen, the date field and "Clear date". The user approved the look on a phone and a computer. The checks found two faults, both fixed: the lists scrolled too fast during a drag, and Log out fell to a row of its own.
   - The small list buttons are large enough to tap.
   - On a narrow screen, lists scroll sideways, and press-and-hold starts a drag while a swipe still scrolls.
   - Opening a card on a phone does not cover it with the keyboard at once.
