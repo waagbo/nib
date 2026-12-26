@@ -6,6 +6,12 @@ import { readBody, readTrimmed } from './validation.js'
 
 const columns = 'boards.id, boards.name, boards.owner_id AS "ownerId"'
 
+/** The Boards a User can see: those they are a Member of. $1 is the User's id. */
+const boardsOfMember = `
+  SELECT ${columns}
+  FROM boards JOIN board_members ON board_members.board_id = boards.id
+  WHERE board_members.user_id = $1`
+
 const readName = (body: unknown) => readTrimmed(readBody(body), 'name', LIMITS.name)
 
 type BoardParams = { Params: { id: string } }
@@ -18,10 +24,8 @@ async function findBoard(pool: pg.Pool, id: string, userId: number): Promise<Boa
   // Anything else, or too big for an integer column, is no Board's id.
   if (/^[1-9]\d{0,8}$/.test(id)) {
     const { rows } = await pool.query<Board>(
-      `SELECT ${columns}
-       FROM boards JOIN board_members ON board_members.board_id = boards.id
-       WHERE boards.id = $1 AND board_members.user_id = $2`,
-      [id, userId],
+      `${boardsOfMember} AND boards.id = $2`,
+      [userId, id],
     )
     if (rows[0]) return rows[0]
   }
@@ -33,10 +37,7 @@ const boardNotFound = () => new HttpError(404, 'board not found')
 export function boardRoutes(api: FastifyInstance, pool: pg.Pool) {
   api.get('/boards', async (request) => {
     const { rows } = await pool.query<Board>(
-      `SELECT ${columns}
-       FROM boards JOIN board_members ON board_members.board_id = boards.id
-       WHERE board_members.user_id = $1
-       ORDER BY boards.id`,
+      `${boardsOfMember} ORDER BY boards.id`,
       [request.user!.id],
     )
     return rows

@@ -89,6 +89,7 @@ function OpenBoard({ path, user }: { path: string; user: User }) {
             </button>
             <button
               type="button"
+              disabled={busy}
               onClick={() => {
                 setRenaming(false)
                 setError(undefined)
@@ -100,7 +101,13 @@ function OpenBoard({ path, user }: { path: string; user: User }) {
         ) : (
           <>
             <h1>{board.name}</h1>
-            <button type="button" onClick={() => setRenaming(true)}>
+            <button
+              type="button"
+              onClick={() => {
+                setRenaming(true)
+                setError(undefined)
+              }}
+            >
               Rename
             </button>
             {board.ownerId === user.id && (

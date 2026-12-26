@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import pg from 'pg'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import type { Board, User } from '../../src/shared/api.js'
 import { startTestServer } from '../support/server.js'
 
 let server: Awaited<ReturnType<typeof startTestServer>>
@@ -20,11 +21,11 @@ async function signedUp(name = 'Ada') {
     email: `${randomUUID()}@example.com`,
     password: 'correct horse',
   })
-  return Object.assign(client, { user: body as { id: number; name: string; email: string } })
+  return Object.assign(client, { user: body as User })
 }
 
 describe('creating a Board', () => {
-  it('answers 201 with the Board, its creator the Owner', async () => {
+  it('answers 201 with the Board, and makes the User its Owner', async () => {
     const ada = await signedUp()
 
     const created = await ada.post('/api/boards', { name: '  Launch  ' })
@@ -57,7 +58,7 @@ describe('my Boards', () => {
 async function adasBoard() {
   const ada = await signedUp()
   const stranger = await signedUp('Mallory')
-  const board = (await ada.post('/api/boards', { name: 'Launch' })).body as { id: number; name: string; ownerId: number }
+  const board = (await ada.post('/api/boards', { name: 'Launch' })).body as Board
   return { ada, stranger, board }
 }
 

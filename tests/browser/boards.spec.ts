@@ -76,3 +76,35 @@ test("a Board that is not there says so and leads back to the User's Boards", as
   await page.getByRole('link', { name: 'My boards' }).click()
   await expect(heading(page, 'My boards')).toBeVisible()
 })
+
+test('a rename cannot be cancelled once it is being saved', async ({ page }) => {
+  await createBoard(page, 'Launch')
+  let release = () => {}
+  const held = new Promise<void>((resolve) => (release = resolve))
+  await page.route('**/api/boards/*', async (route) => {
+    if (route.request().method() === 'PATCH') await held
+    await route.continue()
+  })
+
+  await page.getByRole('button', { name: 'Rename' }).click()
+  await page.getByLabel('Board name').fill('Lift-off')
+  await page.getByRole('button', { name: 'Save' }).click()
+
+  await expect(page.getByRole('button', { name: 'Cancel' })).toBeDisabled()
+  release()
+  await expect(heading(page, 'Lift-off')).toBeVisible()
+})
+
+test('a failed delete is reported, and the message does not follow into renaming', async ({ page }) => {
+  await createBoard(page, 'Launch')
+  await page.route('**/api/boards/*', (route) =>
+    route.request().method() === 'DELETE' ? route.abort() : route.continue(),
+  )
+
+  page.once('dialog', (dialog) => dialog.accept())
+  await page.getByRole('button', { name: 'Delete board' }).click()
+  await expect(page.getByRole('alert')).toHaveText('Could not reach the server. Please try again.')
+
+  await page.getByRole('button', { name: 'Rename' }).click()
+  await expect(page.getByRole('alert')).toBeHidden()
+})
