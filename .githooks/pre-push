@@ -1,0 +1,3 @@
+#!/bin/sh
+# Stops a push unless the checks pass. They run on the working tree, and need DATABASE_URL.
+exec npm test

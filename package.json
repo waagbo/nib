@@ -8,6 +8,7 @@
   },
   "scripts": {
     "build": "vite build && tsc -p tsconfig.server.json",
+    "prepare": "git config core.hooksPath .githooks || true",
     "start": "node dist/server/index.js",
     "typecheck": "tsc -p tsconfig.server.json --noEmit && tsc -p tsconfig.client.json && tsc -p tsconfig.test.json",
     "test:api": "vitest run",

@@ -26,5 +26,7 @@ This type-checks, builds, and runs the API and browser tests against a real serv
 `DATABASE_URL` must be set, and its user needs the right to create schemas: each test
 file works in a throwaway schema and drops it afterwards.
 
+`npm install` also sets up a git pre-push hook that runs `npm test`.
+
 The browser tests use the installed Google Chrome. To use Playwright's Chromium instead,
 run `npx playwright install chromium` and set `PLAYWRIGHT_CHANNEL=chromium`.
