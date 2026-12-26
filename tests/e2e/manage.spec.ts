@@ -1,4 +1,4 @@
-import { expect, test, type Browser, type Page } from '@playwright/test';
+import { expect, test, type Browser, type Page, type Route } from '@playwright/test';
 import { addCard, addList, boardWithTwoLists, cards, createBoard, drag, list, newEmail, signUp } from './board-page.js';
 
 const boardTitle = (page: Page) => page.getByRole('heading', { level: 1 });
@@ -54,6 +54,71 @@ test('a rename given up, by Escape or Cancel, changes nothing', async ({ page })
 
   await expect(boardTitle(page)).toHaveText('Release');
   await expect(listNames(page)).toHaveText(['To do', 'Done']);
+  await expect(page.getByRole('button', { name: 'Rename list To do' })).toBeFocused();
+});
+
+test('a blank name cannot be saved, and an unchanged one sends nothing', async ({ page }) => {
+  await boardWithTwoLists(page);
+  const sent: string[] = [];
+  page.on('request', (request) => request.method() === 'PATCH' && sent.push(request.url()));
+
+  await press(page, 'Rename list To do');
+  const input = page.getByLabel('Name of list To do');
+  await input.fill('  ');
+  await expect(page.getByRole('button', { name: 'Save' })).toBeDisabled();
+  await input.fill('To do');
+  await input.press('Enter');
+
+  await expect(page.getByRole('button', { name: 'Rename list To do' })).toBeFocused();
+  expect(sent).toHaveLength(0);
+});
+
+test('a slow rename does not take the focus from where it has moved', async ({ page }) => {
+  await boardWithTwoLists(page);
+  const held: Route[] = [];
+  await page.route('**/api/lists/*', (route) => void held.push(route));
+  await press(page, 'Rename list To do');
+  await page.getByLabel('Name of list To do').fill('Under way');
+  await page.keyboard.press('Enter');
+  await expect.poll(() => held.length).toBe(1);
+  const elsewhere = page.getByLabel('List name');
+  await elsewhere.focus();
+
+  await held[0]!.continue();
+
+  await expect(listNames(page)).toHaveText(['Under way', 'Done']);
+  await expect(elsewhere).toBeFocused();
+});
+
+test('a confirmation starts on Cancel, so a stray Enter deletes nothing', async ({ page }) => {
+  await boardWithTwoLists(page);
+  await press(page, 'Delete list To do');
+  await expect(confirmation(page)).toContainText('The list has no cards.');
+  await expect(confirmation(page).getByRole('button', { name: 'Cancel' })).toBeFocused();
+
+  await page.keyboard.press('Enter');
+
+  await expect(confirmation(page)).toHaveCount(0);
+  await expect(listNames(page)).toHaveText(['To do', 'Done']);
+  await expect(page.getByRole('button', { name: 'Delete list To do' })).toBeFocused();
+});
+
+test('a list cannot be deleted twice over, and keeps the focus if deleting fails', async ({ page }) => {
+  await boardWithTwoLists(page);
+  for (const title of ['A', 'B']) await addCard(page, 'To do', title);
+  const held: Route[] = [];
+  await page.route('**/api/lists/*', (route) => void held.push(route));
+  const button = page.getByRole('button', { name: 'Delete list To do' });
+
+  await button.click();
+  await expect(confirmation(page)).toContainText('2 cards');
+  await confirm(page);
+  await expect(button).toBeDisabled();
+  await expect.poll(() => held.length).toBe(1);
+  await held[0]!.abort();
+
+  await expect(button).toBeEnabled();
+  await expect(button).toBeFocused();
 });
 
 test('the owner deletes the board only after confirming', async ({ page }) => {

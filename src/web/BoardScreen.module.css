@@ -4,9 +4,9 @@
 .error { margin: 0 0 1rem; }
 /* The one scroll container around the lists: drag and drop does not support nested ones. */
 .lists { flex: 1; min-height: 0; overflow: auto; display: flex; align-items: flex-start; padding-bottom: 1.25rem; }
-.columns { display: flex; align-items: flex-start; }
+.listRow { display: flex; align-items: flex-start; }
 /* A margin, not a gap, so that the drag and drop library measures the space. */
-.column { flex: 0 0 18rem; margin-right: 1rem; }
+.listSlot { flex: 0 0 18rem; margin-right: 1rem; }
 .list, .newList { padding: 0.75rem; border-radius: 12px; }
 .newList { flex: 0 0 18rem; }
 .listName { flex: 1; min-width: 0; border-radius: 4px; }

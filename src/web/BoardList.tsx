@@ -18,18 +18,25 @@ interface Props {
   onDelete: () => Promise<unknown>;
 }
 
+/** How the drag and drop library knows a list, apart from the cards. */
+export const listDrag = {
+  type: 'LIST',
+  idOf: (listId: number) => `list-${listId}`,
+  listIdOf: (draggableId: string) => Number(draggableId.slice('list-'.length)),
+};
+
 /** One list of a board, with its cards. It is dragged by its name. */
 export function BoardList({ list, index, members, today, onOpenCard, onAddCard, onRename, onDelete }: Props) {
   const count = list.cards.length;
   return (
-    <Draggable draggableId={`list-${list.id}`} index={index}>
-      {(column) => (
-        <div ref={column.innerRef} {...column.draggableProps} className={styles.column}>
+    <Draggable draggableId={listDrag.idOf(list.id)} index={index}>
+      {(slot) => (
+        <div ref={slot.innerRef} {...slot.draggableProps} className={styles.listSlot}>
           <section className={styles.list} aria-label={list.name}>
             <NameBar
               name={list.name}
               field={`Name of list ${list.name}`}
-              subject={{ rename: `list ${list.name}`, delete: `list ${list.name}` }}
+              subject={`list ${list.name}`}
               warning={
                 count === 0
                   ? 'The list has no cards.'
@@ -38,7 +45,7 @@ export function BoardList({ list, index, members, today, onOpenCard, onAddCard, 
               onRename={onRename}
               onDelete={onDelete}
             >
-              <div {...column.dragHandleProps} className={styles.listName}>
+              <div {...slot.dragHandleProps} className={styles.listName}>
                 <h2>{list.name}</h2>
               </div>
             </NameBar>

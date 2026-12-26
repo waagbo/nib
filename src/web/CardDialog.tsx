@@ -1,8 +1,9 @@
-import { useLayoutEffect, useRef, useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import { MAX_LENGTH } from '../shared/limits.js';
 import type { Card, CardFields, User } from '../shared/types.js';
 import styles from './CardDialog.module.css';
 import { ConfirmDialog } from './ConfirmDialog.js';
+import { useModal } from './useModal.js';
 
 /** What a person can change on a card, as the form holds it. */
 const fieldsOf = (card: Card) => ({
@@ -24,20 +25,13 @@ interface Props {
 
 /** A card opened on top of its board. */
 export function CardDialog({ card, members, error, onSave, onDelete, onClose }: Props) {
-  const dialog = useRef<HTMLDialogElement>(null);
+  const dialog = useModal();
   // What the card held when opened. Only what differs from it is saved.
   const [opened] = useState(() => fieldsOf(card));
   const [fields, setFields] = useState(opened);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   const [confirming, setConfirming] = useState(false);
-
-  // Closed before it is taken away, so that focus returns to where it was.
-  useLayoutEffect(() => {
-    const element = dialog.current!;
-    element.showModal();
-    return () => element.close();
-  }, []);
 
   const set = (changed: Partial<typeof fields>) => setFields((current) => ({ ...current, ...changed }));
 

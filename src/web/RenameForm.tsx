@@ -12,13 +12,15 @@ interface Props {
 
 /** The name of a board or a list, being changed where it stands. */
 export function RenameForm({ label, name, onRename, onClose }: Props) {
+  // The name when opened. Only a change from it is saved.
+  const [opened] = useState(name);
   const [text, setText] = useState(name);
   const [busy, setBusy] = useState(false);
 
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (busy || !text.trim()) return;
-    if (text === name) return onClose();
+    if (text === opened) return onClose();
     setBusy(true);
     if (await onRename(text)) return onClose();
     setBusy(false);

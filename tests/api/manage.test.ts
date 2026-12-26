@@ -124,6 +124,8 @@ describe('changing a list', () => {
   test.each([
     ['Done', 0, ['Done', 'To do', 'Doing']],
     ['To do', 1, ['Doing', 'To do', 'Done']],
+    ['To do', 2, ['Doing', 'Done', 'To do']],
+    ['To do', 3, ['Doing', 'Done', 'To do']],
     ['To do', 99, ['Doing', 'Done', 'To do']],
   ] as const)('moves %s to position %i, and the others make room', async (name, position, order) => {
     const { grace, board, lists } = await setUp(three);
@@ -141,6 +143,15 @@ describe('changing a list', () => {
     const response = await ada.patch(`/api/lists/${lists.Done}`, { name: 'Shipped', position: 0 });
 
     expect(response.body).toEqual({ id: lists.Done, name: 'Shipped', position: 0 });
+  });
+
+  test('with nothing to change answers the list as it is', async () => {
+    const { ada, lists } = await setUp(three);
+
+    const response = await ada.patch(`/api/lists/${lists.Doing}`, {});
+
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({ id: lists.Doing, name: 'Doing', position: 1 });
   });
 
   test.each([

@@ -4,7 +4,7 @@ import { MAX_LENGTH } from '../shared/limits.js';
 import type { Board, Card, CardFields, List, User } from '../shared/types.js';
 import { AddForm } from './AddForm.js';
 import { api } from './api.js';
-import { BoardList } from './BoardList.js';
+import { BoardList, listDrag } from './BoardList.js';
 import styles from './BoardScreen.module.css';
 import {
   moveCard,
@@ -72,15 +72,15 @@ export function BoardScreen({ boardId, onSignedOut }: { boardId: number; onSigne
     });
 
   /** Sends a change that takes the board away, and then goes to My boards. */
-  async function leaveBoard(send: () => Promise<void>) {
-    const left = await change(send);
+  async function thenMyBoards(send: () => Promise<void>) {
+    const gone = await change(send);
     // Unless they have gone somewhere else meanwhile.
-    if (left && location.pathname === `/boards/${boardId}`) navigate('/');
+    if (gone && location.pathname === `/boards/${boardId}`) navigate('/');
   }
 
-  const leave = (userId: number) => leaveBoard(() => deleteMember(userId));
+  const leave = (userId: number) => thenMyBoards(() => deleteMember(userId));
 
-  const deleteBoard = () => leaveBoard(() => api.delete(`/api/boards/${boardId}`));
+  const deleteBoard = () => thenMyBoards(() => api.delete(`/api/boards/${boardId}`));
 
   const renameBoard = (name: string) =>
     change(async () => {
@@ -103,8 +103,8 @@ export function BoardScreen({ boardId, onSignedOut }: { boardId: number; onSigne
   function drop({ type, draggableId, source, destination }: DropResult) {
     if (!destination) return;
     if (destination.droppableId === source.droppableId && destination.index === source.index) return;
-    if (type === 'LIST') {
-      const listId = Number(draggableId.replace('list-', ''));
+    if (type === listDrag.type) {
+      const listId = listDrag.listIdOf(draggableId);
       void change(
         async () => {
           await api.patch(`/api/lists/${listId}`, { position: destination.index });
@@ -146,7 +146,7 @@ export function BoardScreen({ boardId, onSignedOut }: { boardId: number; onSigne
             <NameBar
               name={board.name}
               field="Board name"
-              subject={{ rename: 'board', delete: 'board' }}
+              subject="board"
               warning={`“${board.name}” will be deleted for everyone, with all its lists and cards.`}
               onRename={renameBoard}
               onDelete={deleteBoard}
@@ -159,9 +159,9 @@ export function BoardScreen({ boardId, onSignedOut }: { boardId: number; onSigne
           <Members board={board} me={me} onInvite={invite} onRemove={remove} onLeave={() => leave(me.id)} />
           <DragDropContext onDragEnd={drop}>
             <div className={styles.lists}>
-              <Droppable droppableId="lists" type="LIST" direction="horizontal">
+              <Droppable droppableId="lists" type={listDrag.type} direction="horizontal">
                 {(droppable) => (
-                  <div ref={droppable.innerRef} {...droppable.droppableProps} className={styles.columns}>
+                  <div ref={droppable.innerRef} {...droppable.droppableProps} className={styles.listRow}>
                     {board.lists.map((list, index) => (
                       <BoardList
                         key={list.id}

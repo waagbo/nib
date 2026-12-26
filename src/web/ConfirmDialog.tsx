@@ -1,5 +1,5 @@
-import { useLayoutEffect, useRef } from 'react';
 import styles from './ConfirmDialog.module.css';
+import { useModal } from './useModal.js';
 
 interface Props {
   heading: string;
@@ -11,14 +11,7 @@ interface Props {
 
 /** Asks before something is deleted for good. */
 export function ConfirmDialog({ heading, text, onConfirm, onCancel }: Props) {
-  const dialog = useRef<HTMLDialogElement>(null);
-
-  // Closed before it is taken away, so that focus returns to where it was.
-  useLayoutEffect(() => {
-    const element = dialog.current!;
-    element.showModal();
-    return () => element.close();
-  }, []);
+  const dialog = useModal();
 
   return (
     <dialog
