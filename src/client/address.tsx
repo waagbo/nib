@@ -16,6 +16,9 @@ export function usePath() {
   return useSyncExternalStore(subscribe, () => window.location.pathname);
 }
 
+/** Whether the User is still at `path`, for moving them on only if they have not moved themselves. */
+export const isAt = (path: string) => window.location.pathname === path;
+
 export function navigate(path: string, { replace = false } = {}) {
   window.history[replace ? "replaceState" : "pushState"](null, "", path);
   for (const listener of listeners) listener();

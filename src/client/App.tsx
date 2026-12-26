@@ -12,17 +12,17 @@ export function App() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const path = usePath();
-  const boardId = /^\/boards\/(\d+)/.exec(path)?.[1];
+  const boardId = /^\/boards\/(\d+)\/?$/.exec(path)?.[1];
 
   const leaveMissingBoard = useCallback((message: string) => {
     setNotice(message);
     navigate("/", { replace: true });
   }, []);
 
-  // A notice is about the way here, so it goes once the User moves on.
+  // A notice is about the way here, so it goes once the User moves on or their login ends.
   useEffect(() => {
-    if (boardId) setNotice("");
-  }, [boardId]);
+    if (boardId || user === null) setNotice("");
+  }, [boardId, user]);
 
   useEffect(() => {
     onLoginEnded(() => setUser(null));

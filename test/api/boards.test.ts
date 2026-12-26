@@ -128,12 +128,14 @@ describe("deleting a Board", () => {
   });
 });
 
-const boardRequests = [
-  ["GET", (client: ReturnType<typeof visitor>, path: string) => client.get(path)],
-  ["PATCH", (client: ReturnType<typeof visitor>, path: string) => client.patch(path, { name: "Mine now" })],
-  ["PATCH with a blank name", (client: ReturnType<typeof visitor>, path: string) => client.patch(path, { name: "" })],
-  ["DELETE", (client: ReturnType<typeof visitor>, path: string) => client.delete(path)],
-] as const;
+type Send = (client: ReturnType<typeof visitor>, path: string) => ReturnType<ReturnType<typeof visitor>["get"]>;
+
+const boardRequests: [string, Send][] = [
+  ["GET", (client, path) => client.get(path)],
+  ["PATCH", (client, path) => client.patch(path, { name: "Mine now" })],
+  ["PATCH with a blank name", (client, path) => client.patch(path, { name: "" })],
+  ["DELETE", (client, path) => client.delete(path)],
+];
 
 describe("a Board is hidden from others", () => {
   test.each(boardRequests)("%s answers 404 to a non-Member, the same as for no Board", async (_method, send) => {

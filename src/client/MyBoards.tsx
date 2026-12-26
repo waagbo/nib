@@ -1,5 +1,5 @@
 import { useEffect, useState, type SubmitEvent } from "react";
-import { Link, navigate } from "./address";
+import { isAt, Link, navigate } from "./address";
 import { api, type Board } from "./api";
 
 /** `notice` is why the User was brought here, if they did not come on their own. */
@@ -20,7 +20,7 @@ export function MyBoards({ notice }: { notice: string }) {
     setBusy(true);
     try {
       const board = await api<Board>("POST", "/boards", { name });
-      navigate(`/boards/${board.id}`);
+      if (isAt("/")) navigate(`/boards/${board.id}`);
     } catch (failure) {
       setError((failure as Error).message);
       setBusy(false);

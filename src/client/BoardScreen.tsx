@@ -1,5 +1,5 @@
 import { useEffect, useState, type SubmitEvent } from "react";
-import { navigate } from "./address";
+import { isAt, navigate } from "./address";
 import { api, type Board, type User } from "./api";
 
 interface Props {
@@ -57,7 +57,7 @@ export function BoardScreen({ id, user, onMissing }: Props) {
     attempt(async () => {
       await api("DELETE", `/boards/${id}`);
       // Replaced, so that Back does not return to the deleted Board.
-      navigate("/", { replace: true });
+      if (isAt(`/boards/${id}`)) navigate("/", { replace: true });
     });
   }
 
