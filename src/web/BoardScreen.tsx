@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Card, CardFields, FullBoard, User } from '../shared/types.js';
 import { ApiError, messageOf, outcomeUnknown, request } from './api.js';
-import { CardDialog } from './CardDialog.js';
+import { CardDialog, type Change } from './CardDialog.js';
 import { AddForm, LoadError, Loading } from './components.js';
 import { Header, type SignedInProps } from './Header.js';
 import { Lists } from './Lists.js';
@@ -47,7 +47,7 @@ export function BoardScreen({ boardId, tell, ...session }: Props) {
       await request('POST', `/api/cards/${move.cardId}/move`, { listId: move.listId, position: move.position });
       setData((current) => current && moveCard(current, move));
     } catch (caught) {
-      setNotice(`The card was not moved. ${messageOf(caught)}`);
+      setNotice(failureOf('moved', caught));
     } finally {
       setPending(undefined);
       void reload();
@@ -95,8 +95,8 @@ export function BoardScreen({ boardId, tell, ...session }: Props) {
     }
   }
 
-  /** What to say when a change of a card failed. `name` is left out while the card is open. */
-  function failureOf(done: 'saved' | 'deleted', caught: unknown, name?: string) {
+  /** What to say when a change of a card failed, or a move of it. `name` is left out while the card is open. */
+  function failureOf(done: Change | 'moved', caught: unknown, name?: string) {
     const which = name === undefined ? 'the card' : `the card “${name}”`;
     const what = outcomeUnknown(caught)
       ? `It is not known whether ${which} was ${done}.`
@@ -126,7 +126,7 @@ export function BoardScreen({ boardId, tell, ...session }: Props) {
   }
 
   /** Reports the failure of a change to a card that is no longer open. */
-  function reportElsewhere(done: 'saved' | 'deleted', caught: unknown, name: string) {
+  function reportElsewhere(done: Change, caught: unknown, name: string) {
     const message = failureOf(done, caught, name);
     if (onScreen.current) setNotice(message);
     else tell(message);
@@ -177,6 +177,8 @@ export function BoardScreen({ boardId, tell, ...session }: Props) {
             opened={opened}
             card={shown.lists.flatMap((list) => list.cards).find((card) => card.id === opened.id)}
             members={shown.members}
+            loadError={error?.message}
+            onReload={reload}
             onSave={(changes) => saveCard(opened.id, changes)}
             onDelete={() => deleteCard(opened.id)}
             describeFailure={failureOf}

@@ -1,12 +1,20 @@
 import { expect, test, type Page, type Route } from '@playwright/test';
-import { answerNextQuestion, card, cardsIn, drag, list, member, moveByDrag, openBoard, otherUser, post } from './helpers.js';
+import {
+  answerNextQuestion,
+  card,
+  cardsIn,
+  down,
+  drag,
+  holdBack,
+  list,
+  loseAnswer,
+  member,
+  moveByDrag,
+  openBoard,
+  otherUser,
+  post,
+} from './helpers.js';
 
-const down = (route: Route) => route.fulfill({ status: 503, json: { error: 'The database cannot be reached.' } });
-/** The server handles the request, and its answer is lost on the way back. */
-const loseAnswer = async (route: Route) => {
-  await route.fetch();
-  await route.abort();
-};
 const CARD = '**/api/cards/*';
 
 const dialog = (page: Page) => page.getByRole('dialog', { name: 'Card' });
@@ -20,17 +28,6 @@ const patch = async (page: Page, id: number, data: object) =>
   expect((await page.request.patch(`/api/cards/${id}`, { data })).status()).toBe(200);
 const remove = async (page: Page, id: number) =>
   expect((await page.request.delete(`/api/cards/${id}`)).status()).toBe(204);
-
-/** Holds matching requests back until `release` is called, which then lets `handle` answer them. */
-async function holdBack(page: Page, url: string, handle: (route: Route) => Promise<void> = (route) => route.continue()) {
-  let release = () => {};
-  const released = new Promise<void>((resolve) => (release = resolve));
-  await page.route(url, async (route) => {
-    await released;
-    await handle(route);
-  });
-  return release;
-}
 
 /** Fails the test if anything is asked from now on. */
 const expectNoQuestion = (page: Page) =>
@@ -142,6 +139,21 @@ test.describe('closing a card', () => {
     await expect(field(page, 'Title')).toHaveValue('unsaved');
   });
 
+  test('by the forward button with unsaved changes asks first', async ({ page }) => {
+    await openBoard(page, { 'To do': ['alpha'] });
+    await page.getByRole('link', { name: 'My boards' }).click();
+    await page.getByRole('link', { name: 'Work' }).click();
+    await page.getByRole('link', { name: 'My boards' }).click();
+    await page.evaluate(() => history.back());
+    await openCard(page, 'alpha');
+    await field(page, 'Title').fill('unsaved');
+    const question = answerNextQuestion(page, 'no');
+    await page.evaluate(() => history.forward());
+    expect(await question).toContain('unsaved changes');
+    await expect(page).toHaveURL(/\/boards\/\d+$/);
+    await expect(field(page, 'Title')).toHaveValue('unsaved');
+  });
+
   test('with unsaved changes asks first', async ({ page }) => {
     await openBoard(page, { 'To do': ['alpha'] });
     // Come from My boards, so that the back button stays in the app.
@@ -224,6 +236,57 @@ test.describe('a save that fails keeps the unsaved text', () => {
     await expect(field(page, 'Description')).toHaveValue('their text');
     await expect(field(page, 'Title')).toHaveValue('mine');
     await expect(card(page, 'theirs')).toBeAttached();
+  });
+
+  /** Has the board loaded again, by a save that fails. */
+  async function loadAgain(page: Page) {
+    await page.route(CARD, down);
+    const reloaded = page.waitForResponse(/\/api\/boards\/\d+$/);
+    await button(page, 'Save').click();
+    await reloaded;
+    await page.unroute(CARD);
+  }
+
+  test('and a field that was typed and taken back is not saved over what others changed', async ({ page }) => {
+    const { cardIds } = await openBoard(page, { 'To do': ['alpha'] });
+    await openCard(page, 'alpha');
+    await field(page, 'Title').fill('beta');
+    await field(page, 'Title').fill('alpha');
+    await field(page, 'Description').fill('mine');
+    await patch(page, cardIds.alpha!, { title: 'theirs' });
+    await loadAgain(page);
+    await expect(field(page, 'Title')).toHaveValue('theirs');
+    await button(page, 'Save').click();
+    await expect(dialog(page)).toHaveCount(0);
+    await page.reload();
+    await expect(cardsIn(page, 'To do')).toHaveText(['theirs']);
+  });
+
+  test('and a field that others changed to what was typed follows them from then on', async ({ page }) => {
+    const { cardIds } = await openBoard(page, { 'To do': ['alpha'] });
+    await openCard(page, 'alpha');
+    await field(page, 'Title').fill('same');
+    await field(page, 'Description').fill('mine');
+    await patch(page, cardIds.alpha!, { title: 'same' });
+    await loadAgain(page);
+    await expect(card(page, 'same')).toBeAttached();
+    await patch(page, cardIds.alpha!, { title: 'later' });
+    await loadAgain(page);
+    await expect(field(page, 'Title')).toHaveValue('later');
+    await expect(field(page, 'Description')).toHaveValue('mine');
+  });
+
+  test('and offers to load the board again when that failed too', async ({ page }) => {
+    await openBoard(page, { 'To do': ['alpha'] });
+    await openCard(page, 'alpha');
+    await field(page, 'Title').fill('beta');
+    await page.route('**/api/**', down);
+    await button(page, 'Save').click();
+    await expect(button(page, 'Try again')).toBeVisible();
+    await page.unroute('**/api/**');
+    await button(page, 'Try again').click();
+    await expect(button(page, 'Try again')).toHaveCount(0);
+    await expect(field(page, 'Title')).toHaveValue('beta');
   });
 
   test('and a save sends only what was changed', async ({ page }) => {
@@ -329,6 +392,75 @@ test.describe('a delete that fails', () => {
     await expect(dialog(page).getByRole('alert')).toHaveText('This card has been deleted.');
     await expect(page.locator('.card')).toHaveCount(0);
   });
+});
+
+test.describe('a change of a card that gets no answer for 10 seconds', () => {
+  const never = () => new Promise<void>(() => {});
+
+  test('on save keeps the text, and does not claim a failure', async ({ page }) => {
+    await openBoard(page, { 'To do': ['alpha'] });
+    await openCard(page, 'alpha');
+    await field(page, 'Title').fill('beta');
+    await page.route(CARD, never);
+    const started = Date.now();
+    await button(page, 'Save').click();
+    await expect(dialog(page).getByRole('alert')).toHaveText(
+      'It is not known whether the card was saved. The server did not answer in time.',
+      { timeout: 15_000 },
+    );
+    expect(Date.now() - started).toBeGreaterThanOrEqual(9_900);
+    await expect(field(page, 'Title')).toHaveValue('beta');
+    await expect(button(page, 'Save')).toBeEnabled();
+  });
+
+  test('on delete does not claim a failure', async ({ page }) => {
+    await openBoard(page, { 'To do': ['alpha'] });
+    await openCard(page, 'alpha');
+    await page.route(CARD, never);
+    const question = answerNextQuestion(page, 'yes');
+    await button(page, 'Delete card').click();
+    await question;
+    await expect(dialog(page).getByRole('alert')).toHaveText(
+      'It is not known whether the card was deleted. The server did not answer in time.',
+      { timeout: 15_000 },
+    );
+    await expect(button(page, 'Delete card')).toBeEnabled();
+  });
+});
+
+test('a delete that fails after the user has left the board is reported where they are', async ({ page }) => {
+  await openBoard(page, { 'To do': ['alpha'] });
+  await openCard(page, 'alpha');
+  const release = await holdBack(page, CARD, down);
+  let question = answerNextQuestion(page, 'yes');
+  await button(page, 'Delete card').click();
+  await question;
+  question = answerNextQuestion(page, 'yes');
+  await button(page, 'Close').click();
+  await question;
+  await page.getByRole('link', { name: 'My boards' }).click();
+  await expect(page.getByRole('link', { name: 'Work' })).toBeVisible();
+  release();
+  await expect(page.getByRole('alert')).toHaveText(
+    'It is not known whether the card “alpha” was deleted. The database cannot be reached.',
+  );
+  await expect(page).toHaveURL('/');
+});
+
+test('a delete by a user who has been removed from the board sends them to My boards', async ({ page, browser }) => {
+  const { id } = await openBoard(page, { 'To do': ['alpha'] });
+  const grace = await otherUser(browser);
+  const added = await post(page, `/api/boards/${id}/members`, { email: grace.email });
+  await grace.page.goto(`/boards/${id}`);
+  await openCard(grace.page, 'alpha');
+  expect((await page.request.delete(`/api/boards/${id}/members/${added.id}`)).status()).toBe(204);
+  const question = answerNextQuestion(grace.page, 'yes');
+  await button(grace.page, 'Delete card').click();
+  await question;
+  await expect(grace.page.getByRole('alert')).toHaveText('You no longer have access to the board “Work”.');
+  await expect(grace.page).toHaveURL('/');
+  await expect(cardsIn(page, 'To do')).toHaveText(['alpha']);
+  await grace.close();
 });
 
 test('a delete that fails after the card was closed is reported on the board', async ({ page }) => {

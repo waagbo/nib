@@ -231,15 +231,18 @@ export class Boards {
   }
 }
 
+async function isMember(sql: Sql, boardId: number, userId: number): Promise<boolean> {
+  const [member] = await sql('SELECT 1 FROM members WHERE board_id = $1 AND user_id = $2', [boardId, userId]);
+  return member !== undefined;
+}
+
 /** A board that is not there and a board of others look the same: 404. */
 async function requireMember(sql: Sql, boardId: number, userId: number): Promise<void> {
-  const [member] = await sql('SELECT 1 FROM members WHERE board_id = $1 AND user_id = $2', [boardId, userId]);
-  if (!member) throw notFound();
+  if (!(await isMember(sql, boardId, userId))) throw notFound();
 }
 
 async function requireAssignable(sql: Sql, boardId: number, userId: number): Promise<void> {
-  const [member] = await sql('SELECT 1 FROM members WHERE board_id = $1 AND user_id = $2', [boardId, userId]);
-  if (!member) throw badInput('The assignee is not a member of this board');
+  if (!(await isMember(sql, boardId, userId))) throw badInput('The assignee is not a member of this board');
 }
 
 async function ownerOf(sql: Sql, boardId: number): Promise<number> {

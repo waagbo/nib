@@ -75,6 +75,30 @@ describe('a database that fails later', () => {
     expect(await titlesOn(ada, board.id)).toEqual([['a', 'b', 'c']]);
   });
 
+  it('writes nothing of a card edit when the connection is lost before the commit', async () => {
+    const ada = await signedUp(app.url);
+    const board = await boardWith(ada, { 'To do': ['a'] });
+    proxy.cutBefore('COMMIT', 'UPDATE cards');
+    const change = { title: 'b', description: 'd' };
+    expect(await ada.send('PATCH', `/api/cards/${board.cards.a}`, change)).toMatchObject(unavailable);
+    expect(proxy.waitingToCut).toBe(false);
+    expect(await titlesOn(ada, board.id)).toEqual([['a']]);
+  });
+
+  it('keeps the member and their cards when the connection is lost between the removal and the unassigning', async () => {
+    const ada = await signedUp(app.url);
+    const grace = await signedUp(app.url, 'Grace');
+    const board = await boardWith(ada, { 'To do': ['a'] });
+    await ada.send('POST', `/api/boards/${board.id}/members`, { email: grace.email });
+    await ada.send('PATCH', `/api/cards/${board.cards.a}`, { assigneeId: grace.id });
+    proxy.cutBefore('SET assignee_id = NULL', 'DELETE FROM members');
+    expect(await ada.send('DELETE', `/api/boards/${board.id}/members/${grace.id}`)).toMatchObject(unavailable);
+    expect(proxy.waitingToCut).toBe(false);
+    const { body } = await grace.send('GET', `/api/boards/${board.id}`);
+    expect(body.members).toHaveLength(2);
+    expect(body.lists[0].cards[0].assigneeId).toBe(grace.id);
+  });
+
   it.each([
     ['the last update', 'SET list_id', undefined],
     ['the commit', 'COMMIT', 'SET list_id'],

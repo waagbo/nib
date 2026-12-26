@@ -3,8 +3,11 @@ import {
   answerNextQuestion,
   card,
   cardsIn,
+  down,
   drag,
+  holdBack,
   list,
+  loseAnswer,
   member,
   members,
   moveByDrag,
@@ -13,8 +16,6 @@ import {
   otherUser,
   post,
 } from './helpers.js';
-
-const down = (route: Route) => route.fulfill({ status: 503, json: { error: 'The database cannot be reached.' } });
 
 async function invite(page: Page, email: string) {
   await page.getByLabel('Email of the new member').fill(email);
@@ -210,12 +211,6 @@ test.describe('a change of members that fails', () => {
 
 const MEMBER = '**/api/boards/*/members/*';
 
-/** The server handles the request, and its answer is lost on the way back. */
-const loseAnswer = async (route: Route) => {
-  await route.fetch();
-  await route.abort();
-};
-
 async function removeGrace(page: Page) {
   const question = answerNextQuestion(page, 'yes');
   await page.getByRole('button', { name: 'Remove Grace' }).click();
@@ -226,17 +221,6 @@ async function leave(page: Page) {
   const question = answerNextQuestion(page, 'yes');
   await page.getByRole('button', { name: 'Leave board' }).click();
   await question;
-}
-
-/** Holds the requests that end a membership until `release` is called, which then lets `handle` answer them. */
-async function holdBack(page: Page, handle: (route: Route) => Promise<void> = (route) => route.continue()) {
-  let release = () => {};
-  const released = new Promise<void>((resolve) => (release = resolve));
-  await page.route(MEMBER, async (route) => {
-    await released;
-    await handle(route);
-  });
-  return release;
 }
 
 test('a removed member is gone from the board even when it cannot be reloaded', async ({ page, browser }) => {
@@ -320,7 +304,7 @@ test.describe('a user who goes elsewhere while a change of members is running', 
   async function leaveAndGoElsewhere(page: Page, browser: Browser, handle?: (route: Route) => Promise<void>) {
     const { grace } = await sharedBoard(page, browser);
     await post(grace.page, '/api/boards', { name: 'Mine' });
-    const release = await holdBack(grace.page, handle);
+    const release = await holdBack(grace.page, MEMBER, handle);
     await leave(grace.page);
     await grace.page.getByRole('link', { name: 'My boards' }).click();
     await grace.page.getByRole('link', { name: 'Mine' }).click();
@@ -352,7 +336,7 @@ test.describe('a user who goes elsewhere while a change of members is running', 
 
   test('to My boards no longer sees the board there once they have left', async ({ page, browser }) => {
     const { grace } = await sharedBoard(page, browser);
-    const release = await holdBack(grace.page);
+    const release = await holdBack(grace.page, MEMBER);
     await leave(grace.page);
     await grace.page.getByRole('link', { name: 'My boards' }).click();
     await expect(grace.page.getByRole('link', { name: 'Work' })).toBeVisible();
@@ -364,7 +348,7 @@ test.describe('a user who goes elsewhere while a change of members is running', 
 
   test('hears of a member who was not removed', async ({ page, browser }) => {
     const { grace } = await sharedBoard(page, browser);
-    const release = await holdBack(page, (route) => route.fulfill({ status: 404, json: { error: 'Not found' } }));
+    const release = await holdBack(page, MEMBER, (route) => route.fulfill({ status: 404, json: { error: 'Not found' } }));
     await removeGrace(page);
     await page.getByRole('link', { name: 'My boards' }).click();
     await expect(page.getByRole('link', { name: 'Work' })).toBeVisible();

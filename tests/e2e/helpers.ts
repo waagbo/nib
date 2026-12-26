@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { expect, type Browser, type Locator, type Page } from '@playwright/test';
+import { expect, type Browser, type Locator, type Page, type Route } from '@playwright/test';
 
 export const newEmail = () => `${randomUUID()}@example.test`;
 
@@ -76,4 +76,23 @@ export async function moveByDrag(page: Page, source: Locator, target: Locator, b
   const saved = page.waitForResponse((response) => response.url().endsWith('/move'));
   await drag(page, source, target, below);
   expect((await saved).status()).toBe(200);
+}
+
+export const down = (route: Route) => route.fulfill({ status: 503, json: { error: 'The database cannot be reached.' } });
+
+/** The server handles the request, and its answer is lost on the way back. */
+export const loseAnswer = async (route: Route) => {
+  await route.fetch();
+  await route.abort();
+};
+
+/** Holds matching requests back until `release` is called, which then lets `handle` answer them. */
+export async function holdBack(page: Page, url: string, handle: (route: Route) => Promise<void> = (route) => route.continue()) {
+  let release = () => {};
+  const released = new Promise<void>((resolve) => (release = resolve));
+  await page.route(url, async (route) => {
+    await released;
+    await handle(route);
+  });
+  return release;
 }

@@ -70,6 +70,7 @@ describe('editing a card', () => {
     ['the year 10000', { dueDate: '10000-01-01' }],
     ['a date with a time', { dueDate: '2027-03-01T00:00:00Z' }],
     ['an empty date', { dueDate: '' }],
+    ['the assignee id 0', { assigneeId: 0 }],
     ['an assignee that is text', { assigneeId: '1' }],
     ['an assignee id that no user can have', { assigneeId: 2147483648 }],
     ['an assignee who is no user', { assigneeId: 2147483647 }],

@@ -2,9 +2,10 @@
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import type { Card, CardFields, User } from '../shared/types.js';
 import { ApiError } from './api.js';
+import { LoadError } from './components.js';
 import { guardBack } from './navigation.js';
 
-type Change = 'saved' | 'deleted';
+export type Change = 'saved' | 'deleted';
 
 interface Props {
   /** The card as it was when it was opened. */
@@ -12,6 +13,9 @@ interface Props {
   /** The card as the board has it now, or undefined when it has been deleted. */
   card: Card | undefined;
   members: User[];
+  /** Why the board could not be loaded again, if it could not. */
+  loadError: string | undefined;
+  onReload: () => void;
   onSave: (changes: Partial<CardFields>) => Promise<void>;
   onDelete: () => Promise<void>;
   describeFailure: (change: Change, error: unknown) => string;
@@ -32,10 +36,11 @@ export function CardDialog(props: Props) {
   const [busy, setBusy] = useState<Change>();
   const [error, setError] = useState<string>();
   const values: CardFields = { ...card, ...draft };
-  const changes = Object.fromEntries(
-    Object.entries(draft).filter(([name, value]) => value !== card[name as keyof CardFields]),
-  ) as Partial<CardFields>;
-  const dirty = Object.keys(changes).length > 0;
+  // A field that matches the card is no change: it is dropped, and follows the board from then on.
+  const entries = Object.entries(draft);
+  const changed = entries.filter(([name, value]) => value !== card[name as keyof CardFields]);
+  if (changed.length < entries.length) setDraft(Object.fromEntries(changed) as Partial<CardFields>);
+  const dirty = changed.length > 0;
   const edit = (change: Partial<CardFields>) => setDraft((current) => ({ ...current, ...change }));
 
   const dialog = useRef<HTMLDialogElement>(null);
@@ -55,8 +60,7 @@ export function CardDialog(props: Props) {
   /** Asks before something would be lost from view. */
   function mayClose(): boolean {
     if (busy) {
-      const running = busy === 'saved' ? 'saved' : 'deleted';
-      return window.confirm(`The card is still being ${running}. Close it anyway? You will be told if that fails.`);
+      return window.confirm(`The card is still being ${busy}. Close it anyway? You will be told if that fails.`);
     }
     return !dirty || window.confirm('Close the card and discard your unsaved changes?');
   }
@@ -99,7 +103,7 @@ export function CardDialog(props: Props) {
 
   function save(event: FormEvent) {
     event.preventDefault();
-    if (dirty && !busy && !gone) void run('saved', () => props.onSave(changes));
+    if (dirty && !busy && !gone) void run('saved', () => props.onSave(draft));
   }
 
   function remove() {
@@ -125,6 +129,8 @@ export function CardDialog(props: Props) {
       }}
     >
       <h2 id="card-heading">Card</h2>
+      {/* The one on the board is out of reach while the card is open. */}
+      {props.loadError && <LoadError message={props.loadError} onRetry={props.onReload} />}
       <form onSubmit={save}>
         {/* Each label beside its field: around it, its name would take in what the field holds. */}
         <div className="field">
