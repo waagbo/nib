@@ -42,19 +42,29 @@ Mark a slice `(parallel)` when it builds on none of the slices beside it and sha
 
 The outline is a draft: `/nib:implement` rewrites the remaining slices after each one lands. Give the first slices exact acceptance criteria; a later slice needs only enough to show where the path goes. End a criterion that only a person can check with `(by hand)`.
 
+Exact criteria also cover what goes wrong, for the two kinds of work where it is easily forgotten:
+
+- **A connection**: anything the code reaches outside its own process, such as a network request, a database, a queue, a device or another service. Say what happens when the other side is down at the start, drops out halfway, is slow or never answers, or answers with an error. In every case the system keeps running, loses and half-writes nothing, tells whoever is waiting, and works again by itself once the other side is back.
+- **A screen**: say what it shows while it loads, when there is nothing to show, and when a request fails. Text the user has not saved survives a failure, and the screen asks before something that cannot be undone. A deletion waits for the changes that are still being saved, so it takes nothing along that the screen shows as safe.
+
 A **wide refactor** (one mechanical change, such as renaming a column, whose blast radius fans across the whole codebase) cannot land green as a vertical slice. Sequence it as expand–contract: a slice that adds the new form beside the old, slices that migrate the call sites in batches sized by blast radius, then a slice that deletes the old form.
 
 ### 5. Check with the user
 
-Present the seams with their test types, and the slices (title, what each delivers, parallel or not) as a numbered list. Show each diagram step 3 changed, or give its path where the harness can't show it. When step 3 added or changed user stories, show those too. Ask:
+Check the plan yourself first, against the conversation and the code:
 
-- Do the seams match their expectations?
-- Does the architecture diagram show the structure they expect?
-- Does the security diagram let the right people in, and nobody else?
-- Do the user stories say what the user will get?
-- Does the granularity feel right: too coarse, too fine, anything to merge or split?
-- Are the slices marked parallel truly independent of each other?
-- Is the first slice the thinnest path worth building?
+- The seams are the fewest and highest that prove the feature.
+- The architecture diagram shows the agreed structure.
+- The security diagram lets the right people in, and nobody else.
+- The user stories say what the user will get.
+- No slice is too coarse or too fine, and none should be merged or split.
+- The slices marked parallel are truly independent of each other.
+- The first slice is the thinnest path worth building.
+- Every part of the plan serves something the user asked for, or a criterion from step 4. The rest comes out. A limit on how much people may do is there because the user agreed to that limit in answer to a question.
+
+Then present the plan in one message: the seams with their test types, and the slices (title, what each delivers, parallel or not) as a numbered list. Show each diagram step 3 changed, or give its path where the harness can't show it. When the security changed, say in a line who gets in and what only some of them may do. When step 3 added or changed user stories, show those too. Name every decision the conversation did not cover and you made yourself.
+
+Ask one question: does the user approve the plan, or what should change? A check you could not settle becomes a question of its own beside it, with your recommended answer.
 
 Iterate until the user approves.
 

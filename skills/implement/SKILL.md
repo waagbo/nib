@@ -30,7 +30,9 @@ A cloud session may be told to push only the branch it started on. Its checkout 
 
 Fetch the issue from the issue tracker. Read a local outline from the worktree, where earlier runs revised it. In an issue with a list of slices, the slice is the first unticked one. Any other issue, such as a bug or a triaged one carrying an agent brief, is itself the slice.
 
-The unticked slices directly after it join it in a **batch** when they are settled: their behaviour is clear and no open question hangs on them. Plan how the batch builds:
+Answer an open question yourself when the answer is cheap to change later, such as the length of a text: take the answer that loses no data and builds the least, and list it in the report. Any other open question is the user's, asked before its slice is built.
+
+The unticked slices directly after it join it in a **batch** when they are settled: their behaviour is clear and no open question of the user's hangs on them. Plan how the batch builds:
 
 - **In parallel**: neighbouring slices marked `(parallel)`, once the code confirms they share no module and no part of the domain.
 - **In order**: every other slice, and any whose overlap you cannot rule out.
@@ -45,11 +47,13 @@ Call the Skill tool with "nib:tdd" where possible, at the seams the outline agre
 
 Run typechecking regularly, single test files regularly, and the full test suite once at the end. `docs/testing.md` has the commands, when the repository has it.
 
+A new test that drives a browser or depends on time can pass by luck. Run it ten times in a row on its own before you commit it. One failure means a cause to find, in the test or in the code: a longer wait or a second try only hides it.
+
 When the build contradicts one of the outline's decisions, stop and put the contradiction to the user before building around it.
 
 Commit your work to the current branch.
 
-A **batch** builds in subagents, one per slice, while you orchestrate. Start each with a fresh context window, and brief it with the outline, its slice, and the four rules above; where a rule says stop, the subagent returns the contradiction to you, and you put it to the user.
+A **batch** builds in subagents, one per slice, while you orchestrate. Start each with a fresh context window, and brief it with the outline, its slice, and the five rules above; where a rule says stop, the subagent returns the contradiction to you, and you put it to the user. Have each return the choices it made where the outline was silent.
 
 - **In order**: dispatch one subagent at a time, in the issue's worktree. Take its slice through steps 4 and 5, then note the new `HEAD` and brief the next subagent from the revised outline. When the revision changes what a picked slice delivers, put the change to the user before building it.
 - **In parallel**: dispatch the subagents together, each in its own worktree, made the way step 1 makes one, on a branch that contains the commit noted last. When every one has returned, merge each branch into the current branch and run the full test suite on the result. Once the suite passes, remove each subagent's worktree and delete its branch with `git branch -d`. A merge conflict means the slices overlapped: resolve a mechanical one, and put any other to the user. The merged slices then take steps 4 and 5 together, as one turn in the order.
@@ -58,11 +62,13 @@ A **batch** builds in subagents, one per slice, while you orchestrate. Start eac
 
 Judge the size of the run by its diff since the commit noted last. It is **small** when it changes fewer than 100 lines outside tests and documents, and touches no access check, no secret and no data migration.
 
-Call the Skill tool with "nib:code-review", giving it the commit noted last as the fixed point and the slice, or every slice just merged, as the specification. Say so when the run is small: one reviewer then covers both axes. Fix what it finds, and write the test for every behaviour it reports as untested. When that changed the code or a test, run typechecking and the full test suite again, and commit once both pass.
+Call the Skill tool with "nib:code-review", giving it the commit noted last as the fixed point and the slice, or every slice just merged, as the specification. Say so when the run is small: one reviewer then covers both axes. Fix what it finds, and write the test for every behaviour it reports as untested, by the rules of step 3. When that changed the code or a test, run typechecking and the full test suite again, and commit once both pass.
 
 ## 5. Revise the outline
 
 First prove every acceptance criterion of the slice: by a test that passes, or by a check you run yourself on the running system. For a criterion marked `(by hand)`, give the user the steps and ask whether it passed. A slice with an unproven criterion stays unticked, and you tell the user which one.
+
+Then look at the screens again when the run changed a style or a component that several of them share, at any step. Look at every screen that uses it on the running system, in a wide and in a narrow window, with a long word in each text. A fix made here or during the proof can break another screen: after it, look again and run the full test suite.
 
 An outline is a draft that each slice corrects. Edit it on the issue tracker:
 
@@ -80,7 +86,7 @@ Commit the revision of a local outline, which is a file in the worktree. An issu
 
 **Push** the branch with `git push -u origin <branch>` when the repository has a remote, also when a run stops early: the next session may be on another machine, and finds only what was pushed. Name the branch on a `Branch:` line at the top of the issue, unless the issue is a file on that branch. When the push is refused, tell the user that the work exists only here.
 
-When every slice the run took is built, report what was built, the branch it is on, every change made to the outline, and the next slice or batch, which the user starts with `/nib:implement` in a fresh session.
+When every slice the run took is built, report what was built, the branch it is on, the choices made where the outline was silent, every change made to the outline, and the next slice or batch, which the user starts with `/nib:implement` in a fresh session.
 
 ## 6. Land the branch
 

@@ -30,7 +30,7 @@ Look for the originating spec, in this order:
 1. The spec the caller passed: a slice, an issue, or a path.
 2. Issue references in the commit messages (`#123`, `Closes #45`, etc.), fetched via the workflow in the tracker doc.
 3. A spec file under `docs/`, `specs/`, `journal/`, or `.scratch/` matching the branch name or feature.
-4. If nothing is found, ask the user where the spec is. If they say there isn't one, the **Spec** sub-agent will skip and report "no spec available".
+4. If nothing is found, ask the user where the spec is. If they say there isn't one, the **Spec** sub-agent checks only what needs no spec, as step 4 says.
 
 When the spec is an outline, pin down which of its slices the diff builds. Only those are under review: the rest are later work, not missing requirements.
 
@@ -74,9 +74,22 @@ When the caller says the change is **small**, start one sub-agent in place of th
 
 - The diff command and commit list.
 - The path or fetched contents of the spec and, for an outline, the slices under review.
-- The brief: "Report: (a) requirements the spec asked for that are missing or partial; (b) behaviour in the diff that wasn't asked for (scope creep); (c) requirements that look implemented but where the implementation looks wrong; (d) behaviour in the diff that no test exercises, unless `docs/testing.md` lists it as checked by hand or not covered. Check the edges of every rule the diff adds or applies: the last value it allows and the first it refuses each need a test. Quote the spec line for each finding that has one. Under 400 words."
+- The brief: "Report: (a) requirements the spec asked for that are missing or partial; (b) behaviour in the diff that wasn't asked for (scope creep); (c) requirements that look implemented but where the implementation looks wrong; (d) behaviour in the diff that no test exercises, unless `docs/testing.md` lists it as checked by hand or not covered; (e) the **connections** and (f) the **screens** the diff adds or uses that fail the checks below, whether or not the spec mentions them. Check the edges of every rule the diff adds or applies: the last value it allows and the first it refuses each need a test. Quote the spec line for each finding that has one. Under 600 words."
+- When the diff adds or uses a connection or a screen, the matching check, pasted in full:
 
-If the spec is missing, skip the Spec sub-agent and note this in the final report.
+  > **Connections.** List every place the diff reaches outside its own process: a network request, a database, a queue, a file share, a device, another service. Walk each one through five moments, in the code that runs, not in what the library promises:
+  >
+  > 1. The other side is down when the work starts.
+  > 2. It drops out halfway, after some of the work is done.
+  > 3. It is slow, or never answers.
+  > 4. It answers with an error, or with something unexpected.
+  > 5. It comes back.
+  >
+  > At each moment: the process keeps running, nothing is lost or half-written, work that is tried again is not done twice, every wait has a limit, whoever is waiting is told, and the system recovers without a restart. Follow the errors that arrive outside the call that caused them, such as an error event on a connection that is idle or in use: one without a handler can stop the whole process.
+
+  > **Screens.** Each screen shows something sensible while it loads, when there is nothing to show, and when a request fails. Text the user has not saved survives a failed request and a refresh of the data. The screen asks before something that cannot be undone. Follow every deletion while an earlier change is still being saved: it waits for that change, and takes nothing along that the screen already shows somewhere else.
+
+If the spec is missing, give the Spec sub-agent only (d), (e) and (f), and note the missing spec in the final report.
 
 ### 5. Aggregate
 

@@ -1,0 +1,5 @@
+interface:
+  display_name: "Documentation"
+  short_description: "Write or update the project's documents"
+policy:
+  allow_implicit_invocation: false
