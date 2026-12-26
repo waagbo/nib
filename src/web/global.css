@@ -88,6 +88,9 @@ textarea {
 
 /* A button that sends a form is the main action. */
 button {
+  /* A long name beside a button must not squeeze it and break its text. */
+  flex-shrink: 0;
+  overflow-wrap: normal;
   min-width: var(--target);
   padding: 0.4rem 0.9rem;
   color: white;

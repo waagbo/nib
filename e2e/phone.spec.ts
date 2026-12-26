@@ -122,3 +122,18 @@ test('no screen is wider than a phone', async ({ page }) => {
   await expect(page.getByRole('link', { name: 'Launch' })).toBeVisible();
   await fits();
 });
+
+test('a long email does not break the text of a button for a member', async ({ page, browser }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openBoard(page, { 'To do': [] });
+  const other = await browser.newContext();
+  const email = `a-person-with-a-very-long-address-${process.pid}@example.com`;
+  await other.request.post('/api/signup', { data: { name: 'Grace', email, password: 'correct horse' } });
+  await page.getByLabel('Email').fill(email);
+  await page.getByRole('button', { name: 'Invite' }).click();
+
+  const remove = page.getByRole('button', { name: 'Remove Grace' });
+  // One line of text gives the normal height of a button.
+  await expect(remove).toBeVisible();
+  expect((await remove.boundingBox())!.height).toBe(44);
+});

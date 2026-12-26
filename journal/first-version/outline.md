@@ -1,6 +1,6 @@
 # Feature: First version
 
-Status: ready-for-agent
+Status: done
 Category: enhancement
 
 ## Problem
@@ -140,7 +140,7 @@ A user name, board name or list name has a maximum of 100 characters. A card tit
   - A board or list name obeys the same rules as a new one: not empty, with a maximum of 100 characters.
   - A deleted list leaves no gap in the positions of the lists.
   - A request that waits while its board or list is deleted gets 404.
-- [ ] **6. Phone and visual style**: the app is pleasant to use, and a person can use the board on a phone.
+- [x] **6. Phone and visual style**: the app is pleasant to use, and a person can use the board on a phone.
   - A member can drag a card with touch and with the keyboard. A tap or the Enter key still opens a card.
   - A touch on a list can still scroll the page.
   - The buttons of boards, lists and members are easy to use with a finger (by hand).
@@ -151,4 +151,11 @@ A user name, board name or list name has a maximum of 100 characters. A card tit
 
 ## Comments
 
-Slice 6 is built, and its automatic tests pass. It has no tick, because the checks by hand are not done. `docs/testing.md` gives the steps under "Manual checks".
+The checks by hand for slice 6 used an emulated phone, 390 pixels wide, with touch:
+
+- The screens are usable, and nothing is cut off.
+- The buttons are easy to push.
+- A held card goes to the second or the third list, and the scroll does not go past it.
+- The screens look tidy. In the list of members, the text of the "Remove" button broke into two lines. This is now corrected.
+
+The check on a real phone was skipped. The user accepted the emulated check for now.
