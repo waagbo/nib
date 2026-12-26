@@ -1,6 +1,6 @@
 # Feature: taskboard
 
-Status: ready-for-agent
+Status: done
 Category: enhancement
 
 ## Problem
@@ -60,6 +60,7 @@ The [architecture and security](../../docs/architecture.md), the [tech stack](..
 - A card released anywhere under a list's column lands at the end of that list. Released beside the lists or under the "New list" form, it goes back.
 - On every screen size the member list is at most 8.5rem high and scrolls inside its box. Long names break onto more lines, and a long user name in the header is cut with "…".
 - A list name has a grip of dots in front of it.
+- Look: system font, light grey page, white cards and panels, blue main buttons. The user approved colours, spacing and phone layout on a computer screen and on an emulated phone (390 px). The member box stays as it is, also with nothing that shows it scrolls.
 - English. Each card has its own URL. The board reloads its data when the user returns to the tab.
 - Lists scroll sideways on a phone, where press and hold starts a drag.
 - A card is overdue from the day after its due date in the viewer's time zone, in every list.
@@ -79,7 +80,7 @@ Labels, comments, attachments, notifications, search, live updates, email verifi
 
 ## Open questions
 
-- What do the colours, spacing and phone layout look like? Slice 6, with the user, on the working app. A first proposal is built (system font, light grey page, white cards, blue main buttons); it waits for the user's approval.
+None.
 
 ## Slices
 
@@ -127,10 +128,11 @@ Labels, comments, attachments, notifications, search, live updates, email verifi
   - With `TRUST_PROXY` off, forwarded headers do not change the counted address. With it on, a client cannot choose the counted address by sending its own header in front of the proxy's.
   - The memory used for counting does not grow without end.
   - The API and browser tests still pass, although they sign up far more than 10 users.
-- [ ] **6. Look and phone layout**: the app looks tidy and is pleasant to use, also on a phone.
+- [x] **6. Look and phone layout**: the app looks tidy and is pleasant to use, also on a phone.
   - The user approves colours, spacing and phone layout of each screen (log in, sign up, My boards, board, card) on the running app, on a computer and on a phone (by hand).
   - On a 390 px screen only the lists scroll sideways, and the first list is in view when a board with 10 members opens.
   - A card dropped in the empty space below a short list lands at the end of that list (today it goes back).
   - A list name looks like something that can be dragged.
   - The drag and drop check on a real phone in the testing document passes, for cards and for list names (by hand).
-  - Built and proven by browser tests: the 390 px criterion and the drop below a short list. The grip on list names is built and checked on screenshots. The two checks by hand are open.
+  - Proven: the 390 px criterion and the drop below a short list by browser tests, the grip on list names on screenshots, and the look by the user's approval (on an emulated phone, not a real one).
+  - **The drag and drop check on a real phone was skipped.** The user tried it on an emulated phone with touch and accepted that for now: a swipe scrolls and moves nothing, press and hold lifts a card, the drag stops at the wanted list, and the order stays after a reload. List names were not part of that report; the browser tests drag them by touch. The steps for a real phone are in [the testing document](../../docs/testing.md).
