@@ -62,7 +62,7 @@ Check the plan yourself first, against the conversation and the code:
 - The first slice is the thinnest path worth building.
 - Every part of the plan serves something the user asked for, or a criterion from step 4. The rest comes out. A limit on how much people may do is there because the user agreed to that limit in answer to a question.
 
-Then present the plan in one message: the seams with their test types, and the slices (title, what each delivers, parallel or not) as a numbered list. Show each diagram step 3 changed, or give its path where the harness can't show it. When the security changed, say in a line who gets in and what only some of them may do. When step 3 added or changed user stories, show those too. Name every decision the conversation did not cover and you made yourself.
+Then present the plan in one message that ends your turn: the seams with their test types, and the slices (title, what each delivers, parallel or not) as a numbered list. Show each diagram step 3 changed, or give its path where the harness can't show it. When the security changed, say in a line who gets in and what only some of them may do. When step 3 added or changed user stories, show those too. Name every decision the conversation did not cover and you made yourself.
 
 Ask one question: does the user approve the plan, or what should change? A check you could not settle becomes a question of its own beside it, with your recommended answer.
 

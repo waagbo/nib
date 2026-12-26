@@ -35,7 +35,7 @@ Then pick a flow for what you are building:
 | [Agentic Engineering](#agentic-engineering) | Apps that people rely on | You settle the plan. The agent builds it slice by slice, and each slice is reviewed. |
 | [Vibe Coding](#vibe-coding) | Prototypes and your own tools | You settle the rules in a user story. The agent builds all of it on its own. |
 
-In our benchmark of one small app, building with Vibe Coding cost about a fifth of Agentic Engineering. The price is that the agent builds what the story says, and tends to forget what it leaves out.
+In our benchmark of one small app, building with Vibe Coding cost about a quarter of Agentic Engineering. The price is that the agent builds what the story says, and tends to forget what it leaves out.
 
 <img src="docs/flow.drawio.svg" alt="Two flows, after /nib:setup once per repository. Agentic Engineering, for apps that people rely on: /nib:sketch and /nib:outline in one session, then /nib:implement in a fresh session per run until no slice remains. Below it, /nib:experiment takes a question from the sketch that talking can't settle and returns a verdict. Vibe Coding, for prototypes and your own tools: /nib:user-story posts the story as an issue, then /nib:vibe builds it in a fresh session, in two passes.">
 
@@ -84,7 +84,7 @@ The three diagrams are in the style of the one above, in `docs/architecture/` an
 
 ### Under the hood
 
-The eleven commands above are the whole `/nib:` menu. They lean on internal skills the agent loads by itself: [grilling](skills/grilling/SKILL.md), [domain-modeling](skills/domain-modeling/SKILL.md), [tdd](skills/tdd/SKILL.md), [code-review](skills/code-review/SKILL.md), [codebase-design](skills/codebase-design/SKILL.md), [architecture](skills/architecture/SKILL.md), [testing](skills/testing/SKILL.md), [stories](skills/stories/SKILL.md), [diagram](skills/diagram/SKILL.md), [technical-english](skills/technical-english/SKILL.md), [pr](skills/pr/SKILL.md), [prototype](skills/prototype/SKILL.md), and [writing-for-agents](skills/writing-for-agents/SKILL.md).
+The eleven commands above are the whole `/nib:` menu. They lean on internal skills the agent loads by itself: [grilling](skills/grilling/SKILL.md), [domain-modeling](skills/domain-modeling/SKILL.md), [tdd](skills/tdd/SKILL.md), [code-review](skills/code-review/SKILL.md), [architecture](skills/architecture/SKILL.md), [testing](skills/testing/SKILL.md), [stories](skills/stories/SKILL.md), [diagram](skills/diagram/SKILL.md), [technical-english](skills/technical-english/SKILL.md), [pr](skills/pr/SKILL.md), [prototype](skills/prototype/SKILL.md), and [writing-for-agents](skills/writing-for-agents/SKILL.md).
 
 In Claude Code, a [hook](hooks/session_title.py) titles each session after the command it is running, such as `Implement: #42 <issue title>`, so sessions are easy to find again. A title you set yourself is kept. It needs `python3`, and `gh` to look up issue titles.
 
