@@ -1,7 +1,11 @@
-import { useState, type FormEvent } from "react";
+import { DndContext, DragOverlay, useDroppable } from "@dnd-kit/core";
+import { SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
+import { useState, type FormEvent, type ReactNode } from "react";
 import { api, type BoardDetails, type Card, type List, type User } from "./api.js";
 import { CardDialog } from "./CardDialog.js";
 import { formatDate, useToday } from "./dates.js";
+import { listDropId, useCardDragging } from "./dragging.js";
 import { useBoardChange } from "./useBoardChange.js";
 
 interface Props {
@@ -20,6 +24,8 @@ export function Lists({ board, reload, fail, disabled }: Props) {
   const [opened, setOpened] = useState<Card>();
   const current = board.lists.flatMap((list) => list.cards).find((card) => card.id === opened?.id);
   if (current && current !== opened) setOpened(current);
+  const { lists, draggedId, context } = useCardDragging(board.lists, change);
+  const dragged = lists.flatMap((list) => list.cards).find((card) => card.id === draggedId);
 
   async function add(event: FormEvent) {
     event.preventDefault();
@@ -34,18 +40,24 @@ export function Lists({ board, reload, fail, disabled }: Props) {
         </p>
       )}
       <div className="lists">
-        {board.lists.map((list, index) => (
-          <ListPanel
-            key={list.id}
-            list={list}
-            members={board.members}
-            today={today}
-            isLast={index === board.lists.length - 1}
-            change={change}
-            disabled={busy || disabled}
-            onOpen={setOpened}
-          />
-        ))}
+        <DndContext {...context}>
+          {lists.map((list, index) => (
+            <ListPanel
+              key={list.id}
+              list={list}
+              members={board.members}
+              today={today}
+              isLast={index === lists.length - 1}
+              change={change}
+              disabled={busy || disabled}
+              onOpen={setOpened}
+            />
+          ))}
+          {/* Drawn over the page, so the sideways scrolling of the Lists can't cut it off. */}
+          <DragOverlay>
+            {dragged && <CardFace card={dragged} members={board.members} today={today} onOpen={setOpened} />}
+          </DragOverlay>
+        </DndContext>
         <form className="list" onSubmit={add}>
           <input value={name} onChange={(e) => setName(e.target.value)} aria-label="New list name" placeholder="New list name" />
           <button disabled={busy || disabled}>Add list</button>
@@ -56,6 +68,7 @@ export function Lists({ board, reload, fail, disabled }: Props) {
           key={opened.id}
           card={current ?? opened}
           members={board.members}
+          lists={board.lists}
           gone={!current}
           reload={reload}
           fail={fail}
@@ -81,6 +94,8 @@ function ListPanel({ list, members, today, isLast, change, disabled, onOpen }: P
   // The new name while renaming, otherwise undefined.
   const [draft, setDraft] = useState<string>();
   const [title, setTitle] = useState("");
+  // The whole List takes drops, so an empty one can.
+  const { setNodeRef } = useDroppable({ id: listDropId(list.id) });
 
   async function addCard(event: FormEvent) {
     event.preventDefault();
@@ -100,7 +115,7 @@ function ListPanel({ list, members, today, isLast, change, disabled, onOpen }: P
   }
 
   return (
-    <div className="list">
+    <div className="list" ref={setNodeRef}>
       {draft !== undefined ? (
         <form onSubmit={rename}>
           <input value={draft} onChange={(e) => setDraft(e.target.value)} aria-label="List name" autoFocus />
@@ -138,15 +153,17 @@ function ListPanel({ list, members, today, isLast, change, disabled, onOpen }: P
           </div>
         </>
       )}
-      {list.cards.length > 0 && (
-        <ul className="cards">
-          {list.cards.map((card) => (
-            <li key={card.id}>
-              <CardFace card={card} members={members} today={today} onOpen={onOpen} />
-            </li>
-          ))}
-        </ul>
-      )}
+      <SortableContext items={list.cards.map((card) => card.id)} strategy={verticalListSortingStrategy}>
+        {list.cards.length > 0 && (
+          <ul className="cards">
+            {list.cards.map((card) => (
+              <DraggableCard key={card.id} id={card.id} disabled={disabled}>
+                <CardFace card={card} members={members} today={today} onOpen={onOpen} />
+              </DraggableCard>
+            ))}
+          </ul>
+        )}
+      </SortableContext>
       <form onSubmit={addCard}>
         <input
           value={title}
@@ -157,6 +174,21 @@ function ListPanel({ list, members, today, isLast, change, disabled, onOpen }: P
         <button disabled={disabled}>Add card</button>
       </form>
     </div>
+  );
+}
+
+/** A place in a List that can be dragged. The keyboard moves Cards with "Move to" on the open Card. */
+function DraggableCard({ id, disabled, children }: { id: number; disabled: boolean; children: ReactNode }) {
+  const { listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id, disabled });
+  return (
+    <li
+      ref={setNodeRef}
+      className={isDragging ? "dragging" : undefined}
+      style={{ transform: CSS.Translate.toString(transform), transition }}
+      {...listeners}
+    >
+      {children}
+    </li>
   );
 }
 

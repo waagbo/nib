@@ -266,6 +266,20 @@ button.card {
   color: var(--ink);
 }
 
+/* Holding a Card must pick it up, not select its text or open a menu. Swipes still scroll. */
+.cards li,
+button.card {
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+/* Where the Card being dragged will land. */
+.cards li.dragging {
+  opacity: 0.4;
+}
+
 .card-details {
   display: flex;
   flex-wrap: wrap;
@@ -289,6 +303,26 @@ button.card.overdue {
   display: grid;
   gap: 0.5rem;
   justify-items: start;
+}
+
+.move {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.5rem;
+  min-width: 0;
+  margin: 0;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+
+.move label:first-of-type {
+  flex: 1 1 10rem;
+  min-width: 0;
+}
+
+.move label:last-of-type {
+  flex: 0 0 6rem;
 }
 
 .card-dialog {

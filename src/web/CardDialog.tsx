@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
-import { api, type Card, type User } from "./api.js";
+import { api, type Card, type List, type User } from "./api.js";
+import { MoveCard } from "./MoveCard.js";
 import { useBoardChange } from "./useBoardChange.js";
 
 interface Props {
   /** The Card as the Board has it now, or as it was last seen if it is gone. */
   card: Card;
   members: User[];
+  lists: List[];
   gone: boolean;
   reload: () => Promise<void>;
   fail: (failure: unknown) => void;
@@ -16,7 +18,7 @@ type Fields = Pick<Card, "title" | "description" | "dueDate" | "assigneeId">;
 
 const DISCARD = "Discard your unsaved changes to this card?";
 
-export function CardDialog({ card, members, gone, reload, fail, onClose }: Props) {
+export function CardDialog({ card, members, lists, gone, reload, fail, onClose }: Props) {
   const path = `/api/cards/${card.id}`;
   const { change, problem, busy } = useBoardChange(reload, fail);
   // Only what has been edited, so the rest follows the Board and isn't written back over others' changes.
@@ -67,6 +69,11 @@ export function CardDialog({ card, members, gone, reload, fail, onClose }: Props
     // With nothing to save, stay only to keep showing that the Card is gone.
     if (!dirty) return gone ? undefined : onClose();
     if (await change(() => api("PATCH", path, edits))) closeAfterRequest();
+  }
+
+  // At once, not with Save: unsaved changes stay as they are.
+  async function move(listId: number, position: number) {
+    await change(() => api("POST", `${path}/move`, { listId, position }));
   }
 
   async function remove() {
@@ -138,6 +145,7 @@ export function CardDialog({ card, members, gone, reload, fail, onClose }: Props
             )}
           </select>
         </label>
+        {!gone && <MoveCard card={card} lists={lists} disabled={busy} onMove={move} />}
         <div className="buttons">
           <button disabled={busy}>Save</button>
           <button type="button" className="quiet" onClick={close}>

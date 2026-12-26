@@ -49,6 +49,15 @@ export function assignee(value: unknown) {
   return value;
 }
 
+/** The List a Card is to move to, as an id. Whether it is on the Card's Board is for the caller to check. */
+export function destination(value: unknown) {
+  // Ids are PostgreSQL integers, so nothing else can name a List.
+  if (typeof value !== "number" || !Number.isInteger(value) || value < 1 || value > 2 ** 31 - 1) {
+    throw new HttpError(400, "Say which list to move the card to");
+  }
+  return value;
+}
+
 /** A place in an order, counting from 0. It may be past the end. */
 export function position(value: unknown) {
   if (typeof value !== "number" || !Number.isInteger(value) || value < 0) {

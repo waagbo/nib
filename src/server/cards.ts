@@ -2,7 +2,7 @@ import type { FastifyInstance, FastifyRequest } from "fastify";
 import type pg from "pg";
 import { changingBoard, parseId } from "./access.js";
 import { HttpError } from "./errors.js";
-import { assignee, assigneeNotAMember, description, dueDate, fields, requiredText } from "./input.js";
+import { assignee, assigneeNotAMember, description, destination, dueDate, fields, position, requiredText } from "./input.js";
 import { currentList, listNotFound, requireList, type ListRequest } from "./lists.js";
 import type { SessionStore } from "./sessions.js";
 
@@ -113,6 +113,47 @@ export function cardRoutes(app: FastifyInstance, pool: pg.Pool, sessionStore: Se
       );
       // Deleted since we looked.
       if (!rows[0]) throw cardNotFound();
+      return rows[0];
+    });
+  });
+
+  app.post<CardRequest>("/api/cards/:id/move", async (request) => {
+    const { userId, boardId, cardId } = await requireCard(request, pool, sessionStore);
+    const body = fields(request.body);
+    const listId = destination(body.listId);
+    const wanted = position(body.position);
+    return changingBoard(pool, boardId, userId, cardNotFound, async (client) => {
+      const { rows: found } = await client.query<{ listId: number; position: number }>(
+        'SELECT list_id AS "listId", position FROM cards WHERE id = $1',
+        [cardId],
+      );
+      const from = found[0];
+      // Deleted since we looked.
+      if (!from) throw cardNotFound();
+      const { rows: target } = await client.query<{ boardId: number }>(
+        'SELECT board_id AS "boardId" FROM lists WHERE id = $1',
+        [listId],
+      );
+      if (!target[0]) throw listNotFound();
+      if (target[0].boardId !== boardId) throw new HttpError(400, "A card can only move to a list on its own board");
+      const { rows: counted } = await client.query<{ others: number }>(
+        "SELECT count(*)::integer AS others FROM cards WHERE list_id = $1 AND id <> $2",
+        [listId, cardId],
+      );
+      const to = Math.min(wanted, counted[0]!.others);
+      // Close the gap it leaves, then open one where it goes. Positions may clash until the end.
+      await client.query("UPDATE cards SET position = position - 1 WHERE list_id = $1 AND position > $2", [
+        from.listId,
+        from.position,
+      ]);
+      await client.query(
+        "UPDATE cards SET position = position + 1 WHERE list_id = $1 AND position >= $2 AND id <> $3",
+        [listId, to, cardId],
+      );
+      const { rows } = await client.query<Card>(
+        `UPDATE cards SET list_id = $2, position = $3 WHERE id = $1 RETURNING ${CARD_COLUMNS}`,
+        [cardId, listId, to],
+      );
       return rows[0];
     });
   });
