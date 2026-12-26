@@ -42,10 +42,10 @@
 }
 .delete {
   margin-left: auto;
-  color: #ae2a19;
+  color: var(--danger);
 }
 /* Near the top on a phone, so that the keyboard comes up under the card and not over it. */
-@media (max-width: 40rem) {
+@media (max-width: 40rem), (max-height: 30rem) and (pointer: coarse) {
   .dialog {
     margin-top: 0.5rem;
   }

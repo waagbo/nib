@@ -11,10 +11,10 @@ export function inWords({ validation }: FastifyError): string | undefined {
   const problem = validation?.[0];
   const field = problem?.instancePath.slice(1);
   if (!problem || !field) return;
-  if (field === 'email') return email;
-  if (field === 'dueDate') return date;
-  const { limit } = problem.params;
-  if (problem.keyword === 'pattern') return `the ${field} can’t be blank`;
-  if (problem.keyword === 'minLength') return `the ${field} needs at least ${limit} characters`;
-  if (problem.keyword === 'maxLength') return `the ${field} can have at most ${limit} characters`;
+  const { keyword, params } = problem;
+  // A pattern stands for "not blank" everywhere but on these two.
+  if (field === 'dueDate') return keyword === 'pattern' || keyword === 'format' ? date : undefined;
+  if (keyword === 'pattern') return field === 'email' ? email : `the ${field} can’t be blank`;
+  if (keyword === 'minLength') return `the ${field} needs at least ${params.limit} characters`;
+  if (keyword === 'maxLength') return `the ${field} can have at most ${params.limit} characters`;
 }

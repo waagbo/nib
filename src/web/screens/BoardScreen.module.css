@@ -57,7 +57,7 @@
 /* Quieter than the other buttons that send a form: there is one in every list. */
 .list form button:not([type]),
 .addList form button:not([type]) {
-  background: rgb(9 30 66 / 8%);
+  background: var(--faint);
   color: inherit;
 }
 .titleBar {
@@ -123,20 +123,20 @@
   gap: 0.25rem 0.75rem;
   margin-top: 0.5rem;
   font-size: 0.875rem;
-  color: #5e6c84;
+  color: var(--muted);
 }
 /* Words as well as colour, for those who can't tell the colours apart. */
 .overdue {
   padding: 0 0.375rem;
   border-radius: 4px;
-  background: #ffd5d2;
-  color: #ae2a19;
+  background: var(--danger-tint);
+  color: var(--danger);
 }
 .assignee {
   margin-left: auto;
 }
 /* A phone, held either way up: the lists get the screen, and the rest waits in the board menu. */
-@media (max-width: 40rem), (max-height: 30rem) {
+@media (max-width: 40rem), (max-height: 30rem) and (pointer: coarse) {
   .menuToggle {
     display: block;
     order: 1;
@@ -145,7 +145,8 @@
     order: 2;
     flex-basis: 100%;
   }
-  .screen:not([data-menu-open]) .inMenu {
+  /* A failure shows itself, also when the menu was closed before the answer came. */
+  .screen:not([data-menu-open]) .inMenu:not(:has([role='alert'])) {
     display: none;
   }
 }

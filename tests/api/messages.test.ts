@@ -19,6 +19,8 @@ test('a form filled in wrong is answered in words for people', async () => {
     [visitor, '/api/signup', { ...signup, name: 'a'.repeat(101) }, 'the name can have at most 100 characters'],
     [visitor, '/api/signup', { ...signup, email: 'bo' }, 'enter an email address, such as name@example.com'],
     [visitor, '/api/signup', { ...signup, password: 'short' }, 'the password needs at least 8 characters'],
+    [visitor, '/api/signup', { ...signup, email: `${'a'.repeat(243)}@example.com` }, 'the email can have at most 254 characters'],
+    [visitor, '/api/signup', { ...signup, password: 'a'.repeat(1025) }, 'the password can have at most 1024 characters'],
     [ada, '/api/boards', { name: ' ' }, 'the name can’t be blank'],
     [ada, `/api/boards/${board.id}/members`, { email: ' ' }, 'enter an email address, such as name@example.com'],
     [ada, `/api/lists/${list.id}/cards`, { title: 'a'.repeat(501) }, 'the title can have at most 500 characters'],
