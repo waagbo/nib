@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { addCard, addList, card, centre, createBoard, drag, list, signUp, titles, touch } from '../support/board.js';
+import { addCard, addList, card, centre, createBoard, drag, dragWithoutWaiting, list, signUp, titles, touch } from '../support/board.js';
 
 async function boardWithCards(page: Page) {
   await signUp(page);
@@ -60,14 +60,7 @@ test('a failed move says so and shows the board as the server has it', async ({ 
   const from = await centre(card(page, 'Charlie'));
   const to = await centre(card(page, 'Alpha'));
   const answered = page.waitForResponse('**/move');
-  if (hasTouch) await touch(page, from, to, 400);
-  else {
-    await page.mouse.move(from.x, from.y);
-    await page.mouse.down();
-    await page.mouse.move(to.x, to.y, { steps: 20 });
-    await page.waitForTimeout(100);
-    await page.mouse.up();
-  }
+  await dragWithoutWaiting(page, hasTouch, from, to);
   await answered;
 
   await expect(page.getByRole('alert')).toHaveText('The card was not moved: something went wrong');

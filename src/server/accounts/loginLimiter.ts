@@ -16,12 +16,15 @@ export function createLoginLimiter(now: () => number) {
 
   return {
     /**
+     * The email must already be lower-cased the way the database compares it, or two spellings
+     * of one account would be counted apart.
+     *
      * Counts a try as failed before its password is checked, so that tries sent at once
      * can't slip past. Returns how to take that back, or null when the pair is blocked.
      */
     attempt(email: string, address: string): { succeeded: () => void } | null {
       sweep();
-      const key = JSON.stringify([email.trim().toLowerCase(), address]);
+      const key = JSON.stringify([email, address]);
       const times = recent(failures.get(key) ?? []);
       if (times.length >= limit) return null;
       const time = now();

@@ -1,8 +1,11 @@
 import { once } from 'node:events';
 import { connect } from 'node:net';
 import { expect, test } from '@playwright/test';
+import { signUp } from '../support/board.js';
 import { createDatabase } from '../support/database.js';
 import { startServer } from '../support/server.js';
+
+test.use({ baseURL: 'http://localhost:3000' });
 
 test('npm start serves the app on port 3000 when PORT is unset, also a second time', async ({ page }) => {
   const database = await createDatabase();
@@ -10,13 +13,7 @@ test('npm start serves the app on port 3000 when PORT is unset, also a second ti
     let server = await startServer({ DATABASE_URL: database.url });
     try {
       expect(server.url).toBe('http://localhost:3000');
-      await page.goto(server.url);
-      await page.getByRole('button', { name: 'Create an account' }).click();
-      await page.getByLabel('Name').fill('Ada');
-      await page.getByLabel('Email').fill('ada@example.com');
-      await page.getByLabel('Password').fill('correct horse');
-      await page.getByRole('button', { name: 'Sign up' }).click();
-      await expect(page.getByRole('heading', { name: 'My boards' })).toBeVisible();
+      await signUp(page);
 
       // A browser may hold a connection it has not used yet. Stopping must not wait for it.
       const idle = connect(3000, 'localhost').on('error', () => {});

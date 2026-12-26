@@ -2,6 +2,7 @@ import type { Card } from '../../shared/api.js';
 import { HttpError } from '../errors.js';
 import type { Tx } from './access.js';
 import { isId } from './access.js';
+import { nextPosition } from './positions.js';
 
 export const cardColumns = [
   'cards.id',
@@ -14,14 +15,10 @@ export const cardColumns = [
 ] as const;
 
 export async function addCard(tx: Tx, listId: string, title: string): Promise<Card> {
-  const { count } = await tx
-    .selectFrom('cards')
-    .select((eb) => eb.fn.countAll<string>().as('count'))
-    .where('list_id', '=', listId)
-    .executeTakeFirstOrThrow();
+  const position = await nextPosition(tx, { kind: 'list', id: listId });
   return tx
     .insertInto('cards')
-    .values({ list_id: listId, title, position: Number(count) })
+    .values({ list_id: listId, title, position })
     .returning(cardColumns)
     .executeTakeFirstOrThrow();
 }
@@ -42,13 +39,9 @@ export async function moveCard(tx: Tx, boardId: string, cardId: string, listId: 
     .where('position', '>', card.position)
     .execute();
 
-  const { count } = await tx
-    .selectFrom('cards')
-    .select((eb) => eb.fn.countAll<string>().as('count'))
-    .where('list_id', '=', listId)
-    .where('id', '!=', cardId)
-    .executeTakeFirstOrThrow();
-  const target = Math.min(position, Number(count));
+  // The card itself still counts in its own list, though it is not one of the others there.
+  const others = (await nextPosition(tx, { kind: 'list', id: listId })) - (card.list_id === listId ? 1 : 0);
+  const target = Math.min(position, others);
 
   await tx
     .updateTable('cards')

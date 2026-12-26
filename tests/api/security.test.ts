@@ -127,3 +127,14 @@ test('failed logins sent all at once are limited too', async () => {
   const answers = await Promise.all(Array.from({ length: 14 }, () => login('dee@example.com', 'wrong horse')));
   expect(answers.map((a) => a.status).sort()).toEqual([...Array(10).fill(401), ...Array(4).fill(429)]);
 });
+
+// JavaScript and PostgreSQL lower-case some letters differently, İ among them.
+test('spellings of an email that find the same account share its failed logins', async () => {
+  await signedUp(testApp, 'iris@example.com', 'Iris');
+  for (let i = 0; i < 10; i++) {
+    expect((await login('iris@example.com', 'wrong horse')).status).toBe(401);
+  }
+  for (const spelling of ['İris@example.com', 'irİs@example.com', 'IRIS@example.com']) {
+    expect((await login(spelling, password)).status, spelling).toBe(429);
+  }
+});

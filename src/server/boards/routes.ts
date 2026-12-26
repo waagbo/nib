@@ -1,15 +1,19 @@
 import type { FastifyInstance } from 'fastify';
-import type { Board, BoardDetails, List } from '../../shared/api.js';
+import type {
+  Board,
+  BoardDetails,
+  CreateBoardBody,
+  CreateCardBody,
+  CreateListBody,
+  List,
+  MoveCardBody,
+} from '../../shared/api.js';
 import type { Sessions } from '../accounts/sessions.js';
 import type { Database } from '../db/database.js';
-import { changeBoard, readBoard, type Tx } from './access.js';
+import { bodySchema, text } from '../schema.js';
+import { boardColumns, changeBoard, readBoard, type Tx } from './access.js';
 import { addCard, cardColumns, moveCard } from './cards.js';
-
-/** A body with just these fields, all required. */
-const body = (properties: Record<string, object>) => ({
-  schema: { body: { type: 'object', required: Object.keys(properties), additionalProperties: false, properties } },
-});
-const text = (maxLength: number) => ({ type: 'string', maxLength, pattern: '\\S' });
+import { nextPosition } from './positions.js';
 
 const listColumns = ['id', 'name', 'position'] as const;
 
@@ -44,17 +48,17 @@ export async function boardsRoutes(app: FastifyInstance, { db, sessions }: { db:
       .selectFrom('boards')
       .innerJoin('board_members', 'board_members.board_id', 'boards.id')
       .where('board_members.user_id', '=', request.user.id)
-      .select(['boards.id', 'boards.name', 'boards.owner_id as ownerId'])
+      .select(boardColumns)
       .orderBy('boards.created_at')
       .execute(),
   );
 
-  app.post<{ Body: { name: string } }>('/api/boards', body({ name: text(100) }), async (request, reply) => {
+  app.post<{ Body: CreateBoardBody }>('/api/boards', bodySchema<CreateBoardBody>({ name: text(100) }), async (request, reply) => {
     const board: Board = await db.transaction().execute(async (tx) => {
       const created = await tx
         .insertInto('boards')
         .values({ name: request.body.name.trim(), owner_id: request.user.id })
-        .returning(['id', 'name', 'owner_id as ownerId'])
+        .returning(boardColumns)
         .executeTakeFirstOrThrow();
       await tx.insertInto('board_members').values({ board_id: created.id, user_id: request.user.id }).execute();
       return created;
@@ -63,22 +67,18 @@ export async function boardsRoutes(app: FastifyInstance, { db, sessions }: { db:
   });
 
   app.get<{ Params: { id: string } }>('/api/boards/:id', async (request) =>
-    readBoard(db, request.user.id, { board: request.params.id }, boardDetails),
+    readBoard(db, request.user.id, { kind: 'board', id: request.params.id }, boardDetails),
   );
 
-  app.post<{ Params: { id: string }; Body: { name: string } }>(
+  app.post<{ Params: { id: string }; Body: CreateListBody }>(
     '/api/boards/:id/lists',
-    body({ name: text(100) }),
+    bodySchema<CreateListBody>({ name: text(100) }),
     async (request, reply) => {
-      const list: List = await changeBoard(db, request.user.id, { board: request.params.id }, async (tx, board) => {
-        const { count } = await tx
-          .selectFrom('lists')
-          .select((eb) => eb.fn.countAll<string>().as('count'))
-          .where('board_id', '=', board.id)
-          .executeTakeFirstOrThrow();
+      const list: List = await changeBoard(db, request.user.id, { kind: 'board', id: request.params.id }, async (tx, board) => {
+        const position = await nextPosition(tx, { kind: 'board', id: board.id });
         return tx
           .insertInto('lists')
-          .values({ board_id: board.id, name: request.body.name.trim(), position: Number(count) })
+          .values({ board_id: board.id, name: request.body.name.trim(), position })
           .returning(listColumns)
           .executeTakeFirstOrThrow();
       });
@@ -86,25 +86,25 @@ export async function boardsRoutes(app: FastifyInstance, { db, sessions }: { db:
     },
   );
 
-  app.post<{ Params: { id: string }; Body: { title: string } }>(
+  app.post<{ Params: { id: string }; Body: CreateCardBody }>(
     '/api/lists/:id/cards',
-    body({ title: text(500) }),
+    bodySchema<CreateCardBody>({ title: text(500) }),
     async (request, reply) => {
       const listId = request.params.id;
-      const card = await changeBoard(db, request.user.id, { list: listId }, (tx) =>
+      const card = await changeBoard(db, request.user.id, { kind: 'list', id: listId }, (tx) =>
         addCard(tx, listId, request.body.title.trim()),
       );
       return reply.code(201).send(card);
     },
   );
 
-  app.post<{ Params: { id: string }; Body: { listId: string; position: number } }>(
+  app.post<{ Params: { id: string }; Body: MoveCardBody }>(
     '/api/cards/:id/move',
-    body({ listId: { type: 'string' }, position: { type: 'integer', minimum: 0 } }),
+    bodySchema<MoveCardBody>({ listId: { type: 'string' }, position: { type: 'integer', minimum: 0 } }),
     async (request) => {
       const { listId, position } = request.body;
       const cardId = request.params.id;
-      return changeBoard(db, request.user.id, { card: cardId }, (tx, board) =>
+      return changeBoard(db, request.user.id, { kind: 'card', id: cardId }, (tx, board) =>
         moveCard(tx, board.id, cardId, listId, position),
       );
     },

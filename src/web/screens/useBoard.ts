@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { BoardDetails, Card, List } from '../../shared/api';
+import type { BoardDetails, Card, CreateCardBody, CreateListBody, List, MoveCardBody } from '../../shared/api';
 import { api, message, RequestError } from '../api';
 
 /**
@@ -9,28 +9,57 @@ import { api, message, RequestError } from '../api';
 export function useBoard(boardId: string) {
   const [board, setBoard] = useState<BoardDetails>();
   const [error, setError] = useState('');
-  const moves = useRef(Promise.resolve());
+  /**
+   * Every request waits for the ones before it, so the server gets changes in the order they
+   * were made, and a reload never reads the board from before a change still to be sent.
+   */
+  const queue = useRef(Promise.resolve());
+  /** Moves already on screen that the server has not answered. */
+  const movesWaiting = useRef(0);
+  /** The screen may differ from the server, and has to be read again. */
+  const stale = useRef(false);
 
-  const load = useCallback(async () => {
+  const enqueue = useCallback(<T,>(task: () => Promise<T>): Promise<T> => {
+    const result = queue.current.then(task);
+    queue.current = result.then(
+      () => {},
+      () => {},
+    );
+    return result;
+  }, []);
+
+  /**
+   * Shows the board as the server has it. With moves still to be sent, that would take them off
+   * the screen, so it is left to the last of them.
+   */
+  const reload = useCallback(async () => {
+    stale.current = true;
+    if (movesWaiting.current > 0) return;
     try {
-      setBoard(await api<BoardDetails>('GET', `/api/boards/${boardId}`));
+      const fresh = await api<BoardDetails>('GET', `/api/boards/${boardId}`);
+      // Moved again while this was on its way.
+      if (movesWaiting.current > 0) return;
+      stale.current = false;
+      setBoard(fresh);
     } catch (failure) {
       setBoard(undefined);
       setError(message(failure));
     }
   }, [boardId]);
 
-  useEffect(() => void load(), [load]);
+  useEffect(() => void enqueue(reload), [enqueue, reload]);
 
-  async function change<T>(request: () => Promise<T>, apply: (board: BoardDetails, answer: T) => BoardDetails) {
-    try {
-      const answer = await request();
-      setBoard((current) => current && apply(current, answer));
-    } catch (failure) {
-      // Gone meanwhile: show the board as it is now.
-      if (failure instanceof RequestError && failure.status === 404) await load();
-      throw failure;
-    }
+  function change<T>(request: () => Promise<T>, apply: (board: BoardDetails, answer: T) => BoardDetails) {
+    return enqueue(async () => {
+      try {
+        const answer = await request();
+        setBoard((current) => current && apply(current, answer));
+      } catch (failure) {
+        // Gone meanwhile: show the board as it is now.
+        if (failure instanceof RequestError && failure.status === 404) await reload();
+        throw failure;
+      }
+    });
   }
 
   return {
@@ -39,13 +68,13 @@ export function useBoard(boardId: string) {
 
     addList: (name: string) =>
       change(
-        () => api<List>('POST', `/api/boards/${boardId}/lists`, { name }),
+        () => api<List>('POST', `/api/boards/${boardId}/lists`, { name } satisfies CreateListBody),
         (current, list) => ({ ...current, lists: [...current.lists, { ...list, cards: [] }] }),
       ),
 
     addCard: (listId: string, title: string) =>
       change(
-        () => api<Card>('POST', `/api/lists/${listId}/cards`, { title }),
+        () => api<Card>('POST', `/api/lists/${listId}/cards`, { title } satisfies CreateCardBody),
         (current, card) => ({
           ...current,
           lists: current.lists.map((list) => (list.id === listId ? { ...list, cards: [...list.cards, card] } : list)),
@@ -56,14 +85,16 @@ export function useBoard(boardId: string) {
     moveCard(cardId: string, listId: string, position: number) {
       setError('');
       setBoard((current) => current && withCardAt(current, cardId, listId, position));
-      // One at a time, so that the server gets the moves in the order they were made.
-      moves.current = moves.current.then(async () => {
+      movesWaiting.current++;
+      void enqueue(async () => {
         try {
-          await api('POST', `/api/cards/${cardId}/move`, { listId, position });
+          await api('POST', `/api/cards/${cardId}/move`, { listId, position } satisfies MoveCardBody);
         } catch (failure) {
           setError(`The card was not moved: ${message(failure)}`);
-          await load();
+          stale.current = true;
         }
+        movesWaiting.current--;
+        if (stale.current) await reload();
       });
     },
   };

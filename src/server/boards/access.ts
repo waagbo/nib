@@ -4,7 +4,9 @@ import type { Database, Schema } from '../db/database.js';
 import { HttpError } from '../errors.js';
 
 /** What a request names: a board, or something on one. */
-export type Target = { board: string } | { list: string } | { card: string };
+export type Target = { kind: 'board' | 'list' | 'card'; id: string };
+
+export const boardColumns = ['boards.id', 'boards.name', 'boards.owner_id as ownerId'] as const;
 
 export type Tx = Transaction<Schema>;
 
@@ -13,13 +15,13 @@ export const isId = (id: string) => uuid.test(id);
 
 /** The board a target is on, if the user is a member of it. Otherwise 404, as if nothing were there. */
 async function memberBoard(tx: Tx, userId: string, target: Target, lock: boolean): Promise<Board> {
-  const [kind, id] = Object.entries(target)[0] as ['board' | 'list' | 'card', string];
+  const { kind, id } = target;
   if (isId(id)) {
     let query = tx
       .selectFrom('boards')
       .innerJoin('board_members', 'board_members.board_id', 'boards.id')
       .where('board_members.user_id', '=', userId)
-      .select(['boards.id', 'boards.name', 'boards.owner_id as ownerId'])
+      .select(boardColumns)
       .where('boards.id', '=', (eb) => {
         if (kind === 'board') return eb.val(id);
         if (kind === 'list') return eb.selectFrom('lists').select('board_id').where('lists.id', '=', id);

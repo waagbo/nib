@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import type { User } from '../shared/api';
 import { api, message, RequestError, setSignedOutHandler } from './api';
 import styles from './App.module.css';
@@ -13,25 +13,41 @@ export function App() {
   const [error, setError] = useState('');
   const path = usePath();
 
-  useEffect(() => {
-    setSignedOutHandler(() => setUser(null));
+  const askWhoIsLoggedIn = useCallback(() => {
+    setError('');
     api<User>('GET', '/api/me').then(setUser, (failure) => {
       if (failure instanceof RequestError && failure.status === 401) setUser(null);
       else setError(message(failure));
     });
   }, []);
 
-  if (error) return <p role="alert">{error}</p>;
-  if (user === undefined) return null;
+  useEffect(() => {
+    setSignedOutHandler(() => {
+      setError('');
+      setUser(null);
+    });
+    askWhoIsLoggedIn();
+  }, [askWhoIsLoggedIn]);
+
+  if (user === undefined) {
+    return error ? (
+      <main>
+        <p role="alert">{error}</p>
+        <button onClick={askWhoIsLoggedIn}>Try again</button>
+      </main>
+    ) : null;
+  }
   if (user === null) return <AuthScreen onLoggedIn={setUser} />;
 
   async function logOut() {
+    setError('');
     try {
       await api('POST', '/api/logout');
       navigate('/');
       setUser(null);
     } catch (failure) {
-      setError(message(failure));
+      // With the session already over, the signed-out handler has taken over.
+      if (!(failure instanceof RequestError && failure.status === 401)) setError(`Could not log out: ${message(failure)}`);
     }
   }
 
@@ -44,6 +60,7 @@ export function App() {
         <span className={styles.user}>{user.name}</span>
         <button onClick={logOut}>Log out</button>
       </header>
+      {error && <p role="alert">{error}</p>}
       <main className={styles.main}>{boardId ? <BoardScreen key={boardId} boardId={boardId} /> : <BoardsScreen />}</main>
     </div>
   );

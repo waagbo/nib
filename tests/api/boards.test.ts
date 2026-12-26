@@ -16,7 +16,7 @@ async function create(by: Client, url: string, body: object) {
   return answer.body;
 }
 
-test('a new board belongs to its creator and shows on their My boards only', async () => {
+test('the user who creates a board is its owner, and only they see it on My boards', async () => {
   const ada = await newUser();
   const bo = await newUser();
   expect((await ada.request('GET', '/api/boards')).body).toEqual([]);
@@ -145,6 +145,15 @@ test('a card moves to another list, and a position past the end means last', asy
   expect(past.body.position).toBe(3);
   await board.move('c', 'empty', 0);
   expect(await board.layout()).toEqual({ todo: '', done: 'xbya', empty: 'c' });
+});
+
+test('within its own list, the last position and one past it both mean last', async () => {
+  const board = await boardWith(await newUser(), { todo: ['a', 'b', 'c'] });
+
+  expect((await board.move('a', 'todo', 2)).body.position).toBe(2);
+  expect(await board.layout()).toEqual({ todo: 'bca' });
+  expect((await board.move('b', 'todo', 3)).body.position).toBe(2);
+  expect(await board.layout()).toEqual({ todo: 'cab' });
 });
 
 test('a move needs a whole position of 0 or more', async () => {

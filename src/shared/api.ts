@@ -41,3 +41,33 @@ export interface BoardDetails extends Board {
 export interface ApiError {
   error: string;
 }
+
+/* Request bodies. */
+
+export interface SignupBody {
+  name: string;
+  email: string;
+  password: string;
+}
+
+export interface LoginBody {
+  email: string;
+  password: string;
+}
+
+export interface CreateBoardBody {
+  name: string;
+}
+
+export interface CreateListBody {
+  name: string;
+}
+
+export interface CreateCardBody {
+  title: string;
+}
+
+export interface MoveCardBody {
+  listId: string;
+  position: number;
+}

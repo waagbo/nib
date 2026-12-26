@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import type { User } from '../../shared/api';
+import type { LoginBody, SignupBody, User } from '../../shared/api';
 import { api, message } from '../api';
 import styles from './AuthScreen.module.css';
 
@@ -10,11 +10,17 @@ export function AuthScreen({ onLoggedIn }: { onLoggedIn: (user: User) => void })
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const fields = Object.fromEntries(new FormData(event.currentTarget));
+    const form = new FormData(event.currentTarget);
+    const field = (name: string) => String(form.get(name));
+    const login: LoginBody = { email: field('email'), password: field('password') };
     setBusy(true);
     setError('');
     try {
-      onLoggedIn(await api<User>('POST', signingUp ? '/api/signup' : '/api/login', fields));
+      onLoggedIn(
+        signingUp
+          ? await api<User>('POST', '/api/signup', { name: field('name'), ...login } satisfies SignupBody)
+          : await api<User>('POST', '/api/login', login),
+      );
     } catch (failure) {
       setError(message(failure));
       setBusy(false);

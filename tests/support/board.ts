@@ -81,10 +81,17 @@ export async function touch(page: Page, from: Point, to: Point, holdMs: number) 
   await chrome.detach();
 }
 
-/** Drags the way the device does, and waits for the server to have saved the move. */
-export async function drag(page: Page, hasTouch: boolean, from: Point, to: Point) {
-  const saved = page.waitForResponse((response) => response.url().endsWith('/move') && response.ok());
+/** Drags the way the device does: a held finger, or the mouse. */
+export async function dragWithoutWaiting(page: Page, hasTouch: boolean, from: Point, to: Point) {
   if (hasTouch) await touch(page, from, to, 400);
   else await mouseDrag(page, from, to);
+  // The card is still settling for a moment, and can't be picked up or measured until then.
+  await page.waitForTimeout(400);
+}
+
+/** Drags, and waits for the server to have saved the move. */
+export async function drag(page: Page, hasTouch: boolean, from: Point, to: Point) {
+  const saved = page.waitForResponse((response) => response.url().endsWith('/move') && response.ok());
+  await dragWithoutWaiting(page, hasTouch, from, to);
   await saved;
 }

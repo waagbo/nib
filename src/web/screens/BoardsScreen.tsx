@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { Board } from '../../shared/api';
+import type { Board, CreateBoardBody } from '../../shared/api';
 import { AddForm } from '../AddForm';
 import { api, message } from '../api';
 import { Link, navigate } from '../router';
@@ -30,7 +30,7 @@ export function BoardsScreen() {
         label="New board name"
         button="Create board"
         onAdd={async (name) => {
-          const board = await api<Board>('POST', '/api/boards', { name });
+          const board = await api<Board>('POST', '/api/boards', { name } satisfies CreateBoardBody);
           navigate(`/boards/${board.id}`);
         }}
       />

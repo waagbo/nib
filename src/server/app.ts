@@ -7,6 +7,7 @@ import { boardsRoutes } from './boards/routes.js';
 import { openDatabase } from './db/database.js';
 import { migrate } from './db/migrate.js';
 import { HttpError } from './errors.js';
+import { refuseNul } from './nul.js';
 
 export interface AppOptions {
   databaseUrl: string;
@@ -28,6 +29,8 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
 
   // Only JSON bodies are accepted, which with SameSite cookies covers cross-site request forgery.
   app.removeContentTypeParser('text/plain');
+
+  app.addHook('preValidation', refuseNul);
 
   app.setErrorHandler((error: FastifyError, request, reply) => {
     const status = error instanceof HttpError ? error.statusCode : (error.statusCode ?? 500);
