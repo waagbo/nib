@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { message } from '../api';
 import { RenameForm } from '../RenameForm';
 import styles from './BoardScreen.module.css';
 
@@ -9,21 +8,20 @@ interface Props {
   owns: boolean;
   onRename: (name: string) => Promise<void>;
   onDelete: () => Promise<void>;
+  onNameDiscarded: (typed: string) => void;
 }
 
-export function BoardTitle({ name, owns, onRename, onDelete }: Props) {
+export function BoardTitle({ name, owns, onRename, onDelete, onNameDiscarded }: Props) {
   const [renaming, setRenaming] = useState(false);
-  const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
   async function remove() {
     if (!window.confirm(`Delete the board “${name}” with all its lists and cards, for every member? This cannot be undone.`)) return;
     setBusy(true);
-    setError('');
     try {
       await onDelete();
-    } catch (failure) {
-      setError(`The board was not deleted: ${message(failure)}`);
+    } catch {
+      // The board says what went wrong.
       setBusy(false);
     }
   }
@@ -31,7 +29,13 @@ export function BoardTitle({ name, owns, onRename, onDelete }: Props) {
   return (
     <div className={styles.title}>
       {renaming ? (
-        <RenameForm label="Board name" name={name} onSave={onRename} onDone={() => setRenaming(false)} />
+        <RenameForm
+          label="Board name"
+          name={name}
+          onSave={onRename}
+          onDone={() => setRenaming(false)}
+          onDiscarded={onNameDiscarded}
+        />
       ) : (
         <div className={styles.titleBar}>
           <h1 className={styles.name}>{name}</h1>
@@ -47,7 +51,6 @@ export function BoardTitle({ name, owns, onRename, onDelete }: Props) {
           )}
         </div>
       )}
-      {error && <p role="alert">{error}</p>}
     </div>
   );
 }

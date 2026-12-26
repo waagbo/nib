@@ -29,7 +29,7 @@ export async function accountsRoutes(
     const { name, email, password } = request.body;
     const user: User | undefined = await db
       .insertInto('users')
-      .values({ name: name.trim(), email: email.trim(), password_hash: await hashPassword(password) })
+      .values({ name, email: email.trim(), password_hash: await hashPassword(password) })
       .onConflict((conflict) => conflict.doNothing())
       .returning(['id', 'name', 'email'])
       .executeTakeFirst();

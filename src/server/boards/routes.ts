@@ -70,7 +70,7 @@ export async function boardsRoutes(app: FastifyInstance, { db, sessions }: { db:
     const board: Board = await db.transaction().execute(async (tx) => {
       const created = await tx
         .insertInto('boards')
-        .values({ name: request.body.name.trim(), owner_id: request.user.id })
+        .values({ name: request.body.name, owner_id: request.user.id })
         .returning(boardColumns)
         .executeTakeFirstOrThrow();
       await tx.insertInto('board_members').values({ board_id: created.id, user_id: request.user.id }).execute();
@@ -91,7 +91,7 @@ export async function boardsRoutes(app: FastifyInstance, { db, sessions }: { db:
         requireOwner(request.user.id, board);
         return tx
           .updateTable('boards')
-          .set({ name: request.body.name.trim() })
+          .set({ name: request.body.name })
           .where('id', '=', board.id)
           .returning(boardColumns)
           .executeTakeFirstOrThrow();
@@ -135,7 +135,7 @@ export async function boardsRoutes(app: FastifyInstance, { db, sessions }: { db:
         const position = await nextPosition(tx, { kind: 'board', id: board.id });
         return tx
           .insertInto('lists')
-          .values({ board_id: board.id, name: request.body.name.trim(), position })
+          .values({ board_id: board.id, name: request.body.name, position })
           .returning(listColumns)
           .executeTakeFirstOrThrow();
       });

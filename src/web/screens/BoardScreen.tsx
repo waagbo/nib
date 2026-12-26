@@ -40,6 +40,8 @@ export function BoardScreen({ boardId, userId }: { boardId: string; userId: stri
   const {
     board,
     error,
+    unsavedNames,
+    nameUnsaved,
     loadError,
     retry,
     addList,
@@ -80,10 +82,20 @@ export function BoardScreen({ boardId, userId }: { boardId: string; userId: stri
     />
   );
 
+  // What was typed in a rename form that went away with the board or its list.
+  const unsaved = unsavedNames.map(({ of, name }, i) => (
+    <p key={i} role="alert">
+      {of === 'list' && board
+        ? `The list was not renamed, because it has been deleted. The name typed was: ${name}`
+        : `The name typed was not saved: ${name}`}
+    </p>
+  ));
+
   if (!board) {
     return (
       <>
         {error ? <p role="alert">{error}</p> : loadError ? <LoadError text={loadError} onRetry={retry} /> : null}
+        {unsaved}
         {dialog}
       </>
     );
@@ -106,8 +118,10 @@ export function BoardScreen({ boardId, userId }: { boardId: string; userId: stri
           owns={board.ownerId === userId}
           onRename={renameBoard}
           onDelete={() => thenGoHome(deleteBoard())}
+          onNameDiscarded={(name) => nameUnsaved({ of: 'board', name })}
         />
         {error && <p role="alert">{error}</p>}
+        {unsaved}
         {loadError && <LoadError text={`Could not load the board: ${loadError}`} onRetry={retry} />}
         <Members
           members={board.members}
@@ -143,8 +157,9 @@ export function BoardScreen({ boardId, userId }: { boardId: string; userId: stri
               <BoardList
                 key={list.id}
                 list={list}
-                index={index}
-                count={board.lists.length}
+                listIndex={index}
+                listCount={board.lists.length}
+                onNameDiscarded={(name) => nameUnsaved({ of: 'list', name })}
                 onRename={(name) => renameList(list.id, name)}
                 onMove={(position) => moveList(list.id, position)}
                 onDelete={() => deleteList(list.id)}

@@ -1,3 +1,5 @@
+import type { FastifyRequest } from 'fastify';
+
 /** Route options for a body with just these fields, all required. */
 export const bodySchema = <Body>(properties: Record<keyof Body & string, object>) => ({
   schema: { body: { type: 'object', required: Object.keys(properties), additionalProperties: false, properties } },
@@ -14,3 +16,15 @@ export const dateOrNull = { type: 'string', nullable: true, format: 'date', patt
 
 /** Text that is not blank. */
 export const text = (maxLength: number) => ({ type: 'string', maxLength, pattern: '\\S' });
+
+/**
+ * A `preValidation` hook. Names and titles are kept without surrounding spaces, so these are
+ * dropped before the limits and the blank check apply.
+ */
+export async function trimNames(request: FastifyRequest) {
+  const body = request.body as Record<string, unknown> | null | undefined;
+  for (const field of ['name', 'title']) {
+    const value = body?.[field];
+    if (typeof value === 'string') body![field] = value.trim();
+  }
+}

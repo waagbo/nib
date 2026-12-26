@@ -314,3 +314,75 @@ test('whatever waits for a board being deleted finds it gone', async () => {
   expect(answers.map((answer) => answer.status)).toEqual([204, ...Array(8).fill(404)]);
   expect((await eve.request('GET', '/api/boards')).body).toEqual([]);
 });
+
+test('names and titles are measured after surrounding spaces are dropped', async () => {
+  const board = await newBoard();
+  const padded = (length: number) => `  ${'x'.repeat(length)}\n `;
+  const list = `/api/lists/${board.lists.todo}`;
+  const card = `/api/cards/${board.cards.a}`;
+  const signup = (length: number) =>
+    client(testApp).request('POST', '/api/signup', { name: padded(length), email: `padded${length}@example.com`, password: 'correct horse' });
+
+  for (const [method, url, field, max] of [
+    ['POST', '/api/boards', 'name', 100],
+    ['PATCH', board.url, 'name', 100],
+    ['POST', `${board.url}/lists`, 'name', 100],
+    ['PATCH', list, 'name', 100],
+    ['POST', `${list}/cards`, 'title', 500],
+    ['PATCH', card, 'title', 500],
+  ] as const) {
+    const fits = await board.owner.request(method, url, { [field]: padded(max) });
+    expect(fits.status, `${method} ${url}`).toBeLessThan(300);
+    expect(fits.body[field]).toBe('x'.repeat(max));
+    expect((await board.owner.request(method, url, { [field]: padded(max + 1) })).status, `${method} ${url}`).toBe(400);
+  }
+  expect((await signup(100)).body.name).toBe('x'.repeat(100));
+  expect((await signup(101)).status).toBe(400);
+});
+
+test('a board name of 100 characters is counted in code points', async () => {
+  const board = await newBoard();
+  expect((await board.owner.request('PATCH', board.url, { name: '🙂'.repeat(100) })).status).toBe(200);
+  expect((await board.owner.request('PATCH', board.url, { name: '🙂'.repeat(101) })).status).toBe(400);
+});
+
+test('a removed member can no longer rename, move or delete a list', async () => {
+  const board = await newBoard();
+  await board.owner.request('DELETE', `${board.url}/members/${board.bo.user.id}`);
+  const list = `/api/lists/${board.lists.todo}`;
+
+  for (const [method, body] of [['PATCH', { name: 'x' }], ['PATCH', { position: 2 }], ['DELETE', undefined]] as const) {
+    const answer = await board.bo.request(method, list, body);
+    expect(answer.status, method).toBe(404);
+    expect(answer.body).toEqual({ error: 'list not found' });
+  }
+  expect(await board.layout()).toEqual(['todo:ab', 'doing:c', 'done:']);
+});
+
+test("a member's list changes waiting behind their removal are refused", async () => {
+  const board = await newBoard();
+  const list = `/api/lists/${board.lists.todo}`;
+
+  const answers = await queuedBehindBoard(board.id, [
+    () => board.owner.request('DELETE', `${board.url}/members/${board.bo.user.id}`),
+    () => board.bo.request('PATCH', list, { name: 'x' }),
+    () => board.bo.request('PATCH', list, { position: 2 }),
+    () => board.bo.request('DELETE', list),
+  ]);
+
+  expect(answers.map((answer) => answer.status)).toEqual([204, 404, 404, 404]);
+  expect(await board.layout()).toEqual(['todo:ab', 'doing:c', 'done:']);
+});
+
+test('a card moved out of a list just before it is deleted stays', async () => {
+  const board = await newBoard();
+  const { owner, bo, lists, cards } = board;
+
+  const answers = await queuedBehindBoard(board.id, [
+    () => bo.request('POST', `/api/cards/${cards.a}/move`, { listId: lists.done, position: 0 }),
+    () => owner.request('DELETE', `/api/lists/${lists.todo}`),
+  ]);
+
+  expect(answers.map((answer) => answer.status)).toEqual([200, 204]);
+  expect(await board.layout()).toEqual(['doing:c', 'done:a']);
+});

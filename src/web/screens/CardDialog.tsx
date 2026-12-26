@@ -16,7 +16,7 @@ interface Props {
 function problemWith(title: string, description: string, date: HTMLInputElement) {
   // Counted in code points, as the server does.
   if (!title.trim()) return 'A card needs a title.';
-  if ([...title].length > maxCardTitle) return `The title can have at most ${maxCardTitle} characters.`;
+  if ([...title.trim()].length > maxCardTitle) return `The title can have at most ${maxCardTitle} characters.`;
   if ([...description].length > maxCardDescription) return `The description can have at most ${maxCardDescription} characters.`;
   // A half-typed or impossible date reads as empty, which would clear the due date.
   if (date.validity.badInput || !/^(\d{4}-\d\d-\d\d)?$/.test(date.value)) return 'Enter a whole date that exists, or clear it.';

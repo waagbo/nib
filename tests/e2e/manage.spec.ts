@@ -1,5 +1,5 @@
 import { expect, test, type Browser, type Page, type Route } from '@playwright/test';
-import { addCard, addList, card, centre, createBoard, drag, failure, list, signUp, titles } from '../support/board.js';
+import { addCard, addList, card, centre, createBoard, drag, dragWithoutWaiting, failure, list, signUp, titles } from '../support/board.js';
 
 async function boardWithLists(page: Page) {
   const ada = await signUp(page);
@@ -388,3 +388,206 @@ test('a card held while a list move is answered can still be dropped where it is
     if (pass === 0) await page.reload();
   }
 });
+
+const removeBoard = (page: Page) => page.request.delete(`/api/boards/${boardId(page)}`);
+const removeBo = async (page: Page) => {
+  const bo = (await read(page)).members.find((member: { name: string }) => member.name === 'Bo');
+  await page.request.delete(`/api/boards/${boardId(page)}/members/${bo.id}`);
+};
+const alerts = (page: Page) => page.getByRole('alert');
+
+test('a board name typed for a board deleted meanwhile is shown', async ({ page }) => {
+  await boardWithLists(page);
+  await button(page, 'Rename board').click();
+  await boardName(page).fill('Precious board');
+  await removeBoard(page);
+  await button(page, 'Save').click();
+
+  await expect(alerts(page)).toHaveText(['board not found', 'The name typed was not saved: Precious board']);
+});
+
+for (const [lost, lose] of [
+  ['the board is deleted', removeBoard],
+  ['the member is removed', removeBo],
+] as const) {
+  test(`a list name typed when ${lost} is shown, whatever finds out`, async ({ page, browser }) => {
+    for (const finds of ['the save', 'another change'] as const) {
+      const other = await sharedBoard(page, browser);
+      await actions(other, 'Doing').click();
+      await button(other, 'Rename').click();
+      await listName(other).fill('Precious name');
+      await lose(page);
+      if (finds === 'the save') await button(other, 'Save').click();
+      else {
+        await other.getByLabel('New list name').fill('More');
+        await other.getByRole('button', { name: 'Add list' }).click();
+      }
+      await expect(alerts(other)).toHaveText(['board not found', 'The name typed was not saved: Precious name']);
+      await other.close();
+      await page.context().clearCookies();
+    }
+  });
+}
+
+test('a list name typed for a list another change finds deleted is shown', async ({ page }) => {
+  await boardWithLists(page);
+  await actions(page, 'Doing').click();
+  await button(page, 'Rename').click();
+  await listName(page).fill('Precious name');
+  await page.request.delete(`/api/lists/${await idOf(page, 'Doing')}`);
+  await page.request.delete(`/api/lists/${await idOf(page, 'To do')}`);
+  await actions(page, 'To do').click();
+  await button(page, 'Move right').click();
+
+  await expect(listNames(page)).toHaveText(['Done']);
+  await expect(alerts(page)).toHaveText([
+    'The list was not moved, because it has been deleted.',
+    'The list was not renamed, because it has been deleted. The name typed was: Precious name',
+  ]);
+});
+
+for (const [how, lose] of [
+  ['the connection drops', (route: Route) => route.abort()],
+  ['the server errs', (route: Route) => route.fulfill(failure)],
+] as const) {
+  test(`when ${how} after a list move or delete was saved, the board is read again`, async ({ page }) => {
+    await boardWithLists(page);
+    for (const method of ['PATCH', 'DELETE']) {
+      await answer(page, '**/api/lists/*', method, async (route) => {
+        await route.fetch();
+        await lose(route);
+      });
+    }
+
+    await actions(page, 'To do').click();
+    await button(page, 'Move right').click();
+    await expect(listNames(page)).toHaveText(['Doing', 'To do', 'Done']);
+    // It did happen, so nothing says otherwise.
+    await expect(button(page, 'Move left')).toBeEnabled();
+    await expect(alerts(page)).toHaveCount(0);
+
+    page.once('dialog', (dialog) => dialog.accept());
+    await button(page, 'Delete list').click();
+    await expect(listNames(page)).toHaveText(['Doing', 'Done']);
+    await expect(alerts(page)).toHaveCount(0);
+  });
+}
+
+test('an alert goes once something done after it succeeds', async ({ page, hasTouch }) => {
+  await boardWithLists(page);
+  page.on('dialog', (dialog) => dialog.accept());
+  const succeed = async (title: string) => {
+    await addCard(page, 'Done', title);
+    await expect(alerts(page)).toHaveCount(0);
+  };
+
+  await page.route('**/api/lists/*', (route) => route.fulfill(failure), { times: 2 });
+  await actions(page, 'To do').click();
+  await button(page, 'Move right').click();
+  await expect(alerts(page)).toHaveText('The list was not moved: something went wrong');
+  await succeed('One');
+  await button(page, 'Delete list').click();
+  await expect(alerts(page)).toHaveText('The list was not deleted: something went wrong');
+  await succeed('Two');
+
+  await page.route('**/api/boards/*', (route) => (route.request().method() === 'DELETE' ? route.fulfill(failure) : route.fallback()), {
+    times: 1,
+  });
+  await button(page, 'Delete board').click();
+  await expect(alerts(page)).toHaveText('The board was not deleted: something went wrong');
+  await succeed('Three');
+
+  await page.route('**/move', (route) => route.fulfill(failure), { times: 1 });
+  // Back from the last list, where the phone's screen went to add cards.
+  await page.getByTestId('lists').evaluate((element) => element.scrollTo(0, 0));
+  await dragWithoutWaiting(page, hasTouch, await centre(card(page, 'Bravo')), await centre(card(page, 'Alpha')));
+  await expect(alerts(page)).toHaveText('The card was not moved: something went wrong');
+  await succeed('Four');
+
+  await page.request.delete(`/api/lists/${await idOf(page, 'Doing')}`);
+  await list(page, 'Doing').getByLabel('New card title').fill('Lost');
+  await list(page, 'Doing').getByRole('button', { name: 'Add card' }).click();
+  await expect(alerts(page)).toContainText('its list has been deleted');
+  await succeed('Five');
+});
+
+for (const change of ['renaming', 'deleting'] as const) {
+  test(`${change} a board already deleted says so`, async ({ page }) => {
+    await boardWithLists(page);
+    page.on('dialog', (dialog) => dialog.accept());
+    await removeBoard(page);
+    if (change === 'renaming') {
+      await button(page, 'Rename board').click();
+      await boardName(page).fill('Gone');
+      await button(page, 'Save').click();
+    } else await button(page, 'Delete board').click();
+
+    await expect(alerts(page).first()).toHaveText('board not found');
+    await expect(page.getByTestId('lists')).toHaveCount(0);
+    await page.getByRole('link', { name: 'My boards' }).click();
+    await expect(page.getByRole('link', { name: 'Manage' })).toHaveCount(0);
+  });
+}
+
+test('a blank or too long board name is refused on screen, and not sent', async ({ page }) => {
+  await boardWithLists(page);
+  const sent = changes(page);
+  await button(page, 'Rename board').click();
+  for (const [name, problem] of [
+    ['  ', 'A name can’t be blank.'],
+    ['x'.repeat(101), 'A name can have at most 100 characters.'],
+  ] as const) {
+    await boardName(page).fill(name);
+    await button(page, 'Save').click();
+    await expect(alerts(page)).toHaveText(problem);
+  }
+  expect(sent).toEqual([]);
+
+  await boardName(page).fill(`  ${'x'.repeat(100)}  `);
+  await button(page, 'Save').click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('x'.repeat(100));
+});
+
+test('a title of 500 characters with spaces around it can be saved', async ({ page }) => {
+  await boardWithLists(page);
+  await card(page, 'Alpha').click();
+  const dialog = page.getByRole('dialog', { name: 'Card' });
+  await dialog.getByLabel('Title').fill(`  ${'x'.repeat(500)}  `);
+  await dialog.getByRole('button', { name: 'Save' }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(card(page, 'x'.repeat(500))).toBeVisible();
+});
+
+for (const [which, deleted, left] of [
+  ['into', 'Doing', ['Alpha']],
+  ['out of', 'To do', ['Charlie', 'Bravo']],
+] as const) {
+  test(`a list deleted while a card move ${which} it is pending ends up as on the server`, async ({ page, hasTouch }) => {
+    await boardWithLists(page);
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    await page.route('**/move', async (route) => {
+      await held;
+      await route.continue();
+    });
+    // Onto Charlie, from To do into Doing.
+    const doing = (await list(page, 'Doing').boundingBox())!;
+    const to = { x: (doing.x + Math.min(doing.x + doing.width, page.viewportSize()!.width)) / 2, y: (await centre(card(page, 'Charlie'))).y };
+    await dragWithoutWaiting(page, hasTouch, await centre(card(page, 'Bravo')), to);
+    await expect(titles(page, 'Doing')).toHaveCount(2);
+
+    page.once('dialog', (dialog) => dialog.accept());
+    await actions(page, deleted).click();
+    await button(page, 'Delete list').click();
+    release();
+
+    const kept = deleted === 'Doing' ? 'To do' : 'Doing';
+    for (let pass = 0; pass < 2; pass++) {
+      await expect(listNames(page)).toHaveText(deleted === 'Doing' ? ['To do', 'Done'] : ['Doing', 'Done']);
+      if (which === 'into') await expect(titles(page, kept)).toHaveText(left);
+      else expect((await titles(page, kept).allTextContents()).sort()).toEqual([...left].sort());
+      await expect(alerts(page)).toHaveCount(0);
+      if (pass === 0) await page.reload();
+    }
+  });
+}

@@ -3,7 +3,6 @@ import { useDroppable } from '@dnd-kit/react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Card, List, User } from '../../shared/api';
 import { AddForm } from '../AddForm';
-import { message } from '../api';
 import { RenameForm } from '../RenameForm';
 import { BoardCard } from './BoardCard';
 import styles from './BoardScreen.module.css';
@@ -16,17 +15,17 @@ interface Props {
   onAddCard: (title: string) => Promise<void>;
   onOpenCard: (card: Card) => void;
   /** Where the list is among the board's lists, and how many there are. */
-  index: number;
-  count: number;
+  listIndex: number;
+  listCount: number;
   onRename: (name: string) => Promise<void>;
   onMove: (position: number) => Promise<void>;
   onDelete: () => Promise<void>;
+  onNameDiscarded: (typed: string) => void;
 }
 
-export function BoardList({ list, cards, members, today, onAddCard, onOpenCard, index, count, ...on }: Props) {
+export function BoardList({ list, cards, members, today, onAddCard, onOpenCard, listIndex, listCount, ...actions }: Props) {
   const [showActions, setShowActions] = useState(false);
   const [renaming, setRenaming] = useState(false);
-  const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const section = useRef<HTMLElement | null>(null);
   /** Moved from here, so the screen should scroll along. */
@@ -47,16 +46,15 @@ export function BoardList({ list, cards, members, today, onAddCard, onOpenCard, 
     if (!follow.current) return;
     follow.current = false;
     section.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-  }, [index]);
+  }, [listIndex]);
 
-  async function attempt(what: () => Promise<void>, failed: string) {
+  async function attempt(what: () => Promise<void>) {
     setBusy(true);
-    setError('');
     try {
       await what();
-    } catch (failure) {
+    } catch {
+      // The board says what went wrong.
       follow.current = false;
-      setError(`${failed}: ${message(failure)}`);
     } finally {
       setBusy(false);
     }
@@ -64,19 +62,23 @@ export function BoardList({ list, cards, members, today, onAddCard, onOpenCard, 
 
   function move(position: number) {
     follow.current = true;
-    void attempt(() => on.onMove(position), 'The list was not moved');
+    void attempt(() => actions.onMove(position));
   }
 
   function remove() {
-    if (window.confirm(`Delete the list “${list.name}” and its cards? This cannot be undone.`)) {
-      void attempt(on.onDelete, 'The list was not deleted');
-    }
+    if (window.confirm(`Delete the list “${list.name}” and its cards? This cannot be undone.`)) void attempt(actions.onDelete);
   }
 
   return (
     <section className={styles.list} ref={attach} aria-label={list.name}>
       {renaming ? (
-        <RenameForm label="List name" name={list.name} onSave={on.onRename} onDone={() => setRenaming(false)} />
+        <RenameForm
+          label="List name"
+          name={list.name}
+          onSave={actions.onRename}
+          onDone={() => setRenaming(false)}
+          onDiscarded={actions.onNameDiscarded}
+        />
       ) : (
         <div className={styles.listHeader}>
           <h2>{list.name}</h2>
@@ -87,10 +89,10 @@ export function BoardList({ list, cards, members, today, onAddCard, onOpenCard, 
       )}
       {showActions && (
         <div className={styles.listActions}>
-          <button disabled={busy || index === 0} onClick={() => move(index - 1)}>
+          <button disabled={busy || listIndex === 0} onClick={() => move(listIndex - 1)}>
             Move left
           </button>
-          <button disabled={busy || index === count - 1} onClick={() => move(index + 1)}>
+          <button disabled={busy || listIndex === listCount - 1} onClick={() => move(listIndex + 1)}>
             Move right
           </button>
           <button
@@ -107,7 +109,6 @@ export function BoardList({ list, cards, members, today, onAddCard, onOpenCard, 
           </button>
         </div>
       )}
-      {error && <p role="alert">{error}</p>}
       <div className={styles.cards}>
         {cards.map((card, index) => (
           <BoardCard

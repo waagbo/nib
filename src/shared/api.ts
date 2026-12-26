@@ -41,6 +41,9 @@ export interface BoardDetails extends Board {
 /** The error for an invite to an email nobody has signed up with. It does not mean the board is gone. */
 export const noSuchUser = 'no user with that email';
 
+/** The error for a list that is not there, or not the user's to see. */
+export const listNotFound = 'list not found';
+
 /** The error for giving a card to someone who is not, or is no longer, on the board. */
 export const notAMember = 'the assignee must be a member of the board';
 

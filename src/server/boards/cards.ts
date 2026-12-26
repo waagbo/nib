@@ -1,4 +1,4 @@
-import { notAMember, type Card, type CreateCardBody, type UpdateCardBody } from '../../shared/api.js';
+import { listNotFound, notAMember, type Card, type CreateCardBody, type UpdateCardBody } from '../../shared/api.js';
 import { HttpError } from '../errors.js';
 import type { Tx } from './access.js';
 import { isId } from './access.js';
@@ -28,7 +28,7 @@ async function requireMember(tx: Tx, boardId: string, userId: string | null | un
 
 /** The columns for the fields that were sent; those left out stay as they are. */
 const columnsOf = ({ title, description, dueDate, assigneeId }: UpdateCardBody) => ({
-  ...(title !== undefined && { title: title.trim() }),
+  ...(title !== undefined && { title }),
   ...(description !== undefined && { description }),
   ...(dueDate !== undefined && { due_date: dueDate }),
   ...(assigneeId !== undefined && { assignee_id: assigneeId }),
@@ -40,7 +40,7 @@ export async function addCard(tx: Tx, boardId: string, listId: string, fields: C
   const position = await nextPosition(tx, { kind: 'list', id: listId });
   return tx
     .insertInto('cards')
-    .values({ due_date: null, assignee_id: null, ...columnsOf(rest), title: title.trim(), list_id: listId, position })
+    .values({ due_date: null, assignee_id: null, ...columnsOf(rest), title, list_id: listId, position })
     .returning(cardColumns)
     .executeTakeFirstOrThrow();
 }
@@ -63,7 +63,7 @@ export async function moveCard(tx: Tx, boardId: string, cardId: string, listId: 
   const list =
     isId(listId) &&
     (await tx.selectFrom('lists').select('id').where('id', '=', listId).where('board_id', '=', boardId).executeTakeFirst());
-  if (!list) throw new HttpError(404, 'list not found');
+  if (!list) throw new HttpError(404, listNotFound);
 
   await closeGap(tx, { kind: 'list', id: card.list_id }, card.position);
 

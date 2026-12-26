@@ -14,9 +14,30 @@ import type {
   UpdateListBody,
   User,
 } from '../../shared/api';
-import { noSuchUser, notAMember } from '../../shared/api';
+import { listNotFound, noSuchUser, notAMember } from '../../shared/api';
 import { byName } from '../../shared/members';
 import { api, message, RequestError } from '../api';
+
+/** A name typed into a rename form that was taken off the screen before it was saved. */
+export interface UnsavedName {
+  of: 'board' | 'list';
+  name: string;
+}
+
+interface Change {
+  /**
+   * The list acted on, and what to say when it turns out to have been deleted. It goes from the
+   * screen, so this is said by the board.
+   */
+  list?: { id: string; lost: string };
+  /** How to start the board's alert when the change fails; left out when the screen says so itself. */
+  failed?: string;
+  /**
+   * Whether a board shows the change as made. Given for changes that are read back when their
+   * answer is lost.
+   */
+  happened?: (board: BoardDetails) => boolean;
+}
 
 /**
  * The board on screen and the changes made to it. Changes show at once or as soon as the server
@@ -25,6 +46,9 @@ import { api, message, RequestError } from '../api';
 export function useBoard(boardId: string) {
   const [board, setBoard] = useState<BoardDetails>();
   const [error, setError] = useState('');
+  const [unsavedNames, setUnsavedNames] = useState<UnsavedName[]>([]);
+  /** Counts the alerts raised, so that a change clears only those from before it was made. */
+  const raised = useRef(0);
   /** Why the board could not be read. Whatever was on screen before stays there. */
   const [loadError, setLoadError] = useState('');
   /**
@@ -36,6 +60,16 @@ export function useBoard(boardId: string) {
   const movesWaiting = useRef(0);
   /** The screen may differ from the server, and has to be read again. */
   const stale = useRef(false);
+
+  const raise = useCallback((text: string) => {
+    raised.current++;
+    setError(text);
+  }, []);
+
+  function clearAlerts() {
+    setError('');
+    setUnsavedNames([]);
+  }
 
   const enqueue = useCallback(<T,>(task: () => Promise<T>): Promise<T> => {
     const result = queue.current.then(task);
@@ -66,11 +100,11 @@ export function useBoard(boardId: string) {
       if (failure instanceof RequestError && failure.status === 404) {
         setBoard(undefined);
         setLoadError('');
-        setError(message(failure));
+        raise(message(failure));
         return 'gone';
       } else setLoadError(message(failure));
     }
-  }, [boardId]);
+  }, [boardId, raise]);
 
   useEffect(() => void enqueue(reload), [enqueue, reload]);
 
@@ -82,28 +116,31 @@ export function useBoard(boardId: string) {
     if (unknownAssignee) void enqueue(reload);
   }, [unknownAssignee, enqueue, reload]);
 
-  /**
-   * `list` is the list acted on, if any, and what to say when it turns out to have been deleted. It
-   * goes from the screen, with whatever was typed in it, so this is said by the board.
-   */
   function change<T>(
     request: () => Promise<T>,
     apply: (board: BoardDetails, answer: T) => BoardDetails,
-    list?: { id: string; lost: string },
+    { list, failed, happened }: Change = {},
   ) {
+    const before = raised.current;
     return enqueue(async () => {
       try {
         const answer = await request();
         setBoard((current) => current && apply(current, answer));
+        if (raised.current === before) clearAlerts();
       } catch (failure) {
+        const status = failure instanceof RequestError ? failure.status : 0;
         // Something or someone has gone meanwhile: show the board as it is now.
         const gone =
           failure instanceof RequestError &&
-          ((failure.status === 404 && failure.message !== noSuchUser) || failure.message === notAMember);
-        if (gone) {
-          const fresh = await reload();
-          const listGone = fresh !== 'gone' && !fresh?.lists.some((other) => other.id === list?.id);
-          if (list && listGone && failure.message === 'list not found') setError(list.lost);
+          ((status === 404 && failure.message !== noSuchUser) || failure.message === notAMember);
+        // No answer, or a server error: the change may have been made all the same.
+        const unsure = happened !== undefined && (status === 0 || status >= 500);
+        const fresh = gone || unsure ? await reload() : undefined;
+        if (fresh !== 'gone') {
+          if (unsure && fresh && happened(fresh)) return;
+          const listGone = !fresh?.lists.some((other) => other.id === list?.id);
+          if (list && listGone && message(failure) === listNotFound) raise(list.lost);
+          else if (failed) raise(`${failed}: ${message(failure)}`);
         }
         throw failure;
       }
@@ -113,6 +150,11 @@ export function useBoard(boardId: string) {
   return {
     board,
     error,
+    unsavedNames,
+    nameUnsaved: (unsaved: UnsavedName) => {
+      raised.current++;
+      setUnsavedNames((current) => [...current, unsaved]);
+    },
     loadError,
     retry: () => void enqueue(reload),
 
@@ -126,6 +168,7 @@ export function useBoard(boardId: string) {
       change(
         () => api<void>('DELETE', `/api/boards/${boardId}`),
         (current) => current,
+        { failed: 'The board was not deleted' },
       ),
 
     renameList: (listId: string, name: string) =>
@@ -135,26 +178,31 @@ export function useBoard(boardId: string) {
           ...current,
           lists: current.lists.map((other) => (other.id === listId ? { ...other, name: list.name } : other)),
         }),
-        { id: listId, lost: `The list was not renamed, because it has been deleted. The name typed was: ${name}` },
+        // The rename form reports the name typed, so nothing more is said here.
+        { list: { id: listId, lost: '' } },
       ),
 
-    moveList(listId: string, position: number) {
-      setError('');
-      return change(
+    moveList: (listId: string, position: number) =>
+      change(
         () => api<List>('PATCH', `/api/lists/${listId}`, { position } satisfies UpdateListBody),
         (current, list) => withListAt(current, listId, list.position),
-        { id: listId, lost: 'The list was not moved, because it has been deleted.' },
-      );
-    },
+        {
+          list: { id: listId, lost: 'The list was not moved, because it has been deleted.' },
+          failed: 'The list was not moved',
+          happened: (fresh) => fresh.lists[Math.min(position, fresh.lists.length - 1)]?.id === listId,
+        },
+      ),
 
-    deleteList(listId: string) {
-      setError('');
-      return change(
+    deleteList: (listId: string) =>
+      change(
         () => api<void>('DELETE', `/api/lists/${listId}`),
         (current) => ({ ...current, lists: numbered(current.lists.filter((list) => list.id !== listId)) }),
-        { id: listId, lost: 'That list had already been deleted.' },
-      );
-    },
+        {
+          list: { id: listId, lost: 'That list had already been deleted.' },
+          failed: 'The list was not deleted',
+          happened: (fresh) => !fresh.lists.some((list) => list.id === listId),
+        },
+      ),
 
     addList: (name: string) =>
       change(
@@ -166,7 +214,7 @@ export function useBoard(boardId: string) {
       change(
         () => api<Card>('POST', `/api/lists/${listId}/cards`, { title } satisfies CreateCardBody),
         (current, card) => mapCards(current, (cards, list) => (list.id === listId ? [...cards, card] : cards)),
-        { id: listId, lost: `The card was not added, because its list has been deleted. Its title was: ${title}` },
+        { list: { id: listId, lost: `The card was not added, because its list has been deleted. Its title was: ${title}` } },
       ),
 
     editCard: (cardId: string, changes: UpdateCardBody) =>
@@ -198,14 +246,14 @@ export function useBoard(boardId: string) {
 
     /** Shows the card in its new place at once, then tells the server. */
     moveCard(cardId: string, listId: string, position: number) {
-      setError('');
+      clearAlerts();
       setBoard((current) => current && withCardAt(current, cardId, listId, position));
       movesWaiting.current++;
       void enqueue(async () => {
         try {
           await api('POST', `/api/cards/${cardId}/move`, { listId, position } satisfies MoveCardBody);
         } catch (failure) {
-          setError(`The card was not moved: ${message(failure)}`);
+          raise(`The card was not moved: ${message(failure)}`);
           stale.current = true;
         }
         movesWaiting.current--;

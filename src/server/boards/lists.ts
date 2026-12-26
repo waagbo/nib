@@ -16,7 +16,7 @@ export async function editList(tx: Tx, boardId: string, listId: string, { name, 
   }
   return tx
     .updateTable('lists')
-    .set({ position: target, ...(name !== undefined && { name: name.trim() }) })
+    .set({ position: target, ...(name !== undefined && { name }) })
     .where('id', '=', listId)
     .returning(listColumns)
     .executeTakeFirstOrThrow();

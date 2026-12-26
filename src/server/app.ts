@@ -8,6 +8,7 @@ import { openDatabase } from './db/database.js';
 import { migrate } from './db/migrate.js';
 import { HttpError } from './errors.js';
 import { refuseNul } from './nul.js';
+import { trimNames } from './schema.js';
 
 export interface AppOptions {
   databaseUrl: string;
@@ -31,6 +32,7 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
   app.removeContentTypeParser('text/plain');
 
   app.addHook('preValidation', refuseNul);
+  app.addHook('preValidation', trimNames);
 
   app.setErrorHandler((error: FastifyError, request, reply) => {
     const status = error instanceof HttpError ? error.statusCode : (error.statusCode ?? 500);

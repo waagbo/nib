@@ -1,5 +1,5 @@
 import type { ExpressionBuilder, Transaction } from 'kysely';
-import type { Board } from '../../shared/api.js';
+import { listNotFound, type Board } from '../../shared/api.js';
 import type { Database, Schema } from '../db/database.js';
 import { HttpError } from '../errors.js';
 
@@ -38,7 +38,7 @@ async function memberBoard(tx: Tx, userId: string, target: Target): Promise<Boar
       .executeTakeFirst();
     if (board) return board;
   }
-  throw new HttpError(404, `${target.kind} not found`);
+  throw new HttpError(404, target.kind === 'list' ? listNotFound : `${target.kind} not found`);
 }
 
 /**
