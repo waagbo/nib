@@ -54,7 +54,7 @@ The steps keep these documents in your repository true as you build:
 | Document | What it tells you |
 | -------- | ----------------- |
 | `docs/architecture.md` | The parts of the system and how they fit together. A second diagram shows the security: who gets in, how they log in, and where sensitive data and secrets are kept. Planned parts are dashed until they are built. |
-| `docs/testing.md` | The test types and how to run them, what each part's tests cover, what is checked by hand, and what is not covered. From three test types on, a diagram shows what starts each type, which tool runs it, and what it runs against. |
+| `docs/testing.md` | The test types and how to run them, what each part's tests cover, what is checked by hand, and what is not covered. A diagram shows what starts each type, which tool runs it, and what it runs against. |
 | `docs/user-stories.md` | What users can do, whether it is implemented, and which tests cover it. `/nib:user-story` creates it. From then on, `outline` and `implement` keep it true. |
 
 The three diagrams are in the style of the one above, in `docs/architecture/` and `docs/testing/`. You can edit them in draw.io: the agent keeps your layout. Drawing them needs `python3`.

@@ -10,7 +10,7 @@ user-invocable: false
 
 Read it from the code: the test files, the scripts in the manifest, and the CI configuration. When the repository already has a testing document, update that one and keep its form.
 
-Done when every behaviour in the coverage table has a test you found or a manual check in the file, every command has been run, and the change is ready to commit.
+Done when every behaviour in the coverage table has a test you found or a manual check in the file, every test type is in the diagram, every command has been run, and the change is ready to commit.
 
 ## Write the file
 
@@ -43,7 +43,7 @@ When: <the change or the release that calls for it>
 2. <What the person must see for it to pass>
 ```
 
-Omit the picture, a column or a section that has nothing to show.
+Omit a column or a section that has nothing to show.
 
 - **Coverage is behaviour**, in a few words each: "totals, discounts". A percentage is stale after the next commit, so leave it to the coverage tool and list that tool's command.
 - **A part** has the name it has in `docs/architecture.md` or `GLOSSARY.md`, one row each.
@@ -52,7 +52,7 @@ Omit the picture, a column or a section that has nothing to show.
 
 ## Draw the process
 
-Draw `docs/testing/testing.drawio.svg` once there are three test types or more. With fewer, the table says it better.
+Draw `docs/testing/testing.drawio.svg` from the first test type on: one is enough. When an existing `docs/testing.md` has no diagram, add it.
 
 The diagram shows the machinery: what starts the tests, which tool runs them, and what they run against. What the tests check is described in the tables, so the diagram names no test and no coverage.
 
