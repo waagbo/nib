@@ -44,7 +44,7 @@ describe("opening a Board", () => {
 describe("renaming a Board", () => {
   it("answers 200 with the renamed Board", async () => {
     const { browser, board, path } = await ownedBoard(server);
-    const renamed = await browser.request("PATCH", path, { name: "Relaunch" });
+    const renamed = await browser.patch(path, { name: "Relaunch" });
     expect(renamed).toMatchObject({ status: 200, body: { ...board, name: "Relaunch" } });
     expect((await browser.get(path)).body.name).toBe("Relaunch");
   });
@@ -52,14 +52,14 @@ describe("renaming a Board", () => {
   it("is allowed for a Member who is not the Owner", async () => {
     const { browser: owner, path } = await ownedBoard(server);
     const { browser } = await addedMember(server, owner, path);
-    expect((await browser.request("PATCH", path, { name: "Ours" })).status).toBe(200);
+    expect((await browser.patch(path, { name: "Ours" })).status).toBe(200);
   });
 
   it("answers 404 to a non-Member, whatever the name, and changes nothing", async () => {
     const { browser: owner, path } = await ownedBoard(server);
     const { browser } = await signedUp(server);
-    expect(await browser.request("PATCH", path, { name: "Mine now" })).toMatchObject(notFound);
-    expect(await browser.request("PATCH", path, { name: "" })).toMatchObject(notFound);
+    expect(await browser.patch(path, { name: "Mine now" })).toMatchObject(notFound);
+    expect(await browser.patch(path, { name: "" })).toMatchObject(notFound);
     expect((await owner.get(path)).body.name).toBe("Launch");
   });
 });
@@ -74,13 +74,13 @@ describe("Board names", () => {
     const { browser, path } = await ownedBoard(server);
     const refused = { status: 400, body: { error } };
     expect(await browser.post("/api/boards", { name })).toMatchObject(refused);
-    expect(await browser.request("PATCH", path, { name })).toMatchObject(refused);
+    expect(await browser.patch(path, { name })).toMatchObject(refused);
     expect((await browser.get("/api/boards")).body).toMatchObject([{ name: "Launch" }]);
   });
 
   it("may be 200 characters", async () => {
     const { browser, path } = await ownedBoard(server, "a".repeat(200));
-    expect((await browser.request("PATCH", path, { name: "b".repeat(200) })).status).toBe(200);
+    expect((await browser.patch(path, { name: "b".repeat(200) })).status).toBe(200);
   });
 });
 
@@ -88,7 +88,7 @@ describe("deleting a Board", () => {
   it("answers 204 to the Owner and removes it for every Member", async () => {
     const { browser, path } = await ownedBoard(server);
     const member = await addedMember(server, browser, path);
-    expect((await browser.request("DELETE", path)).status).toBe(204);
+    expect((await browser.delete(path)).status).toBe(204);
     expect(await browser.get(path)).toMatchObject(notFound);
     expect((await member.browser.get("/api/boards")).body).toEqual([]);
   });
@@ -96,7 +96,7 @@ describe("deleting a Board", () => {
   it("answers 403 to a Member who is not the Owner", async () => {
     const { browser: owner, path } = await ownedBoard(server);
     const { browser } = await addedMember(server, owner, path);
-    expect(await browser.request("DELETE", path)).toMatchObject({
+    expect(await browser.delete(path)).toMatchObject({
       status: 403,
       body: { error: "Only the Owner can delete this board" },
     });
@@ -106,7 +106,7 @@ describe("deleting a Board", () => {
   it("answers 404 to a non-Member and keeps the Board", async () => {
     const { browser: owner, path } = await ownedBoard(server);
     const { browser } = await signedUp(server);
-    expect(await browser.request("DELETE", path)).toMatchObject(notFound);
+    expect(await browser.delete(path)).toMatchObject(notFound);
     expect((await owner.get(path)).status).toBe(200);
   });
 });

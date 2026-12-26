@@ -7,10 +7,11 @@ interface Props {
   reload: () => Promise<void>;
   fail: (failure: unknown) => void;
   onLeave: () => void;
-  leaving: boolean;
+  /** The Board screen is busy with a change of its own. */
+  disabled: boolean;
 }
 
-export function Members({ board, userId, reload, fail, onLeave, leaving }: Props) {
+export function Members({ board, userId, reload, fail, onLeave, disabled }: Props) {
   const path = `/api/boards/${board.id}/members`;
   const [email, setEmail] = useState("");
   const [problem, setProblem] = useState("");
@@ -65,7 +66,7 @@ export function Members({ board, userId, reload, fail, onLeave, leaving }: Props
             {member.id === board.ownerId ? (
               <strong>Owner</strong>
             ) : member.id === userId ? (
-              <button className="danger" disabled={leaving} onClick={onLeave}>
+              <button className="danger" disabled={disabled} onClick={onLeave}>
                 Leave board
               </button>
             ) : (

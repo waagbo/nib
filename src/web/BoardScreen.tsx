@@ -94,7 +94,7 @@ export function BoardScreen({ id, userId, onFailure }: Props) {
           userId={userId}
           reload={reload}
           fail={fail}
-          leaving={busy}
+          disabled={busy}
           onLeave={() =>
             depart(
               `Leave the board “${board.name}”? You'll need to be invited again to get back.`,

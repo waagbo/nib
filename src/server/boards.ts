@@ -1,5 +1,5 @@
 import type { FastifyInstance, FastifyRequest } from "fastify";
-import pg from "pg";
+import type pg from "pg";
 import { HttpError } from "./errors.js";
 import { email, fields, requiredText } from "./input.js";
 import type { SessionStore, User } from "./sessions.js";
@@ -87,23 +87,24 @@ export function boardRoutes(app: FastifyInstance, pool: pg.Pool, sessionStore: S
   });
 
   app.post<BoardRequest>("/api/boards/:id/members", async (request, reply) => {
-    const { board } = await requireBoard(request);
+    const { user, board } = await requireBoard(request);
     const { rows } = await pool.query<User>("SELECT id, name, email FROM users WHERE lower(email) = lower($1)", [
       email(fields(request.body).email),
     ]);
     const invited = rows[0];
     if (!invited) throw new HttpError(404, "No User has that email. Ask them to sign up first.");
-    const { rowCount } = await pool
-      .query("INSERT INTO board_members (board_id, user_id) VALUES ($1, $2) ON CONFLICT DO NOTHING", [
-        board.id,
-        invited.id,
-      ])
-      .catch((error: unknown) => {
-        // A foreign key violation: the Board was deleted since we looked.
-        if (error instanceof pg.DatabaseError && error.code === "23503") throw notFound();
-        throw error;
-      });
-    if (!rowCount) throw new HttpError(409, "They are already a Member of this board");
+    // The inviter may have been removed since we looked. Locking their membership in the same
+    // statement as the insert means a removal can't slip in between.
+    const { rows: results } = await pool.query<{ allowed: boolean; added: boolean }>(
+      `WITH inviter AS (SELECT board_id FROM board_members WHERE board_id = $1 AND user_id = $2 FOR KEY SHARE),
+            added AS (INSERT INTO board_members (board_id, user_id) SELECT board_id, $3 FROM inviter
+                      ON CONFLICT DO NOTHING RETURNING user_id)
+       SELECT EXISTS (SELECT FROM inviter) AS allowed, EXISTS (SELECT FROM added) AS added`,
+      [board.id, user.id, invited.id],
+    );
+    const { allowed, added } = results[0]!;
+    if (!allowed) throw notFound();
+    if (!added) throw new HttpError(409, "They are already a Member of this board");
     return reply.code(201).send(invited);
   });
 
