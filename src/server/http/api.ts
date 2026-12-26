@@ -102,17 +102,41 @@ export function registerApi(app: FastifyInstance, users: Users, boards: Boards) 
     return reply.code(204).send();
   });
 
+  /** The fields of a card that the body has. */
+  function cardFields(body: input.Body) {
+    // Refused rather than dropped, so that nothing a caller sends is lost unnoticed.
+    if ('assigneeId' in body) throw new AppError(400, 'A card cannot be assigned yet');
+    return {
+      title: 'title' in body ? input.text(body, 'title', 200) : undefined,
+      description: 'description' in body ? input.description(body) : undefined,
+      dueDate: 'dueDate' in body ? input.dueDate(body) : undefined,
+    };
+  }
+
   app.post<ById>('/api/lists/:id/cards', async (request, reply) => {
     const user = await currentUser(request);
     const listId = input.pathId(request.params.id);
     const body = input.object(request.body);
-    // Refused rather than dropped, so that nothing a caller sends is lost unnoticed.
-    if (['description', 'dueDate', 'assigneeId'].some((field) => field in body)) {
-      throw new AppError(400, 'Only the title of a card can be set yet');
-    }
     const title = input.text(body, 'title', 200);
+    const fields = cardFields(body);
     reply.code(201);
-    return boards.addCard(user.id, listId, title);
+    return boards.addCard(user.id, listId, { ...fields, title });
+  });
+
+  app.patch<ById>('/api/cards/:id', async (request) => {
+    const user = await currentUser(request);
+    const cardId = input.pathId(request.params.id);
+    const fields = cardFields(input.object(request.body));
+    if (Object.values(fields).every((value) => value === undefined)) {
+      throw new AppError(400, 'Send a title, a description or a due date');
+    }
+    return boards.updateCard(user.id, cardId, fields);
+  });
+
+  app.delete<ById>('/api/cards/:id', async (request, reply) => {
+    const user = await currentUser(request);
+    await boards.deleteCard(user.id, input.pathId(request.params.id));
+    return reply.code(204).send();
   });
 
   app.post<ById>('/api/cards/:id/move', async (request) => {

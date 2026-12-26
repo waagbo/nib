@@ -27,6 +27,25 @@ export function text(body: Body, field: string, max: number) {
   return value;
 }
 
+/** Plain text, kept as it was typed; it may be empty. */
+export function description(body: Body) {
+  const value = string(body, 'description');
+  if (length(value) > 10_000) throw new AppError(400, 'The description can have at most 10000 characters');
+  return value;
+}
+
+/** A day such as `2027-03-01`, or null for none. */
+export function dueDate(body: Body) {
+  const value = body.dueDate;
+  if (value === null) return null;
+  // A day that does not exist, such as 30 February, comes out of Date as another one. There is no year 0.
+  if (typeof value === 'string' && /^(?!0000)\d{4}-\d{2}-\d{2}$/.test(value)) {
+    const day = new Date(`${value}T00:00:00Z`);
+    if (!Number.isNaN(day.getTime()) && day.toISOString().startsWith(value)) return value;
+  }
+  throw new AppError(400, 'The due date must be a date such as 2027-03-01, or null');
+}
+
 export function email(body: Body) {
   const value = text(body, 'email', 254);
   if (!/^[^\s@]+@[^\s@]+$/.test(value)) throw new AppError(400, 'That is not an email address');

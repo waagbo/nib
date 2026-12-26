@@ -2,15 +2,29 @@ import { arrayMove } from '@dnd-kit/sortable';
 import { useEffect, useRef, useState } from 'react';
 import { api, ApiError } from './api.ts';
 import styles from './BoardPage.module.css';
+import { CardDialog, type CardChanges } from './CardDialog.tsx';
 import { Lists } from './Lists.tsx';
 import { moveCard } from './moveCard.ts';
 import { NameBar } from './NameBar.tsx';
 import { navigate } from './router.tsx';
-import type { BoardContents } from './types.ts';
+import type { BoardContents, Card } from './types.ts';
 import { AddForm, Failure, Loading } from './ui.tsx';
 import { useLoad } from './useLoad.ts';
 
-export function BoardPage({ id, userId }: { id: number; userId: number }) {
+/** The board with `change` made to its cards; a card that it gives nothing for is taken off. */
+const changeCards = (data: BoardContents, change: (card: Card) => Card | undefined): BoardContents => ({
+  ...data,
+  lists: data.lists.map((list) => ({ ...list, cards: list.cards.flatMap((card) => change(card) ?? []) })),
+});
+
+interface Props {
+  id: number;
+  /** The card that is open on top of the board. */
+  cardId?: number;
+  userId: number;
+}
+
+export function BoardPage({ id, cardId, userId }: Props) {
   const dragging = useRef(false);
   const unsaved = useRef(0);
   const queue = useRef(Promise.resolve());
@@ -74,6 +88,33 @@ export function BoardPage({ id, userId }: { id: number; userId: number }) {
     }
   }
 
+  /** What the server has saved shows at once, and the reload that follows confirms it. */
+  function showSaved(change: (card: Card) => Card | undefined) {
+    board.confirm((data) => changeCards(data, change));
+    board.show((data) => changeCards(data, change));
+  }
+
+  async function saveCard(savedId: number, changes: CardChanges) {
+    setNotice('');
+    try {
+      const { title, description, dueDate } = await api<Card>('PATCH', `/cards/${savedId}`, changes);
+      showSaved((card) => (card.id === savedId ? { ...card, title, description, dueDate } : card));
+    } finally {
+      // Also after a failure, so that the board shows what was saved.
+      void refresh();
+    }
+  }
+
+  async function deleteCard(deletedId: number) {
+    setNotice('');
+    try {
+      await api('DELETE', `/cards/${deletedId}`);
+      showSaved((card) => (card.id === deletedId ? undefined : card));
+    } finally {
+      void refresh();
+    }
+  }
+
   /** A change of order shows at once, and is saved after those made before it. */
   function reorder(what: 'card' | 'list', moved: (data: BoardContents) => BoardContents, save: () => Promise<unknown>) {
     setNotice('');
@@ -126,72 +167,96 @@ export function BoardPage({ id, userId }: { id: number; userId: number }) {
     }
   }
 
-  if (board.error?.status === 404) {
-    return (
-      <div role="alert">
-        <p>This board does not exist, or you have no access to it.</p>
-        {lostName && <p>The name “{lostName}” was not saved.</p>}
-      </div>
-    );
-  }
-  if (!board.data) return board.error ? <Failure error={board.error} retry={reload} /> : <Loading />;
-
-  const { name, ownerId, members, lists } = board.data;
-  const heading = <h1 className={styles.name}>{name}</h1>;
-  const listName = (listId: number) => lists.find((list) => list.id === listId)?.name;
+  const boardGone = board.error?.status === 404;
+  const card = boardGone ? undefined : board.data?.lists.flatMap((list) => list.cards).find((c) => c.id === cardId);
+  // The card stays in one place in the tree, so that what was typed survives whatever happens to the board.
   return (
     <>
-      {ownerId === userId ? (
-        <NameBar
-          what="board"
-          name={name}
-          question={`Delete the board “${name}” with all its lists and cards? This cannot be undone.`}
-          rename={renameBoard}
-          remove={deleteBoard}
-        >
-          {heading}
-        </NameBar>
-      ) : (
-        heading
+      {content()}
+      {cardId !== undefined && board.data && (
+        <CardDialog
+          key={cardId}
+          userId={userId}
+          boardId={id}
+          cardId={cardId}
+          card={card}
+          boardGone={boardGone}
+          save={(changes) => saveCard(cardId, changes)}
+          remove={() => deleteCard(cardId)}
+        />
       )}
-      <p className={styles.members}>Members: {members.map((member) => member.name).join(', ')}</p>
-      {notice && <p role="alert">{notice}</p>}
-      {board.error && <Failure error={board.error} retry={reload} />}
-      {lists.length === 0 && <p>This board has no lists yet. Add the first one, such as “To do”.</p>}
-      <Lists
-        lists={lists}
-        onDragging={(active) => (dragging.current = active)}
-        onMove={move}
-        onMoveList={moveList}
-        onCancel={() => void reload()}
-        addCard={(listId, title) =>
-          change(
-            'POST',
-            `/lists/${listId}/cards`,
-            { title },
-            `The list “${listName(listId)}” no longer exists, so the card “${title}” was not added.`,
-          )
-        }
-        renameList={(listId, newName) =>
-          change(
-            'PATCH',
-            `/lists/${listId}`,
-            { name: newName },
-            `The list “${listName(listId)}” no longer exists, so the name “${newName}” was not saved.`,
-          )
-        }
-        deleteList={(listId) =>
-          change('DELETE', `/lists/${listId}`, undefined, `The list “${listName(listId)}” had already been deleted.`)
-        }
-      >
-        <div className={styles.newList}>
-          <AddForm
-            label="New list name"
-            button="Add list"
-            add={(listName) => change('POST', `/boards/${id}/lists`, { name: listName })}
-          />
-        </div>
-      </Lists>
     </>
   );
+
+  function content() {
+    if (boardGone) {
+      return (
+        <div role="alert">
+          <p>This board does not exist, or you have no access to it.</p>
+          {lostName && <p>The name “{lostName}” was not saved.</p>}
+        </div>
+      );
+    }
+    if (!board.data) return board.error ? <Failure error={board.error} retry={reload} /> : <Loading />;
+
+    const { name, ownerId, members, lists } = board.data;
+    const heading = <h1 className={styles.name}>{name}</h1>;
+    const listName = (listId: number) => lists.find((list) => list.id === listId)?.name;
+    return (
+      <>
+        {ownerId === userId ? (
+          <NameBar
+            what="board"
+            name={name}
+            question={`Delete the board “${name}” with all its lists and cards? This cannot be undone.`}
+            rename={renameBoard}
+            remove={deleteBoard}
+          >
+            {heading}
+          </NameBar>
+        ) : (
+          heading
+        )}
+        <p className={styles.members}>Members: {members.map((member) => member.name).join(', ')}</p>
+        {notice && <p role="alert">{notice}</p>}
+        {board.error && <Failure error={board.error} retry={reload} />}
+        {lists.length === 0 && <p>This board has no lists yet. Add the first one, such as “To do”.</p>}
+        <Lists
+          lists={lists}
+          onDragging={(active) => (dragging.current = active)}
+          onMove={move}
+          onMoveList={moveList}
+          onCancel={() => void reload()}
+          openCard={(openedId) => navigate(`/boards/${id}/cards/${openedId}`, true)}
+          addCard={(listId, title) =>
+            change(
+              'POST',
+              `/lists/${listId}/cards`,
+              { title },
+              `The list “${listName(listId)}” no longer exists, so the card “${title}” was not added.`,
+            )
+          }
+          renameList={(listId, newName) =>
+            change(
+              'PATCH',
+              `/lists/${listId}`,
+              { name: newName },
+              `The list “${listName(listId)}” no longer exists, so the name “${newName}” was not saved.`,
+            )
+          }
+          deleteList={(listId) =>
+            change('DELETE', `/lists/${listId}`, undefined, `The list “${listName(listId)}” had already been deleted.`)
+          }
+        >
+          <div className={styles.newList}>
+            <AddForm
+              label="New list name"
+              button="Add list"
+              add={(listName) => change('POST', `/boards/${id}/lists`, { name: listName })}
+            />
+          </div>
+        </Lists>
+      </>
+    );
+  }
 }

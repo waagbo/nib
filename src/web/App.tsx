@@ -57,7 +57,7 @@ export function App() {
     }
   }
 
-  const boardId = /^\/boards\/(\d+)$/.exec(path)?.[1];
+  const [, boardId, cardId] = /^\/boards\/(\d+)(?:\/cards\/(\d+))?$/.exec(path) ?? [];
 
   return (
     <>
@@ -70,7 +70,12 @@ export function App() {
         {logoutError && <p role="alert">{logoutError}</p>}
       </header>
       <main className={styles.main}>
-        {boardId ? <BoardPage key={boardId} id={Number(boardId)} userId={user.id} /> : <Boards />}
+        {boardId ? <BoardPage
+            key={boardId}
+            id={Number(boardId)}
+            cardId={cardId === undefined ? undefined : Number(cardId)}
+            userId={user.id}
+          /> : <Boards />}
       </main>
     </>
   );

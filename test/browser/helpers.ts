@@ -1,5 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { expect, type Locator, type Page } from '@playwright/test';
+import pg from 'pg';
+import { schemaUrl } from '../database.ts';
 
 export const newEmail = () => `user-${randomBytes(6).toString('hex')}@example.com`;
 export const PASSWORD = 'correct horse';
@@ -101,5 +103,19 @@ export async function moveByKeyboard(page: Page, title: string, ...arrows: strin
   for (const key of ['Space', ...arrows, 'Space']) {
     await page.keyboard.press(key);
     await page.waitForTimeout(200);
+  }
+}
+
+/** Inviting is not built yet, so a second member is put in the database directly. */
+export async function addMember(boardId: number, email: string) {
+  const client = new pg.Client({ connectionString: schemaUrl('test_browser') });
+  await client.connect();
+  try {
+    await client.query(
+      'INSERT INTO board_members (board_id, user_id) SELECT $1, id FROM users WHERE email = $2',
+      [boardId, email],
+    );
+  } finally {
+    await client.end();
   }
 }

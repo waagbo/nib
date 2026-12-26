@@ -22,6 +22,12 @@ export interface Card {
   position: number;
 }
 
+export interface CardFields {
+  title?: string;
+  description?: string;
+  dueDate?: string | null;
+}
+
 const BOARD = 'b.id, b.name, b.owner_id AS "ownerId"';
 const CARD = `c.id, c.list_id AS "listId", c.title, c.description, c.due_date AS "dueDate",
   c.assignee_id AS "assigneeId", c.position`;
@@ -62,6 +68,24 @@ async function lockList(tx: Queryable, userId: number, listId: number) {
   if (!rows[0]) throw notFound();
   return { boardId, list: rows[0] };
 }
+
+/** Locks the board that the card is on, and reads the card. */
+async function lockCard(tx: Queryable, userId: number, cardId: number) {
+  const found = (
+    await tx.query('SELECT l.board_id FROM cards c JOIN lists l ON l.id = c.list_id WHERE c.id = $1', [cardId])
+  ).rows[0];
+  if (!found) throw notFound();
+  const boardId: number = found.board_id;
+  await lockBoard(tx, userId, boardId);
+  // Read the card only now: it may have been moved or deleted while we waited.
+  const { rows } = await tx.query<Card>(`SELECT ${CARD} FROM cards c WHERE c.id = $1`, [cardId]);
+  if (!rows[0]) throw notFound();
+  return { boardId, card: rows[0] };
+}
+
+/** Closes the gap that a card leaves at `position` in its list. */
+const closeCardGap = (tx: Queryable, listId: number, position: number) =>
+  tx.query('UPDATE cards SET position = position - 1 WHERE list_id = $1 AND position > $2', [listId, position]);
 
 /** Closes the gap that a list leaves at `position`. */
 const closeGap = (tx: Queryable, boardId: number, position: number) =>
@@ -187,38 +211,51 @@ export function createBoards(db: Database) {
       });
     },
 
-    addCard(userId: number, listId: number, title: string) {
+    addCard(userId: number, listId: number, { title, description = '', dueDate = null }: CardFields & { title: string }) {
       return db.transaction(async (tx) => {
         await lockList(tx, userId, listId);
         const position = await count(tx, 'SELECT count(*) FROM cards WHERE list_id = $1', [listId]);
         const { rows } = await tx.query<Card>(
-          `INSERT INTO cards AS c (list_id, title, position) VALUES ($1, $2, $3) RETURNING ${CARD}`,
-          [listId, title, position],
+          `INSERT INTO cards AS c (list_id, title, description, due_date, position) VALUES ($1, $2, $3, $4, $5)
+           RETURNING ${CARD}`,
+          [listId, title, description, dueDate, position],
         );
         return rows[0]!;
       });
     },
 
+    updateCard(userId: number, cardId: number, { title, description, dueDate }: CardFields) {
+      return db.transaction(async (tx) => {
+        const { card } = await lockCard(tx, userId, cardId);
+        const { rows } = await tx.query<Card>(
+          `UPDATE cards AS c SET title = $1, description = $2, due_date = $3 WHERE c.id = $4 RETURNING ${CARD}`,
+          [
+            title ?? card.title,
+            description ?? card.description,
+            // null takes the date away, so only an absent one keeps it.
+            dueDate === undefined ? card.dueDate : dueDate,
+            cardId,
+          ],
+        );
+        return rows[0]!;
+      });
+    },
+
+    deleteCard(userId: number, cardId: number) {
+      return db.transaction(async (tx) => {
+        const { card } = await lockCard(tx, userId, cardId);
+        await tx.query('DELETE FROM cards WHERE id = $1', [cardId]);
+        await closeCardGap(tx, card.listId, card.position);
+      });
+    },
+
     moveCard(userId: number, cardId: number, listId: number, position: number) {
       return db.transaction(async (tx) => {
-        const { rows: found } = await tx.query(
-          'SELECT l.board_id FROM cards c JOIN lists l ON l.id = c.list_id WHERE c.id = $1',
-          [cardId],
-        );
-        if (!found[0]) throw notFound();
-        const boardId: number = found[0].board_id;
-        await lockBoard(tx, userId, boardId);
-
-        // Read the card only now: another move may have changed it while we waited.
-        const card = (await tx.query('SELECT list_id, position FROM cards WHERE id = $1', [cardId])).rows[0];
-        if (!card) throw notFound();
+        const { boardId, card } = await lockCard(tx, userId, cardId);
         const target = await tx.query('SELECT 1 FROM lists WHERE id = $1 AND board_id = $2', [listId, boardId]);
         if (!target.rowCount) throw new AppError(400, 'That list is not on this board');
 
-        await tx.query('UPDATE cards SET position = position - 1 WHERE list_id = $1 AND position > $2', [
-          card.list_id,
-          card.position,
-        ]);
+        await closeCardGap(tx, card.listId, card.position);
         const others = await count(tx, 'SELECT count(*) FROM cards WHERE list_id = $1 AND id <> $2', [
           listId,
           cardId,

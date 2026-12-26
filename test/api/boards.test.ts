@@ -57,7 +57,7 @@ describe('boards, lists and cards', () => {
     expect(await status(`/api/boards/${board.id}/lists`, { name: 'n'.repeat(101) })).toBe(400);
     expect(await status(`/api/lists/${list}/cards`, { title: ' ' })).toBe(400);
     expect(await status(`/api/lists/${list}/cards`, { title: 't'.repeat(201) })).toBe(400);
-    expect(await status(`/api/lists/${list}/cards`, { title: 't', description: 'later' })).toBe(400);
+    expect(await status(`/api/lists/${list}/cards`, { title: 't', assigneeId: ada.user.id })).toBe(400);
     expect(await status(`/api/lists/${list}/cards`, { title: 't'.repeat(200) })).toBe(201);
   });
 });

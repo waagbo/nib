@@ -12,6 +12,9 @@ export interface Card {
   id: number;
   listId: number;
   title: string;
+  description: string;
+  dueDate: string | null;
+  assigneeId: number | null;
   position: number;
 }
 export interface List {

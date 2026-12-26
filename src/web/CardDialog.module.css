@@ -1,0 +1,39 @@
+.dialog {
+  width: min(40rem, calc(100% - 1rem));
+  padding: 1rem;
+  border: 1px solid #d9dde3;
+  border-radius: 8px;
+}
+.dialog::backdrop {
+  background: #0007;
+}
+.dialog form,
+.dialog label {
+  display: flex;
+  flex-direction: column;
+}
+.dialog form,
+.dialog > label {
+  margin-bottom: 0.75rem;
+}
+.dialog form {
+  gap: 0.75rem;
+}
+.dialog textarea {
+  font: inherit;
+  padding: 0.4rem 0.6rem;
+  resize: vertical;
+}
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+.delete {
+  margin-left: auto;
+}
+.error {
+  margin: 0;
+  color: #a1180f;
+}
