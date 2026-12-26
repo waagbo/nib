@@ -22,10 +22,13 @@ export const listNotFound = () => new HttpError(404, "That list does not exist")
 
 export const cardNotFound = () => new HttpError(404, "That card does not exist");
 
-/** An id from a path. Anything PostgreSQL could not hold as an id belongs to nothing. */
+/** Anything PostgreSQL could not hold as an id belongs to nothing. */
+export const isId = (value: number) => Number.isInteger(value) && value >= 1 && value <= 2147483647;
+
+/** An id from a path. */
 export function idFrom(value: string): number | undefined {
   const id = /^\d+$/.test(value) ? Number(value) : 0;
-  return id >= 1 && id <= 2147483647 ? id : undefined;
+  return isId(id) ? id : undefined;
 }
 
 /** The Boards a User is a Member of. $1 is the User's id. */
@@ -59,15 +62,13 @@ export async function requireOwner(pool: pg.Pool | pg.PoolClient, user: User, bo
 }
 
 /**
- * Answers 400 unless this User is a Member of the Board a List is on. Until the transaction ends
+ * Answers 400 unless this User is a Member of the Board. Until the transaction ends
  * they cannot stop being one, so that a Card is never left assigned to someone without access.
  */
-export async function requireAssignee(client: pg.PoolClient, listId: number, userId: number): Promise<void> {
+export async function requireAssignee(client: pg.PoolClient, boardId: number, userId: number): Promise<void> {
   const { rowCount } = await client.query(
-    `SELECT 1 FROM board_members JOIN lists ON lists.board_id = board_members.board_id
-     WHERE lists.id = $1 AND board_members.user_id = $2
-     FOR KEY SHARE OF board_members`,
-    [listId, userId],
+    "SELECT 1 FROM board_members WHERE board_id = $1 AND user_id = $2 FOR KEY SHARE",
+    [boardId, userId],
   );
   if (!rowCount) throw new HttpError(400, "The assignee must be a member of the board");
 }
@@ -88,11 +89,11 @@ export async function requireListMember(pool: pg.Pool, user: User, listId: strin
 }
 
 /** The List a Card is in, for a Member of the Board it is on. */
-export async function requireCardMember(pool: pg.Pool, user: User, cardId: string): Promise<{ id: number; listId: number }> {
+export async function requireCardMember(pool: pg.Pool, user: User, cardId: string): Promise<{ id: number; listId: number; boardId: number }> {
   const id = idFrom(cardId);
   if (id !== undefined) {
-    const { rows } = await pool.query<{ id: number; listId: number }>(
-      `SELECT cards.id, cards.list_id AS "listId"
+    const { rows } = await pool.query<{ id: number; listId: number; boardId: number }>(
+      `SELECT cards.id, cards.list_id AS "listId", lists.board_id AS "boardId"
        FROM cards
        JOIN lists ON lists.id = cards.list_id
        JOIN board_members ON board_members.board_id = lists.board_id

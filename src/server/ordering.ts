@@ -2,6 +2,7 @@
  * The one place that keeps positions numbered from 0 without gaps. Every change to the order of
  * a Board's Lists and of a List's Cards goes through it, inside a transaction. Each
  * change first locks the row that holds the items, so that changes to one order take turns.
+ * A change to Cards across a whole Board takes its turn here too.
  */
 import type pg from "pg";
 
@@ -22,11 +23,18 @@ async function lock(client: pg.PoolClient, order: Order, parentId: number): Prom
   return rowCount === 1;
 }
 
+/** Takes a turn at the order of the Lists on the Board. */
+export async function lockListOrder(client: pg.PoolClient, boardId: number): Promise<void> {
+  await lock(client, listOrder, boardId);
+}
+
 /**
- * Takes a turn at the order of the Cards in every List on the Board, for a change to Cards across
- * them. Without it, that change and a renumbering could each wait for a Card the other holds.
+ * Takes a turn at the order of the Lists on the Board and of the Cards in each, for a change to
+ * Cards across them. Without it, that change and a renumbering could each wait for a row the other holds.
  */
-export async function lockCardsOn(client: pg.PoolClient, boardId: number): Promise<void> {
+export async function lockBoardOrders(client: pg.PoolClient, boardId: number): Promise<void> {
+  // The Board first: while it is held, no other request is renumbering the Lists.
+  await lockListOrder(client, boardId);
   await client.query(`SELECT 1 FROM lists WHERE board_id = $1 ORDER BY id FOR NO KEY UPDATE`, [boardId]);
 }
 

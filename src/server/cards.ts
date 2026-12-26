@@ -4,7 +4,7 @@ import { cardNotFound, listNotFound, requireAssignee, requireCardMember, require
 import { transaction } from "./database.js";
 import { HttpError } from "./errors.js";
 import { assigneeIdField, descriptionField, dueDateField, optional, titleField } from "./input.js";
-import { cardOrder, lockCardsOn, lockForAppend, remove } from "./ordering.js";
+import { cardOrder, lockBoardOrders, lockForAppend, remove } from "./ordering.js";
 import { requireUser } from "./sessions.js";
 
 export interface Card {
@@ -37,7 +37,7 @@ export async function cardsOn(pool: pg.Pool, boardId: number): Promise<Card[]> {
 
 /** Leaves this User's Cards on the Board without an Assignee. */
 export async function unassign(client: pg.PoolClient, boardId: number, userId: number): Promise<void> {
-  await lockCardsOn(client, boardId);
+  await lockBoardOrders(client, boardId);
   await client.query(
     `UPDATE cards SET assignee_id = NULL FROM lists
      WHERE lists.id = cards.list_id AND lists.board_id = $1 AND cards.assignee_id = $2`,
@@ -55,7 +55,7 @@ export function cardRoutes(app: FastifyInstance, pool: pg.Pool) {
     const assigneeId = optional(request.body, "assigneeId", assigneeIdField) ?? null;
     const card = await transaction(pool, async (client) => {
       // Membership before the List's lock, the order in which a Member's removal takes them.
-      if (assigneeId !== null) await requireAssignee(client, list.id, assigneeId);
+      if (assigneeId !== null) await requireAssignee(client, list.boardId, assigneeId);
       const position = await lockForAppend(client, cardOrder, list.id);
       // Another Member may have deleted the List since we looked.
       if (position === undefined) throw listNotFound();
@@ -84,7 +84,7 @@ export function cardRoutes(app: FastifyInstance, pool: pg.Pool) {
     const changes = Object.entries(sent).filter(([, value]) => value !== undefined);
     if (!changes.length) throw new HttpError(400, "There is nothing to change");
     return transaction(pool, async (client) => {
-      if (typeof sent.assignee_id === "number") await requireAssignee(client, card.listId, sent.assignee_id);
+      if (typeof sent.assignee_id === "number") await requireAssignee(client, card.boardId, sent.assignee_id);
       const { rows } = await client.query<Card>(
         `UPDATE cards SET ${changes.map(([column], index) => `${column} = $${index + 2}`).join(", ")}
          WHERE id = $1 RETURNING ${cardColumns}`,

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { ListWithCards, User } from "./api.js";
 import { formatDate, useToday } from "./dates.js";
+import { memberName } from "./memberName.js";
 import { cardHref } from "./route.js";
 
 interface Props {
@@ -174,7 +175,7 @@ function ListView({ boardId, list, members, today, first, last, busy, onRename, 
                     {formatDate(card.dueDate)}
                   </small>
                 )}
-                {assignee && <small className="assignee">{assignee.name}</small>}
+                {assignee && <small className="assignee">{memberName(assignee, members)}</small>}
               </a>
             </li>
           );

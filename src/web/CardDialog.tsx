@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { Card, CardChanges, User } from "./api.js";
+import { memberName } from "./memberName.js";
 
 interface Props {
   card: Card;
@@ -94,10 +95,7 @@ export function CardDialog({ card, listName, members, busy, error, onSave, onDel
             <option value="">Unassigned</option>
             {members.map((member) => (
               <option key={member.id} value={member.id}>
-                {/* Two people can have the same name. */}
-                {members.some((other) => other.id !== member.id && other.name === member.name)
-                  ? `${member.name} (${member.email})`
-                  : member.name}
+                {memberName(member, members)}
               </option>
             ))}
           </select>

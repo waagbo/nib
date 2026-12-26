@@ -170,10 +170,10 @@ describe("the member routes", () => {
 });
 
 describe("the Cards of a Member who goes", () => {
-  type Visitor = Awaited<ReturnType<typeof signUp>>["user"];
+  type Client = Awaited<ReturnType<typeof signUp>>["user"];
 
   /** A List on the Board with a Card for each of these Assignees, and how to read their Assignees. */
-  async function cardsFor(owner: Visitor, path: string, assignees: (number | null)[]) {
+  async function cardsFor(owner: Client, path: string, assignees: (number | null)[]) {
     const { body: list } = await owner.request("POST", `${path}/lists`, { name: "To do" });
     for (const assigneeId of assignees) {
       expect((await owner.request("POST", `/api/lists/${list.id}/cards`, { title: "Print", assigneeId })).status).toBe(201);
@@ -222,4 +222,22 @@ describe("the Cards of a Member who goes", () => {
       expect((await read()).filter((assigneeId: number | null) => assigneeId !== null)).toEqual([]);
     }
   });
+
+  // A race: a wrong lock order fails this only some of the time, so a single failure here is real.
+  it("does not collide with the Lists being moved at the same time", async () => {
+    for (let round = 0; round < 25; round++) {
+      const { owner, bob, path, members } = await sharedBoard();
+      const lists: number[] = [];
+      for (const name of Array.from({ length: 30 }, (_, i) => `L${i}`)) lists.push((await owner.request("POST", `${path}/lists`, { name })).body.id);
+
+      const responses = await Promise.all([
+        owner.request("PATCH", `/api/lists/${lists[0]}`, { position: 29 }),
+        owner.request("DELETE", `${members}/${bob.id}`),
+        owner.request("PATCH", `/api/lists/${lists[29]}`, { position: 0 }),
+        owner.request("DELETE", `/api/lists/${lists[1]}`),
+      ]);
+
+      expect(responses.map((response) => response.status)).toEqual([200, 204, 200, 204]);
+    }
+  }, 30_000);
 });

@@ -6,6 +6,7 @@ import { transaction } from "./database.js";
 import { HttpError } from "./errors.js";
 import { emailField, nameField } from "./input.js";
 import { listsOf } from "./lists.js";
+import { lockListOrder } from "./ordering.js";
 import { requireUser, type User } from "./sessions.js";
 
 type ById = { Params: { id: string } };
@@ -96,6 +97,9 @@ export function boardRoutes(app: FastifyInstance, pool: pg.Pool) {
     if (userId === undefined) throw notMember();
     // Together, so that no Card is ever left assigned to someone without access.
     await transaction(pool, async (client) => {
+      // Locks are taken in the order Board, membership, Lists. Deleting the Board starts with the Board,
+      // and adding an assigned Card takes the membership before its List.
+      await lockListOrder(client, board.id);
       const { rowCount } = await client.query("DELETE FROM board_members WHERE board_id = $1 AND user_id = $2", [board.id, userId]);
       if (!rowCount) throw notMember();
       await unassign(client, board.id, userId);

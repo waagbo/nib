@@ -1,3 +1,4 @@
+import { isId } from "./access.js";
 import { HttpError } from "./errors.js";
 
 /**
@@ -48,8 +49,7 @@ export function dueDateField(body: unknown): string | null {
 export function assigneeIdField(body: unknown): number | null {
   const value = field(body, "assigneeId");
   if (value === null) return null;
-  // Anything PostgreSQL could not hold as an id belongs to nobody.
-  if (typeof value !== "number" || !Number.isInteger(value) || value < 1 || value > 2147483647) {
+  if (typeof value !== "number" || !isId(value)) {
     throw new HttpError(400, "The assignee must be a member of the board, or null");
   }
   return value;
