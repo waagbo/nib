@@ -1,0 +1,190 @@
+/**
+ * Boards, their members, lists and cards. Only this module decides who can see or change a board:
+ * every route opens the board through `openBoard`, `openBoardOfList` or `openBoardOfCard` before it
+ * reads anything else, the request body included.
+ */
+import type { FastifyInstance } from 'fastify';
+import type { Board, BoardContents, Card, List } from '../shared/api.js';
+import { findUsers, requireUser } from './accounts.js';
+import type { Database, Transaction } from './db.js';
+import { HttpError } from './errors.js';
+import { field, isId, requiredText } from './input.js';
+
+const BOARD = 'boards.id, boards.name, boards.owner_id AS "ownerId"';
+const LIST = 'id, name, position';
+const CARD = `cards.id, cards.list_id AS "listId", cards.title, cards.description,
+  cards.due_date AS "dueDate", cards.assignee_id AS "assigneeId", cards.position`;
+
+const noBoard = () => new HttpError(404, 'Board not found.');
+const noList = () => new HttpError(404, 'List not found.');
+const noCard = () => new HttpError(404, 'Card not found.');
+
+/**
+ * The board, if the user is a member of it. With `toChange`, the board stays locked until the
+ * transaction ends, so changes to its positions happen one after another.
+ */
+async function openBoard(tx: Transaction, userId: string, boardId: unknown, toChange = false): Promise<Board> {
+  if (isId(boardId)) {
+    const { rows } = await tx.query<Board>(
+      `SELECT ${BOARD} FROM boards
+         JOIN board_members ON board_members.board_id = boards.id AND board_members.user_id = $2
+        WHERE boards.id = $1 ${toChange ? 'FOR NO KEY UPDATE OF boards' : ''}`,
+      [boardId, userId],
+    );
+    if (rows[0]) return rows[0];
+  }
+  throw noBoard();
+}
+
+/** A member of the board that holds the list, or 404 as if there were no such list. */
+async function openBoardOfList(tx: Transaction, userId: string, listId: unknown): Promise<Board> {
+  if (!isId(listId)) throw noList();
+  const { rows } = await tx.query<{ boardId: string }>('SELECT board_id AS "boardId" FROM lists WHERE id = $1', [listId]);
+  const board = await openBoard(tx, userId, rows[0]?.boardId, true).catch(asMissing(noList));
+  // It may have gone while we waited for the lock.
+  if (!(await tx.query('SELECT 1 FROM lists WHERE id = $1', [listId])).rowCount) throw noList();
+  return board;
+}
+
+async function openBoardOfCard(tx: Transaction, userId: string, cardId: unknown) {
+  if (!isId(cardId)) throw noCard();
+  const { rows } = await tx.query<{ boardId: string }>(
+    'SELECT lists.board_id AS "boardId" FROM cards JOIN lists ON lists.id = cards.list_id WHERE cards.id = $1',
+    [cardId],
+  );
+  const board = await openBoard(tx, userId, rows[0]?.boardId, true).catch(asMissing(noCard));
+  // Read again: another request may have moved it while we waited for the lock.
+  const card = (await tx.query<Card>(`SELECT ${CARD} FROM cards WHERE id = $1`, [cardId])).rows[0];
+  if (!card) throw noCard();
+  return { board, card };
+}
+
+const asMissing = (missing: () => HttpError) => (error: unknown) => {
+  if (error instanceof HttpError && error.status === 404) throw missing();
+  throw error;
+};
+
+async function boardContents(tx: Transaction, board: Board): Promise<BoardContents> {
+  const memberIds = await tx.query<{ userId: string }>(
+    'SELECT user_id AS "userId" FROM board_members WHERE board_id = $1',
+    [board.id],
+  );
+  const lists = await tx.query<List>(`SELECT ${LIST} FROM lists WHERE board_id = $1 ORDER BY position`, [board.id]);
+  const cards = await tx.query<Card>(
+    `SELECT ${CARD} FROM cards JOIN lists ON lists.id = cards.list_id
+      WHERE lists.board_id = $1 ORDER BY cards.position`,
+    [board.id],
+  );
+  return {
+    ...board,
+    members: await findUsers(tx, memberIds.rows.map((row) => row.userId)),
+    lists: lists.rows.map((list) => ({ ...list, cards: cards.rows.filter((card) => card.listId === list.id) })),
+  };
+}
+
+/** Puts the card at `position` of the list, or last when that is past the end. */
+async function moveCard(tx: Transaction, card: Card, listId: string, position: number): Promise<Card> {
+  await tx.query('UPDATE cards SET position = position - 1 WHERE list_id = $1 AND position > $2', [
+    card.listId,
+    card.position,
+  ]);
+  const others = await tx.query<{ count: number }>(
+    'SELECT count(*)::int AS count FROM cards WHERE list_id = $1 AND id <> $2',
+    [listId, card.id],
+  );
+  const target = Math.min(position, others.rows[0]!.count);
+  await tx.query('UPDATE cards SET position = position + 1 WHERE list_id = $1 AND position >= $2 AND id <> $3', [
+    listId,
+    target,
+    card.id,
+  ]);
+  const { rows } = await tx.query<Card>(
+    `UPDATE cards SET list_id = $2, position = $3 WHERE id = $1 RETURNING ${CARD}`,
+    [card.id, listId, target],
+  );
+  return rows[0]!;
+}
+
+type ById = { Params: { id: string } };
+
+export function boardRoutes(app: FastifyInstance, db: Database) {
+  app.get('/api/boards', (request) =>
+    db.transaction(async (tx) => {
+      const user = await requireUser(tx, request);
+      const { rows } = await tx.query<Board>(
+        `SELECT ${BOARD} FROM boards JOIN board_members ON board_members.board_id = boards.id
+          WHERE board_members.user_id = $1 ORDER BY boards.created_at, boards.id`,
+        [user.id],
+      );
+      return rows;
+    }),
+  );
+
+  app.post('/api/boards', async (request, reply) => {
+    const board = await db.transaction(async (tx) => {
+      const user = await requireUser(tx, request);
+      const name = requiredText(request.body, 'name', 'Enter a name for the board.');
+      const { rows } = await tx.query<Board>(
+        `INSERT INTO boards (name, owner_id) VALUES ($1, $2) RETURNING ${BOARD}`,
+        [name, user.id],
+      );
+      await tx.query('INSERT INTO board_members (board_id, user_id) VALUES ($1, $2)', [rows[0]!.id, user.id]);
+      return rows[0]!;
+    });
+    return reply.code(201).send(board);
+  });
+
+  app.get<ById>('/api/boards/:id', (request) =>
+    db.transaction(async (tx) => {
+      const user = await requireUser(tx, request);
+      return boardContents(tx, await openBoard(tx, user.id, request.params.id));
+    }),
+  );
+
+  app.post<ById>('/api/boards/:id/lists', async (request, reply) => {
+    const list = await db.transaction(async (tx) => {
+      const user = await requireUser(tx, request);
+      const board = await openBoard(tx, user.id, request.params.id, true);
+      const name = requiredText(request.body, 'name', 'Enter a name for the list.');
+      const { rows } = await tx.query<List>(
+        `INSERT INTO lists (board_id, name, position)
+         SELECT $1, $2, count(*) FROM lists WHERE board_id = $1 RETURNING ${LIST}`,
+        [board.id, name],
+      );
+      return rows[0]!;
+    });
+    return reply.code(201).send(list);
+  });
+
+  app.post<ById>('/api/lists/:id/cards', async (request, reply) => {
+    const card = await db.transaction(async (tx) => {
+      const user = await requireUser(tx, request);
+      await openBoardOfList(tx, user.id, request.params.id);
+      const title = requiredText(request.body, 'title', 'Enter a title for the card.');
+      const { rows } = await tx.query<Card>(
+        `INSERT INTO cards (list_id, title, position)
+         SELECT $1, $2, count(*) FROM cards WHERE list_id = $1 RETURNING ${CARD}`,
+        [request.params.id, title],
+      );
+      return rows[0]!;
+    });
+    return reply.code(201).send(card);
+  });
+
+  app.post<ById>('/api/cards/:id/move', (request) =>
+    db.transaction(async (tx) => {
+      const user = await requireUser(tx, request);
+      const { board, card } = await openBoardOfCard(tx, user.id, request.params.id);
+      const listId = field(request.body, 'listId');
+      const position = field(request.body, 'position');
+      if (typeof listId !== 'string' || typeof position !== 'number' || !Number.isInteger(position) || position < 0) {
+        throw new HttpError(400, 'A move needs a list and a position of 0 or more.');
+      }
+      // A card moves only within its board.
+      const onBoard =
+        isId(listId) && (await tx.query('SELECT 1 FROM lists WHERE id = $1 AND board_id = $2', [listId, board.id])).rowCount;
+      if (!onBoard) throw noList();
+      return moveCard(tx, card, listId, position);
+    }),
+  );
+}

@@ -1,0 +1,132 @@
+import { readdir, readFile } from 'node:fs/promises';
+import pg from 'pg';
+import { DatabaseUnavailable } from './errors.js';
+
+/** What a request may spend on the database, waiting for a connection included. */
+const REQUEST_DEADLINE_MS = 5_000;
+const MIGRATION_DEADLINE_MS = 30_000;
+
+// A `date` is a calendar day. Keep it as text, so no time zone can move it.
+pg.types.setTypeParser(pg.types.builtins.DATE, (value) => value);
+
+export type Transaction = Pick<pg.ClientBase, 'query'>;
+
+export interface Database {
+  /** Runs `work` in one transaction: all of it is saved, or none of it. */
+  transaction<T>(work: (tx: Transaction) => Promise<T>): Promise<T>;
+  close(): Promise<void>;
+}
+
+/** Drops the socket at once. A graceful goodbye would wait on a database that does not answer. */
+function cutOff(client: pg.ClientBase) {
+  (client as unknown as { connection: { stream: { destroy(): void } } }).connection.stream.destroy();
+}
+
+/** Errors that mean the database could not do the work now, as opposed to refusing it. */
+function meansUnavailable(error: unknown, connectionLost: boolean) {
+  if (error instanceof pg.DatabaseError) return /^(08|53|57|25P03)/.test(error.code ?? '');
+  return connectionLost;
+}
+
+export function openDatabase(connectionString: string): Database {
+  const pool = new pg.Pool({
+    connectionString,
+    connectionTimeoutMillis: REQUEST_DEADLINE_MS,
+    keepAlive: true,
+    // PostgreSQL gives up too, so that nothing keeps a lock after we stopped waiting.
+    statement_timeout: REQUEST_DEADLINE_MS,
+    idle_in_transaction_session_timeout: REQUEST_DEADLINE_MS,
+  });
+  // An idle connection that drops is replaced by the pool. Without a listener it ends the process.
+  pool.on('error', () => {});
+
+  async function run<T>(work: (tx: Transaction) => Promise<T>, started: (client: pg.PoolClient) => boolean) {
+    let client: pg.PoolClient;
+    try {
+      client = await pool.connect();
+    } catch (error) {
+      throw new DatabaseUnavailable(error);
+    }
+    if (!started(client)) {
+      client.release();
+      throw new DatabaseUnavailable();
+    }
+    let connectionLost = false;
+    const lost = () => {
+      connectionLost = true;
+    };
+    client.on('error', lost);
+    client.connection.stream.once('close', lost);
+    let broken = false;
+    try {
+      await client.query('BEGIN');
+      const result = await work(client);
+      await client.query('COMMIT');
+      return result;
+    } catch (error) {
+      try {
+        await client.query('ROLLBACK');
+      } catch {
+        broken = true;
+      }
+      // pg reports a query on a dead connection before the socket says it closed.
+      if (meansUnavailable(error, connectionLost || broken)) throw new DatabaseUnavailable(error);
+      throw error;
+    } finally {
+      client.connection.stream.removeListener('close', lost);
+      client.removeListener('error', lost);
+      client.release(broken);
+    }
+  }
+
+  return {
+    transaction(work) {
+      return new Promise((resolve, reject) => {
+        let client: pg.PoolClient | undefined;
+        let expired = false;
+        const deadline = setTimeout(() => {
+          expired = true;
+          reject(new DatabaseUnavailable());
+          if (client) cutOff(client);
+        }, REQUEST_DEADLINE_MS);
+        run(work, (connected) => {
+          if (!expired) client = connected;
+          return !expired;
+        })
+          .then(resolve, reject)
+          .finally(() => {
+            clearTimeout(deadline);
+            client = undefined;
+          });
+      });
+    },
+    close: () => pool.end(),
+  };
+}
+
+/** Applies the numbered SQL files that this database has not had yet. */
+export async function migrate(connectionString: string) {
+  const directory = new URL('../../migrations/', import.meta.url);
+  const files = (await readdir(directory)).filter((file) => file.endsWith('.sql')).sort();
+  const client = new pg.Client({ connectionString, connectionTimeoutMillis: REQUEST_DEADLINE_MS });
+  client.on('error', () => {});
+  let deadline: NodeJS.Timeout | undefined;
+  try {
+    await client.connect();
+    deadline = setTimeout(() => cutOff(client), MIGRATION_DEADLINE_MS);
+    await client.query('BEGIN');
+    // One server at a time, when several start together.
+    await client.query(`SELECT pg_advisory_xact_lock(hashtext('taskboard migrations'))`);
+    await client.query('CREATE TABLE IF NOT EXISTS schema_migrations (name text PRIMARY KEY)');
+    const applied = new Set((await client.query('SELECT name FROM schema_migrations')).rows.map((row) => row.name));
+    for (const file of files.filter((name) => !applied.has(name))) {
+      await client.query(await readFile(new URL(file, directory), 'utf8'));
+      await client.query('INSERT INTO schema_migrations (name) VALUES ($1)', [file]);
+    }
+    await client.query('COMMIT');
+  } finally {
+    clearTimeout(deadline);
+    // Closing without COMMIT rolls back.
+    await client.end().catch(() => {});
+  }
+}
