@@ -1,5 +1,5 @@
-import { expect, type Page, type Route, test } from '@playwright/test';
-import { card, cardsOn, drag, list, makeBoard, moveByKeyboard, signedUp, touch } from './helpers.ts';
+import { expect, type Locator, type Page, type Request, type Route, test } from '@playwright/test';
+import { card, cardsOn, drag, list, makeBoard, moveByKeyboard, newEmail, PASSWORD, signedUp, touch } from './helpers.ts';
 
 const unavailable = (route: Route) =>
   route.fulfill({ status: 503, json: { error: 'The database is not available, try again soon' } });
@@ -270,7 +270,214 @@ for (const [when, act] of [
     const board = await open(page, { todo: [] });
     expect((await page.request.delete(`/api/boards/${board.id}`)).status()).toBe(204);
     await act(page);
-    await expect(page.getByRole('alert')).toHaveText('This board does not exist, or you have no access to it.');
+    await expect(page.getByText('This board does not exist, or you have no access to it.')).toBeVisible();
     await expect(names(page)).toHaveCount(0);
   });
 }
+
+/** Holds back the requests that `which` picks, until `release` is called. */
+async function hold(page: Page, which: (request: Request) => boolean) {
+  let release = () => {};
+  const gate = new Promise<void>((resolve) => (release = resolve));
+  await page.route('**/api/**', async (route) => {
+    if (which(route.request())) await gate;
+    await route.continue();
+  });
+  return release;
+}
+
+const movesList = (request: Request) => request.method() === 'PATCH' && 'position' in request.postDataJSON();
+
+async function renameTo(page: Page, what: 'board' | 'list', name: string, within: Page | Locator = page) {
+  await within.getByRole('button', { name: `Rename ${what}` }).click();
+  await page.getByLabel(`Name of the ${what}`).fill(name);
+  await page.getByRole('button', { name: 'Save' }).click();
+}
+
+test('a name can be set back after a save whose answer was lost', async ({ page }) => {
+  await open(page, { A: [] });
+  // The server saves the name, and the browser never hears of it.
+  const lose = async (route: Route) => {
+    if (route.request().method() !== 'PATCH') return route.continue();
+    await route.fetch();
+    await route.abort();
+  };
+  await page.route('**/api/**', lose);
+  await renameTo(page, 'list', 'B');
+  await expect(page.getByRole('alert')).toHaveText('Could not reach the server');
+  await expect(list(page, 'B')).toBeVisible();
+
+  await page.unroute('**/api/**', lose);
+  await page.getByLabel('Name of the list').fill('A');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(names(page)).toHaveText(['A']);
+  await page.reload();
+  await expect(names(page)).toHaveText(['A']);
+});
+
+test('names and titles of the full length in emoji can be typed and changed', async ({ page }) => {
+  const full = '😀'.repeat(100);
+  const changed = `${'😀'.repeat(99)}a`;
+  await page.goto('/signup');
+  await page.getByLabel('Name').fill(full);
+  await page.getByLabel('Email').fill(newEmail());
+  await page.getByLabel('Password').fill(PASSWORD);
+  await page.getByRole('button', { name: 'Sign up' }).click();
+  await expect(page.getByRole('banner')).toContainText(full);
+  await page.getByLabel('New board name').fill(full);
+  await page.getByRole('button', { name: 'Create board' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(full);
+  await page.getByLabel('New list name').fill(full);
+  await page.getByRole('button', { name: 'Add list' }).click();
+  await expect(names(page)).toHaveText([full]);
+  await page.getByLabel('New card title').fill('😀'.repeat(200));
+  await page.getByRole('button', { name: 'Add card' }).click();
+  await expect(cardsOn(page, full)).toHaveText(['😀'.repeat(200)]);
+
+  for (const what of ['board', 'list'] as const) {
+    await page.getByRole('button', { name: `Rename ${what}` }).click();
+    const field = page.getByLabel(`Name of the ${what}`);
+    await field.press('End');
+    await field.press('Backspace');
+    await field.pressSequentially('a');
+    await expect(field).toHaveValue(changed);
+    await page.getByRole('button', { name: 'Save' }).click();
+    await expect(field).toHaveCount(0);
+  }
+  await page.reload();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(changed);
+  await expect(names(page)).toHaveText([changed]);
+});
+
+test('a rename or deletion shows as done only once it shows, also while a move is being saved', async ({ page }) => {
+  await open(page, { first: [], second: [], third: [] });
+  const release = await hold(page, movesList);
+  await moveByKeyboard(page, 'first', 'ArrowRight');
+  await expect(names(page)).toHaveText(['second', 'first', 'third']);
+
+  const renamed = page.waitForResponse((r) => r.request().method() === 'PATCH');
+  await renameTo(page, 'list', 'renamed', list(page, 'second'));
+  await renamed;
+  const deleted = page.waitForResponse((r) => r.request().method() === 'DELETE');
+  const asked = answer(page, true);
+  await list(page, 'third').getByRole('button', { name: 'Delete list' }).click();
+  await asked;
+  await deleted;
+  await page.waitForTimeout(300);
+  await expect(page.getByRole('button', { name: 'Saving…' })).toBeDisabled();
+  await expect(list(page, 'third').getByRole('button', { name: 'Delete list' })).toBeDisabled();
+
+  release();
+  await expect(names(page)).toHaveText(['renamed', 'first']);
+  await expect(page.getByLabel('Name of the list')).toHaveCount(0);
+});
+
+test('renaming a list that was deleted elsewhere says so, with the typed name', async ({ page }) => {
+  const board = await open(page, { todo: [], done: [] });
+  await page.request.delete(`/api/lists/${board.lists.todo}`);
+  await renameTo(page, 'list', 'typed text', list(page, 'todo'));
+  await expect(names(page)).toHaveCount(1);
+  await expect(page.getByRole('alert')).toHaveText(
+    'The list “todo” no longer exists, so the name “typed text” was not saved.',
+  );
+  await expect(names(page)).toHaveText(['done']);
+});
+
+test('deleting a list that was deleted elsewhere says so', async ({ page }) => {
+  const board = await open(page, { todo: [] });
+  await page.request.delete(`/api/lists/${board.lists.todo}`);
+  const asked = answer(page, true);
+  await page.getByRole('button', { name: 'Delete list' }).click();
+  await asked;
+  await expect(names(page)).toHaveCount(0);
+  await expect(page.getByRole('alert')).toHaveText('The list “todo” had already been deleted.');
+  await expect(names(page)).toHaveCount(0);
+});
+
+test('adding a card to a list that was deleted elsewhere says so, with the typed title', async ({ page }) => {
+  const board = await open(page, { todo: [] });
+  await page.request.delete(`/api/lists/${board.lists.todo}`);
+  await page.getByLabel('New card title').fill('typed text');
+  await page.getByRole('button', { name: 'Add card' }).click();
+  await expect(names(page)).toHaveCount(0);
+  await expect(page.getByRole('alert')).toHaveText(
+    'The list “todo” no longer exists, so the card “typed text” was not added.',
+  );
+});
+
+test('renaming a board that was deleted elsewhere says so, with the typed name', async ({ page }) => {
+  const board = await open(page, { todo: [] });
+  await page.request.delete(`/api/boards/${board.id}`);
+  await renameTo(page, 'board', 'typed text');
+  await expect(page.getByText('The name “typed text” was not saved.')).toBeVisible();
+  await expect(page.getByRole('alert')).toContainText('This board does not exist, or you have no access to it.');
+});
+
+test('moving a list on a board that was deleted elsewhere says that it does not exist', async ({ page }) => {
+  const board = await open(page, { first: [], second: [] });
+  await page.request.delete(`/api/boards/${board.id}`);
+  await moveByKeyboard(page, 'first', 'ArrowRight');
+  await expect(page.getByRole('alert')).toHaveText('This board does not exist, or you have no access to it.');
+  await expect(names(page)).toHaveCount(0);
+});
+
+test('a list with no cards, or one, is asked about in those words', async ({ page }) => {
+  await open(page, { empty: [], single: ['one'] });
+  for (const [name, question] of [
+    ['empty', 'Delete the list “empty”? This cannot be undone.'],
+    ['single', 'Delete the list “single” and its card? This cannot be undone.'],
+  ] as const) {
+    const asked = answer(page, false);
+    await list(page, name).getByRole('button', { name: 'Delete list' }).click();
+    expect(await asked).toBe(question);
+  }
+});
+
+test('a list drag that is cancelled, or ends where it began, sends nothing', async ({ page, isMobile }) => {
+  await open(page, { first: [], second: [] });
+  let changes = 0;
+  page.on('request', (request) => void (request.method() !== 'GET' && changes++));
+  for (const [name, ...keys] of [
+    // Past either end, and up and down, lead nowhere.
+    ['first', 'ArrowLeft'],
+    ['second', 'ArrowRight'],
+    ['first', 'ArrowUp'],
+    ['first', 'ArrowDown'],
+    ['first'],
+  ] as const) {
+    await moveByKeyboard(page, name, ...keys);
+    await expect(names(page)).toHaveText(['first', 'second']);
+  }
+  for (const key of ['Space', 'ArrowRight', 'Escape']) {
+    if (key === 'Space') await handle(page, 'first').focus();
+    await page.keyboard.press(key);
+    await page.waitForTimeout(200);
+  }
+  await expect(names(page)).toHaveText(['first', 'second']);
+  await dragList(page, isMobile, 'first', 'first');
+  await page.waitForTimeout(300);
+  await expect(names(page)).toHaveText(['first', 'second']);
+  expect(changes).toBe(0);
+});
+
+test('while a name is being saved, or a list deleted, nothing else can be started', async ({ page }) => {
+  await open(page, { todo: [] });
+  let release = await hold(page, (request) => request.method() === 'PATCH');
+  await renameTo(page, 'list', 'doing');
+  await expect(page.getByRole('button', { name: 'Saving…' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Cancel' })).toBeDisabled();
+  await page.getByLabel('Name of the list').press('Escape');
+  await expect(page.getByLabel('Name of the list')).toHaveValue('doing');
+  release();
+  await expect(names(page)).toHaveText(['doing']);
+
+  await page.unroute('**/api/**');
+  release = await hold(page, (request) => request.method() === 'DELETE');
+  const asked = answer(page, true);
+  await page.getByRole('button', { name: 'Delete list' }).click();
+  await asked;
+  await expect(page.getByRole('button', { name: 'Delete list' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Rename list' })).toBeDisabled();
+  release();
+  await expect(names(page)).toHaveCount(0);
+});

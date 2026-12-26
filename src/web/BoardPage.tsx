@@ -1,6 +1,6 @@
 import { arrayMove } from '@dnd-kit/sortable';
 import { useEffect, useRef, useState } from 'react';
-import { api } from './api.ts';
+import { api, ApiError } from './api.ts';
 import styles from './BoardPage.module.css';
 import { Lists } from './Lists.tsx';
 import { moveCard } from './moveCard.ts';
@@ -16,6 +16,8 @@ export function BoardPage({ id, userId }: { id: number; userId: number }) {
   const queue = useRef(Promise.resolve());
   const failure = useRef<{ what: 'card' | 'list'; message: string }>(undefined);
   const [notice, setNotice] = useState('');
+  // A new name for the board that could not be saved.
+  const [lostName, setLostName] = useState('');
   const board = useLoad(
     () => api<BoardContents>('GET', `/boards/${id}`),
     // The last move to be saved reloads the board, and so does the end of a drag.
@@ -31,13 +33,43 @@ export function BoardPage({ id, userId }: { id: number; userId: number }) {
     return () => document.removeEventListener('visibilitychange', onReturn);
   }, [reload]);
 
-  /** Every change reloads the board, also a failed one, so that it shows what was saved. */
-  async function change(method: 'POST' | 'PATCH' | 'DELETE', path: string, body?: unknown) {
+  /**
+   * Reloads the board, and returns only when it shows what was saved up to now: while a
+   * change of order is being saved, a reload is dropped.
+   */
+  async function refresh() {
+    let waited;
+    do {
+      waited = queue.current;
+      await waited;
+      await reload();
+    } while (waited !== queue.current);
+  }
+
+  /**
+   * Every change reloads the board, also a failed one, so that it shows what was saved.
+   * `gone` says what was lost when the thing to change is no longer there: its own place
+   * on the screen, which would show the failure, goes away with it.
+   */
+  async function change(method: 'POST' | 'PATCH' | 'DELETE', path: string, body?: unknown, gone?: string) {
+    setNotice('');
     try {
       await api(method, path, body);
-      await reload();
     } catch (error) {
-      void reload();
+      const lost = error instanceof ApiError && error.status === 404 ? gone : undefined;
+      // Said once the reload has taken the thing away, along with its own message.
+      void refresh().then(() => lost && setNotice(lost));
+      throw error;
+    }
+    await refresh();
+  }
+
+  async function renameBoard(name: string) {
+    setLostName('');
+    try {
+      await change('PATCH', `/boards/${id}`, { name });
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 404) setLostName(name);
       throw error;
     }
   }
@@ -94,11 +126,19 @@ export function BoardPage({ id, userId }: { id: number; userId: number }) {
     }
   }
 
-  if (board.error?.status === 404) return <p role="alert">This board does not exist, or you have no access to it.</p>;
+  if (board.error?.status === 404) {
+    return (
+      <div role="alert">
+        <p>This board does not exist, or you have no access to it.</p>
+        {lostName && <p>The name “{lostName}” was not saved.</p>}
+      </div>
+    );
+  }
   if (!board.data) return board.error ? <Failure error={board.error} retry={reload} /> : <Loading />;
 
   const { name, ownerId, members, lists } = board.data;
   const heading = <h1 className={styles.name}>{name}</h1>;
+  const listName = (listId: number) => lists.find((list) => list.id === listId)?.name;
   return (
     <>
       {ownerId === userId ? (
@@ -106,7 +146,7 @@ export function BoardPage({ id, userId }: { id: number; userId: number }) {
           what="board"
           name={name}
           question={`Delete the board “${name}” with all its lists and cards? This cannot be undone.`}
-          rename={(newName) => change('PATCH', `/boards/${id}`, { name: newName })}
+          rename={renameBoard}
           remove={deleteBoard}
         >
           {heading}
@@ -124,15 +164,30 @@ export function BoardPage({ id, userId }: { id: number; userId: number }) {
         onMove={move}
         onMoveList={moveList}
         onCancel={() => void reload()}
-        addCard={(listId, title) => change('POST', `/lists/${listId}/cards`, { title })}
-        renameList={(listId, listName) => change('PATCH', `/lists/${listId}`, { name: listName })}
-        deleteList={(listId) => change('DELETE', `/lists/${listId}`)}
+        addCard={(listId, title) =>
+          change(
+            'POST',
+            `/lists/${listId}/cards`,
+            { title },
+            `The list “${listName(listId)}” no longer exists, so the card “${title}” was not added.`,
+          )
+        }
+        renameList={(listId, newName) =>
+          change(
+            'PATCH',
+            `/lists/${listId}`,
+            { name: newName },
+            `The list “${listName(listId)}” no longer exists, so the name “${newName}” was not saved.`,
+          )
+        }
+        deleteList={(listId) =>
+          change('DELETE', `/lists/${listId}`, undefined, `The list “${listName(listId)}” had already been deleted.`)
+        }
       >
         <div className={styles.newList}>
           <AddForm
             label="New list name"
             button="Add list"
-            maxLength={100}
             add={(listName) => change('POST', `/boards/${id}/lists`, { name: listName })}
           />
         </div>

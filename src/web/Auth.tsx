@@ -44,7 +44,7 @@ export function Auth({ signingUp, done }: { signingUp: boolean; done: (user: Use
     <main className={styles.auth}>
       <h1>{title}</h1>
       <form onSubmit={submit}>
-        {signingUp && field('name', 'Name', { autoComplete: 'name', maxLength: 100 })}
+        {signingUp && field('name', 'Name', { autoComplete: 'name' })}
         {field('email', 'Email', { type: 'email', autoComplete: 'email', maxLength: 254 })}
         {field('password', 'Password', {
           type: 'password',

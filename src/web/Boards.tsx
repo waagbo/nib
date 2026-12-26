@@ -34,7 +34,7 @@ export function Boards() {
               </li>
             ))}
           </ul>
-          <AddForm label="New board name" button="Create board" maxLength={100} add={create} />
+          <AddForm label="New board name" button="Create board" add={create} />
         </>
       )}
     </div>

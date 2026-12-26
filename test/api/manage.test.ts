@@ -21,6 +21,13 @@ describe('renaming and deleting a board', () => {
     expect((await ada.get(`/api/boards/${board.id}`)).body.name).toBe('Home');
   });
 
+  it('takes a name of 100 characters', async () => {
+    const ada = await signUp(app);
+    const board = await makeBoard(ada, {});
+    const name = '😀'.repeat(100);
+    expect((await ada.patch(`/api/boards/${board.id}`, { name })).body.name).toBe(name);
+  });
+
   it.each([{}, { name: ' ' }, { name: null }, { name: 'n'.repeat(101) }])(
     'answers 400 for the body %o, and keeps the name',
     async (body) => {
@@ -94,6 +101,18 @@ describe('renaming, reordering and deleting a list', () => {
   it('takes a position past the end to mean the end', async () => {
     const { patch, order } = await setUp();
     expect((await patch('a', { position: 1e20 })).body.position).toBe(2);
+    expect(await order()).toEqual(['b', 'c', 'a']);
+  });
+
+  it('takes a name of 100 characters', async () => {
+    const { patch } = await setUp();
+    const name = '😀'.repeat(100);
+    expect((await patch('a', { name })).body.name).toBe(name);
+  });
+
+  it('takes a position one past the end to mean the end', async () => {
+    const { patch, order } = await setUp();
+    expect((await patch('a', { position: 3 })).body.position).toBe(2);
     expect(await order()).toEqual(['b', 'c', 'a']);
   });
 

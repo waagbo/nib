@@ -22,12 +22,14 @@ export function Failure({ error, retry }: { error: ApiError; retry: () => void }
 interface AddFormProps {
   label: string;
   button: string;
-  maxLength: number;
   add: (value: string) => Promise<void>;
 }
 
-/** One field that adds something. What was typed stays until it is saved. */
-export function AddForm({ label, button, maxLength, add }: AddFormProps) {
+/**
+ * One field that adds something. What was typed stays until it is saved.
+ * No maxLength: it counts otherwise than the server does, and cuts a paste without a word.
+ */
+export function AddForm({ label, button, add }: AddFormProps) {
   const [value, setValue] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -53,7 +55,6 @@ export function AddForm({ label, button, maxLength, add }: AddFormProps) {
         aria-label={label}
         placeholder={label}
         value={value}
-        maxLength={maxLength}
         required
         readOnly={saving}
         onChange={(event) => setValue(event.target.value)}

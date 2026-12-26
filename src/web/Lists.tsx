@@ -52,14 +52,16 @@ const cardId = (key: string | number) => Number(String(key).slice('card-'.length
 const listKey = (id: number) => `list-${id}`;
 const isListKey = (key: string | number) => String(key).startsWith('list-');
 
-/** The list whose place is nearest. All are equally wide, so the left edge tells. */
-const closestList: CollisionDetection = ({ collisionRect, droppableContainers, droppableRects }) => {
-  const distance = (id: string | number) => Math.abs((droppableRects.get(id)?.left ?? Infinity) - collisionRect.left);
-  return droppableContainers
-    .filter((container) => isListKey(container.id))
-    .map((container) => ({ id: container.id }))
-    .sort((a, b) => distance(a.id) - distance(b.id));
-};
+type Rects = Parameters<CollisionDetection>[0]['droppableRects'];
+
+/** The lists and where they are, nearest first. All are equally wide, so the left edge tells. */
+function listsByDistance(rects: Rects, left: number) {
+  const distance = (rect: { left: number }) => Math.abs(rect.left - left);
+  return [...rects].filter(([id]) => isListKey(id)).sort(([, a], [, b]) => distance(a) - distance(b));
+}
+
+const closestList: CollisionDetection = ({ collisionRect, droppableRects }) =>
+  listsByDistance(droppableRects, collisionRect.left).map(([id]) => ({ id }));
 
 /** An arrow takes a list one place along; cards move as dnd-kit has them. */
 const keyboardCoordinates: KeyboardCoordinateGetter = (event, args) => {
@@ -69,12 +71,10 @@ const keyboardCoordinates: KeyboardCoordinateGetter = (event, args) => {
   event.preventDefault();
   const step = event.code === 'ArrowRight' ? 1 : event.code === 'ArrowLeft' ? -1 : 0;
   if (!step || !collisionRect) return;
-  const places = [...droppableRects]
-    .filter(([id]) => isListKey(id))
-    .map(([, rect]) => rect.left)
-    .sort((a, b) => a - b);
-  const distances = places.map((left) => Math.abs(left - collisionRect.left));
-  const next = places[distances.indexOf(Math.min(...distances)) + step];
+  const places = listsByDistance(droppableRects, collisionRect.left).map(([, rect]) => rect.left);
+  const here = places[0];
+  places.sort((a, b) => a - b);
+  const next = places[places.indexOf(here!) + step];
   return next === undefined ? undefined : { x: next, y: collisionRect.top };
 };
 
@@ -247,7 +247,7 @@ function ListSection({ list, draggingList, addCard, renameList, deleteList }: Li
         </ul>
       </SortableContext>
       {list.cards.length === 0 && <p className={styles.empty}>No cards yet</p>}
-      <AddForm label="New card title" button="Add card" maxLength={200} add={(title) => addCard(list.id, title)} />
+      <AddForm label="New card title" button="Add card" add={(title) => addCard(list.id, title)} />
     </section>
   );
 }

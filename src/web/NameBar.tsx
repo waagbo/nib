@@ -21,6 +21,8 @@ export function NameBar({ what, name, question, rename, remove, children }: Prop
   const [error, setError] = useState('');
   const opener = useRef<HTMLButtonElement>(null);
   const wasEditing = useRef(false);
+  // A save that failed may still have reached the server, so the name then may be either.
+  const unsure = useRef(false);
   const editing = before !== undefined;
 
   useEffect(() => {
@@ -51,7 +53,8 @@ export function NameBar({ what, name, question, rename, remove, children }: Prop
     event.preventDefault();
     if (busy) return;
     // Only a changed name is sent, so that someone else's new name is not undone.
-    if (value.trim() === before || (await attempt(() => rename(value)))) close();
+    if ((!unsure.current && value.trim() === before) || (await attempt(() => rename(value)))) close();
+    else unsure.current = true;
   }
 
   const alert = error && (
@@ -66,7 +69,6 @@ export function NameBar({ what, name, question, rename, remove, children }: Prop
         <input
           aria-label={`Name of the ${what}`}
           value={value}
-          maxLength={100}
           required
           readOnly={busy}
           autoFocus
@@ -93,6 +95,7 @@ export function NameBar({ what, name, question, rename, remove, children }: Prop
         aria-label={`Rename ${what}`}
         disabled={busy}
         onClick={() => {
+          unsure.current = false;
           setBefore(name);
           setValue(name);
           setError('');

@@ -63,6 +63,10 @@ async function lockList(tx: Queryable, userId: number, listId: number) {
   return { boardId, list: rows[0] };
 }
 
+/** Closes the gap that a list leaves at `position`. */
+const closeGap = (tx: Queryable, boardId: number, position: number) =>
+  tx.query('UPDATE lists SET position = position - 1 WHERE board_id = $1 AND position > $2', [boardId, position]);
+
 async function count(tx: Queryable, sql: string, values: unknown[]) {
   return Number((await tx.query(sql, values)).rows[0].count);
 }
@@ -160,10 +164,7 @@ export function createBoards(db: Database) {
             listId,
           ]);
           placed = Math.min(position, others);
-          await tx.query('UPDATE lists SET position = position - 1 WHERE board_id = $1 AND position > $2', [
-            boardId,
-            list.position,
-          ]);
+          await closeGap(tx, boardId, list.position);
           await tx.query(
             'UPDATE lists SET position = position + 1 WHERE board_id = $1 AND position >= $2 AND id <> $3',
             [boardId, placed, listId],
@@ -182,10 +183,7 @@ export function createBoards(db: Database) {
         const { boardId, list } = await lockList(tx, userId, listId);
         // Its cards go with it.
         await tx.query('DELETE FROM lists WHERE id = $1', [listId]);
-        await tx.query('UPDATE lists SET position = position - 1 WHERE board_id = $1 AND position > $2', [
-          boardId,
-          list.position,
-        ]);
+        await closeGap(tx, boardId, list.position);
       });
     },
 
