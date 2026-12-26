@@ -49,6 +49,11 @@ export function field(body: unknown, name: string): unknown {
   return typeof body === "object" && body !== null ? (body as Record<string, unknown>)[name] : undefined;
 }
 
+/** A field that may be left out: read with `read` when it was sent, otherwise undefined. */
+export function optional<T>(body: unknown, name: string, read: (body: unknown) => T): T | undefined {
+  return field(body, name) === undefined ? undefined : read(body);
+}
+
 /** Reads the position to move something to, or answers 400. */
 export function positionField(body: unknown): number {
   const value = field(body, "position");

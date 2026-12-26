@@ -3,7 +3,7 @@ import type pg from "pg";
 import { cardNotFound, listNotFound, requireCardMember, requireListMember } from "./access.js";
 import { transaction } from "./database.js";
 import { HttpError } from "./errors.js";
-import { descriptionField, dueDateField, field, titleField } from "./input.js";
+import { descriptionField, dueDateField, optional, titleField } from "./input.js";
 import { cardOrder, lockForAppend, remove } from "./ordering.js";
 import { requireUser } from "./sessions.js";
 
@@ -40,8 +40,8 @@ export function cardRoutes(app: FastifyInstance, pool: pg.Pool) {
     const user = await requireUser(pool, request);
     const list = await requireListMember(pool, user, request.params.id);
     const title = titleField(request.body);
-    const description = field(request.body, "description") === undefined ? "" : descriptionField(request.body);
-    const dueDate = field(request.body, "dueDate") === undefined ? null : dueDateField(request.body);
+    const description = optional(request.body, "description", descriptionField) ?? "";
+    const dueDate = optional(request.body, "dueDate", dueDateField) ?? null;
     const card = await transaction(pool, async (client) => {
       const position = await lockForAppend(client, cardOrder, list.id);
       // Another Member may have deleted the List since we looked.
@@ -60,11 +60,13 @@ export function cardRoutes(app: FastifyInstance, pool: pg.Pool) {
     const user = await requireUser(pool, request);
     const card = await requireCardMember(pool, user, request.params.id);
     // Only what was sent is written, so that a colleague's changes to the other fields stay.
-    const sent = (name: string) => field(request.body, name) !== undefined;
-    const changes: [column: string, value: string | null][] = [];
-    if (sent("title")) changes.push(["title", titleField(request.body)]);
-    if (sent("description")) changes.push(["description", descriptionField(request.body)]);
-    if (sent("dueDate")) changes.push(["due_date", dueDateField(request.body)]);
+    const sent = {
+      title: optional(request.body, "title", titleField),
+      description: optional(request.body, "description", descriptionField),
+      due_date: optional(request.body, "dueDate", dueDateField),
+    };
+    // Null clears a date, so only what is undefined was left out.
+    const changes = Object.entries(sent).filter(([, value]) => value !== undefined);
     if (!changes.length) throw new HttpError(400, "There is nothing to change");
     const { rows } = await pool.query<Card>(
       `UPDATE cards SET ${changes.map(([column], index) => `${column} = $${index + 2}`).join(", ")}

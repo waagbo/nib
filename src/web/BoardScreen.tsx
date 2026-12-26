@@ -17,8 +17,9 @@ export function BoardScreen({ boardId, cardId, user }: { boardId: string; cardId
   const [busy, setBusy] = useState(false);
   const onScreen = useOnScreen();
   const errorRef = useRef<HTMLParagraphElement>(null);
-  const openList = board?.lists.find((list) => list.cards.some((card) => String(card.id) === cardId));
-  const openCard = openList?.cards.find((card) => String(card.id) === cardId);
+  const open = board?.lists
+    .flatMap((list) => list.cards.map((card) => ({ card, list })))
+    .find(({ card }) => String(card.id) === cardId);
   /** Whether the open Card was opened from the Board, so that Back leads there. */
   const openedHere = useRef(false);
   const wasOnBoard = useRef(false);
@@ -68,7 +69,7 @@ export function BoardScreen({ boardId, cardId, user }: { boardId: string; cardId
     });
 
   /** A change to the Lists or their Cards. The server numbers them, so the Board is fetched again after it. */
-  const saveList = (failure: string, change: () => Promise<unknown>) =>
+  const saveAndReload = (failure: string, change: () => Promise<unknown>) =>
     save(failure, async () => {
       await change();
       await reload();
@@ -76,7 +77,7 @@ export function BoardScreen({ boardId, cardId, user }: { boardId: string; cardId
 
   function deleteList(list: List) {
     if (!confirm(`Delete the list “${list.name}” and its cards? This cannot be undone.`)) return;
-    void saveList("The list was not deleted.", () => api.deleteList(list.id));
+    void saveAndReload("The list was not deleted.", () => api.deleteList(list.id));
   }
 
   /** A change made from the open Card, which closes it once saved, or once the Card turns out to be gone. */
@@ -99,7 +100,7 @@ export function BoardScreen({ boardId, cardId, user }: { boardId: string; cardId
 
   function deleteCard(card: Card) {
     if (!confirm(`Delete the card “${card.title}”? This cannot be undone.`)) return;
-    saveCard(card, "The card was not deleted.", () => api.deleteCard(card.id));
+    saveCard(card, `The card “${card.title}” was not deleted.`, () => api.deleteCard(card.id));
   }
 
   function removeMember(member: User) {
@@ -146,7 +147,7 @@ export function BoardScreen({ boardId, cardId, user }: { boardId: string; cardId
         ← My boards
       </a>
       {/* While a Card is open, it covers this, and says so itself. */}
-      {saveError && !openCard && (
+      {saveError && !open && (
         <p className="error" role="alert" ref={errorRef}>
           {saveError}
         </p>
@@ -192,7 +193,7 @@ export function BoardScreen({ boardId, cardId, user }: { boardId: string; cardId
               </button>
             </form>
           )}
-          {cardId && !openCard && !saveError && (
+          {cardId && !open && !saveError && (
             <p className="error" role="alert">
               That card does not exist. <a href={boardHref(board.id)}>Close</a>
             </p>
@@ -201,21 +202,24 @@ export function BoardScreen({ boardId, cardId, user }: { boardId: string; cardId
             boardId={board.id}
             lists={board.lists}
             busy={busy}
-            onAdd={(name) => saveList("The list was not added.", () => api.addList(boardId, name))}
-            onRename={(list, name) => saveList("The new name was not saved.", () => api.changeList(list.id, { name }))}
-            onMove={(list, position) => saveList("The list was not moved.", () => api.changeList(list.id, { position }))}
+            onAdd={(name) => saveAndReload("The list was not added.", () => api.addList(boardId, name))}
+            onRename={(list, name) => saveAndReload("The new name was not saved.", () => api.changeList(list.id, { name }))}
+            onMove={(list, position) => saveAndReload("The list was not moved.", () => api.changeList(list.id, { position }))}
             onDelete={deleteList}
-            onAddCard={(list, title) => saveList("The card was not added.", () => api.addCard(list.id, title))}
+            onAddCard={(list, title) => saveAndReload("The card was not added.", () => api.addCard(list.id, title))}
           />
-          {openCard && (
+          {open && (
             <CardDialog
-              key={openCard.id}
-              card={openCard}
-              listName={openList!.name}
+              key={open.card.id}
+              card={open.card}
+              listName={open.list.name}
               busy={busy}
               error={saveError}
-              onSave={(changes) => saveCard(openCard, "The card was not saved.", () => api.changeCard(openCard.id, changes))}
-              onDelete={() => deleteCard(openCard)}
+              // The message names the Card: after Back, it can show beside another one.
+              onSave={(changes) =>
+                saveCard(open.card, `The card “${open.card.title}” was not saved.`, () => api.changeCard(open.card.id, changes))
+              }
+              onDelete={() => deleteCard(open.card)}
               onClose={() => {
                 setSaveError("");
                 closeCard();
