@@ -40,6 +40,8 @@ The tech stack is in ADR 0001. The planned structure and security are in `docs/a
 - Others' changes appear on reload, after the user's own changes, and on return to the tab.
 - A card is overdue from the day after its due date, in the viewer's time zone.
 - Order stays correct when two members move things at the same time.
+- When the server or the browser cannot know whether a change was saved, the message says it may have been saved and the screen reloads. A retry can then add a thing twice.
+- A failed move also drops the moves of that board still waiting behind it, and says which.
 - English and a light theme only.
 
 ### Seams and test types
@@ -47,7 +49,7 @@ The tech stack is in ADR 0001. The planned structure and security are in `docs/a
 - The HTTP API, tested with Vitest against a real PostgreSQL database: rules, access, order, errors.
 - The browser, tested with Playwright, including a phone-sized screen: screens and dragging.
 
-There is no code yet, so there is no prior art.
+The tests of slice 1 in `test/api/` and `test/browser/` are the prior art.
 
 ## Out of scope
 
@@ -60,7 +62,7 @@ Labels, comments, attachments, notifications, search, live updates, leaving a bo
 
 ## Slices
 
-- [ ] **1. First path**: a user signs up, creates a board, adds lists and a card, drags it to another list, and finds it there after a reload.
+- [x] **1. First path**: a user signs up, creates a board, adds lists and a card, drags it to another list, and finds it there after a reload.
   - `npm install`, `npm run build` and `npm start` run the app with `DATABASE_URL` and `PORT` (3000 when not set). The server prepares its tables at start, and a second start changes nothing.
   - Sign-up logs the user in. A used email, a missing field or a password under 8 characters gives a fitting status code and `{ "error": ... }`, and the screen shows it.
   - My boards lists only the user's boards, and creates one. A board shows its lists side by side, with their cards.
@@ -72,15 +74,18 @@ Labels, comments, attachments, notifications, search, live updates, leaving a bo
   - Each screen shows a loading state, an empty state and, on a failed request, an error with a way to try again. Typed text survives the failure.
   - A failed move puts the card back and says so.
 - [ ] **2. Login**: a user logs out and back in.
-  - Logout ends the session on the server. A session unused for 30 days no longer works.
+  - Login and sign-up screens link to each other.
+  - Logout ends the session on the server, and clears typed text and waiting moves held in the browser. It asks first when there are any.
+  - A session unused for 30 days no longer works, and one in use does not end: both the server's record and the cookie are renewed by use.
   - A wrong email and a wrong password give the same message.
   - After 10 wrong passwords within 15 minutes, login for that email and address gives 429 and the screen says to wait. The number can be set.
   - With `TRUST_PROXY` on, the pause counts the visitor's address, not the proxy's.
-  - A session that ends while the app is open leads to the login screen.
+  - A session that ends while the app is open leads to the login screen, on any request. Today it shows "Not logged in" with a retry.
 - [ ] **3. Boards and lists**: a user renames and deletes a board, and renames, reorders (by dragging) and deletes lists.
   - Deleting a board or list asks first, waits for saves still in progress, and removes what is on it.
   - A failed rename keeps the typed text; a failed reorder restores the old order and says so.
 - [ ] **4. Cards**: a user opens a card on top of the board, edits every field except the assignee, and deletes it.
+  - A click or tap opens a card without breaking dragging. By keyboard, Enter picks up a card today, so opening needs its own key or control.
   - The card window has a Save button. Closing it with unsaved changes asks first. A failed save keeps the text.
   - A card shows its title and due date, and an overdue one is clearly marked.
   - A card deleted by someone else gives a message, not a broken window.
