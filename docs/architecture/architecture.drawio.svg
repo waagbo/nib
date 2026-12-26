@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" version="1.1" width="1280" height="560" viewBox="-20 -20 1280 560" content="&lt;mxfile&gt;&lt;diagram id=&quot;page&quot; name=&quot;Page&quot;&gt;&lt;mxGraphModel&gt;&lt;root&gt;
+&lt;mxCell id=&quot;0&quot;/&gt;
+&lt;mxCell id=&quot;1&quot; parent=&quot;0&quot;/&gt;
+&lt;mxCell id=&quot;screens&quot; value=&quot;&amp;lt;b&amp;gt;Screens&amp;lt;/b&amp;gt;&amp;lt;br&amp;gt;Show boards and send changes, in the browser&quot; style=&quot;rounded=1;whiteSpace=wrap;html=1;fillColor=#dbeafe;strokeColor=#3b82f6;fontColor=#0f172a;fontSize=12;spacing=10;&quot; vertex=&quot;1&quot; parent=&quot;1&quot;&gt;&lt;mxGeometry x=&quot;0&quot; y=&quot;210&quot; width=&quot;200&quot; height=&quot;90&quot; as=&quot;geometry&quot;/&gt;&lt;/mxCell&gt;
+&lt;mxCell id=&quot;server&quot; value=&quot;One Node.js server&quot; style=&quot;rounded=1;whiteSpace=wrap;html=1;fillColor=none;strokeColor=#6e7781;dashed=1;fontColor=#6e7781;fontSize=12;verticalAlign=top;spacingTop=6;arcSize=6;container=1;collapsible=0;&quot; vertex=&quot;1&quot; parent=&quot;1&quot;&gt;&lt;mxGeometry x=&quot;300&quot; y=&quot;0&quot; width=&quot;660&quot; height=&quot;520&quot; as=&quot;geometry&quot;/&gt;&lt;/mxCell&gt;
+&lt;mxCell id=&quot;web&quot; value=&quot;&amp;lt;b&amp;gt;Web server&amp;lt;/b&amp;gt;&amp;lt;br&amp;gt;Sends the screens, headers and errors&quot; style=&quot;rounded=1;whiteSpace=wrap;html=1;fillColor=#dbeafe;strokeColor=#3b82f6;fontColor=#0f172a;fontSize=12;spacing=10;&quot; vertex=&quot;1&quot; parent=&quot;server&quot;&gt;&lt;mxGeometry x=&quot;20&quot; y=&quot;40&quot; width=&quot;200&quot; height=&quot;90&quot; as=&quot;geometry&quot;/&gt;&lt;/mxCell&gt;
+&lt;mxCell id=&quot;accounts&quot; value=&quot;&amp;lt;b&amp;gt;Accounts&amp;lt;/b&amp;gt;&amp;lt;br&amp;gt;Sign-up, login and sessions&quot; style=&quot;rounded=1;whiteSpace=wrap;html=1;fillColor=#dbeafe;strokeColor=#3b82f6;fontColor=#0f172a;fontSize=12;spacing=10;&quot; vertex=&quot;1&quot; parent=&quot;server&quot;&gt;&lt;mxGeometry x=&quot;20&quot; y=&quot;210&quot; width=&quot;200&quot; height=&quot;90&quot; as=&quot;geometry&quot;/&gt;&lt;/mxCell&gt;
+&lt;mxCell id=&quot;boards&quot; value=&quot;&amp;lt;b&amp;gt;Boards&amp;lt;/b&amp;gt;&amp;lt;br&amp;gt;Boards, members, lists, cards and access&quot; style=&quot;rounded=1;whiteSpace=wrap;html=1;fillColor=#dbeafe;strokeColor=#3b82f6;fontColor=#0f172a;fontSize=12;spacing=10;&quot; vertex=&quot;1&quot; parent=&quot;server&quot;&gt;&lt;mxGeometry x=&quot;20&quot; y=&quot;380&quot; width=&quot;200&quot; height=&quot;90&quot; as=&quot;geometry&quot;/&gt;&lt;/mxCell&gt;
+&lt;mxCell id=&quot;dbl&quot; value=&quot;&amp;lt;b&amp;gt;Database access&amp;lt;/b&amp;gt;&amp;lt;br&amp;gt;Transactions, timeouts and table changes&quot; style=&quot;rounded=1;whiteSpace=wrap;html=1;fillColor=#dbeafe;strokeColor=#3b82f6;fontColor=#0f172a;fontSize=12;spacing=10;&quot; vertex=&quot;1&quot; parent=&quot;server&quot;&gt;&lt;mxGeometry x=&quot;440&quot; y=&quot;210&quot; width=&quot;200&quot; height=&quot;90&quot; as=&quot;geometry&quot;/&gt;&lt;/mxCell&gt;
+&lt;mxCell id=&quot;pg&quot; value=&quot;&amp;lt;b&amp;gt;PostgreSQL&amp;lt;/b&amp;gt;&amp;lt;br&amp;gt;All stored data&quot; style=&quot;shape=cylinder3;size=12;whiteSpace=wrap;html=1;fillColor=#dbeafe;strokeColor=#3b82f6;fontColor=#0f172a;fontSize=12;spacing=10;&quot; vertex=&quot;1&quot; parent=&quot;1&quot;&gt;&lt;mxGeometry x=&quot;1040&quot; y=&quot;210&quot; width=&quot;200&quot; height=&quot;90&quot; as=&quot;geometry&quot;/&gt;&lt;/mxCell&gt;
+&lt;mxCell id=&quot;screens-web&quot; value=&quot;loads app&quot; style=&quot;edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#6e7781;fontColor=#6e7781;fontSize=11;labelBackgroundColor=none;endArrow=block;endFill=1;verticalAlign=bottom;exitX=0.5;exitY=0;entryX=0;entryY=0.5;&quot; edge=&quot;1&quot; parent=&quot;1&quot; source=&quot;screens&quot; target=&quot;web&quot;&gt;&lt;mxGeometry relative=&quot;1&quot; as=&quot;geometry&quot;/&gt;&lt;/mxCell&gt;
+&lt;mxCell id=&quot;screens-accounts&quot; value=&quot;signs in&quot; style=&quot;edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#6e7781;fontColor=#6e7781;fontSize=11;labelBackgroundColor=none;endArrow=block;endFill=1;verticalAlign=bottom;&quot; edge=&quot;1&quot; parent=&quot;1&quot; source=&quot;screens&quot; target=&quot;accounts&quot;&gt;&lt;mxGeometry relative=&quot;1&quot; as=&quot;geometry&quot;/&gt;&lt;/mxCell&gt;
+&lt;mxCell id=&quot;screens-boards&quot; value=&quot;reads, changes&quot; style=&quot;edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#6e7781;fontColor=#6e7781;fontSize=11;labelBackgroundColor=none;endArrow=block;endFill=1;verticalAlign=bottom;exitX=0.5;exitY=1;entryX=0;entryY=0.5;&quot; edge=&quot;1&quot; parent=&quot;1&quot; source=&quot;screens&quot; target=&quot;boards&quot;&gt;&lt;mxGeometry relative=&quot;1&quot; as=&quot;geometry&quot;/&gt;&lt;/mxCell&gt;
+&lt;mxCell id=&quot;boards-accounts&quot; value=&quot;checks session&quot; style=&quot;edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#6e7781;fontColor=#6e7781;fontSize=11;labelBackgroundColor=none;endArrow=block;endFill=1;align=left;&quot; edge=&quot;1&quot; parent=&quot;1&quot; source=&quot;boards&quot; target=&quot;accounts&quot;&gt;&lt;mxGeometry relative=&quot;1&quot; as=&quot;geometry&quot;/&gt;&lt;/mxCell&gt;
+&lt;mxCell id=&quot;web-dbl&quot; value=&quot;prepares tables&quot; style=&quot;edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#6e7781;fontColor=#6e7781;fontSize=11;labelBackgroundColor=none;endArrow=block;endFill=1;verticalAlign=bottom;exitX=1;exitY=0.5;entryX=0.5;entryY=0;&quot; edge=&quot;1&quot; parent=&quot;1&quot; source=&quot;web&quot; target=&quot;dbl&quot;&gt;&lt;mxGeometry relative=&quot;1&quot; as=&quot;geometry&quot;/&gt;&lt;/mxCell&gt;
+&lt;mxCell id=&quot;accounts-dbl&quot; value=&quot;SQL&quot; style=&quot;edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#6e7781;fontColor=#6e7781;fontSize=11;labelBackgroundColor=none;endArrow=block;endFill=1;verticalAlign=bottom;&quot; edge=&quot;1&quot; parent=&quot;1&quot; source=&quot;accounts&quot; target=&quot;dbl&quot;&gt;&lt;mxGeometry relative=&quot;1&quot; as=&quot;geometry&quot;/&gt;&lt;/mxCell&gt;
+&lt;mxCell id=&quot;boards-dbl&quot; value=&quot;SQL&quot; style=&quot;edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#6e7781;fontColor=#6e7781;fontSize=11;labelBackgroundColor=none;endArrow=block;endFill=1;verticalAlign=bottom;exitX=1;exitY=0.5;entryX=0.5;entryY=1;&quot; edge=&quot;1&quot; parent=&quot;1&quot; source=&quot;boards&quot; target=&quot;dbl&quot;&gt;&lt;mxGeometry relative=&quot;1&quot; as=&quot;geometry&quot;/&gt;&lt;/mxCell&gt;
+&lt;mxCell id=&quot;dbl-pg&quot; value=&quot;SQL&quot; style=&quot;edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#6e7781;fontColor=#6e7781;fontSize=11;labelBackgroundColor=none;endArrow=block;endFill=1;verticalAlign=bottom;&quot; edge=&quot;1&quot; parent=&quot;1&quot; source=&quot;dbl&quot; target=&quot;pg&quot;&gt;&lt;mxGeometry relative=&quot;1&quot; as=&quot;geometry&quot;/&gt;&lt;/mxCell&gt;
+&lt;/root&gt;&lt;/mxGraphModel&gt;&lt;/diagram&gt;&lt;/mxfile&gt;">
+<defs>
+<marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#6e7781"/></marker>
+</defs>
+<rect x="0" y="210" width="200" height="90" rx="13.5" fill="#dbeafe" stroke="#3b82f6"/>
+<text x="100" y="243.6" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="bold" fill="#0f172a" text-anchor="middle">Screens</text>
+<text x="100" y="259.2" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#0f172a" text-anchor="middle">Show boards and send changes,</text>
+<text x="100" y="274.8" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#0f172a" text-anchor="middle">in the browser</text>
+<rect x="300" y="0" width="660" height="520" rx="31.2" fill="none" stroke="#6e7781" stroke-dasharray="6 4"/>
+<text x="630" y="20" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#6e7781" text-anchor="middle">One Node.js server</text>
+<rect x="320" y="40" width="200" height="90" rx="13.5" fill="#dbeafe" stroke="#3b82f6"/>
+<text x="420" y="73.6" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="bold" fill="#0f172a" text-anchor="middle">Web server</text>
+<text x="420" y="89.2" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#0f172a" text-anchor="middle">Sends the screens, headers and</text>
+<text x="420" y="104.8" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#0f172a" text-anchor="middle">errors</text>
+<rect x="320" y="210" width="200" height="90" rx="13.5" fill="#dbeafe" stroke="#3b82f6"/>
+<text x="420" y="251.4" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="bold" fill="#0f172a" text-anchor="middle">Accounts</text>
+<text x="420" y="267" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#0f172a" text-anchor="middle">Sign-up, login and sessions</text>
+<rect x="320" y="380" width="200" height="90" rx="13.5" fill="#dbeafe" stroke="#3b82f6"/>
+<text x="420" y="413.6" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="bold" fill="#0f172a" text-anchor="middle">Boards</text>
+<text x="420" y="429.2" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#0f172a" text-anchor="middle">Boards, members, lists, cards</text>
+<text x="420" y="444.8" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#0f172a" text-anchor="middle">and access</text>
+<rect x="740" y="210" width="200" height="90" rx="13.5" fill="#dbeafe" stroke="#3b82f6"/>
+<text x="840" y="243.6" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="bold" fill="#0f172a" text-anchor="middle">Database access</text>
+<text x="840" y="259.2" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#0f172a" text-anchor="middle">Transactions, timeouts and table</text>
+<text x="840" y="274.8" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#0f172a" text-anchor="middle">changes</text>
+<path d="M1040 222A100 12 0 0 1 1240 222V288A100 12 0 0 1 1040 288Z" fill="#dbeafe" stroke="#3b82f6"/><path d="M1040 222A100 12 0 0 0 1240 222" fill="none" stroke="#3b82f6"/>
+<text x="1140" y="257.4" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="bold" fill="#0f172a" text-anchor="middle">PostgreSQL</text>
+<text x="1140" y="273" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#0f172a" text-anchor="middle">All stored data</text>
+<path d="M100 210L100 85L320 85" fill="none" stroke="#6e7781" marker-end="url(#arrow)"/>
+<path d="M200 255L320 255" fill="none" stroke="#6e7781" marker-end="url(#arrow)"/>
+<path d="M100 300L100 425L320 425" fill="none" stroke="#6e7781" marker-end="url(#arrow)"/>
+<path d="M420 380L420 300" fill="none" stroke="#6e7781" marker-end="url(#arrow)"/>
+<path d="M520 85L840 85L840 210" fill="none" stroke="#6e7781" marker-end="url(#arrow)"/>
+<path d="M520 255L740 255" fill="none" stroke="#6e7781" marker-end="url(#arrow)"/>
+<path d="M520 425L840 425L840 300" fill="none" stroke="#6e7781" marker-end="url(#arrow)"/>
+<path d="M940 255L1040 255" fill="none" stroke="#6e7781" marker-end="url(#arrow)"/>
+<text x="147.5" y="77.7" font-family="Helvetica, Arial, sans-serif" font-size="11" fill="#6e7781" text-anchor="middle">loads app</text>
+<text x="260" y="247.7" font-family="Helvetica, Arial, sans-serif" font-size="11" fill="#6e7781" text-anchor="middle">signs in</text>
+<text x="147.5" y="417.7" font-family="Helvetica, Arial, sans-serif" font-size="11" fill="#6e7781" text-anchor="middle">reads, changes</text>
+<text x="463.29" y="343.85" font-family="Helvetica, Arial, sans-serif" font-size="11" fill="#6e7781" text-anchor="middle">checks session</text>
+<text x="742.5" y="77.7" font-family="Helvetica, Arial, sans-serif" font-size="11" fill="#6e7781" text-anchor="middle">prepares tables</text>
+<text x="630" y="247.7" font-family="Helvetica, Arial, sans-serif" font-size="11" fill="#6e7781" text-anchor="middle">SQL</text>
+<text x="742.5" y="417.7" font-family="Helvetica, Arial, sans-serif" font-size="11" fill="#6e7781" text-anchor="middle">SQL</text>
+<text x="990" y="247.7" font-family="Helvetica, Arial, sans-serif" font-size="11" fill="#6e7781" text-anchor="middle">SQL</text>
+</svg>

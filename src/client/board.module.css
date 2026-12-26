@@ -1,0 +1,21 @@
+.screen { padding: 1rem; display: grid; gap: 0.75rem; grid-template-columns: minmax(0, 1fr); }
+.toolbar { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
+.toolbar h1 { margin-right: auto; }
+.lists { display: flex; gap: 0.75rem; align-items: flex-start; overflow-x: auto; padding-bottom: 1rem; min-height: 60vh; }
+.list { flex: 0 0 min(18rem, 82vw); background: #e2e7ee; border-radius: 10px; padding: 0.6rem; display: grid; gap: 0.5rem; grid-template-columns: minmax(0, 1fr); }
+.listHeader { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem; }
+.listHeader h2 { flex: 1 1 4rem; min-width: 0; cursor: grab; }
+.listHeader button { padding-inline: 0.4rem; }
+.cards { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.5rem; }
+.card { display: flex; align-items: stretch; background: var(--paper); border: 1px solid var(--line); border-radius: 8px; }
+.cardOpen { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 0.25rem; text-align: left; border: 0; overflow-wrap: anywhere; }
+.empty { color: var(--muted); margin: 0; }
+/* Press and hold starts a drag, so it must not select text or open a menu. */
+.card, .listHeader h2 { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; touch-action: manipulation; }
+.handle { cursor: grab; }
+.handle[aria-pressed="true"] { background: var(--accent); color: #fff; }
+.overlay { box-shadow: 0 8px 24px rgb(0 0 0 / 0.25); cursor: grabbing; }
+/* Touch screens drag by pressing; the keyboard buttons show when a keyboard reaches them. */
+@media (pointer: coarse) {
+  .handle:not(:focus-visible, [aria-pressed="true"]) { position: absolute; width: 1px; height: 1px; min-height: 0; padding: 0; overflow: hidden; clip-path: inset(50%); }
+}
