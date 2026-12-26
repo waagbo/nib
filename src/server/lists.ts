@@ -3,7 +3,7 @@ import type pg from "pg";
 import { boardAccess, boardNotFound, listAccess, listNotFound, withBoardLocked } from "./access.js";
 import { cardsOn } from "./cards.js";
 import { ApiError } from "./errors.js";
-import { textField } from "./input.js";
+import { badPosition, isPosition, textField } from "./input.js";
 
 interface List {
   id: number;
@@ -104,8 +104,8 @@ export function listRoutes(pool: pg.Pool) {
 function listChanges(body: unknown) {
   const { name, position } = (body ?? {}) as Record<string, unknown>;
   if (name === undefined && position === undefined) throw new ApiError(400, "Give a new name or position");
-  if (position !== undefined && !(typeof position === "number" && Number.isInteger(position) && position >= 0)) {
-    throw new ApiError(400, "The position must be a whole number, 0 or more");
+  if (position !== undefined && !isPosition(position)) {
+    throw new ApiError(400, badPosition);
   }
   return { name: name === undefined ? undefined : listName(body), position };
 }

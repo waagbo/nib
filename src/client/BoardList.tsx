@@ -1,6 +1,8 @@
+import { useDroppable } from "@dnd-kit/core";
 import { useEffect, useRef, useState, type SubmitEvent } from "react";
 import type { Card, List, User } from "./api";
 import { Cards } from "./Cards";
+import { listDropId } from "./useCardDrag";
 
 interface Props {
   list: List;
@@ -10,6 +12,8 @@ interface Props {
   /** Whether it is the rightmost List. */
   last: boolean;
   busy: boolean;
+  /** Whether a Card's move is being saved. */
+  moving: boolean;
   /** Calls `done` once the new name has been saved. */
   onRename: (name: string, done: () => void) => void;
   /** -1 is one place to the left, 1 one place to the right. */
@@ -22,12 +26,14 @@ interface Props {
   onCardsChange: () => Promise<void>;
 }
 
-export function BoardList({ list, members, first, last, busy, onRename, onMove, onDelete, onCancel, onOpenCard, onCardsChange }: Props) {
+export function BoardList({ list, members, first, last, busy, moving, onRename, onMove, onDelete, onCancel, onOpenCard, onCardsChange }: Props) {
   // The name being typed, or undefined when not renaming
   const [newName, setNewName] = useState<string>();
   const [menuOpen, setMenuOpen] = useState(false);
   const item = useRef<HTMLLIElement>(null);
   const menuButton = useRef<HTMLButtonElement>(null);
+  // Cards can be dropped anywhere on the List, which matters when it has none.
+  const { setNodeRef } = useDroppable({ id: listDropId(list.id), data: { listId: list.id } });
 
   // The menu closes on Escape, and on a press or a move of the focus outside its List.
   useEffect(() => {
@@ -66,7 +72,13 @@ export function BoardList({ list, members, first, last, busy, onRename, onMove, 
   }
 
   return (
-    <li className="list" ref={item}>
+    <li
+      className="list"
+      ref={(element) => {
+        item.current = element;
+        setNodeRef(element);
+      }}
+    >
       {newName === undefined ? (
         <div className="list-title">
           <h2>{list.name}</h2>
@@ -119,7 +131,7 @@ export function BoardList({ list, members, first, last, busy, onRename, onMove, 
           </button>
         </div>
       )}
-      <Cards list={list} members={members} onOpen={onOpenCard} onChange={onCardsChange} />
+      <Cards list={list} members={members} moving={moving} onOpen={onOpenCard} onChange={onCardsChange} />
     </li>
   );
 }

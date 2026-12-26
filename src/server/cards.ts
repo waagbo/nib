@@ -2,7 +2,7 @@ import { Router } from "express";
 import type pg from "pg";
 import { cardAccess, cardNotFound, listAccess, listNotFound, withBoardLocked } from "./access.js";
 import { ApiError } from "./errors.js";
-import { isId, textField } from "./input.js";
+import { badPosition, isId, isPosition, textField } from "./input.js";
 
 interface Card {
   id: number;
@@ -92,6 +92,46 @@ export function cardRoutes(pool: pg.Pool) {
     res.json(changed);
   });
 
+  router.post("/cards/:id/move", async (req, res) => {
+    const {
+      card: { id, boardId },
+      user,
+    } = await requireCard(req);
+    const { listId, position } = cardMove(req.body);
+    const moved = await withBoardLocked(pool, boardId, user.id, cardNotFound, async (client) => {
+      const { rows: found } = await client.query<Card>(`select ${cardColumns} from cards where id = $1`, [id]);
+      const card = found[0];
+      // Deleted since it was looked up.
+      if (!card) throw cardNotFound();
+      // A List on another Board is as good as no List.
+      const { rowCount } = await client.query("select 1 from lists where id = $1 and board_id = $2", [
+        isId(listId) ? listId : null,
+        boardId,
+      ]);
+      if (!rowCount) throw listNotFound();
+      const { rows: counted } = await client.query<{ others: number }>(
+        "select count(*)::integer as others from cards where list_id = $1 and id <> $2",
+        [listId, id],
+      );
+      const target = Math.min(position, counted[0]!.others);
+      // The Cards after it close up, then those from its new place on make room.
+      await client.query("update cards set position = position - 1 where list_id = $1 and position > $2", [
+        card.listId,
+        card.position,
+      ]);
+      await client.query(
+        "update cards set position = position + 1 where list_id = $1 and position >= $2 and id <> $3",
+        [listId, target, id],
+      );
+      const { rows } = await client.query<Card>(
+        `update cards set list_id = $2, position = $3 where id = $1 returning ${cardColumns}`,
+        [id, listId, target],
+      );
+      return rows[0]!;
+    });
+    res.json(moved);
+  });
+
   router.delete("/cards/:id", async (req, res) => {
     const {
       card: { id, boardId },
@@ -127,6 +167,14 @@ async function requireAssignable(client: pg.PoolClient, boardId: number, assigne
     assigneeId,
   ]);
   if (!rowCount) throw badAssignee();
+}
+
+/** Where a request asks to move a Card. */
+function cardMove(body: unknown) {
+  const { listId, position } = (body ?? {}) as Record<string, unknown>;
+  if (!Number.isInteger(listId)) throw new ApiError(400, "Say which list to move the card to");
+  if (!isPosition(position)) throw new ApiError(400, badPosition);
+  return { listId: listId as number, position };
 }
 
 /** The fields of a Card that a request gives, checked. What it leaves out is undefined. */

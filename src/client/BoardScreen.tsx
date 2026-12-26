@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type SubmitEvent } from "react";
 import { leaveBoardScreen } from "./address";
 import { api, type Board, type Card, type OpenBoard, type User } from "./api";
+import { withCardAt } from "./cardOrder";
 import { Lists } from "./Lists";
 import { Members } from "./Members";
 import { useAttempt } from "./useAttempt";
@@ -58,6 +59,12 @@ export function BoardScreen({ id, user, onMissing }: Props) {
             cards: list.cards.map((each) => (each.id === card.id ? card : each)),
           })),
         },
+    );
+  }
+
+  function placeCard(card: Card) {
+    setBoard(
+      (current) => current && { ...current, lists: withCardAt(current.lists, card.id, card.listId, card.position) },
     );
   }
 
@@ -121,7 +128,7 @@ export function BoardScreen({ id, user, onMissing }: Props) {
               </button>
             </form>
           )}
-          <Lists board={board} onChange={reload} onCardSaved={replaceCard} />
+          <Lists board={board} onChange={reload} onCardSaved={replaceCard} onCardMoved={placeCard} />
           <Members board={board} user={user} onChange={reload} />
         </>
       )}

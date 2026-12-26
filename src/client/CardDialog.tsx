@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type SyntheticEvent } from "react";
-import { api, type Card, type User } from "./api";
+import { api, type Card, type List, type User } from "./api";
 import { memberName } from "./memberName";
+import { MoveCard } from "./MoveCard";
 
 type Field = "title" | "description" | "dueDate" | "assigneeId";
 
@@ -30,6 +31,13 @@ interface Props {
   card: Card;
   /** The Board's Members, any of whom can be the Assignee. */
   members: User[];
+  /** The Board's Lists, any of which the Card can be moved to. */
+  lists: List[];
+  /** Whether a move is being saved. */
+  moving: boolean;
+  /** Why the last move failed, or "". */
+  moveError: string;
+  onMove: (listId: number, position: number) => void;
   /** Called when the Assignee is refused, since the Members on screen may be out of date. */
   onAssigneeRefused: () => void;
   /** Called with the Card each time a change to it has been saved. */
@@ -40,7 +48,7 @@ interface Props {
 }
 
 /** The open Card, on top of the Board. Each field saves when the User finishes editing it. */
-export function CardDialog({ card, members, onAssigneeRefused, onSaved, onDeleted, onClose }: Props) {
+export function CardDialog({ card, members, lists, moving, moveError, onMove, onAssigneeRefused, onSaved, onDeleted, onClose }: Props) {
   const [draft, setDraft] = useState(() => typed(card));
   // Why each field that is not saved was refused.
   const [errors, setErrors] = useState<Partial<Record<Field, string>>>({});
@@ -176,9 +184,16 @@ export function CardDialog({ card, members, onAssigneeRefused, onSaved, onDelete
     onBlur: (e: { target: { value: string } }) => void save(name, e.target.value),
   });
 
+  /** After any field still being saved, so that the two do not cross. */
+  async function move(listId: number, position: number) {
+    await queue.current;
+    onMove(listId, position);
+  }
+
   const messages = [
     ...Object.entries(errors).map(([name, why]) => `${labels[name as Field]} not saved: ${why}`),
     ...(deleteError ? [`Not deleted: ${deleteError}`] : []),
+    ...(moveError ? [moveError] : []),
   ];
 
   return (
@@ -258,6 +273,9 @@ export function CardDialog({ card, members, onAssigneeRefused, onSaved, onDelete
         >
           Clear due date
         </button>
+      </div>
+      <MoveCard card={card} lists={lists} moving={moving} onMove={move} />
+      <div className="card-actions end">
         <button type="button" className="quiet danger" onClick={remove} disabled={deleting}>
           Delete card
         </button>

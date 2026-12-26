@@ -1,20 +1,24 @@
-import { useState, type SubmitEvent } from "react";
+import { SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
+import { useState, type ReactNode, type SubmitEvent } from "react";
 import { api, type Card, type List, type User } from "./api";
-import { formatDueDate, useToday } from "./dueDate";
-import { memberName } from "./memberName";
+import { cardClass, CardFace } from "./CardFace";
+import { useToday } from "./dueDate";
 import { useAttempt } from "./useAttempt";
 
 interface Props {
   list: List;
   /** The Board's Members, to name each Card's Assignee. */
   members: User[];
+  /** Whether a move is being saved, during which no other can be started. */
+  moving: boolean;
   onOpen: (card: Card) => void;
   /** Loads the Board again after its Cards have changed. */
   onChange: () => Promise<void>;
 }
 
 /** A List's Cards, followed by the way to add one. */
-export function Cards({ list, members, onOpen, onChange }: Props) {
+export function Cards({ list, members, moving, onOpen, onChange }: Props) {
   const [title, setTitle] = useState("");
   const { error, busy, attempt } = useAttempt();
   const today = useToday();
@@ -31,28 +35,17 @@ export function Cards({ list, members, onOpen, onChange }: Props) {
 
   return (
     <>
-      {list.cards.length > 0 && (
-        <ul className="cards" aria-label={`Cards in ${list.name}`}>
-          {list.cards.map((card) => {
-            const overdue = card.dueDate !== null && card.dueDate < today;
-            const assignee = members.find((member) => member.id === card.assigneeId);
-            return (
-              <li key={card.id}>
-                <button type="button" className={overdue ? "card overdue" : "card"} onClick={() => onOpen(card)}>
-                  <span>{card.title}</span>
-                  {card.dueDate && (
-                    <span className="due">
-                      {overdue ? "Overdue: " : "Due "}
-                      {formatDueDate(card.dueDate)}
-                    </span>
-                  )}
-                  {assignee && <span className="assignee">{memberName(assignee, members)}</span>}
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-      )}
+      <SortableContext items={list.cards.map((card) => card.id)} strategy={verticalListSortingStrategy}>
+        {list.cards.length > 0 && (
+          <ul className="cards" aria-label={`Cards in ${list.name}`}>
+            {list.cards.map((card) => (
+              <SortableCard key={card.id} card={card} today={today} moving={moving} onOpen={onOpen}>
+                <CardFace card={card} members={members} today={today} />
+              </SortableCard>
+            ))}
+          </ul>
+        )}
+      </SortableContext>
       <form className="add-card" onSubmit={add} noValidate>
         {error && (
           <p className="error" role="alert">
@@ -70,5 +63,33 @@ export function Cards({ list, members, onOpen, onChange }: Props) {
         </button>
       </form>
     </>
+  );
+}
+
+interface SortableCardProps {
+  card: Card;
+  today: string;
+  moving: boolean;
+  onOpen: (card: Card) => void;
+  children: ReactNode;
+}
+
+/** A Card on the Board, which opens when clicked and moves when dragged. */
+function SortableCard({ card, today, moving, onOpen, children }: SortableCardProps) {
+  const { setNodeRef, listeners, transform, transition, isDragging } = useSortable({
+    id: card.id,
+    data: { listId: card.listId },
+    disabled: moving,
+  });
+  return (
+    <li
+      ref={setNodeRef}
+      className={isDragging ? "dragged" : undefined}
+      style={{ transform: CSS.Translate.toString(transform), transition }}
+    >
+      <button type="button" className={cardClass(card, today)} data-card={card.id} {...listeners} onClick={() => onOpen(card)}>
+        {children}
+      </button>
+    </li>
   );
 }

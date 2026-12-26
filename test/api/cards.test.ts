@@ -250,6 +250,8 @@ describe("Cards are hidden from others", () => {
     ["editing", "Card not found", (client, { cardPath }) => client.patch(cardPath, { title: "Mine" })],
     ["editing to nonsense", "Card not found", (client, { cardPath }) => client.patch(cardPath, { title: "" })],
     ["deleting", "Card not found", (client, { cardPath }) => client.delete(cardPath)],
+    ["moving", "Card not found", (client, { cardPath }) => client.post(`${cardPath}/move`, { listId: 1, position: 0 })],
+    ["moving to nonsense", "Card not found", (client, { cardPath }) => client.post(`${cardPath}/move`, {})],
   ];
 
   async function target() {
@@ -405,5 +407,116 @@ describe("a Member who goes", () => {
       expect(removal.status).toBe(204);
       expect((await cardsOn(setup))[0]![0]).toMatchObject({ assigneeId: null });
     }
+  });
+});
+
+describe("moving a Card", () => {
+  /** "To do" holds A, B and C, "Doing" holds D and E, and "Done" is empty. */
+  async function threeLists() {
+    const setup = await boardWithLists("To do", "Doing", "Done");
+    const [todo, doing, done] = setup.lists as [number, number, number];
+    const [a, b, c] = await addCards(setup, todo, "A", "B", "C");
+    await addCards(setup, doing, "D", "E");
+    return { ...setup, todo, doing, done, a: a!, b: b!, c: c! };
+  }
+
+  const inOrder = (...lists: string[]) => lists.map((titles) => [...titles].map((title, position) => [title, position]));
+
+  test.each([
+    ["down its List", "a", "todo", 2, ["BCA", "DE", ""]],
+    ["up its List", "c", "todo", 0, ["CAB", "DE", ""]],
+    ["to where it is", "b", "todo", 1, ["ABC", "DE", ""]],
+    ["past the end of its List", "a", "todo", 99, ["BCA", "DE", ""]],
+    ["into another List", "b", "doing", 1, ["AC", "DBE", ""]],
+    ["to the end of another List", "a", "doing", 2, ["BC", "DEA", ""]],
+    ["past the end of another List", "a", "doing", 1e20, ["BC", "DEA", ""]],
+    ["into an empty List", "c", "done", 0, ["AB", "DE", "C"]],
+    ["past the end of an empty List", "c", "done", 5, ["AB", "DE", "C"]],
+  ] as const)("%s keeps both Lists without gaps", async (_case, card, list, position, expected) => {
+    const setup = await threeLists();
+
+    const moved = await setup.member.post(`/api/cards/${setup[card].id}/move`, { listId: setup[list], position });
+
+    expect(moved.status).toBe(200);
+    expect(await titlesOn(setup)).toEqual(inOrder(...expected));
+    const onBoard = (await cardsOn(setup)).flat().find((each) => each.id === setup[card].id);
+    expect(moved.body).toEqual(onBoard);
+  });
+
+  const badPosition = "The position must be a whole number, 0 or more";
+  const badList = "Say which list to move the card to";
+
+  test.each<[string, (list: number) => object | undefined, string]>([
+    ["a negative position", (listId) => ({ listId, position: -1 }), badPosition],
+    ["a fraction for a position", (listId) => ({ listId, position: 0.5 }), badPosition],
+    ["a position written as text", (listId) => ({ listId, position: "1" }), badPosition],
+    ["no position", (listId) => ({ listId }), badPosition],
+    ["no List", () => ({ position: 0 }), badList],
+    ["a List written as text", (listId) => ({ listId: String(listId), position: 0 }), badList],
+    ["a List that is a fraction", (listId) => ({ listId: listId + 0.5, position: 0 }), badList],
+    ["no body", () => undefined, badList],
+  ])("answers 400 for %s, moving nothing", async (_case, body, error) => {
+    const setup = await threeLists();
+
+    const response = await setup.owner.post(`/api/cards/${setup.a.id}/move`, body(setup.doing));
+
+    expect(response.status).toBe(400);
+    expect(response.body).toEqual({ error });
+    expect(await titlesOn(setup)).toEqual(inOrder("ABC", "DE", ""));
+  });
+
+  test("to a List on another Board, or none at all, is refused", async () => {
+    const setup = await threeLists();
+    const { owner, member, outsider } = setup;
+    const boardOf = async (client: typeof owner) => {
+      const board = (await client.post("/api/boards", { name: "Other" })).body;
+      return (await client.post(`/api/boards/${board.id}/lists`, { name: "A" })).body.id as number;
+    };
+    // One the mover is a Member of, and one hidden from them.
+    const lists = [await boardOf(member), await boardOf(outsider), 999999, 1e20];
+
+    for (const listId of lists) {
+      const response = await member.post(`/api/cards/${setup.a.id}/move`, { listId, position: 0 });
+
+      expect(response.status).toBe(404);
+      expect(response.body).toEqual({ error: "List not found" });
+    }
+    expect(await titlesOn(setup)).toEqual(inOrder("ABC", "DE", ""));
+  });
+
+  test("at the same moment as other moves, adds and deletes leaves no duplicate or missing positions", async () => {
+    const setup = await threeLists();
+    const { owner, member, todo, doing, done, a, b, c } = setup;
+    const [d, e] = (await cardsOn(setup))[1]!;
+    const move = (card: Card, listId: number, position: number) =>
+      member.post(`/api/cards/${card.id}/move`, { listId, position });
+
+    for (let round = 0; round < 10; round++) {
+      const answers = await Promise.all([
+        move(a, doing, 0),
+        move(b, doing, 0),
+        move(c, done, 0),
+        move(d!, todo, 1),
+        move(e!, doing, 9),
+        owner.post(`/api/lists/${doing}/cards`, { title: "F" }),
+      ]);
+
+      expect(answers.map((answer) => answer.status)).toEqual([200, 200, 200, 200, 200, 201]);
+      const after = await cardsOn(setup);
+      for (const cards of after) expect(cards.map((card) => card.position)).toEqual(cards.map((_, n) => n));
+      expect(after.flat()).toHaveLength(6);
+
+      expect((await owner.delete(`/api/cards/${answers[5]!.body.id}`)).status).toBe(204);
+      await Promise.all([move(a, todo, 0), move(b, todo, 1), move(c, todo, 2), move(d!, doing, 0), move(e!, doing, 1)]);
+    }
+  });
+
+  test("is kept across a restart", async () => {
+    const setup = await threeLists();
+    await setup.owner.post(`/api/cards/${setup.a.id}/move`, { listId: setup.done, position: 0 });
+
+    await server.restart();
+
+    expect(await titlesOn(setup)).toEqual(inOrder("BC", "DE", "A"));
   });
 });

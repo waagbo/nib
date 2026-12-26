@@ -13,6 +13,13 @@ export function passwordField(body: unknown): string {
   return typeof value === "string" ? value : "";
 }
 
+/** Whether `value` is a place that something can be moved to, counted from 0. */
+export function isPosition(value: unknown): value is number {
+  return Number.isInteger(value) && (value as number) >= 0;
+}
+
+export const badPosition = "The position must be a whole number, 0 or more";
+
 /**
  * The id in a request's address, or null when it cannot be one.
  * A query for a null id finds nothing, so it needs no separate check.
