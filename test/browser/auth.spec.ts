@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { overflow, password, signUp } from "../support/browser.js";
 import { startTestServer, type TestServer } from "../support/server.js";
 
 let server: TestServer;
@@ -7,22 +8,11 @@ test.beforeAll(async () => {
 });
 test.afterAll(() => server?.close());
 
-const password = "analytical";
-
-async function signUp(page: Page, email: string) {
-  await page.goto(server.url);
-  await page.getByRole("button", { name: "Sign up", exact: true }).click();
-  await page.getByLabel("Name").fill("Ada Lovelace");
-  await page.getByLabel("Email").fill(email);
-  await page.getByLabel("Password").fill(password);
-  await page.getByRole("button", { name: "Sign up", exact: true }).click();
-}
-
 const myBoards = (page: Page) => page.getByRole("heading", { name: "My boards" });
 const loginScreen = (page: Page) => page.getByRole("heading", { name: "Log in" });
 
 test("a visitor signs up, is logged in at once, logs out and logs back in", async ({ page }) => {
-  await signUp(page, "ada@example.com");
+  await signUp(page, server.url, "ada@example.com");
   await expect(myBoards(page)).toBeVisible();
   await expect(page.getByText("Ada Lovelace")).toBeVisible();
 
@@ -38,7 +28,7 @@ test("a visitor signs up, is logged in at once, logs out and logs back in", asyn
 });
 
 test("errors are shown on the log in and sign up screen", async ({ page }) => {
-  await signUp(page, "grace@example.com");
+  await signUp(page, server.url, "grace@example.com");
   await page.getByRole("button", { name: "Log out" }).click();
 
   await page.getByLabel("Email").fill("grace@example.com");
@@ -59,7 +49,7 @@ test("errors are shown on the log in and sign up screen", async ({ page }) => {
 });
 
 test("a User whose login has ended is sent back to the log in screen", async ({ page, context }) => {
-  await signUp(page, "katherine@example.com");
+  await signUp(page, server.url, "katherine@example.com");
   await expect(myBoards(page)).toBeVisible();
 
   await context.clearCookies();
@@ -69,7 +59,7 @@ test("a User whose login has ended is sent back to the log in screen", async ({ 
 });
 
 test("reloading a screen's address keeps the User on the app", async ({ page }) => {
-  await signUp(page, "dorothy@example.com");
+  await signUp(page, server.url, "dorothy@example.com");
   await expect(myBoards(page)).toBeVisible();
 
   await page.goto(`${server.url}/boards/42`);
@@ -80,13 +70,12 @@ test("reloading a screen's address keeps the User on the app", async ({ page }) 
 
 test("the screens fit a phone without sideways scrolling", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 });
-  const overflow = () => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
 
   await page.goto(server.url);
   await expect(loginScreen(page)).toBeVisible();
-  expect(await overflow()).toBeLessThanOrEqual(0);
+  expect(await overflow(page)).toBeLessThanOrEqual(0);
 
-  await signUp(page, "a-rather-long-address-for-a-small-phone@example.com");
+  await signUp(page, server.url, "a-rather-long-address-for-a-small-phone@example.com");
   await expect(myBoards(page)).toBeVisible();
-  expect(await overflow()).toBeLessThanOrEqual(0);
+  expect(await overflow(page)).toBeLessThanOrEqual(0);
 });

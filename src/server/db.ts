@@ -14,6 +14,19 @@ const schema = `
     user_id integer not null references users (id) on delete cascade,
     expires_at timestamptz not null
   );
+
+  create table if not exists boards (
+    id integer generated always as identity primary key,
+    name text not null,
+    owner_id integer not null references users (id)
+  );
+
+  create table if not exists board_members (
+    board_id integer not null references boards (id) on delete cascade,
+    user_id integer not null references users (id) on delete cascade,
+    primary key (board_id, user_id)
+  );
+  create index if not exists board_members_user_id on board_members (user_id);
 `;
 
 /** Creates whatever tables are missing. Existing data is kept. */

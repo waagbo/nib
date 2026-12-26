@@ -1,12 +1,28 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { navigate, usePath } from "./address";
 import { api, onLoginEnded, type User } from "./api";
 import { AuthScreen } from "./AuthScreen";
+import { BoardScreen } from "./BoardScreen";
+import { Header } from "./Header";
 import { MyBoards } from "./MyBoards";
 
 export function App() {
   // undefined until the server has said whether anyone is logged in
   const [user, setUser] = useState<User | null>();
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const path = usePath();
+  const boardId = /^\/boards\/(\d+)/.exec(path)?.[1];
+
+  const leaveMissingBoard = useCallback((message: string) => {
+    setNotice(message);
+    navigate("/", { replace: true });
+  }, []);
+
+  // A notice is about the way here, so it goes once the User moves on.
+  useEffect(() => {
+    if (boardId) setNotice("");
+  }, [boardId]);
 
   useEffect(() => {
     onLoginEnded(() => setUser(null));
@@ -37,5 +53,14 @@ export function App() {
     );
   }
   if (user === null) return <AuthScreen onLogin={setUser} />;
-  return <MyBoards user={user} onLogout={() => setUser(null)} />;
+  return (
+    <>
+      <Header user={user} onLogout={() => setUser(null)} />
+      {boardId ? (
+        <BoardScreen key={boardId} id={boardId} user={user} onMissing={leaveMissingBoard} />
+      ) : (
+        <MyBoards notice={notice} />
+      )}
+    </>
+  );
 }

@@ -1,0 +1,112 @@
+import { useEffect, useState, type SubmitEvent } from "react";
+import { navigate } from "./address";
+import { api, type Board, type User } from "./api";
+
+interface Props {
+  id: string;
+  user: User;
+  /** Called when there is no such Board for this User. */
+  onMissing: (message: string) => void;
+}
+
+export function BoardScreen({ id, user, onMissing }: Props) {
+  // undefined until loaded
+  const [board, setBoard] = useState<Board>();
+  // The name being typed, or undefined when not renaming
+  const [newName, setNewName] = useState<string>();
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    // An answer that arrives after the User has moved on is ignored.
+    let current = true;
+    api<Board>("GET", `/boards/${id}`).then(
+      (loaded) => current && setBoard(loaded),
+      (failure) => {
+        if (!current) return;
+        if (failure.status === 404) onMissing(failure.message);
+        else setError(failure.message);
+      },
+    );
+    return () => {
+      current = false;
+    };
+  }, [id, onMissing]);
+
+  async function attempt(action: () => Promise<void>) {
+    setError("");
+    setBusy(true);
+    try {
+      await action();
+    } catch (failure) {
+      setError((failure as Error).message);
+    }
+    setBusy(false);
+  }
+
+  function rename(event: SubmitEvent) {
+    event.preventDefault();
+    attempt(async () => {
+      setBoard(await api<Board>("PATCH", `/boards/${id}`, { name: newName }));
+      setNewName(undefined);
+    });
+  }
+
+  function remove(name: string) {
+    if (!window.confirm(`Delete the board “${name}”? This cannot be undone.`)) return;
+    attempt(async () => {
+      await api("DELETE", `/boards/${id}`);
+      // Replaced, so that Back does not return to the deleted Board.
+      navigate("/", { replace: true });
+    });
+  }
+
+  return (
+    <main>
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
+      {board && (
+        <>
+          {newName === undefined ? (
+            <div className="board-title">
+              <h1>{board.name}</h1>
+              <button type="button" className="quiet" onClick={() => setNewName(board.name)}>
+                Rename
+              </button>
+              {board.ownerId === user.id && (
+                <button type="button" className="quiet danger" onClick={() => remove(board.name)} disabled={busy}>
+                  Delete board
+                </button>
+              )}
+            </div>
+          ) : (
+            <form className="inline-form" onSubmit={rename} noValidate>
+              <label>
+                Board name
+                <input autoFocus value={newName} onChange={(e) => setNewName(e.target.value)} />
+              </label>
+              <button type="submit" disabled={busy}>
+                Save
+              </button>
+              <button
+                type="button"
+                className="quiet"
+                disabled={busy}
+                onClick={() => {
+                  setNewName(undefined);
+                  setError("");
+                }}
+              >
+                Cancel
+              </button>
+            </form>
+          )}
+          <p className="muted">This board has no lists yet.</p>
+        </>
+      )}
+    </main>
+  );
+}

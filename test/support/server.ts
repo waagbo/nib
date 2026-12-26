@@ -10,6 +10,8 @@ export interface TestServer {
   url: string;
   /** Stops the server process and starts a new one against the same data. */
   restart(): Promise<void>;
+  /** Makes a User a Member of a Board directly, as the API has no request for it yet. */
+  addMember(boardId: number, userId: number): Promise<void>;
   /** Stops the server and drops its schema. */
   close(): Promise<void>;
 }
@@ -47,6 +49,9 @@ export async function startTestServer(): Promise<TestServer> {
       await stop();
       await start();
     },
+    async addMember(boardId, userId) {
+      await runSql(scopedUrl.href, "insert into board_members (board_id, user_id) values ($1, $2)", [boardId, userId]);
+    },
     async close() {
       await stop();
       await runSql(databaseUrl, `drop schema ${schema} cascade`);
@@ -74,11 +79,11 @@ function listeningUrl(child: ChildProcess): Promise<string> {
   });
 }
 
-async function runSql(connectionString: string, sql: string) {
+async function runSql(connectionString: string, sql: string, values?: unknown[]) {
   const client = new pg.Client({ connectionString });
   await client.connect();
   try {
-    await client.query(sql);
+    await client.query(sql, values);
   } finally {
     await client.end();
   }

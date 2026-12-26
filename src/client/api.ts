@@ -4,6 +4,12 @@ export interface User {
   email: string;
 }
 
+export interface Board {
+  id: number;
+  name: string;
+  ownerId: number;
+}
+
 export class RequestError extends Error {
   constructor(
     readonly status: number,

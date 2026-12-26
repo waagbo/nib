@@ -12,7 +12,7 @@
 * { box-sizing: border-box; }
 body { margin: 0; }
 h1 { font-size: 1.5rem; margin: 0 0 1rem; }
-.brand { font-weight: 700; color: var(--accent); }
+.brand { font-weight: 700; color: var(--accent); text-decoration: none; }
 
 header {
   display: flex;
@@ -71,3 +71,26 @@ small, .switch { color: var(--muted); }
   color: #9b1c1c;
 }
 .notice { margin: 1rem; }
+
+main > .error { margin-bottom: 1rem; }
+.muted { color: var(--muted); }
+h1 { overflow-wrap: anywhere; }
+
+.boards { max-width: 40rem; margin: 0 auto; }
+.board-list { display: grid; gap: 0.5rem; margin: 0 0 1.5rem; padding: 0; list-style: none; }
+.board-list a {
+  display: block;
+  padding: 0.75rem 1rem;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+  color: var(--accent);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.inline-form, .board-title { display: flex; flex-wrap: wrap; align-items: end; gap: 0.5rem; }
+.inline-form label { flex: 1 1 14rem; }
+.board-title { align-items: center; margin-bottom: 1rem; }
+.board-title h1 { min-width: 0; margin: 0 auto 0 0; }
+button.danger { border-color: #9b1c1c; color: #9b1c1c; }
