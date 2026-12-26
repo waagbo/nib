@@ -75,3 +75,15 @@
   margin-bottom: 1rem;
   overflow-wrap: anywhere;
 }
+
+.name {
+  overflow-wrap: anywhere;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem;
+  margin-bottom: 0.5rem;
+}

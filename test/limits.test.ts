@@ -49,6 +49,17 @@ describe('length limits', () => {
   });
 
   it.each([
+    [100, 200],
+    [101, 400],
+  ])('answers a new board name and a new list name of %i characters with %i', async (length, status) => {
+    const { ada, board, list } = await boardWithCard();
+    const name = 'n'.repeat(length);
+
+    expect((await ada.request('PATCH', `/api/boards/${board.id}`, { name })).status).toBe(status);
+    expect((await ada.request('PATCH', `/api/lists/${list.id}`, { name })).status).toBe(status);
+  });
+
+  it.each([
     [200, 201],
     [201, 400],
   ])('answers a card title of %i characters with %i', async (length, status) => {
@@ -71,9 +82,11 @@ describe('the NUL character', () => {
       await ada.request('POST', '/api/boards', { name: text }),
       await ada.request('POST', `/api/boards/${board.id}/lists`, { name: text }),
       await ada.request('POST', `/api/lists/${list.id}/cards`, { title: text }),
+      await ada.request('PATCH', `/api/boards/${board.id}`, { name: text }),
+      await ada.request('PATCH', `/api/lists/${list.id}`, { name: text }),
     ];
 
-    expect(responses.map((r) => r.status)).toEqual([400, 400, 400, 400, 400]);
+    expect(responses.map((r) => r.status)).toEqual([400, 400, 400, 400, 400, 400, 400]);
   });
 });
 

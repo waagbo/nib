@@ -13,3 +13,12 @@ export function applyMove(board: FullBoard, cardId: number, { listId, position }
     }),
   };
 }
+
+/** The board as it will be after a move of a list. */
+export function applyListMove(board: FullBoard, listId: number, position: number): FullBoard {
+  const list = board.lists.find((l) => l.id === listId);
+  if (!list) return board;
+  const lists = board.lists.filter((l) => l !== list);
+  lists.splice(position, 0, list);
+  return { ...board, lists: lists.map((l, i) => ({ ...l, position: i })) };
+}

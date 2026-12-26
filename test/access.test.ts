@@ -38,6 +38,11 @@ const created = [201, 201, 404, 401] as [number, number, number, number];
 const routes: Route[] = [
   ['read the board', 'GET', (b) => `/api/boards/${b.board.id}`, undefined, all],
   ['add a list', 'POST', (b) => `/api/boards/${b.board.id}/lists`, () => ({ name: 'Done' }), created],
+  ['rename the board', 'PATCH', (b) => `/api/boards/${b.board.id}`, () => ({ name: 'Release' }), [200, 403, 404, 401]],
+  ['delete the board', 'DELETE', (b) => `/api/boards/${b.board.id}`, undefined, [204, 403, 404, 401]],
+  ['rename a list', 'PATCH', (b) => `/api/lists/${b.list.id}`, () => ({ name: 'Now' }), all],
+  ['move a list', 'PATCH', (b) => `/api/lists/${b.list.id}`, () => ({ position: 0 }), all],
+  ['delete a list', 'DELETE', (b) => `/api/lists/${b.list.id}`, undefined, [204, 204, 404, 401]],
   ['add a card', 'POST', (b) => `/api/lists/${b.list.id}/cards`, () => ({ title: 'Send' }), created],
   ['change a card', 'PATCH', (b) => `/api/cards/${b.card.id}`, () => ({ title: 'Send' }), all],
   ['move a card', 'POST', (b) => `/api/cards/${b.card.id}/move`, (b) => ({ listId: b.list.id, position: 0 }), all],

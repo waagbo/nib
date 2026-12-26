@@ -270,50 +270,12 @@ describe('the owner of a board', () => {
   });
 });
 
-/**
- * Holds the lock of a board, then sends the requests one after the other. Each one
- * passes its first access check and waits for the lock. Then releases the lock, so
- * that they run in this order.
- */
-async function queuedBehindLock<T>(boardId: number, ...requests: (() => Promise<T>)[]) {
-  const holder = await server.db.connect();
-  try {
-    await holder.query('BEGIN');
-    await holder.query('SELECT 1 FROM boards WHERE id = $1 FOR UPDATE', [boardId]);
-    const { rows } = await holder.query<{ pid: number }>('SELECT pg_backend_pid() AS pid');
-    const responses = [];
-    for (const [i, request] of requests.entries()) {
-      responses.push(request());
-      await expect.poll(() => waitingFor(rows[0]!.pid), { timeout: 5000 }).toBe(i + 1);
-    }
-    await holder.query('COMMIT');
-    return await Promise.all(responses);
-  } finally {
-    // Closes the connection, so that a failure cannot keep the lock.
-    holder.release(true);
-  }
-}
-
-/** The number of connections that wait for this one, directly or through each other. */
-async function waitingFor(pid: number) {
-  const { rows } = await server.db.query<{ count: number }>(
-    `WITH RECURSIVE waiting (pid) AS (
-       SELECT $1::int
-       UNION
-       SELECT a.pid FROM pg_stat_activity a JOIN waiting w ON w.pid = ANY (pg_blocking_pids(a.pid))
-     )
-     SELECT count(*)::int - 1 AS count FROM waiting`,
-    [pid],
-  );
-  return rows[0]!.count;
-}
-
 describe('a removal at the same time as other requests', () => {
   it('comes before an assignment that waits, so the assignment fails', async () => {
     const { ada, grace, board, list, members, addCard, cards } = await sharedBoard();
     const card = await addCard('Write');
 
-    const [removal, change, creation] = await queuedBehindLock(
+    const [removal, change, creation] = await server.queuedBehindLock(
       board.id,
       () => ada.request('DELETE', `${members}/${grace.user.id}`),
       () => ada.request('PATCH', `/api/cards/${card.id}`, { assigneeId: grace.user.id }),
@@ -328,7 +290,7 @@ describe('a removal at the same time as other requests', () => {
     const { ada, grace, board, list, members, addCard, cards } = await sharedBoard();
     const card = await addCard('Write');
 
-    const responses = await queuedBehindLock(
+    const responses = await server.queuedBehindLock(
       board.id,
       () => ada.request('PATCH', `/api/cards/${card.id}`, { assigneeId: grace.user.id }),
       () => ada.request('POST', `/api/lists/${list.id}/cards`, { title: 'Send', assigneeId: grace.user.id }),
@@ -343,7 +305,7 @@ describe('a removal at the same time as other requests', () => {
     const { ada, grace, board, list, members, addCard, cards } = await sharedBoard();
     const card = await addCard('Write');
 
-    const [, ...responses] = await queuedBehindLock(
+    const [, ...responses] = await server.queuedBehindLock(
       board.id,
       () => ada.request('DELETE', `${members}/${grace.user.id}`),
       () => grace.request('POST', `/api/lists/${list.id}/cards`, { title: 'Mine' }),

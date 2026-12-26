@@ -2,18 +2,21 @@ import { DndContext, DragOverlay, PointerSensor, useSensor, useSensors, type Dra
 import { useState } from 'react';
 import type { Card, User } from '../shared/api';
 import { AddForm } from './AddForm';
-import { api } from './api';
+import { api, saveName } from './api';
 import { BoardList } from './BoardList';
 import { CardDialog } from './CardDialog';
 import { CardFace } from './CardFace';
+import { DeleteButton } from './DeleteButton';
 import { Members } from './Members';
+import { Rename } from './Rename';
+import { navigate } from './router';
 import styles from './BoardPage.module.css';
 import { collisionDetection, moveForDrop } from './drag';
 import { useBoard } from './useBoard';
 import { useToday } from './useToday';
 
 export function BoardPage({ boardId, user }: { boardId: number; user: User }) {
-  const { board, error, load, reload, move } = useBoard(boardId);
+  const { board, error, load, reload, moveCard, moveList } = useBoard(boardId);
   const today = useToday();
   /** The card as it was when the member opened it. */
   const [opened, setOpened] = useState<Card>();
@@ -29,12 +32,30 @@ export function BoardPage({ boardId, user }: { boardId: number; user: User }) {
   function drop(event: DragEndEvent) {
     setDraggedId(undefined);
     const body = moveForDrop(board!, event);
-    if (body) move(Number(event.active.id), body);
+    if (body) moveCard(Number(event.active.id), body);
   }
 
   return (
     <main>
-      <h1>{board.name}</h1>
+      <h1 className={styles.name}>{board.name}</h1>
+      {board.ownerId === user.id && (
+        <div className={styles.actions}>
+          <Rename
+            name={board.name}
+            button="Rename board"
+            label="Rename board"
+            field="New board name"
+            onRename={(name) => saveName(`/api/boards/${boardId}`, name, load)}
+          />
+          <DeleteButton
+            button="Delete board"
+            label="Delete board"
+            question={`Delete the board "${board.name}" with its lists and cards?`}
+            path={`/api/boards/${boardId}`}
+            onDeleted={() => navigate('/')}
+          />
+        </div>
+      )}
       {error && <p role="alert">{error}</p>}
       <Members board={board} user={user} onChange={load} />
       <DndContext
@@ -49,6 +70,8 @@ export function BoardPage({ boardId, user }: { boardId: number; user: User }) {
             <BoardList
               key={list.id}
               list={list}
+              isLast={list.position === board.lists.length - 1}
+              onMove={(position) => moveList(list.id, position)}
               members={board.members}
               today={today}
               onOpen={setOpened}

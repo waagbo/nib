@@ -57,6 +57,17 @@ export interface FullBoard extends Board {
   lists: ListWithCards[];
 }
 
+export interface RenameBoardBody {
+  name: string;
+}
+
+/** The fields of a list to change. A field that is absent stays as it is. */
+export interface PatchListBody {
+  name?: string;
+  /** Counts from 0. A position past the last list means last. */
+  position?: number;
+}
+
 /** The fields of a card to change. A field that is absent stays as it is. */
 export interface PatchCardBody {
   title?: string;

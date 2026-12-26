@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { FullBoard, MoveBody } from '../shared/api';
 import { api, messageOf } from './api';
-import { applyMove } from './moves';
+import { applyListMove, applyMove } from './moves';
 
 /** The board from the server, and the changes that a member makes to it. */
 export function useBoard(boardId: number) {
@@ -25,16 +25,16 @@ export function useBoard(boardId: number) {
     void reload();
   }, [reload]);
 
-  /** Shows the move immediately. Then saves it, and loads the board again. */
-  function move(cardId: number, body: MoveBody) {
+  /** Shows a move immediately. Then saves it, and loads the board again. */
+  function save(apply: (board: FullBoard) => FullBoard, request: () => Promise<unknown>) {
     latestLoad.current++;
     pendingMoves.current++;
     setError('');
-    setBoard((current) => current && applyMove(current, cardId, body));
+    setBoard((current) => current && apply(current));
     // One after the other, so that the server gets the moves in the order of the drags.
     queue.current = queue.current.then(async () => {
       try {
-        await api('POST', `/api/cards/${cardId}/move`, body);
+        await request();
       } catch (e) {
         setError(messageOf(e));
       }
@@ -43,5 +43,17 @@ export function useBoard(boardId: number) {
     });
   }
 
-  return { board, error, load, reload, move };
+  const moveCard = (cardId: number, body: MoveBody) =>
+    save(
+      (current) => applyMove(current, cardId, body),
+      () => api('POST', `/api/cards/${cardId}/move`, body),
+    );
+
+  const moveList = (listId: number, position: number) =>
+    save(
+      (current) => applyListMove(current, listId, position),
+      () => api('PATCH', `/api/lists/${listId}`, { position }),
+    );
+
+  return { board, error, load, reload, moveCard, moveList };
 }

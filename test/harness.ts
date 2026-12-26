@@ -1,4 +1,4 @@
-import { afterAll, beforeAll } from 'vitest';
+import { afterAll, beforeAll, expect } from 'vitest';
 import pg from 'pg';
 import { buildApp } from '../src/server/app.js';
 import { createTestSchema } from './schema.js';
@@ -67,9 +67,48 @@ export function useServer() {
     return { ...c, user: response.body as { id: number; name: string; email: string } };
   }
 
+  /**
+   * Holds the lock of a board, then sends the requests one after the other. Each one
+   * passes its first access check and waits for the lock. Then releases the lock, so
+   * that they run in this order. Takes 10 requests at most, the size of the pool.
+   */
+  async function queuedBehindLock<T>(boardId: number, ...requests: (() => Promise<T>)[]) {
+    const holder = await db.connect();
+    try {
+      await holder.query('BEGIN');
+      await holder.query('SELECT 1 FROM boards WHERE id = $1 FOR UPDATE', [boardId]);
+      const { rows } = await holder.query<{ pid: number }>('SELECT pg_backend_pid() AS pid');
+      const responses = [];
+      for (const [i, request] of requests.entries()) {
+        responses.push(request());
+        await expect.poll(() => waitingFor(rows[0]!.pid), { timeout: 5000 }).toBe(i + 1);
+      }
+      await holder.query('COMMIT');
+      return await Promise.all(responses);
+    } finally {
+      // Closes the connection, so that a failure cannot keep the lock.
+      holder.release(true);
+    }
+  }
+
+  /** The number of connections that wait for this one, directly or through each other. */
+  async function waitingFor(pid: number) {
+    const { rows } = await db.query<{ count: number }>(
+      `WITH RECURSIVE waiting (pid) AS (
+         SELECT $1::int
+         UNION
+         SELECT a.pid FROM pg_stat_activity a JOIN waiting w ON w.pid = ANY (pg_blocking_pids(a.pid))
+       )
+       SELECT count(*)::int - 1 AS count FROM waiting`,
+      [pid],
+    );
+    return rows[0]!.count;
+  }
+
   return {
     client,
     signedUp,
+    queuedBehindLock,
     /** Stops the clock of the server at this time, in milliseconds. */
     setTime(milliseconds: number) {
       time = milliseconds;

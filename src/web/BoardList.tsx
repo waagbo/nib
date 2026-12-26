@@ -3,26 +3,65 @@ import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-
 import { CSS } from '@dnd-kit/utilities';
 import type { Card, ListWithCards, User } from '../shared/api';
 import { AddForm } from './AddForm';
-import { api } from './api';
+import { api, saveName } from './api';
 import { CardFace } from './CardFace';
+import { DeleteButton } from './DeleteButton';
 import styles from './BoardPage.module.css';
 import { listDropId, type DropData } from './drag';
+import { Rename } from './Rename';
 
 interface BoardListProps {
   list: ListWithCards;
+  isLast: boolean;
+  /** Puts the list at this position, from 0. */
+  onMove: (position: number) => void;
   members: User[];
   today: string;
   onOpen: (card: Card) => void;
   onChange: () => Promise<void>;
 }
 
-export function BoardList({ list, members, today, onOpen, onChange }: BoardListProps) {
+export function BoardList({ list, isLast, onMove, members, today, onOpen, onChange }: BoardListProps) {
   const data: DropData = { type: 'list', listId: list.id };
   const { setNodeRef } = useDroppable({ id: listDropId(list.id), data });
 
   return (
     <section ref={setNodeRef} className={styles.list} aria-label={list.name}>
       <h2>{list.name}</h2>
+      <div className={styles.actions}>
+        <button
+          type="button"
+          aria-label={`Move list ${list.name} left`}
+          title="Move left"
+          disabled={list.position === 0}
+          onClick={() => onMove(list.position - 1)}
+        >
+          ←
+        </button>
+        <button
+          type="button"
+          aria-label={`Move list ${list.name} right`}
+          title="Move right"
+          disabled={isLast}
+          onClick={() => onMove(list.position + 1)}
+        >
+          →
+        </button>
+        <Rename
+          name={list.name}
+          button="Rename"
+          label={`Rename list ${list.name}`}
+          field="New list name"
+          onRename={(name) => saveName(`/api/lists/${list.id}`, name, onChange)}
+        />
+        <DeleteButton
+          button="Delete"
+          label={`Delete list ${list.name}`}
+          question={`Delete the list "${list.name}" and its cards?`}
+          path={`/api/lists/${list.id}`}
+          onDeleted={onChange}
+        />
+      </div>
       <SortableContext items={list.cards.map((card) => card.id)} strategy={verticalListSortingStrategy}>
         <ul className={styles.cards}>
           {list.cards.map((card) => (

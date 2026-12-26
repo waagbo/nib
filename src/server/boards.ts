@@ -1,11 +1,12 @@
 import type { FastifyInstance } from 'fastify';
 import type pg from 'pg';
-import type { Board, Card, CreateCardBody, FullBoard, List, MoveBody, PatchCardBody, User } from '../shared/api.js';
-import { changeAsMember, findAsMember } from './access.js';
+import type { Board, Card, CreateCardBody, FullBoard, List, MoveBody, PatchCardBody, PatchListBody, User } from '../shared/api.js';
+import { changeAsMember, findAsMember, requireOwner } from './access.js';
 import { cardColumns } from './columns.js';
 import { transaction } from './db.js';
 import { cleanText, stringBody } from './input.js';
 import { changeCard, createCard, deleteCard } from './cards.js';
+import { changeList, deleteList } from './lists.js';
 import { moveCard } from './move.js';
 import { memberRoutes } from './members.js';
 import { requireSession } from './sessions.js';
@@ -16,6 +17,11 @@ const moveBody = {
   type: 'object',
   required: ['listId', 'position'],
   properties: { listId: { type: 'integer' }, position: { type: 'integer', minimum: 0 } },
+};
+
+const patchListBody = {
+  type: 'object',
+  properties: { name: { type: 'string' }, position: { type: 'integer', minimum: 0 } },
 };
 
 const patchCardBody = {
@@ -70,6 +76,30 @@ export function boardRoutes(app: FastifyInstance, pool: pg.Pool, now: () => Date
 
   app.get<ById>('/api/boards/:id', async (request) => readBoard(pool, request.params.id, request.user.id));
 
+  app.patch<ById & { Body: { name: string } }>(
+    '/api/boards/:id',
+    { schema: { body: stringBody('name') } },
+    async (request) =>
+      changeAsMember(pool, 'board', request.params.id, request.user.id, async (db, access) => {
+        requireOwner(access);
+        const name = cleanText(request.body.name, 'name', 100);
+        const { rows } = await db.query<Board>(`UPDATE boards SET name = $2 WHERE id = $1 RETURNING ${boardColumns}`, [
+          access.boardId,
+          name,
+        ]);
+        return rows[0]!;
+      }),
+  );
+
+  app.delete<ById>('/api/boards/:id', async (request, reply) => {
+    await changeAsMember(pool, 'board', request.params.id, request.user.id, async (db, access) => {
+      requireOwner(access);
+      // The database deletes the memberships, the lists and the cards with the board.
+      await db.query('DELETE FROM boards WHERE id = $1', [access.boardId]);
+    });
+    return reply.code(204).send();
+  });
+
   app.post<ById & { Body: { name: string } }>(
     '/api/boards/:id/lists',
     { schema: { body: stringBody('name') } },
@@ -87,6 +117,19 @@ export function boardRoutes(app: FastifyInstance, pool: pg.Pool, now: () => Date
       return reply.code(201).send(list);
     },
   );
+
+  app.patch<ById & { Body: PatchListBody }>('/api/lists/:id', { schema: { body: patchListBody } }, async (request) =>
+    changeAsMember(pool, 'list', request.params.id, request.user.id, (db, { id, boardId }) =>
+      changeList(db, boardId, id, request.body),
+    ),
+  );
+
+  app.delete<ById>('/api/lists/:id', async (request, reply) => {
+    await changeAsMember(pool, 'list', request.params.id, request.user.id, (db, { id, boardId }) =>
+      deleteList(db, boardId, id),
+    );
+    return reply.code(204).send();
+  });
 
   app.post<ById & { Body: CreateCardBody }>(
     '/api/lists/:id/cards',
