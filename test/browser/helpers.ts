@@ -19,3 +19,9 @@ export async function boardPage(page: Page, email: string) {
 export const dialog = (page: Page) => page.getByRole('dialog');
 
 export const members = (page: Page) => page.getByRole('region', { name: 'Members' });
+
+/** Adds a List through the API, to the Board that the page shows. The screen gets it at the next load. */
+export async function addListByApi(page: Page, name: string) {
+  const boardId = new URL(page.url()).pathname.split('/')[2];
+  await page.request.post(`/api/boards/${boardId}/lists`, { data: { name } });
+}

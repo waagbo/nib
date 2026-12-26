@@ -206,7 +206,11 @@ export function BoardScreen({ id, user, onLeft, onError }: {
           {board.lists.map((list) => (
             <ListColumn key={list.id} list={list} members={board.members}
               isLast={list.position === board.lists.length - 1}
-              onChange={(changes) => sendAndReload('PATCH', `/lists/${list.id}`, changes)}
+              onChange={async (changes) => {
+                // A move of a Card stops the load. Thus the change waits, and then the screen shows it at once.
+                await lastMove.current;
+                await sendAndReload('PATCH', `/lists/${list.id}`, changes);
+              }}
               onDelete={() => deleteList(list)}
               onError={onError}
               onOpen={(card) => setOpened(card)}

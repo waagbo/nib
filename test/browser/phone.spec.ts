@@ -1,5 +1,5 @@
 import { expect, test, type CDPSession, type Locator, type Page } from '@playwright/test';
-import { boardPage, card, cardsIn, dialog, list, members } from './helpers.ts';
+import { addListByApi, boardPage, card, cardsIn, dialog, list, members } from './helpers.ts';
 
 // A small phone with a touch screen.
 const screen = { width: 375, height: 667 };
@@ -7,6 +7,10 @@ test.use({ viewport: screen, hasTouch: true, isMobile: true });
 
 /** Names that are as long as the limits, without a space. */
 const long = (letter: string) => letter.repeat(100);
+
+async function addList(page: Page, boardId: string, name: string) {
+  return (await page.request.post(`/api/boards/${boardId}/lists`, { data: { name } })).json();
+}
 
 type Point = { x: number; y: number };
 
@@ -42,12 +46,6 @@ async function expectTouchSizes(page: Page) {
   expect(small).toEqual([]);
 }
 
-async function addList(page: Page, boardId: string, name: string) {
-  return (await page.request.post(`/api/boards/${boardId}/lists`, { data: { name } })).json();
-}
-
-const boardId = (page: Page) => new URL(page.url()).pathname.split('/')[2];
-
 test('no screen scrolls sideways, and each control is high enough', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByRole('button', { name: 'Log in' })).toBeVisible();
@@ -75,6 +73,8 @@ test('no screen scrolls sideways, and each control is high enough', async ({ pag
   expect(await page.locator('.lists').evaluate((e) => e.scrollWidth > e.clientWidth)).toBe(true);
 
   await page.getByRole('button', { name: 'Rename board' }).tap();
+  await page.getByRole('button', { name: 'Rename list Done' }).tap();
+  await expect(page.getByLabel('List name')).toBeVisible();
   await expectNoSidewaysScroll(page);
   await expectTouchSizes(page);
 });
@@ -95,7 +95,7 @@ test('a tap opens a Card, and the open Card fits on the screen', async ({ page }
 
 test('a swipe scrolls the Lists, and a long press drags a Card', async ({ page }) => {
   await boardPage(page, `touch-${test.info().repeatEachIndex}@example.com`);
-  await addList(page, boardId(page), 'Done');
+  await addListByApi(page, 'Done');
   await page.reload();
   const touch = await page.context().newCDPSession(page);
   const lists = page.locator('.lists');
@@ -146,4 +146,63 @@ test('a long Board name and many Members leave the Lists on the first screen', a
   // Each Member is still within reach.
   await members(page).getByRole('button', { name: 'Remove Person 8' }).scrollIntoViewIfNeeded();
   await expect(members(page).getByRole('button', { name: 'Remove Person 8' })).toBeInViewport();
+});
+
+test('a Member with a long name fits in the open Card, and can reach "Leave board"', async ({ page }) => {
+  await boardPage(page, 'long-member@example.com');
+  const id = new URL(page.url()).pathname.split('/')[2];
+  const context = await page.context().browser()!.newContext({
+    baseURL: test.info().project.use.baseURL, viewport: screen, hasTouch: true, isMobile: true,
+  });
+  const other = await context.newPage();
+  await other.request.post('/api/signup', { data: { name: long('M'), email: 'long-name@example.com', password: 'correct horse' } });
+  await page.request.post(`/api/boards/${id}/members`, { data: { email: 'long-name@example.com' } });
+
+  await other.goto(`/boards/${id}`);
+  await expect(members(other).getByRole('button', { name: 'Leave board' })).toBeVisible();
+  await expectNoSidewaysScroll(other);
+  await expectTouchSizes(other);
+
+  await card(other, 'Card A').tap();
+  await dialog(other).getByLabel('Assignee').selectOption({ label: long('M') });
+  await dialog(other).getByLabel('Title').fill('  ');
+  await dialog(other).getByRole('button', { name: 'Save' }).tap();
+  await expect(dialog(other).getByRole('alert')).toBeVisible();
+  const box = (await dialog(other).boundingBox())!;
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width).toBeLessThanOrEqual(screen.width);
+  expect(box.y + box.height).toBeLessThanOrEqual(screen.height);
+  expect(await dialog(other).evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true);
+  await context.close();
+});
+
+test('a finger that moves before the press is long enough does not drag', async ({ page }) => {
+  await boardPage(page, `press-${test.info().repeatEachIndex}@example.com`);
+  const touch = await page.context().newCDPSession(page);
+  const announced = page.locator('[aria-live]');
+  const start = await centre(card(page, 'Card A'));
+  const send = (type: 'touchStart' | 'touchMove' | 'touchEnd', y = start.y) => touch.send(
+    'Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x: start.x, y }] });
+
+  // Chrome does not send a move of a few pixels to the page. Thus this move is a long one.
+  await send('touchStart');
+  await send('touchMove', start.y + 40);
+  await page.waitForTimeout(400);
+  await expect(announced).toHaveText('');
+  await send('touchEnd');
+
+  // The same finger, held still.
+  await send('touchStart');
+  await page.waitForTimeout(400);
+  await expect(announced).toContainText('over droppable area');
+  await send('touchEnd');
+});
+
+test('only a narrow screen limits the height of the list of Members', async ({ page }) => {
+  await boardPage(page, 'edge@example.com');
+  const height = () => members(page).getByRole('list').evaluate((e) => getComputedStyle(e).maxHeight);
+  await page.setViewportSize({ width: 600, height: 667 });
+  await expect.poll(height).not.toBe('none');
+  await page.setViewportSize({ width: 601, height: 667 });
+  await expect.poll(height).toBe('none');
 });

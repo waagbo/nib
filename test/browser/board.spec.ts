@@ -700,3 +700,47 @@ test('after "←" or "→", the keyboard focus stays on the controls of that Lis
   await expect(listNames(page)).toHaveText(['To do', 'Doing', 'Done']);
   await expect(button(page, 'Move list To do right')).toBeFocused();
 });
+
+test('the focus stays with the List when a Card move is still on its way', async ({ page }) => {
+  await boardPage(page, 'focus-pending@example.com');
+  await addList(page, 'Doing');
+  let send = () => {};
+  const held = new Promise<void>((resolve) => { send = resolve; });
+  await page.route('**/api/cards/*/move', async (route) => {
+    await held;
+    await route.continue();
+  });
+  await dragNow(page, 'Card B', ...await middle(page, 'Card A'));
+  await page.waitForTimeout(300); // The drop animation ends.
+
+  await button(page, 'Move list To do right').focus();
+  await page.keyboard.press('Enter');
+  await page.waitForTimeout(500);
+  send();
+  await expect(listNames(page)).toHaveText(['Doing', 'To do']);
+  await expect(button(page, 'Move list To do left')).toBeFocused();
+});
+
+test('after a failed move of a List the focus stays, and a focus that the User moved stays there', async ({ page }) => {
+  await boardPage(page, 'focus-failed@example.com');
+  await addList(page, 'Doing');
+  let answer = () => {};
+  let held = Promise.resolve();
+  await page.route(/\/api\/lists\/\d+$/, async (route) => {
+    await held;
+    await route.fulfill({ status: 500, json: { error: 'something went wrong' } });
+  });
+  const right = button(page, 'Move list To do right');
+  await right.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('alert')).toHaveText('something went wrong');
+  await expect(right).toBeFocused();
+
+  held = new Promise<void>((resolve) => { answer = resolve; });
+  await page.keyboard.press('Enter');
+  await expect(right).toBeDisabled();
+  await page.getByLabel('New list').focus();
+  answer();
+  await expect(right).toBeEnabled();
+  await expect(page.getByLabel('New list')).toBeFocused();
+});
