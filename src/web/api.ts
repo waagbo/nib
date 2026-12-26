@@ -25,3 +25,9 @@ export async function api<T = void>(method: 'GET' | 'POST' | 'PATCH' | 'DELETE',
   if (!response.ok) throw new ApiError(response.status, answer.error ?? 'something went wrong');
   return answer as T;
 }
+
+/** Shows the error of a request. Without a session, the login screen replaces the Board. */
+export function showError(error: unknown, onSessionEnd: (error: unknown) => void, show: (message: string) => void) {
+  if (error instanceof ApiError && error.status === 401) onSessionEnd(error);
+  else show((error as Error).message);
+}

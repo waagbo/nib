@@ -1,4 +1,5 @@
 import type { Card, User } from './api.ts';
+import { memberName } from './memberName.ts';
 
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeZone: 'UTC' });
 
@@ -23,7 +24,7 @@ export function CardFace({ card, members }: { card: Card; members: User[] }) {
         </span>
       )}
       {assignee && ' '}
-      {assignee && <span className="assignee">Assigned to {assignee.name}</span>}
+      {assignee && <span className="assignee">Assigned to {memberName(assignee, members)}</span>}
     </>
   );
 }

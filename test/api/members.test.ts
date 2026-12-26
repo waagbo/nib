@@ -44,7 +44,7 @@ describe('an invitation', () => {
     const ofLength = (length: number) => `${'a'.repeat(length - '@example.com'.length)}@example.com`;
     expect((await invite(ofLength(254))).status).toBe(404);
     expect((await invite(ofLength(255))).status).toBe(400);
-    for (const bad of ['', 'bo', 'a b@example.com', 5, undefined]) {
+    for (const bad of ['', 'bo', 'a b@example.com', 'a\u0000@example.com', 5, undefined]) {
       expect((await invite(bad)).status, String(bad)).toBe(400);
     }
   });
@@ -173,6 +173,15 @@ describe('the Assignee of a Card', () => {
     }
     expect(await assignees()).toEqual([null]);
     expect((await change({})).body.title).toBe('C');
+
+    // The message tells whether the value or the membership was refused.
+    const error = async (assigneeId: number) => (await change({ assigneeId })).body.error;
+    for (const inRange of [1_000_000, 2147483647]) {
+      expect(await error(inRange)).toBe('the assignee must be a member of the board');
+    }
+    for (const outOfRange of [0, 2147483648]) {
+      expect(await error(outOfRange)).not.toBe('the assignee must be a member of the board');
+    }
   });
 
   test.each(['is removed', 'leaves'])('when a Member %s, their Cards on this Board have no Assignee', async (how) => {

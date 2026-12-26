@@ -11,6 +11,10 @@ const SESSION_MS = 30 * 24 * 60 * 60 * 1000;
 
 export interface User { id: number; name: string; email: string }
 
+/** The User with this email. Email addresses ignore letter case. */
+export const userByEmail = (db: Db, email: string) => db.selectFrom('users')
+  .select(['id', 'name', 'email']).where('email', '=', email.toLowerCase()).executeTakeFirst();
+
 async function passwordMatches(password: string, stored: string) {
   const [salt, hash] = stored.split(':').map((part) => Buffer.from(part, 'hex'));
   return timingSafeEqual(await scryptAsync(password, salt, hash.length), hash);

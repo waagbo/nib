@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { ApiError, type Card, type CardChanges, type User } from './api.ts';
+import { showError, type Card, type CardChanges, type User } from './api.ts';
+import { memberName } from './memberName.ts';
 
 /** A Card on top of the Board, with each of its fields. */
 export function CardDialog(props: {
@@ -18,9 +19,11 @@ export function CardDialog(props: {
   const openedDueDate = card.dueDate ?? '';
   const [dueDate, setDueDate] = useState(openedDueDate);
   const [assigneeId, setAssigneeId] = useState(card.assigneeId);
-  // The Assignee can stop being a Member while the Card is open.
-  const assignee = props.members.find((member) => member.id === assigneeId);
-  const sameName = (user: User) => props.members.some((other) => other.id !== user.id && other.name === user.name);
+  // A chosen person can stop being a Member while the Card is open. Then that choice does not count.
+  const stillMember = assigneeId === null || props.members.some((member) => member.id === assigneeId);
+  const chosen = stillMember ? assigneeId : card.assigneeId;
+  // The Assignee at the time of opening can also be gone. Then the list shows none.
+  const shown = props.members.some((member) => member.id === chosen) ? chosen : null;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
@@ -39,9 +42,7 @@ export function CardDialog(props: {
       await change();
       close();
     } catch (e) {
-      // Without a session, the login screen replaces the Board.
-      if (e instanceof ApiError && e.status === 401) props.onError(e);
-      else setError((e as Error).message);
+      showError(e, props.onError, setError);
       setBusy(false);
     }
   }
@@ -54,8 +55,7 @@ export function CardDialog(props: {
     if (title !== card.title) changes.title = title;
     if (description !== card.description) changes.description = description;
     if (dueDate !== openedDueDate) changes.dueDate = dueDate || null;
-    const chosen = assignee?.id ?? null;
-    if (assigneeId !== card.assigneeId && chosen !== card.assigneeId) changes.assigneeId = chosen;
+    if (chosen !== card.assigneeId) changes.assigneeId = chosen;
     if (Object.keys(changes).length === 0) return close();
     void run(() => props.onSave(changes));
   }
@@ -79,12 +79,12 @@ export function CardDialog(props: {
         </label>
         <label>
           Assignee
-          <select value={assignee?.id ?? ''}
+          <select value={shown ?? ''}
             onChange={(e) => setAssigneeId(e.target.value ? Number(e.target.value) : null)}>
             <option value="">No assignee</option>
             {props.members.map((member) => (
               <option key={member.id} value={member.id}>
-                {sameName(member) ? `${member.name} (${member.email})` : member.name}
+                {memberName(member, props.members)}
               </option>
             ))}
           </select>

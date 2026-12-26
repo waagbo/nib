@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 
-/** A field and a button that add one Board, List or Card. */
+/** A field and a button that send one new name, title or email. */
 export function NewItem(props: {
   label: string;
   button: string;

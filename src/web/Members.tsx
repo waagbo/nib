@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { ApiError, type FullBoard, type User } from './api.ts';
+import { showError, type FullBoard, type User } from './api.ts';
+import { memberName } from './memberName.ts';
 import { NewItem } from './NewItem.tsx';
 
 /** The Members of a Board. The Owner invites and removes people, and each other Member can leave. */
@@ -21,9 +22,7 @@ export function Members(props: {
     try {
       await change();
     } catch (e) {
-      // Without a session, the login screen replaces the Board.
-      if (e instanceof ApiError && e.status === 401) props.onError(e);
-      else setError((e as Error).message);
+      showError(e, props.onError, setError);
       throw e;
     }
   }
@@ -41,7 +40,7 @@ export function Members(props: {
           <li key={member.id}>
             {member.name} <span>{member.email}{member.id === board.ownerId && ' · Owner'}</span>
             {isOwner && member.id !== user.id && (
-              <button type="button" className="link danger" aria-label={`Remove ${member.name}`}
+              <button type="button" className="link danger" aria-label={`Remove ${memberName(member, board.members)}`}
                 disabled={removing} onClick={() => remove(member)}>Remove</button>
             )}
           </li>

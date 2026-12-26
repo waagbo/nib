@@ -1,6 +1,6 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { sql, type Transaction } from 'kysely';
-import type { User } from './accounts.js';
+import { userByEmail, type User } from './accounts.js';
 import type { Database, Db } from './db.js';
 import { assigneeId, body, description, dueDate, email, HttpError, MAX_ID, text } from './http.js';
 
@@ -79,13 +79,13 @@ export function boards(app: FastifyInstance, db: Db, session: {
    * the Members or of a Card. The lock on the Board row lets only one such change operate
    * at a time. The access check is after the lock.
    */
-  function changeBoard<T>(boardId: number | undefined, user: User, change: (trx: Tx) => Promise<T>) {
+  function changeBoard<T>(boardId: number | undefined, user: User, change: (trx: Tx, checkedBoardId: number) => Promise<T>) {
     return db.transaction().execute(async (trx) => {
       if (boardId !== undefined) {
         await trx.selectFrom('boards').select('id').where('id', '=', boardId).forUpdate().execute();
       }
-      await requireMember(trx, boardId, user);
-      return change(trx);
+      const board = await requireMember(trx, boardId, user);
+      return change(trx, board.id);
     });
   }
 
@@ -149,8 +149,7 @@ export function boards(app: FastifyInstance, db: Db, session: {
       const boardId = idOf(request.params.id);
       const invited = await changeBoard(boardId, user, async (trx) => {
         await requireOwner(trx, boardId, user);
-        const found = await trx.selectFrom('users').select(['id', 'name', 'email'])
-          .where('email', '=', request.body.email.toLowerCase()).executeTakeFirst();
+        const found = await userByEmail(trx, request.body.email);
         if (!found) throw new HttpError(404, 'no user with this email');
         const added = await trx.insertInto('members').values({ board_id: boardId, user_id: found.id })
           .onConflict((conflict) => conflict.doNothing())
@@ -208,9 +207,8 @@ export function boards(app: FastifyInstance, db: Db, session: {
     async (request, reply) => {
       const user = await requireUser(request);
       const listId = idOf(request.params.id);
-      const boardId = await boardOfList(db, listId);
-      const card = await changeBoard(boardId, user, async (trx) => {
-        await requireAssignable(trx, boardId!, request.body.assigneeId);
+      const card = await changeBoard(await boardOfList(db, listId), user, async (trx, boardId) => {
+        await requireAssignable(trx, boardId, request.body.assigneeId);
         return trx.insertInto('cards')
           .values({
             list_id: listId,
@@ -239,8 +237,8 @@ export function boards(app: FastifyInstance, db: Db, session: {
       const changes = {
         title: title?.trim(), description: newDescription, due_date: newDueDate, assignee_id: newAssigneeId,
       };
-      return changeBoard(boardId, user, async (trx) => {
-        await requireAssignable(trx, boardId!, newAssigneeId);
+      return changeBoard(boardId, user, async (trx, checkedBoardId) => {
+        await requireAssignable(trx, checkedBoardId, newAssigneeId);
         // An UPDATE must set one field or more.
         const card = Object.values(changes).every((value) => value === undefined)
           ? await trx.selectFrom('cards').select(cardColumns).where('id', '=', cardId).executeTakeFirst()

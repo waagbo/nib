@@ -415,6 +415,9 @@ test('an Assignee who was removed at the same time is refused in the open Card',
   await invite(page, email);
   await expect(members(page).getByRole('listitem')).toHaveCount(2);
   await card(page, 'Card A').click();
+  await dialog(page).getByLabel('Assignee').selectOption({ label: 'T' });
+  await dialog(page).getByRole('button', { name: 'Save' }).click();
+  await card(page, 'Card A Assigned to T').click();
   await dialog(page).getByLabel('Assignee').selectOption({ label: 'Kim' });
   // The Owner removes the Member in a different tab.
   const boardId = new URL(page.url()).pathname.split('/')[2];
@@ -425,6 +428,48 @@ test('an Assignee who was removed at the same time is refused in the open Card',
   await expect(dialog(page).getByRole('alert')).toHaveText('the assignee must be a member of the board');
   // The Board loads again, so the Card no longer offers that person.
   await expect(dialog(page).getByLabel('Assignee').getByRole('option')).toHaveText(['No assignee', 'T']);
-  await expect(dialog(page).getByLabel('Assignee')).toHaveValue('');
+  await expect(dialog(page).getByLabel('Assignee').locator('option:checked')).toHaveText('T');
+  await dialog(page).getByRole('button', { name: 'Save' }).click();
+  await expect(dialog(page)).toHaveCount(0);
+  await page.reload();
+  await expect(card(page, 'Card A Assigned to T')).toBeVisible();
+  await close();
+});
+
+test('two Members with the same name are different on the Board', async ({ page, browser }) => {
+  const { email, close } = await ownerAndUser(page, browser, 'T');
+  await expect(members(page).getByLabel('Invite by email')).toHaveAttribute('maxlength', '254');
+  await expect(members(page).getByLabel('Invite by email')).toHaveAttribute('inputmode', 'email');
+  await invite(page, email);
+  const label = 'T (t@example.com)';
+  await card(page, 'Card A').click();
+  await dialog(page).getByLabel('Assignee').selectOption({ label });
+  await dialog(page).getByRole('button', { name: 'Save' }).click();
+  await expect(card(page, `Card A Assigned to ${label}`)).toBeVisible();
+  await expect(members(page).getByRole('button', { name: `Remove ${label}` })).toBeVisible();
+  await close();
+});
+
+test('a failed removal shows the error, and an ended session shows the login screen', async ({ page, browser }) => {
+  const { email, close } = await ownerAndUser(page, browser, 'Ola');
+  await invite(page, email);
+  const remove = members(page).getByRole('button', { name: 'Remove Ola' });
+
+  let answer = () => {};
+  const held = new Promise<void>((resolve) => { answer = resolve; });
+  await page.route('**/api/boards/*/members/*', async (route) => {
+    await held;
+    await route.fulfill({ status: 500, json: { error: 'something went wrong' } });
+  });
+  await remove.click();
+  await expect(remove).toBeDisabled();
+  answer();
+  await expect(members(page).getByRole('alert')).toHaveText('something went wrong');
+  await expect(remove).toBeEnabled();
+
+  await page.unroute('**/api/boards/*/members/*');
+  await page.context().clearCookies();
+  await remove.click();
+  await expect(page.getByRole('button', { name: 'Log in' })).toBeVisible();
   await close();
 });
