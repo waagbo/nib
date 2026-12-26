@@ -11,11 +11,15 @@ import {
 import { useRef, useState } from "react";
 import type { List } from "./api";
 import { placeOf, withCardAt } from "./cardOrder";
+import { inOrderOf } from "./listOrder";
 
-/** The id under which a List takes Cards dropped on it. Cards go by their own ids, which are numbers. */
-export const listDropId = (listId: number) => `list-${listId}`;
+/** The id a List is dragged by, and takes dropped Cards under. Cards go by their own ids, which are numbers. */
+export const listDragId = (listId: number) => `list-${listId}`;
 
-/** How far below the Lists a Card can still be let go, in pixels. */
+/** Tells a dragged or dropped-on List from a Card. */
+const isListId = (id: string | number): id is string => typeof id === "string";
+
+/** How far below the Lists a Card can still be let go, and above them too for a List, in pixels. */
 const slack = 64;
 
 /**
@@ -30,21 +34,22 @@ const slack = 64;
 const amongLists = (reach: { current?: number }): CollisionDetection => (args) => {
   const { pointerCoordinates: pointer, droppableContainers, droppableRects } = args;
   const lists = droppableContainers.flatMap((each) => {
-    const rect = typeof each.id === "string" ? droppableRects.get(each.id) : undefined;
+    const rect = isListId(each.id) ? droppableRects.get(each.id) : undefined;
     return rect ? [{ ...each, rect }] : [];
   });
   if (!pointer || !lists.length) return [];
   reach.current ??= Math.max(...lists.map(({ rect }) => rect.height));
   const top = Math.min(...lists.map(({ rect }) => rect.top));
-  if (pointer.y < top || pointer.y > top + reach.current + slack) return [];
+  // A List is held by its name, at its very top, so it easily drifts above.
+  const above = isListId(args.active.id) ? slack : 0;
+  if (pointer.y < top - above || pointer.y > top + reach.current + slack) return [];
   if (pointer.x < Math.min(...lists.map(({ rect }) => rect.left))) return [];
   if (pointer.x > Math.max(...lists.map(({ rect }) => rect.right))) return [];
   const away = ({ rect }: (typeof lists)[number]) => Math.max(rect.left - pointer.x, pointer.x - rect.right, 0);
   const nearest = lists.reduce((best, each) => (away(each) < away(best) ? each : best));
-  // Lists go by strings and Cards by numbers.
-  if (typeof args.active.id === "string") return [{ id: nearest.id }];
+  if (isListId(args.active.id)) return [{ id: nearest.id }];
   const cards = droppableContainers.filter(
-    (each) => typeof each.id === "number" && each.data.current?.listId === nearest.data.current?.listId,
+    (each) => !isListId(each.id) && each.data.current?.listId === nearest.data.current?.listId,
   );
   return cards.length ? closestCenter({ ...args, droppableContainers: cards }) : [{ id: nearest.id }];
 };
@@ -67,7 +72,8 @@ export function useBoardDrag(
     useSensor(MouseSensor, { activationConstraint: { distance: 5 } }),
     useSensor(TouchSensor, { activationConstraint: { delay: 250, tolerance: 8 } }),
   );
-  const shown = preview ?? lists;
+  // The Lists keep their present order, which a move that is being saved, or has failed, can change.
+  const shown = preview ? inOrderOf(preview, lists) : lists;
   const reach = useRef<number>(undefined);
 
   function end() {
@@ -84,11 +90,11 @@ export function useBoardDrag(
       reach.current = undefined;
       setDraggedId(active.id);
       // The sortable Lists show by themselves where a dragged List would go.
-      if (typeof active.id === "number") setPreview(lists);
+      if (!isListId(active.id)) setPreview(lists);
     },
     // Moving within a List is shown by the sortable Cards themselves. Only changing List is done here.
     onDragOver: ({ active, over }) => {
-      if (typeof active.id === "string") return;
+      if (isListId(active.id)) return;
       // Off the Lists, the Card shows where it would stay if let go.
       if (!over) return setPreview(lists);
       const cardId = active.id as number;
@@ -105,13 +111,13 @@ export function useBoardDrag(
     },
     onDragEnd: ({ active, over }) => {
       end();
-      if (typeof active.id === "string") {
-        const from = lists.findIndex((list) => listDropId(list.id) === active.id);
-        const to = lists.findIndex((list) => listDropId(list.id) === over?.id);
+      if (isListId(active.id)) {
+        const from = lists.findIndex((list) => listDragId(list.id) === active.id);
+        const to = lists.findIndex((list) => listDragId(list.id) === over?.id);
         if (from >= 0 && to >= 0 && from !== to) onDropList(lists[from]!.id, to);
         return;
       }
-      const cardId = active.id;
+      const cardId = active.id as number;
       const from = placeOf(lists, cardId);
       const reached = placeOf(shown, cardId);
       if (!over || !from || !reached) return;
@@ -127,6 +133,6 @@ export function useBoardDrag(
     context,
     lists: shown,
     draggedCard: place?.list.cards[place.index],
-    draggedList: shown.find((list) => listDropId(list.id) === draggedId),
+    draggedList: shown.find((list) => listDragId(list.id) === draggedId),
   };
 }

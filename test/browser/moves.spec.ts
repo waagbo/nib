@@ -304,6 +304,39 @@ test("a moved List stays where it was put while that is saved, and cannot be dra
   expect(moves).toBe(1);
 });
 
+test("a List move that fails while a Card is being dragged still shows the true order", async ({ page }) => {
+  await boardWith(page, "margaret@example.com", { "To do": ["A"], Doing: [], Done: [] });
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route(/\/lists\/\d+$/, async (route) => {
+    await held;
+    await route.abort();
+  });
+  await dragWithMouse(page, title(page, "To do"), title(page, "Done"));
+  await dropped(page);
+  await still(card(page, "A"));
+  await carry(page, card(page, "A"), { ...(await middle(card(page, "A"))), y: 600 });
+
+  release();
+
+  await expect(page.getByRole("alert")).toContainText("List not moved");
+  await expect(listNames(page)).toHaveText(["To do", "Doing", "Done"]);
+  await page.mouse.up();
+});
+
+test("a List let go a little above the Lists still moves", async ({ page }) => {
+  await boardWith(page, "katherine@example.com", { "To do": [], Doing: [] });
+  await still(title(page, "Doing"));
+  const end = await middle(title(page, "Doing"));
+
+  const done = listMoved(page);
+  await carry(page, title(page, "To do"), { x: end.x, y: end.y - 50 });
+  await page.mouse.up();
+  await done;
+
+  await expect(listNames(page)).toHaveText(["Doing", "To do"]);
+});
+
 test.describe("on a phone-sized touch screen", () => {
   test.use({ viewport: { width: 375, height: 640 }, hasTouch: true, isMobile: true });
 

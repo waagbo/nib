@@ -139,12 +139,11 @@ button.danger { border-color: #9b1c1c; color: #9b1c1c; }
 /* Pressing and holding picks a Card up, so it must not select text instead. Swipes still scroll. */
 .card { touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .dragged { opacity: 0.4; }
-.card.overlay { align-content: center; min-height: 2.75rem; padding: 0.5rem 1rem; border-width: 1px; border-style: solid; border-radius: 0.375rem; cursor: grabbing; box-shadow: 0 0.5rem 1rem rgb(29 39 51 / 0.25); }
-.card.overlay.overdue { border-left-width: 0.375rem; }
+.card.overlay, .list.overlay .card { align-content: center; min-height: 2.75rem; padding: 0.5rem 1rem; border-width: 1px; border-style: solid; border-radius: 0.375rem; }
+.card.overlay, .list.overlay { cursor: grabbing; box-shadow: 0 0.5rem 1rem rgb(29 39 51 / 0.25); }
+.card.overlay.overdue, .list.overlay .card.overdue { border-left-width: 0.375rem; }
 /* Cut short, so that a long List does not cover the screen. */
-.list.overlay { max-height: 60vh; overflow: hidden; cursor: grabbing; box-shadow: 0 0.5rem 1rem rgb(29 39 51 / 0.25); }
-.list.overlay .card { align-content: center; min-height: 2.75rem; padding: 0.5rem 1rem; border-width: 1px; border-style: solid; border-radius: 0.375rem; }
-.list.overlay .card.overdue { border-left-width: 0.375rem; }
+.list.overlay { max-height: 60vh; overflow: hidden; }
 .due { font-size: 0.875rem; color: var(--muted); }
 .assignee { padding: 0.125rem 0.5rem; border-radius: 1rem; background: #e6eaf0; font-size: 0.875rem; }
 .card.overdue { border-color: #9b1c1c; border-left-width: 0.375rem; }

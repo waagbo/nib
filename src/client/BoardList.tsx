@@ -3,7 +3,7 @@ import { CSS } from "@dnd-kit/utilities";
 import { useEffect, useRef, useState, type SubmitEvent } from "react";
 import type { Card, List, User } from "./api";
 import { Cards } from "./Cards";
-import { listDropId } from "./useBoardDrag";
+import { listDragId } from "./useBoardDrag";
 
 interface Props {
   list: List;
@@ -35,7 +35,7 @@ export function BoardList({ list, members, first, last, busy, moving, onRename, 
   const menuButton = useRef<HTMLButtonElement>(null);
   // The List is dragged by its name. Cards can be dropped anywhere on it, which matters when it has none.
   const { setNodeRef, setActivatorNodeRef, listeners, transform, transition, isDragging } = useSortable({
-    id: listDropId(list.id),
+    id: listDragId(list.id),
     data: { listId: list.id },
     disabled: { draggable: busy },
   });

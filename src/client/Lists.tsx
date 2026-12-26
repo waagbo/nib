@@ -8,7 +8,7 @@ import { cardClass, CardFace } from "./CardFace";
 import { useToday } from "./dueDate";
 import { ListOverlay } from "./ListOverlay";
 import { useAttempt } from "./useAttempt";
-import { listDropId, useBoardDrag } from "./useBoardDrag";
+import { listDragId, useBoardDrag } from "./useBoardDrag";
 import { useCardMoves } from "./useCardMoves";
 import { useListMoves } from "./useListMoves";
 
@@ -106,7 +106,7 @@ export function Lists({ board, onChange, onCardSaved, onCardMoved, onListMoved }
       <div className="list-row">
         <DndContext {...drag.context}>
           <SortableContext
-            items={drag.lists.map((list) => listDropId(list.id))}
+            items={drag.lists.map((list) => listDragId(list.id))}
             strategy={horizontalListSortingStrategy}
           >
             {drag.lists.length > 0 && (
