@@ -1,6 +1,6 @@
 # Feature: Taskboard
 
-Status: ready-for-agent
+Status: done
 Category: enhancement
 
 ## Problem
@@ -96,9 +96,9 @@ Labels, comments, attachments, notifications, search, live updates, password res
   - The owner renames and deletes a board (`PATCH` and `DELETE /api/boards/:id`), deletion after a confirmation; it is gone from everyone's My boards
   - An outsider gets 404 on each of these, a signed-out request 401
   - A member who is not the owner gets 403 on renaming or deleting a board
-- [ ] **5. Look and phone polish**: the four screens look tidy and work well on a phone. Built; only the real-phone checks are left. The user tried both with touch emulation and everything worked, apart from Back as decided above.
+- [x] **5. Look and phone polish**: the four screens look tidy and work well on a phone. The real-phone checks were skipped: the user accepted a try with touch emulation for now, where everything worked apart from Back, as decided above.
   - [proven] The look of log in / sign up, My boards, board (with its members and list menus) and card is agreed with the user (by hand)
   - [proven] On a phone, the board's title, members and invite form leave most of the screen to the lists
   - [proven] Form errors are worded for people
-  - On a real phone, tapping a card, the date picker and the card with the keyboard up work (by hand)
-  - Scrolling and dragging on a real phone feel right (by hand)
+  - [skipped, emulation only] On a real phone, tapping a card, the date picker and the card with the keyboard up work (by hand)
+  - [skipped, emulation only] Scrolling and dragging on a real phone feel right (by hand)
