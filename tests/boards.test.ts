@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { newEmail, start, visitor, type TestServer } from "./server.js";
+import { createBoard as createBoardAt, signUp as signUpAt, start, visitor, type TestServer } from "./server.js";
 
 let server: TestServer;
 beforeAll(async () => {
@@ -8,12 +8,8 @@ beforeAll(async () => {
 afterAll(() => server.close());
 
 const error = { error: expect.any(String) };
-
-async function signUp(name = "Ada") {
-  const user = visitor(server);
-  const { body } = await user.request("POST", "/api/signup", { name, email: newEmail(), password: "correct horse" });
-  return { user, body };
-}
+const signUp = (name?: string) => signUpAt(server, name);
+const createBoard = () => createBoardAt(server);
 
 describe("creating a Board", () => {
   it("makes the User its Owner and shows it on their front page", async () => {
@@ -26,12 +22,6 @@ describe("creating a Board", () => {
     expect(await user.request("GET", "/api/boards")).toMatchObject({ status: 200, body: [created.body] });
   });
 });
-
-async function createBoard(name = "Launch") {
-  const owner = await signUp();
-  const { body: board } = await owner.user.request("POST", "/api/boards", { name });
-  return { ...owner, board, path: `/api/boards/${board.id}` };
-}
 
 describe("opening a Board", () => {
   it("shows its Members and that a new Board has no Lists", async () => {

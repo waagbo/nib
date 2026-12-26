@@ -1,6 +1,7 @@
-import { useCallback, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { api, ApiError, messageOf, type User } from "./api.js";
 import { LoadState } from "./LoadState.js";
+import { Members } from "./Members.js";
 import { useLoaded } from "./useLoaded.js";
 import { useOnScreen } from "./useOnScreen.js";
 
@@ -12,19 +13,50 @@ export function BoardScreen({ boardId, user }: { boardId: string; user: User }) 
   const [saveError, setSaveError] = useState("");
   const [busy, setBusy] = useState(false);
   const onScreen = useOnScreen();
+  const errorRef = useRef<HTMLParagraphElement>(null);
 
-  /** Runs a change, and says so when it could not be saved. */
-  async function save(failure: string, change: () => Promise<void>) {
+  // On a phone, the button that failed can be a screenful below the message.
+  useEffect(() => {
+    errorRef.current?.scrollIntoView({ block: "nearest" });
+  }, [saveError]);
+
+  /** Runs a change, and says so when it could not be saved. Answers whether it was. */
+  async function save(failure: string, change: () => Promise<void>): Promise<boolean> {
     setBusy(true);
     setSaveError("");
+    let saved = false;
     try {
       await change();
+      saved = true;
     } catch (error) {
       setSaveError(`${failure} ${messageOf(error)}`);
       // The board is gone: show what is there now.
       if (error instanceof ApiError && error.status === 404) await reload();
     }
     setBusy(false);
+    return saved;
+  }
+
+  const invite = (email: string) =>
+    save("Nobody was invited.", async () => {
+      await api.invite(boardId, email);
+      await reload();
+    });
+
+  function removeMember(member: User) {
+    if (!confirm(`Remove ${member.name} from this board?`)) return;
+    void save(`${member.name} was not removed.`, async () => {
+      await api.removeMember(boardId, member.id);
+      await reload();
+    });
+  }
+
+  function leave(name: string) {
+    if (!confirm(`Leave the board “${name}”? Only its owner can invite you back.`)) return;
+    void save("You have not left the board.", async () => {
+      await api.removeMember(boardId, user.id);
+      if (onScreen.current) location.hash = "#/";
+    });
   }
 
   function rename(event: FormEvent) {
@@ -50,7 +82,7 @@ export function BoardScreen({ boardId, user }: { boardId: string; user: User }) 
         ← My boards
       </a>
       {saveError && (
-        <p className="error" role="alert">
+        <p className="error" role="alert" ref={errorRef}>
           {saveError}
         </p>
       )}
@@ -95,6 +127,14 @@ export function BoardScreen({ boardId, user }: { boardId: string; user: User }) 
               </button>
             </form>
           )}
+          <Members
+            board={board}
+            user={user}
+            busy={busy}
+            onInvite={invite}
+            onRemove={removeMember}
+            onLeave={() => leave(board.name)}
+          />
           <p>This board has no lists yet.</p>
         </>
       )}

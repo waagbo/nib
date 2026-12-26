@@ -20,3 +20,6 @@ export function textField(
   if (value.includes("\0")) throw new HttpError(400, `The ${field} has a character that is not allowed`);
   return value;
 }
+
+/** Signing up, logging in and inviting must read an email the same way, or a User could not be found again. */
+export const emailField = (body: unknown) => textField(body, "email", { max: 254, trim: true });

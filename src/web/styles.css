@@ -219,3 +219,53 @@ button.secondary {
 button.danger {
   background: #b3261e;
 }
+
+.members {
+  max-width: 24rem;
+}
+
+.members h2 {
+  font-size: 1.1rem;
+}
+
+.members ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.members li {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.5rem 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.member {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.members li button {
+  flex: none;
+}
+
+.badge {
+  margin-left: 0.5rem;
+  padding: 0.1rem 0.5rem;
+  border-radius: 999px;
+  background: #e5ecfb;
+  color: var(--accent);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.members form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}

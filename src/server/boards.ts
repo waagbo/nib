@@ -1,7 +1,8 @@
 import type { FastifyInstance } from "fastify";
 import type pg from "pg";
-import { boardColumns, boardNotFound, boardsOf, requireMember, requireOwner, type Board } from "./access.js";
-import { textField } from "./input.js";
+import { boardColumns, boardNotFound, boardsOf, idFrom, requireMember, requireOwner, type Board } from "./access.js";
+import { HttpError } from "./errors.js";
+import { emailField, textField } from "./input.js";
 import { requireUser, type User } from "./sessions.js";
 
 type ById = { Params: { id: string } };
@@ -57,6 +58,38 @@ export function boardRoutes(app: FastifyInstance, pool: pg.Pool) {
     const user = await requireUser(pool, request);
     const board = await requireOwner(pool, user, request.params.id);
     await pool.query("DELETE FROM boards WHERE id = $1", [board.id]);
+    return reply.code(204).send();
+  });
+
+  app.post<ById>("/api/boards/:id/members", async (request, reply) => {
+    const user = await requireUser(pool, request);
+    const board = await requireOwner(pool, user, request.params.id);
+    const { rows } = await pool.query<User>("SELECT id, name, email FROM users WHERE lower(email) = lower($1)", [
+      emailField(request.body),
+    ]);
+    const invited = rows[0];
+    if (!invited) throw new HttpError(404, "Nobody has signed up with that email. Ask them to sign up first.");
+    const { rowCount } = await pool
+      .query("INSERT INTO board_members (board_id, user_id) VALUES ($1, $2) ON CONFLICT DO NOTHING", [board.id, invited.id])
+      .catch((error: { code?: string }) => {
+        // A foreign key violation: the Owner deleted the Board since we looked.
+        throw error.code === "23503" ? boardNotFound() : error;
+      });
+    if (!rowCount) throw new HttpError(409, "They are already a member of this board");
+    return reply.code(201).send(invited);
+  });
+
+  // The Owner removes others; anyone else can only remove themselves, which is leaving.
+  app.delete<{ Params: { id: string; userId: string } }>("/api/boards/:id/members/:userId", async (request, reply) => {
+    const user = await requireUser(pool, request);
+    const userId = idFrom(request.params.userId);
+    const requireAccess = userId === user.id ? requireMember : requireOwner;
+    const board = await requireAccess(pool, user, request.params.id);
+    if (userId === board.ownerId) throw new HttpError(400, "The owner cannot leave the board");
+    const removed =
+      userId !== undefined &&
+      (await pool.query("DELETE FROM board_members WHERE board_id = $1 AND user_id = $2", [board.id, userId])).rowCount;
+    if (!removed) throw new HttpError(404, "They are not a member of this board");
     return reply.code(204).send();
   });
 }

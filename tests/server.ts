@@ -42,3 +42,17 @@ export function newEmail() {
   count += 1;
   return `user${count}.${Date.now()}@example.com`;
 }
+
+/** A new User, logged in. */
+export async function signUp(server: TestServer, name = "Ada") {
+  const user = visitor(server);
+  const { body } = await user.request("POST", "/api/signup", { name, email: newEmail(), password: "correct horse" });
+  return { user, body };
+}
+
+/** A new Board and its Owner. */
+export async function createBoard(server: TestServer) {
+  const owner = await signUp(server);
+  const { body: board } = await owner.user.request("POST", "/api/boards", { name: "Launch" });
+  return { ...owner, board, path: `/api/boards/${board.id}` };
+}

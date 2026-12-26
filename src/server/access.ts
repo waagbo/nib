@@ -19,7 +19,7 @@ export const boardColumns = `boards.id, boards.name, boards.owner_id AS "ownerId
 export const boardNotFound = () => new HttpError(404, "That board does not exist");
 
 /** An id from a path. Anything PostgreSQL could not hold as an id belongs to nothing. */
-function idFrom(value: string): number | undefined {
+export function idFrom(value: string): number | undefined {
   const id = /^\d+$/.test(value) ? Number(value) : 0;
   return id >= 1 && id <= 2147483647 ? id : undefined;
 }

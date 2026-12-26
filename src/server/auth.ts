@@ -1,12 +1,11 @@
 import type { FastifyInstance } from "fastify";
 import type pg from "pg";
 import { HttpError } from "./errors.js";
-import { textField } from "./input.js";
+import { emailField, textField } from "./input.js";
 import { hashPassword, passwordMatches } from "./passwords.js";
 import { logIn, logOut, requireUser, type User } from "./sessions.js";
 
-// Signing up and logging in must agree on these, or a User could not get back in.
-const emailField = (body: unknown) => textField(body, "email", { max: 254, trim: true });
+// Signing up and logging in must agree on this, or a User could not get back in.
 const passwordField = (body: unknown, min = 1) => textField(body, "password", { min, max: 200 });
 
 export function authRoutes(app: FastifyInstance, pool: pg.Pool) {

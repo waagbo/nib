@@ -57,6 +57,8 @@ export const api = {
   board: (id: string) => request<BoardDetails>("GET", `/boards/${id}`),
   renameBoard: (id: string, name: string) => request<Board>("PATCH", `/boards/${id}`, { name }),
   deleteBoard: (id: string) => request<void>("DELETE", `/boards/${id}`),
+  invite: (boardId: string, email: string) => request<User>("POST", `/boards/${boardId}/members`, { email }),
+  removeMember: (boardId: string, userId: number) => request<void>("DELETE", `/boards/${boardId}/members/${userId}`),
 };
 
 export const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
