@@ -39,6 +39,8 @@ export function boardRoutes(pool: pg.Pool) {
 
   router.get("/boards/:id", async (req, res) => {
     const { board } = await requireBoard(req);
+    // The Cards before the Members, so that someone added and assigned in between is not missed out.
+    const lists = await listsOn(pool, board.id);
     const { rows: members } = await pool.query<User>(
       `select users.id, users.name, users.email
          from board_members join users on users.id = board_members.user_id
@@ -46,7 +48,7 @@ export function boardRoutes(pool: pg.Pool) {
         order by users.name, users.id`,
       [board.id],
     );
-    res.json({ ...board, members, lists: await listsOn(pool, board.id) });
+    res.json({ ...board, members, lists });
   });
 
   router.post("/boards/:id/members", async (req, res) => {

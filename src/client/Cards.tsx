@@ -1,6 +1,7 @@
 import { useState, type SubmitEvent } from "react";
 import { api, type Card, type List, type User } from "./api";
 import { formatDueDate, useToday } from "./dueDate";
+import { memberName } from "./memberName";
 import { useAttempt } from "./useAttempt";
 
 interface Props {
@@ -45,7 +46,7 @@ export function Cards({ list, members, onOpen, onChange }: Props) {
                       {formatDueDate(card.dueDate)}
                     </span>
                   )}
-                  {assignee && <span className="assignee">{assignee.name}</span>}
+                  {assignee && <span className="assignee">{memberName(assignee, members)}</span>}
                 </button>
               </li>
             );

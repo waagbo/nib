@@ -344,24 +344,58 @@ test("Members who share a name are told apart when picking an Assignee", async (
     "Ada Lovelace (jean@example.com)",
     "Ada Lovelace (other.ada@example.com)",
   ]);
+  const done = saved(page);
+  await assignee(page).selectOption("Ada Lovelace (other.ada@example.com)");
+  await done;
+  await close(page);
+  await expect(card(page, "Whose")).toContainText("Ada Lovelace (other.ada@example.com)");
 });
 
-test("picking someone who has been removed meanwhile is reported as not saved", async ({ page }) => {
+/** Removes a Member of the Board on screen without the screen knowing, as someone else would. */
+async function removeElsewhere(page: Page, name: string) {
+  const board = `${server.url}/api/boards/${new URL(page.url()).pathname.split("/").pop()}`;
+  const { members: all } = await (await page.request.get(board)).json();
+  const gone = all.find((member: { name: string }) => member.name === name);
+  await page.request.delete(`${board}/members/${gone.id}`);
+}
+
+test("picking someone who has been removed meanwhile is reported, and they are no longer offered", async ({ page }) => {
   await boardWithList(page, "hedy@example.com");
   await addSecondMember(page, "gone@example.com", "Gone Already");
   await addCard(page, "To do", "Orphan");
   await card(page, "Orphan").click();
-  // Someone else removes them while the Card is open.
-  const board = `${server.url}/api/boards/${new URL(page.url()).pathname.split("/").pop()}`;
-  const { members: all } = await (await page.request.get(board)).json();
-  const gone = all.find((member: { name: string }) => member.name === "Gone Already");
-  await page.request.delete(`${board}/members/${gone.id}`);
+  await removeElsewhere(page, "Gone Already");
 
   await assignee(page).selectOption("Gone Already");
 
   await expect(dialog(page).getByRole("alert")).toHaveText(
     "Assignee not saved: The assignee must be a member of the board, or null",
   );
+  await expect(assignee(page).locator("option")).toHaveText(["Nobody", "Ada Lovelace"]);
+  await expect(assignee(page)).toHaveValue("");
+  await close(page);
+  await expect(dialog(page)).toBeHidden();
+});
+
+test("an open Card shows that its Assignee has been removed, even once they are added again", async ({ page }) => {
+  await boardWithList(page, "karen@example.com");
+  await addSecondMember(page, "back@example.com", "Back Again");
+  await addCard(page, "To do", "Mine");
+  await card(page, "Mine").click();
+  let done = saved(page);
+  await assignee(page).selectOption("Back Again");
+  await done;
+  await removeElsewhere(page, "Back Again");
+  const board = `${server.url}/api/boards/${new URL(page.url()).pathname.split("/").pop()}`;
+  await page.request.post(`${board}/members`, { data: { email: "back@example.com" } });
+
+  // Saving anything loads the Board again.
+  done = saved(page);
+  await title(page).fill("Still mine?");
+  await title(page).press("Enter");
+  await done;
+
+  await expect(assignee(page)).toHaveValue("");
 });
 
 test("an Assignee can be picked and seen on a phone", async ({ page }) => {

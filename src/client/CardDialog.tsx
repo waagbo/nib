@@ -1,5 +1,6 @@
-import { useLayoutEffect, useRef, useState, type SyntheticEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type SyntheticEvent } from "react";
 import { api, type Card, type User } from "./api";
+import { memberName } from "./memberName";
 
 type Field = "title" | "description" | "dueDate" | "assigneeId";
 
@@ -19,7 +20,7 @@ const typed = (card: Card) => ({
 });
 
 /** A field as typed, turned into what the server takes. */
-function sent(field: Field, value: string) {
+function toRequestValue(field: Field, value: string) {
   if (field === "title" || field === "description") return value;
   if (!value) return null;
   return field === "assigneeId" ? Number(value) : value;
@@ -29,6 +30,8 @@ interface Props {
   card: Card;
   /** The Board's Members, any of whom can be the Assignee. */
   members: User[];
+  /** Called when the Assignee is refused, since the Members on screen may be out of date. */
+  onAssigneeRefused: () => void;
   /** Called with the Card each time a change to it has been saved. */
   onSaved: (card: Card) => void;
   /** Loads the Board again once the Card has been deleted. It reports its own failure. */
@@ -37,7 +40,7 @@ interface Props {
 }
 
 /** The open Card, on top of the Board. Each field saves when the User finishes editing it. */
-export function CardDialog({ card, members, onSaved, onDeleted, onClose }: Props) {
+export function CardDialog({ card, members, onAssigneeRefused, onSaved, onDeleted, onClose }: Props) {
   const [draft, setDraft] = useState(() => typed(card));
   // Why each field that is not saved was refused.
   const [errors, setErrors] = useState<Partial<Record<Field, string>>>({});
@@ -57,6 +60,15 @@ export function CardDialog({ card, members, onSaved, onDeleted, onClose }: Props
   const alert = useRef<HTMLDivElement>(null);
   const latest = useRef(draft);
   latest.current = draft;
+
+  // Removing a Member unassigns their Cards, which this one may learn of while open.
+  const assigneeId = typed(card).assigneeId;
+  useEffect(() => {
+    const before = saved.current.assigneeId;
+    saved.current.assigneeId = assigneeId;
+    // Unless someone else has been picked and not yet saved.
+    setDraft((current) => (current.assigneeId === before ? { ...current, assigneeId } : current));
+  }, [assigneeId]);
 
   useLayoutEffect(() => {
     const shown = dialog.current!;
@@ -96,7 +108,7 @@ export function CardDialog({ card, members, onSaved, onDeleted, onClose }: Props
       if (value === saved.current[field]) return accept(field);
       try {
         const changed = await api<Card>("PATCH", `/cards/${card.id}`, {
-          [field]: sent(field, value),
+          [field]: toRequestValue(field, value),
         });
         const kept = typed(changed)[field];
         saved.current[field] = kept;
@@ -106,6 +118,11 @@ export function CardDialog({ card, members, onSaved, onDeleted, onClose }: Props
         onSaved(changed);
       } catch (failure) {
         refuse(field, value, (failure as Error).message);
+        if (field !== "assigneeId") return;
+        // A choice that was not saved must not look like the Card's Assignee.
+        const kept = saved.current.assigneeId;
+        setDraft((current) => (current.assigneeId === value ? { ...current, assigneeId: kept } : current));
+        onAssigneeRefused();
       }
     });
     return queue.current;
@@ -213,9 +230,7 @@ export function CardDialog({ card, members, onSaved, onDeleted, onClose }: Props
           <option value="">Nobody</option>
           {members.map((member) => (
             <option key={member.id} value={member.id}>
-              {members.some((other) => other.id !== member.id && other.name === member.name)
-                ? `${member.name} (${member.email})`
-                : member.name}
+              {memberName(member, members)}
             </option>
           ))}
         </select>

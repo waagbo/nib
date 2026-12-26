@@ -84,6 +84,7 @@ export function Lists({ board, onChange, onCardSaved }: Props) {
           key={open.id}
           card={open}
           members={board.members}
+          onAssigneeRefused={() => onChange().catch((failure) => setError(failure.message))}
           onSaved={(card) => {
             onCardSaved(card);
             // The change is saved whether or not the Board can be loaded again.

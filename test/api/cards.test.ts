@@ -351,7 +351,7 @@ describe("assigning a Card", () => {
 
 describe("a Member who goes", () => {
   /** A Board where the Member and the Owner each have a Card, in different Lists, and the Member has one on another Board. */
-  async function assigned() {
+  async function boardWithAssignedCards() {
     const setup = await boardWithLists("To do", "Doing");
     const { owner, member, path } = setup;
     const other = (await owner.post("/api/boards", { name: "Compiler" })).body;
@@ -374,7 +374,7 @@ describe("a Member who goes", () => {
   test.each(["owner", "member"] as const)(
     "removed by the %s has their Cards on that Board only unassigned, even if added again",
     async (by) => {
-      const setup = await assigned();
+      const setup = await boardWithAssignedCards();
       const { owner, member, path, otherPath, assignees } = setup;
 
       expect((await setup[by].delete(`${path}/members/${member.user.id}`)).status).toBe(204);
