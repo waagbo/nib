@@ -18,6 +18,9 @@ interface Props {
   saving: Parameters<typeof useChange>[1]
 }
 
+/** A position past the end of any List, so that a Card goes last even if teammates have added some. */
+const END = Number.MAX_SAFE_INTEGER
+
 /** The Board's Lists, side by side, with their Cards. */
 export function Lists({ path, lists, members, onLists, reloadOrLeave, saving }: Props) {
   // One message for them all, since what turns out to be deleted takes its own place with it.
@@ -68,7 +71,7 @@ export function Lists({ path, lists, members, onLists, reloadOrLeave, saving }: 
     if (renamed) setRenaming(undefined)
   }
 
-  async function move(id: number, position: number) {
+  async function moveList(id: number, position: number) {
     await change(async () => {
       const answer = await api<List>('PATCH', `/lists/${id}`, { position })
       onLists((current) => {
@@ -191,7 +194,7 @@ export function Lists({ path, lists, members, onLists, reloadOrLeave, saving }: 
                           type="button"
                           aria-label={`Move ${list.name} left`}
                           disabled={busy || index === 0}
-                          onClick={() => move(list.id, index - 1)}
+                          onClick={() => moveList(list.id, index - 1)}
                         >
                           ← Move left
                         </button>
@@ -199,7 +202,7 @@ export function Lists({ path, lists, members, onLists, reloadOrLeave, saving }: 
                           type="button"
                           aria-label={`Move ${list.name} right`}
                           disabled={busy || index === shown.length - 1}
-                          onClick={() => move(list.id, index + 1)}
+                          onClick={() => moveList(list.id, index + 1)}
                         >
                           Move right →
                         </button>
@@ -260,8 +263,7 @@ export function Lists({ path, lists, members, onLists, reloadOrLeave, saving }: 
           busy={busy}
           error={error}
           onSave={(changes) => saveCard(openCard, changes)}
-          // Past the end, so that it goes last even if teammates have added Cards since.
-          onMove={(listId) => moveCardTo(openCard, listId, Number.MAX_SAFE_INTEGER)}
+          onMove={(listId) => moveCardTo(openCard, listId, END)}
           onDelete={() => removeCard(openCard)}
           onClose={() => openOrClose(undefined)}
         />

@@ -44,7 +44,7 @@ export function CardDialog(props: Props) {
   const listChoice = useRef<HTMLSelectElement>(null)
   const [chosenList, setChosenList] = useState('')
   // A List that has since gone, or that the Card is now in, is no longer a choice.
-  const moveTo = otherLists.find((list) => String(list.id) === chosenList)
+  const destination = otherLists.find((list) => String(list.id) === chosenList)
   const [moving, setMoving] = useState(false)
 
   const saved = fieldsOf(card)
@@ -148,7 +148,7 @@ export function CardDialog(props: Props) {
               Move to list
               <select
                 ref={listChoice}
-                value={moveTo ? chosenList : ''}
+                value={destination ? chosenList : ''}
                 disabled={busy}
                 onChange={(event) => setChosenList(event.target.value)}
               >
@@ -161,7 +161,7 @@ export function CardDialog(props: Props) {
               </select>
             </label>
             {/* A button, so that going through the choices by keyboard moves nothing. */}
-            <button type="button" disabled={busy || !moveTo} onClick={() => move(moveTo!.id)}>
+            <button type="button" disabled={busy || !destination} onClick={() => move(destination!.id)}>
               Move
             </button>
           </div>

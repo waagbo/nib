@@ -22,6 +22,8 @@ type Target = { type: 'card' | 'list'; listId: number }
 const listOf = (lists: ListContents[], cardId: number) =>
   lists.find((list) => list.cards.some((card) => card.id === cardId))!
 
+const targetOf = (over: DragOverEvent['over']) => over?.data.current as Target | undefined
+
 /**
  * The List is the one the pointer is across from, however far down, so that a
  * short or empty List is easy to hit. Within it, the nearest Card, or past the
@@ -66,9 +68,12 @@ export function CardDrag({ lists, preview, onMove, children }: Props) {
   const shown = drag?.lists ?? lists
   const carried = drag && listOf(drag.lists, drag.cardId).cards.find((card) => card.id === drag.cardId)
 
-  function over({ active, over }: DragOverEvent) {
-    const target = over?.data.current as Target | undefined
-    if (!drag || !over || !target || listOf(drag.lists, drag.cardId).id === target.listId) return
+  /** Keeps what is shown true to where the Card would go if let go now. */
+  function dragOver({ active, over }: DragOverEvent) {
+    const target = targetOf(over)
+    if (!drag || !over || !target) return
+    // Within its own List, dnd-kit shows the place among the Cards, but not past the last one.
+    if (listOf(drag.lists, drag.cardId).id === target.listId && target.type === 'card') return
     const { cards } = drag.lists.find((list) => list.id === target.listId)!
     let position = cards.length
     if (target.type === 'card') {
@@ -81,17 +86,18 @@ export function CardDrag({ lists, preview, onMove, children }: Props) {
 
   function drop({ over }: DragEndEvent) {
     setDrag(undefined)
-    const target = over?.data.current as Target | undefined
-    // Dropped outside the Lists, which leaves the Card where it was.
-    if (!drag || !over || !target) return
+    if (!drag) return
     const list = listOf(drag.lists, drag.cardId)
     const indexOf = (id: unknown) => list.cards.findIndex((card) => card.id === id)
+    // Let go outside the Lists, it goes where it was last shown. A phone's Lists
+    // can scroll along under a finger until there is none beneath it.
     let position = indexOf(drag.cardId)
-    if (target.listId === list.id) position = target.type === 'card' ? indexOf(over.id) : list.cards.length - 1
+    const target = targetOf(over)
+    if (target?.listId === list.id) position = target.type === 'card' ? indexOf(over!.id) : list.cards.length - 1
 
     const from = listOf(lists, drag.cardId)
-    const card = from.cards.find((card) => card.id === drag.cardId)!
-    if (from.id !== list.id || from.cards.indexOf(card) !== position) onMove(card, list.id, position)
+    const fromPosition = from.cards.findIndex((card) => card.id === drag.cardId)
+    if (from.id !== list.id || fromPosition !== position) onMove(from.cards[fromPosition]!, list.id, position)
   }
 
   return (
@@ -99,7 +105,7 @@ export function CardDrag({ lists, preview, onMove, children }: Props) {
       sensors={sensors}
       collisionDetection={underPointer}
       onDragStart={({ active }) => setDrag({ cardId: Number(active.id), lists })}
-      onDragOver={over}
+      onDragOver={dragOver}
       onDragEnd={drop}
       onDragCancel={() => setDrag(undefined)}
     >
@@ -109,7 +115,7 @@ export function CardDrag({ lists, preview, onMove, children }: Props) {
   )
 }
 
-/** A List's whole column, which a Card can be dropped on even when it has none. */
+/** A List's whole area, which a Card can be dropped on even when it has none. */
 export function DropList({ list, children }: { list: ListContents; children: ReactNode }) {
   const { setNodeRef } = useDroppable({ id: `list-${list.id}`, data: { type: 'list', listId: list.id } })
   return (

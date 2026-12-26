@@ -95,7 +95,7 @@ describe('the position of a move', () => {
 })
 
 describe('the List of a move', () => {
-  const error = 'listId must be a list on the same board'
+  const error = 'that list is not on this board, or has been deleted'
 
   it('answers 400 to a List on another Board, even one of the User’s own, and moves nothing', async () => {
     const { ada, move, orders } = await boardWithCards(['A', 'B'])

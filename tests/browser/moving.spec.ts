@@ -43,23 +43,33 @@ async function finger(page: Page) {
   }
 }
 
-/** Drags as this device does: with the mouse, or by pressing and holding. */
-async function drag(page: Page, title: string, to: Locator | Point) {
-  const from = await middle(card(page, title))
-  const end = 'x' in to ? to : await middle(to)
-  if (test.info().project.name === 'phone') {
-    const touch = await finger(page)
-    await touch.down(from)
+/** Takes hold of a Card as this device does: with the mouse, or by pressing and holding. */
+async function pickUp(page: Page, title: string) {
+  let at = await middle(card(page, title))
+  const touch = test.info().project.name === 'phone' ? await finger(page) : undefined
+  if (touch) {
+    await touch.down(at)
     // The hold that tells a drag from a swipe.
     await page.waitForTimeout(400)
-    await touch.slide(from, end)
-    await touch.up()
   } else {
-    await page.mouse.move(from.x, from.y)
+    await page.mouse.move(at.x, at.y)
     await page.mouse.down()
-    await page.mouse.move(end.x, end.y, { steps: 8 })
-    await page.mouse.up()
   }
+  return {
+    async to(target: Locator | Point) {
+      const end = 'x' in target ? target : await middle(target)
+      if (touch) await touch.slide(at, end)
+      else await page.mouse.move(end.x, end.y, { steps: 8 })
+      at = end
+    },
+    drop: () => (touch ? touch.up() : page.mouse.up()),
+  }
+}
+
+async function drag(page: Page, title: string, to: Locator | Point) {
+  const held = await pickUp(page, title)
+  await held.to(to)
+  await held.drop()
 }
 
 /** A place in the List near its left edge, which a phone shows without scrolling. */
@@ -173,6 +183,34 @@ test('an ordinary swipe scrolls the Lists and moves nothing', async ({ page }) =
   await expect.poll(scrolled).toBeGreaterThan(50)
   await expect(page.getByRole('dialog')).toBeHidden()
   expect(moves).toBe(0)
+})
+
+test('a Card let go past the last List goes where it was last shown', async ({ page }) => {
+  const held = await pickUp(page, 'Book venue')
+  await held.to(await inList(page, 'Done'))
+  await expect(cards(page, 'Done')).toHaveText(['Book venue'])
+  // Where a phone's finger ends up when the Lists have scrolled along under it.
+  await page.getByLabel('New list').scrollIntoViewIfNeeded()
+  await held.to(page.getByLabel('New list'))
+  const done = saved(page)
+  await held.drop()
+  await done
+
+  await page.reload()
+  await expect(cards(page, 'Done')).toHaveText(['Book venue'])
+})
+
+test('a Card held below the last one in its own List is shown there before it is let go', async ({ page }) => {
+  const last = (await card(page, 'Send invites').boundingBox())!
+  const held = await pickUp(page, 'Write brief')
+  await held.to({ x: last.x + 30, y: last.y + last.height + 30 })
+
+  await expect(cards(page, 'To do')).toHaveText(['Book venue', 'Send invites', 'Write brief'])
+  const done = saved(page)
+  await held.drop()
+  await done
+  await page.reload()
+  await expect(cards(page, 'To do')).toHaveText(['Book venue', 'Send invites', 'Write brief'])
 })
 
 const dialog = (page: Page) => page.getByRole('dialog', { name: 'Card' })

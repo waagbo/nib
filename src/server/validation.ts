@@ -46,7 +46,7 @@ export function readListId(body: Record<string, unknown>): number {
   return value
 }
 
-export const notOnBoard = () => new HttpError(400, 'listId must be a list on the same board')
+export const notOnBoard = () => new HttpError(400, 'that list is not on this board, or has been deleted')
 
 /** May be empty, and is kept as written. */
 export function readDescription(body: Record<string, unknown>): string {
