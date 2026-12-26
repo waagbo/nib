@@ -4,6 +4,18 @@ import { api, ApiError, report } from './api.js';
 
 export type Update = (board: BoardContents) => BoardContents;
 
+/** The changes of every board that are not yet done with, also of boards no longer shown. */
+const unfinished = new Set<Promise<unknown>>();
+
+/** Resolves when no change is waiting to be sent, or after `limitMs` if that comes first. */
+export async function changesSent(limitMs: number): Promise<void> {
+  const late = new Promise<'late'>((resolve) => setTimeout(resolve, limitMs, 'late'));
+  // Looked at again each time, for changes made while waiting.
+  while (unfinished.size > 0) {
+    if ((await Promise.race([Promise.all(unfinished), late])) === 'late') return;
+  }
+}
+
 /**
  * A board and the changes to it. Changes are sent one at a time, in the order
  * they were made, and after a failed one the board is loaded afresh. If that
@@ -69,6 +81,8 @@ export function useBoard(boardId: number, onSignedOut: () => void) {
       return saved;
     });
     queue.current = result;
+    unfinished.add(result);
+    void result.finally(() => unfinished.delete(result));
     return result;
   }
 

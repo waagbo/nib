@@ -7,7 +7,7 @@ export interface Limit {
   windowSeconds: number;
 }
 
-export interface Counter {
+export interface RateLimiter {
   /**
    * Counts one more for the key, or answers false when it has had its share.
    * Counting and checking are one step, so requests arriving together cannot
@@ -17,10 +17,10 @@ export interface Counter {
   clear(key: string[]): void;
 }
 
-/** Counts in memory, holding at most `maxKeys` keys: the oldest makes room for a new one. */
-export function counter({ max, windowSeconds }: Limit, maxKeys: number, now: () => Date): Counter {
+/** Limits by counting in memory, holding at most `maxKeys` keys: the oldest makes room for a new one. */
+export function rateLimiter({ max, windowSeconds }: Limit, maxKeys: number, now: () => Date): RateLimiter {
   // A Map keeps the order of insertion, which here is also the order in which the windows end.
-  const windows = new Map<string, { count: number; endsAt: number }>();
+  const tallies = new Map<string, { count: number; endsAt: number }>();
   // A digest, so that a long key takes no more room than a short one.
   const digest = (key: string[]) => createHash('sha256').update(JSON.stringify(key)).digest('base64');
 
@@ -28,30 +28,30 @@ export function counter({ max, windowSeconds }: Limit, maxKeys: number, now: () 
     take(key) {
       const time = now().getTime();
       const id = digest(key);
-      const window = windows.get(id);
-      if (window && time < window.endsAt) {
-        if (window.count >= max) return false;
-        window.count++;
+      const tally = tallies.get(id);
+      if (tally && time < tally.endsAt) {
+        if (tally.count >= max) return false;
+        tally.count++;
         return true;
       }
-      windows.delete(id);
-      for (const [oldest, { endsAt }] of windows) {
-        if (time < endsAt && windows.size < maxKeys) break;
-        windows.delete(oldest);
+      tallies.delete(id);
+      for (const [oldest, { endsAt }] of tallies) {
+        if (time < endsAt && tallies.size < maxKeys) break;
+        tallies.delete(oldest);
       }
-      windows.set(id, { count: 1, endsAt: time + windowSeconds * 1000 });
+      tallies.set(id, { count: 1, endsAt: time + windowSeconds * 1000 });
       return true;
     },
     clear(key) {
-      windows.delete(digest(key));
+      tallies.delete(digest(key));
     },
   };
 }
 
 export interface RateLimits {
-  /** Failed logins per email and IP address. */
+  /** Failed logins per email and client address (see `clientKey`). */
   login: Limit;
-  /** Sign-up attempts per IP address. */
+  /** Sign-up attempts per client address. */
   signup: Limit;
   /** The most emails and addresses each of the two remembers. */
   maxKeys: number;

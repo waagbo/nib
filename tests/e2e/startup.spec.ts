@@ -1,6 +1,7 @@
 // The built server as `npm start` runs it: what it reads from the environment.
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
+import { cpSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 import { createTestSchema } from '../database.js';
 
@@ -13,7 +14,7 @@ test.afterAll(async () => {
 });
 
 /** Runs the server with only the given settings, over an otherwise ordinary environment. */
-function start(settings: Record<string, string>) {
+function start(settings: Record<string, string>, main = 'dist/server/main.js') {
   const env = { ...process.env };
   delete env.DATABASE_URL;
   delete env.PORT;
@@ -23,7 +24,7 @@ function start(settings: Record<string, string>) {
   delete env.SIGNUP_WINDOW_SECONDS;
   delete env.LOGIN_LIMIT;
   delete env.LOGIN_WINDOW_SECONDS;
-  const server = spawn(process.execPath, ['dist/server/main.js'], { env: { ...env, ...settings } });
+  const server = spawn(process.execPath, [main], { env: { ...env, ...settings } });
   let output = '';
   server.stdout.on('data', (chunk) => (output += chunk));
   server.stderr.on('data', (chunk) => (output += chunk));
@@ -128,3 +129,53 @@ for (const [name, value] of [
     }
   });
 }
+
+test('takes limit settings of up to nine digits', async ({ request }) => {
+  const app = start({
+    DATABASE_URL: schema.url,
+    PORT: '3101',
+    LOGIN_LIMIT: '999999999',
+    LOGIN_WINDOW_SECONDS: '999999999',
+    SIGNUP_LIMIT: '999999999',
+    SIGNUP_WINDOW_SECONDS: '999999999',
+  });
+  try {
+    await app.listening();
+
+    const data = { name: 'Ada', email: 'nine@example.com', password: 'correct horse' };
+    expect((await request.post('http://localhost:3101/api/signup', { data })).status()).toBe(201);
+    expect((await request.post('http://localhost:3101/api/login', { data })).status()).toBe(200);
+  } finally {
+    await app.stop();
+  }
+});
+
+for (const name of ['LOGIN_LIMIT', 'LOGIN_WINDOW_SECONDS', 'SIGNUP_LIMIT', 'SIGNUP_WINDOW_SECONDS']) {
+  test(`refuses ${name} of ten digits`, async () => {
+    const app = start({ DATABASE_URL: schema.url, PORT: '3101', [name]: '1000000000' });
+    try {
+      await expect.poll(() => app.server.exitCode, { timeout: 10_000 }).toBe(1);
+      expect(app.output()).toContain(name);
+    } finally {
+      await app.stop();
+    }
+  });
+}
+
+test('does not blame TRUST_PROXY for another failure to start', async () => {
+  // A copy of the built server whose web app is a file, not a directory.
+  const copy = 'dist/broken';
+  mkdirSync(copy, { recursive: true });
+  cpSync('dist/server', `${copy}/server`, { recursive: true });
+  writeFileSync(`${copy}/web`, '');
+  const app = start({ DATABASE_URL: schema.url, PORT: '3101', TRUST_PROXY: 'loopback' }, `${copy}/server/main.js`);
+  try {
+    await expect.poll(() => app.server.exitCode, { timeout: 10_000 }).toBe(1);
+
+    expect(app.output()).toContain('ENOTDIR');
+    expect(app.output()).not.toContain('TRUST_PROXY');
+  } finally {
+    await app.stop();
+    rmSync(copy, { recursive: true });
+  }
+});

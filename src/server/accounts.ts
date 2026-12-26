@@ -1,9 +1,10 @@
 import { createHash, randomBytes, scrypt, timingSafeEqual, type ScryptOptions } from 'node:crypto';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { User } from '../shared/types.js';
+import { clientKey } from './client-key.js';
 import type { Sql } from './db.js';
 import { HttpError } from './errors.js';
-import { counter, type RateLimits } from './rate-limit.js';
+import { rateLimiter, type RateLimits } from './rate-limit.js';
 import { bodyOf, requiredText } from './schemas.js';
 
 declare module 'fastify' {
@@ -55,8 +56,8 @@ export interface Accounts {
 export async function accounts(app: FastifyInstance, sql: Sql, { secureCookies, now, rateLimits }: AccountOptions): Promise<Accounts> {
   app.decorateRequest('userId', 0);
 
-  const failedLogins = counter(rateLimits.login, rateLimits.maxKeys, now);
-  const signups = counter(rateLimits.signup, rateLimits.maxKeys, now);
+  const failedLogins = rateLimiter(rateLimits.login, rateLimits.maxKeys, now);
+  const signups = rateLimiter(rateLimits.signup, rateLimits.maxKeys, now);
   const tooMany = () => new HttpError(429, 'too many attempts, try again later');
 
   // Checked against when there is no such user, so that the answer takes as long.
@@ -87,7 +88,7 @@ export async function accounts(app: FastifyInstance, sql: Sql, { secureCookies, 
     },
     async (request, reply) => {
       const { name, email, password } = request.body;
-      if (!signups.take([request.ip])) throw tooMany();
+      if (!signups.take([clientKey(request.ip)])) throw tooMany();
       const passwordHash = await hashPassword(password);
       const [user] = await sql<User[]>`
         insert into users (name, email, password_hash)
@@ -113,12 +114,14 @@ export async function accounts(app: FastifyInstance, sql: Sql, { secureCookies, 
       const { password } = request.body;
       const email = request.body.email.trim();
       // The database says which emails are the same, so it also says what to count by.
-      const [found] = await sql<{ key: string; id: number | null; name: string; email: string; passwordHash: string }[]>`
+      const [found] = await sql<
+        { key: string; id: number | null; name: string | null; email: string | null; passwordHash: string | null }[]
+      >`
         select lower(given.email) as key, u.id, u.name, u.email, u.password_hash as "passwordHash"
         from (select ${email}::text as email) given left join users u on lower(u.email) = lower(given.email)`;
 
       // Counted as a failure until the password turns out to be right.
-      const attempt = [request.ip, found!.key];
+      const attempt = [clientKey(request.ip), found!.key];
       if (!failedLogins.take(attempt)) throw tooMany();
 
       const matches = await passwordMatches(password, found!.passwordHash ?? nobodysHash);
@@ -126,7 +129,8 @@ export async function accounts(app: FastifyInstance, sql: Sql, { secureCookies, 
       failedLogins.clear(attempt);
 
       await startSession(reply, found!.id);
-      return { id: found!.id, name: found!.name, email: found!.email };
+      // A row with an id is a user's, who has a name and an email.
+      return { id: found!.id, name: found!.name!, email: found!.email! };
     },
   );
 

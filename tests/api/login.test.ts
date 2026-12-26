@@ -70,6 +70,14 @@ describe('log in', () => {
     expect((await logIn('grace@example.com', 'x'.repeat(2 ** 20))).status).toBe(413);
   });
 
+  test('takes an email of 254 characters', async () => {
+    const email = `${'x'.repeat(242)}@example.com`;
+    expect(email).toHaveLength(254);
+    await request('POST', '/api/signup', { name: 'Long', email, password });
+
+    expect((await logIn(email, password)).status).toBe(200);
+  });
+
   test.each([
     ['a missing password', { email: 'ada@example.com' }],
     ['a password that is not text', { email: 'ada@example.com', password: 12345678 }],

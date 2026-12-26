@@ -7,19 +7,15 @@ import { Link, navigate } from './navigation.js';
 
 export function BoardsScreen({ onSignedOut }: { onSignedOut: () => void }) {
   const [boards, setBoards] = useState<Board[]>();
-  const [error, setError] = useState<string>();
+  // What went wrong last, and whether it was loading the boards, which can be tried again.
+  const [error, setError] = useState<{ message: string; loading: boolean }>();
 
-  const [loadFailed, setLoadFailed] = useState(false);
-
-  const fail = (failure: unknown) => report(failure, onSignedOut, setError);
+  const fail = (failure: unknown, loading = false) =>
+    report(failure, onSignedOut, (message) => setError({ message, loading }));
 
   function load() {
     setError(undefined);
-    setLoadFailed(false);
-    api.get<Board[]>('/api/boards').then(setBoards, (failure) => {
-      setLoadFailed(true);
-      fail(failure);
-    });
+    api.get<Board[]>('/api/boards').then(setBoards, (failure) => fail(failure, true));
   }
 
   useEffect(load, []);
@@ -40,8 +36,8 @@ export function BoardsScreen({ onSignedOut }: { onSignedOut: () => void }) {
       <h1>My boards</h1>
       {error && (
         <div role="alert">
-          {error}
-          {loadFailed && (
+          {error.message}
+          {error.loading && (
             <>
               {' '}
               — your boards could not be loaded. <button onClick={load}>Try again</button>
