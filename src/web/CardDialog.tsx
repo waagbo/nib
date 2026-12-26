@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { ApiError, type Card, type CardChanges } from './api.ts';
+import { ApiError, type Card, type CardChanges, type User } from './api.ts';
 
 /** A Card on top of the Board, with each of its fields. */
 export function CardDialog(props: {
   /** The Card as it was when the User opened it. */
   card: Card;
+  members: User[];
   onSave: (changes: CardChanges) => Promise<void>;
   onDelete: () => Promise<void>;
   onClose: () => void;
@@ -16,6 +17,10 @@ export function CardDialog(props: {
   const [description, setDescription] = useState(card.description);
   const openedDueDate = card.dueDate ?? '';
   const [dueDate, setDueDate] = useState(openedDueDate);
+  const [assigneeId, setAssigneeId] = useState(card.assigneeId);
+  // The Assignee can stop being a Member while the Card is open.
+  const assignee = props.members.find((member) => member.id === assigneeId);
+  const sameName = (user: User) => props.members.some((other) => other.id !== user.id && other.name === user.name);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
@@ -49,6 +54,8 @@ export function CardDialog(props: {
     if (title !== card.title) changes.title = title;
     if (description !== card.description) changes.description = description;
     if (dueDate !== openedDueDate) changes.dueDate = dueDate || null;
+    const chosen = assignee?.id ?? null;
+    if (assigneeId !== card.assigneeId && chosen !== card.assigneeId) changes.assigneeId = chosen;
     if (Object.keys(changes).length === 0) return close();
     void run(() => props.onSave(changes));
   }
@@ -69,6 +76,18 @@ export function CardDialog(props: {
           Due date
           <input type="date" min="0001-01-01" max="9999-12-31" value={dueDate}
             onChange={(e) => setDueDate(e.target.value)} />
+        </label>
+        <label>
+          Assignee
+          <select value={assignee?.id ?? ''}
+            onChange={(e) => setAssigneeId(e.target.value ? Number(e.target.value) : null)}>
+            <option value="">No assignee</option>
+            {props.members.map((member) => (
+              <option key={member.id} value={member.id}>
+                {sameName(member) ? `${member.name} (${member.email})` : member.name}
+              </option>
+            ))}
+          </select>
         </label>
         {error && <p role="alert">{error}</p>}
         <div className="actions">

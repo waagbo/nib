@@ -1,4 +1,4 @@
-import type { Card } from './api.ts';
+import type { Card, User } from './api.ts';
 
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeZone: 'UTC' });
 
@@ -10,7 +10,8 @@ function today() {
 }
 
 /** What the Board shows of a Card. */
-export function CardFace({ card }: { card: Card }) {
+export function CardFace({ card, members }: { card: Card; members: User[] }) {
+  const assignee = members.find((member) => member.id === card.assigneeId);
   const passed = card.dueDate !== null && card.dueDate < today();
   return (
     <>
@@ -21,6 +22,8 @@ export function CardFace({ card }: { card: Card }) {
           {passed ? 'Overdue:' : 'Due'} {dateFormat.format(new Date(card.dueDate))}
         </span>
       )}
+      {assignee && ' '}
+      {assignee && <span className="assignee">Assigned to {assignee.name}</span>}
     </>
   );
 }

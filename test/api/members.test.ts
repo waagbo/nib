@@ -55,6 +55,8 @@ describe('an invitation', () => {
     expect((await invite(eve.user.email, bo)).status).toBe(404);
     await invite(bo.user.email);
     expect((await invite(eve.user.email, bo)).status).toBe(403);
+    // Also for an email that no User has: only the Owner learns which emails exist.
+    expect((await invite('nobody@example.com', bo)).status).toBe(403);
     expect(await members()).toHaveLength(2);
   });
 
@@ -159,8 +161,12 @@ describe('the Assignee of a Card', () => {
   });
 
   test('a User who is not a Member gets 400, and then nothing changes', async () => {
-    const { addCard, change, assignees } = await teamWithCard();
+    const { list, addCard, change, assignees } = await teamWithCard();
     const eve = await signedUp('Eve');
+    // Eve is not a Member, so the answer to their own requests is 404.
+    expect((await change({ assigneeId: eve.user.id }, eve)).status).toBe(404);
+    expect((await eve.request('POST', `/api/lists/${list.id}/cards`, { title: 'x', assigneeId: eve.user.id })).status)
+      .toBe(404);
     for (const bad of [eve.user.id, 2147483647, 2147483648, 0, 1.5, '1', true]) {
       expect((await change({ title: 'x', assigneeId: bad })).status, String(bad)).toBe(400);
       expect((await addCard({ assigneeId: bad })).status, String(bad)).toBe(400);

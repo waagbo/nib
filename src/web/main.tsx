@@ -56,7 +56,7 @@ function App() {
       </header>
       {error && <p role="alert">{error}</p>}
       {boardId
-        ? <BoardScreen key={boardId} id={boardId} onError={onError} />
+        ? <BoardScreen key={boardId} id={boardId} user={user} onLeft={() => open('/')} onError={onError} />
         : <BoardsScreen open={open} onError={onError} />}
     </>
   );

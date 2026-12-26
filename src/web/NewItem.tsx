@@ -5,6 +5,8 @@ export function NewItem(props: {
   label: string;
   button: string;
   maxLength: number;
+  /** The keyboard that a phone shows. */
+  inputMode?: 'email';
   onAdd: (value: string) => Promise<unknown>;
 }) {
   const [value, setValue] = useState('');
@@ -26,7 +28,7 @@ export function NewItem(props: {
 
   return (
     <form className="new-item" onSubmit={submit}>
-      <input aria-label={props.label} placeholder={props.label} maxLength={props.maxLength}
+      <input aria-label={props.label} placeholder={props.label} maxLength={props.maxLength} inputMode={props.inputMode}
         value={value} onChange={(e) => setValue(e.target.value)} />
       <button type="submit">{props.button}</button>
     </form>

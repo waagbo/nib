@@ -7,9 +7,10 @@ import {
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { api, type Card, type CardChanges, type FullBoard, type List } from './api.ts';
+import { api, ApiError, type Card, type CardChanges, type FullBoard, type List, type User } from './api.ts';
 import { CardDialog } from './CardDialog.tsx';
 import { CardFace } from './CardFace.tsx';
+import { Members } from './Members.tsx';
 import { NewItem } from './NewItem.tsx';
 
 // Cards and Lists have different number ranges. A prefix keeps their drag identifiers apart.
@@ -23,7 +24,13 @@ const keyboardCodes = { start: ['Space'], cancel: ['Escape'], end: ['Space', 'En
 const listAt = (lists: List[], key: string) =>
   lists.find((list) => listKey(list.id) === key || list.cards.some((card) => cardKey(card.id) === key));
 
-export function BoardScreen({ id, onError }: { id: string; onError: (error: unknown) => void }) {
+export function BoardScreen({ id, user, onLeft, onError }: {
+  id: string;
+  user: User;
+  /** The User is no longer a Member of this Board. */
+  onLeft: () => void;
+  onError: (error: unknown) => void;
+}) {
   const [board, setBoard] = useState<FullBoard>();
   const [dragged, setDragged] = useState<Card>();
   const [opened, setOpened] = useState<Card>();
@@ -69,8 +76,25 @@ export function BoardScreen({ id, onError }: { id: string; onError: (error: unkn
   }
 
   async function changeCard(method: 'PATCH' | 'DELETE', card: Card, changes?: CardChanges) {
-    await api(method, `/cards/${card.id}`, changes);
+    try {
+      await api(method, `/cards/${card.id}`, changes);
+    } catch (error) {
+      // A refused value can mean that the Members changed.
+      if (error instanceof ApiError && error.status === 400) void load();
+      throw error;
+    }
     await load();
+  }
+
+  async function invite(email: string) {
+    await api('POST', `/boards/${id}/members`, { email });
+    await load();
+  }
+
+  async function removeMember(member: User) {
+    await api('DELETE', `/boards/${id}/members/${member.id}`);
+    if (member.id === user.id) onLeft();
+    else await load();
   }
 
   /** While the drag is over a different List, shows the Card in that List. */
@@ -136,6 +160,7 @@ export function BoardScreen({ id, onError }: { id: string; onError: (error: unkn
   return (
     <main className="board">
       <h1>{board.name}</h1>
+      <Members board={board} user={user} onInvite={invite} onRemove={removeMember} onError={onError} />
       <DndContext
         sensors={sensors}
         collisionDetection={closestCorners}
@@ -151,7 +176,7 @@ export function BoardScreen({ id, onError }: { id: string; onError: (error: unkn
       >
         <div className="lists">
           {board.lists.map((list) => (
-            <ListColumn key={list.id} list={list}
+            <ListColumn key={list.id} list={list} members={board.members}
               onOpen={(card) => setOpened(card)}
               onPress={() => { wasDragged.current = false; }}
               wasDragged={() => wasDragged.current}
@@ -162,10 +187,10 @@ export function BoardScreen({ id, onError }: { id: string; onError: (error: unkn
               onAdd={(name) => add(`/boards/${board.id}/lists`, { name })} />
           </div>
         </div>
-        <DragOverlay>{dragged && <div className="card"><CardFace card={dragged} /></div>}</DragOverlay>
+        <DragOverlay>{dragged && <div className="card"><CardFace card={dragged} members={board.members} /></div>}</DragOverlay>
       </DndContext>
       {opened && (
-        <CardDialog key={opened.id} card={opened} onError={onError} onClose={() => setOpened(undefined)}
+        <CardDialog key={opened.id} card={opened} members={board.members} onError={onError} onClose={() => setOpened(undefined)}
           onSave={(changes) => changeCard('PATCH', opened, changes)}
           onDelete={() => changeCard('DELETE', opened)} />
       )}
@@ -181,14 +206,18 @@ interface OpenHandlers {
   wasDragged: () => boolean;
 }
 
-function ListColumn({ list, onAdd, ...openHandlers }: OpenHandlers & { list: List; onAdd: (title: string) => Promise<void> }) {
+function ListColumn({ list, members, onAdd, ...openHandlers }: OpenHandlers & {
+  list: List;
+  members: User[];
+  onAdd: (title: string) => Promise<void>;
+}) {
   const { setNodeRef } = useDroppable({ id: listKey(list.id) });
   return (
     <section className="list" aria-label={list.name}>
       <h2>{list.name}</h2>
       <SortableContext items={list.cards.map((c) => cardKey(c.id))} strategy={verticalListSortingStrategy}>
         <ul ref={setNodeRef}>
-          {list.cards.map((card) => <CardItem key={card.id} card={card} {...openHandlers} />)}
+          {list.cards.map((card) => <CardItem key={card.id} card={card} members={members} {...openHandlers} />)}
         </ul>
       </SortableContext>
       <NewItem label="New card" button="Add card" maxLength={200} onAdd={onAdd} />
@@ -196,7 +225,7 @@ function ListColumn({ list, onAdd, ...openHandlers }: OpenHandlers & { list: Lis
   );
 }
 
-function CardItem({ card, onOpen, onPress, wasDragged }: OpenHandlers & { card: Card }) {
+function CardItem({ card, members, onOpen, onPress, wasDragged }: OpenHandlers & { card: Card; members: User[] }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } =
     useSortable({ id: cardKey(card.id) });
   return (
@@ -213,7 +242,7 @@ function CardItem({ card, onOpen, onPress, wasDragged }: OpenHandlers & { card: 
           event.preventDefault();
           onOpen(card);
         }}>
-        <CardFace card={card} />
+        <CardFace card={card} members={members} />
       </div>
     </li>
   );

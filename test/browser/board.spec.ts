@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Browser, type Page } from '@playwright/test';
 
 const list = (page: Page, name: string) => page.getByRole('region', { name });
 const card = (page: Page, title: string) => page.getByRole('button', { name: title, exact: true });
@@ -341,4 +341,90 @@ test.describe('due dates on a device in Auckland', () => {
     await expect(card(page, 'Card A Overdue: Mar 1, 2027')).toBeVisible();
     await expect(card(page, 'Card B Due Mar 2, 2027')).toBeVisible();
   });
+});
+
+const members = (page: Page) => page.getByRole('region', { name: 'Members' });
+
+/** An Owner on a Board page, and a second User with their own browser. */
+async function ownerAndUser(page: Page, browser: Browser, name: string) {
+  const context = await browser.newContext();
+  const other = await context.newPage();
+  const email = `${name}@example.com`;
+  await other.request.post('/api/signup', { data: { name, email, password: 'correct horse' } });
+  await boardPage(page, `owner-of-${name}@example.com`);
+  return { other, email, close: () => context.close() };
+}
+
+async function invite(page: Page, email: string) {
+  await members(page).getByLabel('Invite by email').fill(email);
+  await members(page).getByRole('button', { name: 'Invite' }).click();
+}
+
+test('the Owner invites a User and assigns a Card, and a removal clears the Assignee', async ({ page, browser }) => {
+  const { email, close } = await ownerAndUser(page, browser, 'Mia');
+  await expect(members(page).getByRole('listitem')).toHaveText([/^T.*owner-of-Mia@example\.com.*Owner/i]);
+
+  await invite(page, 'nobody@example.com');
+  await expect(members(page).getByRole('alert')).toHaveText('no user with this email');
+  await expect(members(page).getByLabel('Invite by email')).toHaveValue('nobody@example.com');
+  // Spaces around a pasted email do not matter.
+  await invite(page, ` ${email.toUpperCase()} `);
+  await expect(members(page).getByRole('listitem')).toHaveCount(2);
+  await expect(members(page).getByRole('alert')).toHaveCount(0);
+  await expect(members(page).getByLabel('Invite by email')).toHaveValue('');
+
+  await card(page, 'Card A').click();
+  await dialog(page).getByLabel('Assignee').selectOption({ label: 'Mia' });
+  await dialog(page).getByRole('button', { name: 'Save' }).click();
+  await expect(card(page, 'Card A Assigned to Mia')).toBeVisible();
+  await page.reload();
+  await card(page, 'Card A Assigned to Mia').click();
+  await dialog(page).getByLabel('Assignee').selectOption({ label: 'No assignee' });
+  await dialog(page).getByRole('button', { name: 'Save' }).click();
+  await expect(card(page, 'Card A')).toBeVisible();
+
+  await card(page, 'Card A').click();
+  await dialog(page).getByLabel('Assignee').selectOption({ label: 'Mia' });
+  await dialog(page).getByRole('button', { name: 'Save' }).click();
+  await expect(card(page, 'Card A Assigned to Mia')).toBeVisible();
+  await members(page).getByRole('button', { name: 'Remove Mia' }).click();
+  await expect(members(page).getByRole('listitem')).toHaveCount(1);
+  await expect(card(page, 'Card A')).toBeVisible();
+  await close();
+});
+
+test('a Member sees no Owner controls, leaves the Board and sees "My boards"', async ({ page, browser }) => {
+  const { other, email, close } = await ownerAndUser(page, browser, 'Lee');
+  await expect(members(page).getByRole('button', { name: 'Leave board' })).toHaveCount(0);
+  await invite(page, email);
+  await expect(members(page).getByRole('listitem')).toHaveCount(2);
+
+  await other.goto('/');
+  await other.getByRole('link', { name: 'B', exact: true }).click();
+  await expect(members(other).getByRole('listitem')).toHaveCount(2);
+  await expect(members(other).getByLabel('Invite by email')).toHaveCount(0);
+  await expect(members(other).getByRole('button', { name: /^Remove/ })).toHaveCount(0);
+  await members(other).getByRole('button', { name: 'Leave board' }).click();
+  await expect(other.getByRole('heading', { name: 'My boards' })).toBeVisible();
+  await expect(other.getByRole('link', { name: 'B', exact: true })).toHaveCount(0);
+  await close();
+});
+
+test('an Assignee who was removed at the same time is refused in the open Card', async ({ page, browser }) => {
+  const { email, close } = await ownerAndUser(page, browser, 'Kim');
+  await invite(page, email);
+  await expect(members(page).getByRole('listitem')).toHaveCount(2);
+  await card(page, 'Card A').click();
+  await dialog(page).getByLabel('Assignee').selectOption({ label: 'Kim' });
+  // The Owner removes the Member in a different tab.
+  const boardId = new URL(page.url()).pathname.split('/')[2];
+  const board = await (await page.request.get(`/api/boards/${boardId}`)).json();
+  const kim = board.members.find((member: { email: string }) => member.email.startsWith('kim@'));
+  expect((await page.request.delete(`/api/boards/${boardId}/members/${kim.id}`)).status()).toBe(204);
+  await dialog(page).getByRole('button', { name: 'Save' }).click();
+  await expect(dialog(page).getByRole('alert')).toHaveText('the assignee must be a member of the board');
+  // The Board loads again, so the Card no longer offers that person.
+  await expect(dialog(page).getByLabel('Assignee').getByRole('option')).toHaveText(['No assignee', 'T']);
+  await expect(dialog(page).getByLabel('Assignee')).toHaveValue('');
+  await close();
 });
