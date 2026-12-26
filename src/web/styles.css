@@ -1,0 +1,143 @@
+:root {
+  --ink: #1f2933;
+  --muted: #5f6c7b;
+  --line: #d5dbe3;
+  --surface: #ffffff;
+  --background: #f2f4f7;
+  --accent: #2458c6;
+  --danger: #a4262c;
+  font-family: system-ui, sans-serif;
+  color: var(--ink);
+  background: var(--background);
+  line-height: 1.5;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+/* 16px keeps phones from zooming in on a focused field. */
+input,
+button {
+  font: inherit;
+  font-size: 1rem;
+  border-radius: 6px;
+  min-height: 2.75rem;
+}
+
+input {
+  width: 100%;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--line);
+}
+
+button {
+  padding: 0.5rem 1rem;
+  border: 1px solid var(--accent);
+  background: var(--accent);
+  color: #fff;
+  cursor: pointer;
+}
+
+button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+button.quiet {
+  background: var(--surface);
+  color: var(--accent);
+}
+
+button.link {
+  border: none;
+  background: none;
+  color: var(--accent);
+  padding: 0 0.25rem;
+  text-decoration: underline;
+}
+
+.auth {
+  max-width: 24rem;
+  margin: 0 auto;
+  padding: 2rem 1rem;
+  text-align: center;
+}
+
+.panel {
+  display: grid;
+  gap: 1rem;
+  padding: 1.5rem;
+  text-align: left;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.panel h2 {
+  margin: 0;
+}
+
+label {
+  display: grid;
+  gap: 0.25rem;
+  font-weight: 600;
+}
+
+small {
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.error,
+.notice {
+  margin: 0;
+  padding: 0.75rem;
+  border-radius: 6px;
+  text-align: left;
+}
+
+.error {
+  color: var(--danger);
+  background: #fdecec;
+}
+
+.notice {
+  margin-bottom: 1rem;
+  background: #e8effc;
+}
+
+.topbar {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.5rem 1rem;
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+}
+
+.who {
+  margin-left: auto;
+  color: var(--muted);
+  min-width: 0;
+}
+
+.topbar button {
+  flex-shrink: 0;
+}
+
+.page {
+  max-width: 60rem;
+  margin: 0 auto;
+  padding: 1rem;
+}
+
+.status {
+  padding: 3rem 1rem;
+  text-align: center;
+}
