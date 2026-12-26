@@ -45,6 +45,8 @@ The app described in `docs/design.md`: boards with lists and cards that members 
 
 **API answers.** Unknown fields, wrong types and NUL characters get 400, a taken email 409, a blocked login 429. Request and response types live in `src/shared/api.ts`.
 
+**Members.** Found in slice 2: an unknown email gets 404, an existing member 409, removing the owner 409. Remove and leave act at once, without confirmation. Changes to a board take its lock first and check membership after, so a removal can't be overtaken.
+
 **Test seams.** See `docs/testing.md`.
 
 - The HTTP API, the main seam: Vitest calling the server in-process against a real PostgreSQL. Covers permissions, validation, order and transactions.
@@ -72,7 +74,7 @@ Labels, comments, attachments, notifications, search, live updates, password res
   - Both test types run, and `docs/testing.md` describes them
   - The README says how to run the app and its tests
   - On a real phone, the board can be scrolled and a card dragged (by hand)
-- [ ] **2. Sharing a board**: the owner invites people by email and removes them, a member can leave, and the board shows its members.
+- [x] **2. Sharing a board**: the owner invites people by email and removes them, a member can leave, and the board shows its members.
   - `POST /api/boards/:id/members` answers 201 with the user, and the invited user sees the board on My boards and can change its lists and cards
   - An unknown email gets an error saying "no user with that email", and case is ignored
   - Inviting someone who is already a member is refused with an error, and changes nothing
@@ -82,7 +84,7 @@ Labels, comments, attachments, notifications, search, live updates, password res
   - The owner can't be removed
   - The board screen shows the members, offers invite and remove to the owner and leave to the others, at desktop and phone size
 - [ ] **3. Card details**: a member opens a card over the board, edits title, description, due date and assignee, and deletes it.
-  - Only a member of the board can be the assignee
+  - Only a member of the board can be the assignee, checked under the board lock so it can't race a removal
   - A card on the board shows its title, due date and assignee, and an overdue one is clearly marked
   - An edit sends only the changed fields
   - `POST /api/lists/:id/cards` also takes the optional fields (slice 1 accepts only `title`)

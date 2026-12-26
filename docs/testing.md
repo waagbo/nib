@@ -16,8 +16,8 @@ Both test types need a PostgreSQL server where they may create databases, named 
 | Part | API | Browser | By hand | Not covered |
 | ---- | --- | ------- | ------- | ----------- |
 | Accounts | sign-up, login, logout, input limits, password and session hashing, session expiry, cookie flags, failed-login limit | sign up, log out and in, ended session, failed logout and `/api/me` | | removal of old failed-login counts from memory; the `İ` spelling test needs a database locale that folds `İ` to `i` |
-| Boards | create and list, membership (404 and 401), lists and cards placed last, moves, simultaneous adds and moves, bad input | create, add lists and cards, outsider sees nothing, board load and add failures, reload after a 404 (faked) | | whether the simultaneous tests fail without the board lock |
-| Web app | | drag within and across lists, desktop and phone size; swipe scrolls; failed and queued moves | drag and scroll on a real phone | Safari and iOS, scrolling a list into view while dragging, keyboard dragging, a move made while a reload is on its way, components on their own |
+| Boards | invite, remove and leave, owner-only checks (403), a removal racing a change, unassigning (set in the database), create and list, membership (404 and 401), lists and cards placed last, moves, simultaneous adds and moves, bad input | create, add lists and cards, outsider sees nothing, board load and add failures, reload after a 404 (faked), members panel: invite, remove, leave and their failures | | removing or leaving while a move is queued; ignoring case for non-ASCII invite emails; whether the simultaneous tests fail without the board lock |
+| Web app | | member order as on the server; drag within and across lists, desktop and phone size; swipe scrolls; failed and queued moves | drag and scroll on a real phone | Safari and iOS, scrolling a list into view while dragging, keyboard dragging, a move made while a reload is on its way, components on their own |
 | Server start | internal errors, two servers preparing one database at once | build, start, default port, second start | | reaching the app from another device |
 
 ## Manual checks

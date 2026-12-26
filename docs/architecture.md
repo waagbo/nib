@@ -8,7 +8,7 @@ Taskboard lets a team keep its work on shared boards. A web app in the browser c
 
 - **Web app** (`src/web`): the screens, including drag and drop.
 - **Accounts** (`src/server/accounts`): sign-up, login and sessions. Alone handles passwords.
-- **Boards** (`src/server/boards`): boards, members, lists and cards. Alone decides who may see or change a board, and the order of lists and cards.
+- **Boards** (`src/server/boards`): boards, members, lists and cards. Alone decides who may see or change a board, and the order of lists and cards. Asks Accounts to find the person being invited.
 - **PostgreSQL**: the only data store.
 
 ## Main flow
@@ -26,7 +26,7 @@ Taskboard lets a team keep its work on shared boards. A web app in the browser c
 
 ![Security](architecture/security.drawio.svg)
 
-- **Access**: a visitor may only sign up or log in. A signed-in user may create boards and list their own. A member sees a board, adds lists and cards and moves cards, and may leave (planned). Only the owner renames or deletes it, and invites or removes members (planned). Outsiders get 404.
+- **Access**: a visitor may only sign up or log in. A signed-in user may create boards and list their own. A member sees a board, adds lists and cards and moves cards, and may leave. Only the owner invites or removes members, and renames or deletes it (renaming and deleting are planned). Outsiders get 404.
 - **Identity**: email and password, then a random session ID in an `HttpOnly`, `SameSite=Lax` cookie, `Secure` over HTTPS, lasting 30 days from last use. Accounts checks both and limits failed logins. Emails are not verified. See [ADR 0002](adr/0002-unverified-sign-up-and-immediate-invites.md).
 - **Sensitive data**: names, emails and board contents, in PostgreSQL. Passwords are kept only as scrypt hashes, and session IDs only hashed.
 - **Secrets**: `DATABASE_URL`, read from the environment.
