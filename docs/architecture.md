@@ -36,7 +36,7 @@ Without an HTTPS proxy, the web app calls the server directly. `TRUST_PROXY` nam
   - A user can create boards and see the list of their own boards.
   - A member can see a board, change its lists and cards, and see the email addresses of its members.
   - A member who is not the owner can leave.
-  - Only the owner can rename or delete the board, and invite or remove members. Rename and delete are planned. Other members get 403.
+  - Only the owner can rename or delete the board, and invite or remove members. Other members get 403.
   - A person who is not a member gets 404 for the board and everything on it.
 - **Identity**:
   - A password of 8 to 128 characters, then a session cookie. The cookie is `HttpOnly` and `SameSite=Lax`.

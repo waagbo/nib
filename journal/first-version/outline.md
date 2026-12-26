@@ -64,6 +64,11 @@ The basic design gives the screens and the API. [ADR 0001](../../docs/adr/0001-t
 
 A user name, board name or list name has a maximum of 100 characters. A card title has 200, a description 10,000, and an email address 254.
 
+### Screen actions
+
+- A member reorders lists with a left button and a right button on each list.
+- The browser sends deletions, leave and logout after the card moves that wait.
+
 ### Test seams
 
 | Seam | Test type | Example |
@@ -124,7 +129,7 @@ A user name, board name or list name has a maximum of 100 characters. A card tit
   - When a member leaves or is removed, their cards on that board have no assigned member. A new invitation does not restore it.
   - A removed member gets 404 for the board and everything on it.
   - A removal and an assignment at the same time never leave a card assigned to a person who is not a member.
-- [ ] **5. Manage boards and lists**: the owner renames and deletes a board. Members rename, reorder and delete lists.
+- [x] **5. Manage boards and lists**: the owner renames and deletes a board. Members rename, reorder and delete lists.
   - The deletion of a board or a list also deletes its cards, after a confirmation.
   - A new order of lists is the same after a reload. A list moves to a position from 0, or last if there are fewer lists.
   - Only the owner can rename or delete the board. Other members get 403, and a person who is not a member gets 404.
@@ -132,6 +137,10 @@ A user name, board name or list name has a maximum of 100 characters. A card tit
   - A deleted list leaves no gap in the positions of the lists.
   - A request that waits while its board or list is deleted gets 404.
 - [ ] **6. Phone and visual style**: the app is pleasant to use, and a person can use the board on a phone.
-  - A member can drag a card with touch and with the keyboard.
+  - A member can drag a card with touch and with the keyboard. A tap or the Enter key still opens a card.
+  - A touch on a list can still scroll the page.
+  - The buttons of boards, lists and members are easy to use with a finger (by hand).
+  - A new action that deletes something or ends access waits for the card moves that wait.
+  - The login screen, the card screen and the member controls also obey the two rules below.
   - The four screens are usable on a narrow screen (by hand).
   - The app looks tidy (by hand).
