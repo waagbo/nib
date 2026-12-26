@@ -1,60 +1,60 @@
-# GLOSSARY.md Format
+# GLOSSARY.md format
 
 ## Structure
 
 ```md
 # {Context Name}
 
-{One or two sentence description of what this context is and why it exists.}
+{One or two sentences: what this context is, and why it exists.}
 
 ## Language
 
 **Order**:
-{A one or two sentence description of the term}
+{One or two sentences that describe the term}
 _Avoid_: Purchase, transaction
 
 **Invoice**:
-A request for payment sent to a customer after delivery.
+A request for payment that the company sends to a customer after delivery.
 _Avoid_: Bill, payment request
 
 **Customer**:
-A person or organization that places orders.
+A person or an organization that places orders.
 _Avoid_: Client, buyer, account
 ```
 
 ## Rules
 
-- **Be opinionated.** When multiple words exist for the same concept, pick the best one and list the others under `_Avoid_`.
-- **Keep definitions tight.** One or two sentences max. Define what it IS, not what it does.
-- **Only include terms specific to this project's context.** General programming concepts (timeouts, error types, utility patterns) don't belong even if the project uses them extensively. Before adding a term, ask: is this a concept unique to this context, or a general programming concept? Only the former belongs.
-- **Group terms under subheadings** when natural clusters emerge. If all terms belong to a single cohesive area, a flat list is fine.
+- **Select one word.** If there is more than one word for a concept, select the best word. List the other words after `_Avoid_`.
+- **Keep definitions short.** Use a maximum of two sentences. Tell what the thing IS, not what it does.
+- **Include only terms of this project.** General software concepts (timeouts, error types, utility patterns) do not belong here, also when the project uses them frequently. Before you add a term, ask this question. Is this a concept of this context, or a general software concept? Only the first type belongs here.
+- **Put terms in groups with subheadings** when there are clear groups. If all terms belong to one area, a list without groups is correct.
 
-## Single vs multi-context repos
+## Single context and multiple contexts
 
-**Single context (most repos):** One `GLOSSARY.md` at the repo root.
+**Single context (most repositories):** one `GLOSSARY.md` at the root of the repository.
 
-**Multiple contexts:** A `GLOSSARY-MAP.md` at the repo root lists the contexts, where they live, and how they relate to each other:
+**Multiple contexts:** a `GLOSSARY-MAP.md` at the root lists the contexts, where they are, and the relations between them:
 
 ```md
 # Glossary Map
 
 ## Contexts
 
-- [Ordering](./src/ordering/GLOSSARY.md): receives and tracks customer orders
-- [Billing](./src/billing/GLOSSARY.md): generates invoices and processes payments
-- [Fulfillment](./src/fulfillment/GLOSSARY.md): manages warehouse picking and shipping
+- [Ordering](./src/ordering/GLOSSARY.md): receives customer orders and follows their progress
+- [Billing](./src/billing/GLOSSARY.md): makes invoices and processes payments
+- [Fulfillment](./src/fulfillment/GLOSSARY.md): controls the work in the warehouse and the deliveries
 
 ## Relationships
 
-- **Ordering → Fulfillment**: Ordering emits `OrderPlaced` events; Fulfillment consumes them to start picking
-- **Fulfillment → Billing**: Fulfillment emits `ShipmentDispatched` events; Billing consumes them to generate invoices
-- **Ordering ↔ Billing**: Shared types for `CustomerId` and `Money`
+- **Ordering → Fulfillment**: Ordering sends `OrderPlaced` events. Fulfillment uses them to start its work.
+- **Fulfillment → Billing**: Fulfillment sends `ShipmentDispatched` events. Billing uses them to make invoices.
+- **Ordering ↔ Billing**: they share the types `CustomerId` and `Money`
 ```
 
-The skill infers which structure applies:
+Find which structure applies:
 
-- If `GLOSSARY-MAP.md` exists, read it to find contexts
-- If only a root `GLOSSARY.md` exists, single context
-- If neither exists, create a root `GLOSSARY.md` lazily when the first term is resolved
+- If `GLOSSARY-MAP.md` exists, read it to find the contexts.
+- If only a `GLOSSARY.md` at the root exists, there is a single context.
+- If the two files do not exist, make a `GLOSSARY.md` at the root for the first clear term.
 
-When multiple contexts exist, infer which one the current topic relates to. If unclear, ask.
+If there are multiple contexts, find the context of the current topic. If it is not clear, ask.

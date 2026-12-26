@@ -1,21 +1,26 @@
-# Domain Docs
+# Domain documents
 
-How the engineering skills should consume this repository's domain documentation when exploring the codebase.
+How the skills use the documents of this repository when they examine the code.
 
-## Before exploring, read these
+## Read these files before you examine the code
 
-- **`GLOSSARY.md`** at the repository root, or
-- **`GLOSSARY-MAP.md`** at the repository root if it exists: it points at one `GLOSSARY.md` per context. Read each one relevant to the topic.
-- **`docs/architecture.md`**: the parts of the system, how they fit together, and its security.
-- **`docs/testing.md`**: the test types, how to run them, what they cover and what they leave out.
-- **`docs/user-stories.md`**: what users can do, what is built, and which tests cover it. Work on `US-3` starts from that story.
-- **`docs/adr/`**: read ADRs that touch the area you're about to work in. In multi-context repositories, also check `src/<context>/docs/adr/` for context-scoped decisions.
+- **`GLOSSARY.md`** at the root of the repository.
+- **`GLOSSARY-MAP.md`** at the root, if it exists. It points to one `GLOSSARY.md` for each context. Read each one that applies to the topic.
+- **`docs/architecture.md`**: the parts of the system, how they work together, and the security of the system.
+- **`docs/testing.md`**: the test types, how to run them, the behavior that they test and the behavior that they do not test.
+- **`docs/user-stories.md`**: what users can do, what is built, and which tests examine it. Work on `US-3` starts from that story.
+- **`docs/adr/`**: read the ADRs for the area that you will change. If there are multiple contexts, read also `src/<context>/docs/adr/` for the decisions of that context.
 
-If any of these files don't exist, **proceed silently**. Don't flag their absence; don't suggest creating them upfront. The `domain-modeling` skill (reached via `/nib:sketch`) creates the glossary and ADRs lazily when terms or decisions actually get resolved, `/nib:outline` creates the architecture files when a feature changes the structure or its security, `/nib:implement` creates the testing file with the first test, and `/nib:user-story` creates the user stories.
+If one of these files does not exist, **continue and do not tell the user**. Do not propose to make it. The skills make these files when they are necessary:
+
+- `domain-modeling`, which `/nib:sketch` uses, makes the glossary and the ADRs when a term or a decision becomes clear.
+- `/nib:outline` makes the architecture files when a feature changes the structure or its security.
+- `/nib:implement` makes the testing file with the first test.
+- `/nib:user-story` makes the user stories.
 
 ## File structure
 
-Single-context repository (most repositories):
+A repository with a single context (the usual case):
 
 ```
 /
@@ -26,29 +31,37 @@ Single-context repository (most repositories):
 └── src/
 ```
 
-Multi-context repository (presence of `GLOSSARY-MAP.md` at the root):
+A repository with multiple contexts (`GLOSSARY-MAP.md` is at the root):
 
 ```
 /
 ├── GLOSSARY-MAP.md
-├── docs/adr/                          ← system-wide decisions
+├── docs/adr/                          ← decisions for the full system
 └── src/
     ├── ordering/
     │   ├── GLOSSARY.md
-    │   └── docs/adr/                  ← context-specific decisions
+    │   └── docs/adr/                  ← decisions for this context
     └── billing/
         ├── GLOSSARY.md
         └── docs/adr/
 ```
 
-## Use the glossary's vocabulary
+## Use the words of the glossary
 
-When your output names a domain concept (in an issue title, a refactor proposal, a hypothesis, a test name), use the term as defined in `GLOSSARY.md`. Don't drift to synonyms the glossary explicitly avoids.
+When you name a domain concept, use the term from `GLOSSARY.md`. This applies to an issue title, a proposal, a hypothesis and a test name. Do not use a word that the glossary tells you to avoid.
 
-If the concept you need isn't in the glossary yet, that's a signal: either you're inventing language the project doesn't use (reconsider) or there's a real gap (note it for `/nib:sketch`).
+If the glossary does not contain the concept, there are two possible causes. You use a word that the project does not use, so think again. Or the glossary has a gap, so record it for `/nib:sketch`.
 
-## Flag ADR conflicts
+## Write in Simplified Technical English
 
-If your output contradicts an existing ADR, surface it explicitly rather than silently overriding:
+Write the documentation of this project in Simplified Technical English (ASD-STE100): the README, the files in `docs/`, the glossary, the ADRs, the issues and the pull requests. The skill `nib:technical-english` has the rules. Its most important rules are:
 
-> _Contradicts ADR-0007 (event-sourced orders), but worth reopening because…_
+- An instruction has a maximum of 20 words, and all other sentences have a maximum of 25 words.
+- Use the active voice, simple tenses, and one word for one thing.
+- Do not use contractions or semicolons.
+
+## Tell the user about ADR conflicts
+
+If your result does not agree with an ADR, tell the user clearly:
+
+> _This does not agree with ADR-0007 (event-sourced orders). It is possibly a good idea to change that decision, because…_

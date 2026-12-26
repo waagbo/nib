@@ -10,7 +10,7 @@ This repository is the `nib` marketplace shipping one plugin, also named `nib`: 
 
 The flow diagram, `docs/flow.drawio.svg`, is drawn from the draw.io source inside it. After editing it, run `python3 skills/diagram/draw.py draw docs/flow.drawio.svg docs/flow.drawio.svg`: `npm run check` fails when picture and source differ.
 
-When writing skill prose, load the `writing-for-agents` skill if it is available.
+When writing skill prose, load the `writing-for-agents` skill if it is available. Each skill is written in Simplified Technical English. [`technical-english`](skills/technical-english/SKILL.md) holds the rules, and it is the only place that does.
 
 ## Voice
 

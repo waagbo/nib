@@ -1,25 +1,25 @@
-# When to Mock
+# When to use a mock
 
-Mock at **system boundaries** only:
+Use a mock only at the **limits of the system**:
 
-- External APIs (payment, email, etc.)
-- Databases (sometimes - prefer test DB)
-- Time/randomness
+- External APIs (payment, email and more)
+- Databases (sometimes, but a test database is better)
+- Time and random values
 - File system (sometimes)
 
-Don't mock:
+Do not use a mock for these:
 
-- Your own classes/modules
-- Internal collaborators
-- Anything you control
+- Your own classes and modules
+- Internal parts that work together
+- All other things that you control
 
-## Designing for Mockability
+## Interfaces that are easy to mock
 
-At system boundaries, design interfaces that are easy to mock:
+At the limits of the system, design interfaces that are easy to mock:
 
 **1. Use dependency injection**
 
-Pass external dependencies in rather than creating them internally:
+Pass external dependencies to the function. Do not make them in the function:
 
 ```typescript
 // Easy to mock
@@ -34,26 +34,27 @@ function processPayment(order) {
 }
 ```
 
-**2. Prefer SDK-style interfaces over generic fetchers**
+**2. Use an interface like an SDK, not one general fetch function**
 
-Create specific functions for each external operation instead of one generic function with conditional logic:
+Make one function for each external operation. Do not make one general function with conditional logic:
 
 ```typescript
-// GOOD: Each function is independently mockable
+// GOOD: you can mock each function independently
 const api = {
   getUser: (id) => fetch(`/users/${id}`),
   getOrders: (userId) => fetch(`/users/${userId}/orders`),
   createOrder: (data) => fetch('/orders', { method: 'POST', body: data }),
 };
 
-// BAD: Mocking requires conditional logic inside the mock
+// BAD: the mock must contain conditional logic
 const api = {
   fetch: (endpoint, options) => fetch(endpoint, options),
 };
 ```
 
-The SDK approach means:
+This gives you these results:
+
 - Each mock returns one specific shape
-- No conditional logic in test setup
-- Easier to see which endpoints a test exercises
-- Type safety per endpoint
+- The setup of the test has no conditional logic
+- You can easily see which endpoints a test uses
+- Each endpoint has its own types

@@ -1,67 +1,70 @@
-# Logic Prototype
+# Logic prototype
 
-A single, self-contained HTML file (a **shareable demo**) that lets anyone drive a state model by clicking buttons. Use this when the question is about **business logic, state transitions, or data shape**: the kind of thing that looks reasonable on paper but only feels wrong once you push it through real cases.
+A logic prototype is one HTML file, a **demo that you can share**. Any person can operate a state model with buttons. Use it when the question is about **business logic, state transitions or the shape of data**. Such a model can look correct on paper, but you see its mistakes only when you try real cases.
 
-Because it's one file with nothing to install, you can hand it to a non-developer (a designer, a PM, a domain expert) and let them feel the model for themselves. So it speaks their language, not the code's.
+It is one file with nothing to install. Thus you can give it to a person who is not a developer: a designer, a product manager or a domain expert. They can try the model themselves. Use their language in the demo, and not the language of the code.
 
-## When this is the right shape
+## When this is the correct branch
 
-- "I'm not sure if this state machine handles the edge case where X then Y."
-- "Does this data model actually let me represent the case where..."
-- "I want to feel out what the API should look like before writing it."
-- Anything where someone wants to **press buttons and watch state change**.
+- "I am not sure if this state machine handles the case where X occurs and then Y."
+- "Can this data model represent the case where..."
+- "I must know what the API can look like before I write it."
+- All questions where a person must **push buttons and see the state change**.
 
-If the question is "what should this look like," this is the wrong branch. Use [UI.md](UI.md).
+If the question is "What can this look like?", this is the incorrect branch. Use [UI.md](UI.md).
 
 ## Process
 
-### 1. State the question
+### 1. Write the question
 
-Before writing code, write down what state model and what question you're prototyping. One paragraph, at the top of the demo (in a visible intro, not just a comment). A logic prototype that answers the wrong question is pure waste, so make the question explicit so it can be checked later, whether the user is watching now or returning to it AFK.
+Before you write code, write which state model and which question the prototype is for. Write one paragraph at the top of the demo, where the user sees it, and not only in a comment. A logic prototype that answers the incorrect question is waste. If the question is on the page, the user can examine it now or later.
 
-### 2. Isolate the logic in a portable module
+### 2. Put the logic into a separate module
 
-Put the actual logic (the bit that's answering the question) in a single `<script>` block written as a small, pure module that could be lifted out and dropped into the real codebase later. The page around it is throwaway; this module isn't.
+Put the logic that answers the question into one `<script>` block. Write it as a small, pure module that you can move into the real code later. The page around it is temporary. This module is not.
 
-The right shape depends on the question:
+The question decides the correct shape:
 
-- **A pure reducer**: `(state, action) => state`. Good when actions are discrete events and state is a single value.
-- **A state machine**: explicit states and transitions. Good when "which actions are even legal right now" is part of the question.
-- **A small set of pure functions** over a plain data type. Good when there's no implicit current state, just transformations.
-- **A class or module with a clear method surface** when the logic genuinely owns ongoing internal state.
+- **A pure reducer**: `(state, action) => state`. Good when actions are separate events and the state is one value.
+- **A state machine**: explicit states and transitions. Good when "Which actions are possible now?" is part of the question.
+- **A small set of pure functions** on a simple data type. Good when there is no current state, only changes of data.
+- **A class or a module with clear methods**. Good when the logic must keep an internal state.
 
-Pick whichever shape best fits the question being asked, *not* whichever is easiest to wire to a page. Keep it pure: no DOM, no `document`, no button handlers reaching inside it. The page calls into it; nothing flows the other direction. This is what makes the prototype useful past its own lifetime: once the question's answered, the validated reducer / machine / function set lifts into the real module on its own.
+Select the shape that is best for the question. Do _not_ select the shape that is easiest to connect to a page. Keep the module pure: no DOM, no `document`, and no button handlers in it. The page calls the module, and the module never calls the page. Thus the module stays useful after the prototype. When the question has an answer, you can move the module into the real code.
 
-### 3. Build the shareable HTML file
+### 3. Build the HTML file
 
-One file, plain HTML/CSS/JS: no framework, no bundler, no server, everything inline so it opens by double-click and survives being emailed around. Anyone should be able to run it by opening it.
+Write one file with plain HTML, CSS and JS. Use no framework, no bundler and no server. Put all parts in the file, so that it opens with a double click and works as an email attachment.
 
-Write it for a non-developer. Every label is in **domain language**, not code: buttons and state read like the business, not the reducer. Explain in plain words what's happening.
+Write it for a person who is not a developer. Each label is in the **domain language**. The buttons and the state use the words of the business, and not the words of the reducer. Explain in simple words what occurs.
 
-Lay it out with a clean hierarchy, top to bottom:
+Use a clear layout, from top to bottom:
 
-1. **Title and one-line explanation** of what this demo lets you explore (the question from step 1).
-2. **Current state**: the full relevant state, rendered as a readable panel (labelled fields, not a raw JSON dump), re-rendered after every click so the change is visible. Where it helps a non-developer follow, call out what just changed.
-3. **Free-play buttons**: one button per action, always available, so anyone can poke at the model in any order. Each click dispatches its action and re-renders the state.
-4. **Guided walkthroughs**: a set of **scenarios**, one per tab. Each tab holds a short plain-language description of the scenario (the situation it sets up and what to watch for) and underneath it, the ordered **buttons to press** for that scenario. Each step is a real button: clicking it performs that action and moves to the next step. Starting a walkthrough resets to a known initial state so the scenario runs the same way every time.
+1. **A title and one line of explanation**: what the user can examine with this demo (the question from step 1).
+2. **The current state**: the full related state in a panel that is easy to read. Use fields with labels, and not raw JSON. Draw it again after each click, so that the user sees the change. If it helps the reader, show what changed.
+3. **Buttons for free use**: one button for each action, always available. The user can try the actions in any sequence. Each click sends its action and draws the state again.
+4. **Guided examples**: a set of **scenarios**, with one tab for each. Each tab has a short description in simple words: the situation, and what to look at. Below it are the **buttons to push**, in sequence. Each step is a real button. A click does the action and goes to the next step. Each example starts from the same known state, so that it always runs in the same way.
 
-Choose scenarios that demonstrate the awkward cases, the ones hard to reason about on paper: the happy path, a tricky edge case, an attempt at something that should be illegal.
+Select scenarios that show the difficult cases: the usual path, an unusual case, and an action that must not be possible.
 
-Keep it beautiful but restrained: clean typography, generous spacing, one accent colour. No animations, no gimmicks: nothing that competes with the state and the buttons.
+Make the page attractive but simple: clear typography, sufficient space and one accent color. Do not use animations. Nothing must take attention away from the state and the buttons.
 
-### 4. Hand it over
+### 4. Give it to the user
 
-Send them the file, or open it for them. They'll click through the walkthroughs and free-play whenever they get to it; the interesting moments are when they say "wait, that shouldn't be possible" or "huh, I assumed X would be different"; those are the bugs in the _idea_, which is the whole point. If they want new actions or a new scenario, add them. Prototypes evolve.
+Send the file, or open it for the user. The user tries the examples and the buttons when they have time. The important moments are when they tell you "that must not be possible" or "I expected a different result". These are bugs in the _idea_, and to find them is the purpose. If the user asks for new actions or a new scenario, add them.
 
-### 5. Capture the answer and the prototype
+### 5. Record the answer and the prototype
 
-Once the prototype has answered its question, capture the answer, then capture the prototype the way the [SKILL](SKILL.md) describes. The logic-specific mapping: the validated reducer / machine / function set lifts into the real module (the decision, absorbed); the HTML shell rides along to the throwaway branch that keeps the prototype as a primary source, and being one self-contained file, it stays trivially re-runnable there.
+When the prototype gave its answer, record the answer. Then record the prototype as [SKILL](SKILL.md) tells you. For a logic prototype:
+
+- Move the proven module (the reducer, the state machine or the functions) into the real code.
+- Put the HTML page on the temporary branch, which keeps the prototype as a primary source. It is one file, so it stays easy to run there.
 
 ## Anti-patterns
 
-- **Don't add tests.** A prototype that needs tests is no longer a prototype.
-- **Don't wire it to the real database.** Use in-memory state unless the question is specifically about persistence.
-- **Don't generalise.** No "what if we wanted to support X later." The prototype answers one question.
-- **Don't blur the logic and the page together.** If the pure module references the DOM, `document`, or button handlers, it's no longer liftable. Keep the page as a thin shell over a pure module.
-- **Don't reach for a framework, bundler, or server.** One file the recipient double-clicks; a React app or a dev server defeats "shareable".
-- **Don't ship the HTML shell into production.** The page is optimised for being clicked through by hand. The logic module behind it is the bit worth keeping.
+- **Do not add tests.** A prototype that must have tests is not a prototype.
+- **Do not connect it to the real database.** Use a state in memory, unless the question is about stored data.
+- **Do not make it general.** Do not think about "what if we must support X later". The prototype answers one question.
+- **Do not mix the logic and the page.** If the module uses the DOM, `document` or button handlers, you cannot move it. The page is a thin layer around a pure module.
+- **Do not use a framework, a bundler or a server.** The user opens one file with a double click. A React app or a dev server makes the demo difficult to share.
+- **Do not put the HTML page into production.** The page is for a person who tries it by hand. Only the logic module is worth keeping.

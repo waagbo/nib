@@ -1,44 +1,51 @@
 ---
 name: retro
-description: "Optional: look back on a session and improve the setup."
+description: "Optional: examine a session and improve the environment of the agent."
 disable-model-invocation: true
 ---
 
-The user has asked for a **retrospective**. You are suggesting improvements to the coding agent's **environment** to improve future runs.
+The user asked for a **retrospective**. You propose improvements to the **environment** of the coding agent, so that later runs are better.
 
 ## Steps
 
-1. Call the Skill tool with `nib:writing-for-agents` for the writing style guide.
+1. Call the Skill tool with `nib:writing-for-agents` for the rules about documents for agents.
 
-2. Read the primary sources for the session the user specifies. This may mean searching through session logs on this machine. If the user doesn't specify a session, default to the current one.
+2. Read the primary sources of the session that the user gives. It is possibly necessary to search the session logs on this machine. If the user gives no session, use the current session.
 
-3. Look for candidates for improvement in these categories.
+3. Look for improvements in these categories.
 
-- **Navigation**: how easy was it for the agent to find the right files? Are there hidden dependencies between files? Would a **navigation pointer** make it easier? _Use when_ the session took a long time to find a piece of information.
-- **Automated checks**: are there automated checks that could catch errors the agent made? Linting, typing, tests, filesystem linters? Read the repo's own check command first (its `package.json`/build-tool `lint`/`check` scripts, its CI workflow), so a check that already exists but sits unwired or silently broken is the finding, not a reinvention. A repo with no **guardrail** (no pre-commit hook and no CI job running its lint/typecheck/test command) is itself a finding: an un-linted repo is a standing missed opportunity, not a neutral default. _Use when_ the agent made a mistake an automated check could have caught, or the repo has no guardrail at all.
-- **Coding standards**: should the **reviewer agent** be given a new rule to enforce? Should an existing rule be removed or clarified? Classify the violation first: a **mechanical** one (a fixed syntactic pattern, a banned API, an import shape, a file-location rule) gets a deterministic check, full stop: a custom rule in the repo's own linter, a new pre-commit hook, or a new CI job, whichever the repo's language and existing guardrail make cheapest. Default to building the check over writing the rule. Reserve `CODING_STANDARDS.md` for genuine **judgement calls** (cross-file consistency, "matches the surrounding style," anything no guardrail could ever substitute for). _Use when_ the reviewer agent failed to catch a mistake.
-- **Global AGENTS.md**: are there any steering instructions that should be moved to coding standards (or automated checks) instead? _Use when_ the AGENTS.md file is particularly large - in the repo OR the user's global scope.
-- **Tool economy**: did the agent make expensive tool calls that could be streamlined? Is there any custom tooling (CLI's, MCP's) that is particularly token-inefficient? _Use when_ the agent made an expensive tool call.
-- **No-ops**: look for instructions in steering files that don't modify the agent's behavior. _Use when_ the steering files are large and unwieldy.
-- **Information access**: look for opportunities to increase the agent's access to information. Teeing dev server logs, readonly access to third-party services. _Use when_ a crucial piece of information was not available to the agent.
+- **Navigation**: was it easy for the agent to find the correct files? Are there hidden dependencies between files? Will a **navigation pointer** make it easier? _Use when_ the session took a long time to find some information.
+- **Automatic checks**: can an automatic check find the mistakes that the agent made? Examples are lint, types, tests and checks of the file system.
+  - Read the check commands of the repository first: the `lint` and `check` scripts in its `package.json` or build tool, and its CI workflow. If a check exists but nothing runs it, or it fails without a message, report that. Do not propose a second check.
+  - A repository without a **guardrail** has no pre-commit hook and no CI job that runs lint, type checks or tests. This is also a result to report. It is not a neutral condition.
+  - _Use when_ the agent made a mistake that an automatic check can find, or when the repository has no guardrail.
+- **Coding standards**: must the **reviewer agent** get a new rule? Must you remove an existing rule or make it clearer? First, find the type of the violation:
+  - A **mechanical** violation is a fixed pattern in the code, a forbidden API, the form of an import, or a rule for file locations. It always gets an automatic check. Use a custom lint rule, a new pre-commit hook or a new CI job. Select the cheapest one for the language and the existing guardrail.
+  - A **judgment** is a rule that no guardrail can replace, such as "agrees with the style of the code around it", or the same structure in more than one file. Only these rules go into `CODING_STANDARDS.md`.
+  - If you are not sure, propose the automatic check, and not a new rule.
+  - _Use when_ the reviewer agent did not find a mistake.
+- **Global AGENTS.md**: does it contain instructions that belong in the coding standards or in an automatic check? _Use when_ the AGENTS.md file is very large, in the repository or in the global configuration of the user.
+- **Tool cost**: did the agent make expensive tool calls that can be cheaper? Does a custom tool (a CLI or an MCP server) use too many tokens? _Use when_ the agent made an expensive tool call.
+- **No-ops**: look for instructions that do not change the behavior of the agent. _Use when_ the files with instructions are large.
+- **Access to information**: look for ways to give the agent more information. Examples are the logs of the dev server, or read access to an external service. _Use when_ the agent did not have an important piece of information.
 
-4. Present these candidates to the user, in order of severity.
+4. Show these improvements to the user. Put the most important one first.
 
 ## Reference
 
-### Implementation vs Review
+### Implementation and review
 
-Remember that all work goes through two stages: implementation and review. The implementation agent has the most **context pressure**. They are responsible for exploration, writing code, and debugging failures.
+All work has two stages: implementation and review. The implementation agent has the most **context pressure**. It examines the code, writes code and corrects failures.
 
-The review agent has the least context pressure - it receives a diff, so no exploration needed. It often does not need to write code or debug.
+The review agent has the least context pressure. It gets a diff, so it does not have to examine all the code. Usually it does not write code.
 
-This means that the review agent should be responsible for imposing coding standards, not the implementation agent.
+Thus the review agent must apply the coding standards, and not the implementation agent.
 
 ### Files
 
-You have access to several files in the repo:
+You can use these files in the repository:
 
-- `CLAUDE.md`/`AGENTS.md`: these files are pushed to the context window of any agent working in this repo. They should be used incredibly sparingly, usually only for **navigation pointers** to other files.
-- `CODING_STANDARDS.md`: this file is read during review, not implementation. Add **navigation pointers** to docs folders if the standards file gets more than 1,000 lines long.
-- Docs: use docs as references files, pointed to by other files. Look for existing docs before writing new ones.
-- Skills: use skills for docs (since their description goes into the agent's context window), or for user-invoked commands. Follow the advice in the `writing-for-agents` skill.
+- `CLAUDE.md`/`AGENTS.md`: each agent that works in this repository gets these files in its context window. Keep them very short. Usually they contain only **navigation pointers** to other files.
+- `CODING_STANDARDS.md`: the review reads this file, and the implementation does not. If it has more than 1,000 lines, add **navigation pointers** to files in the documentation.
+- Documents: use them as reference files that other files point to. Look for an existing document before you write a new one.
+- Skills: use a skill for a document that the agent must find itself, because its description is in the context window. Use a skill also for a command that the user runs. Obey the rules in the skill `writing-for-agents`.

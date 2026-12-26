@@ -1,11 +1,11 @@
-# Good and Bad Tests
+# Good and bad tests
 
-## Good Tests
+## Good tests
 
-**Integration-style**: Test through real interfaces, not mocks of internal parts.
+**Like an integration test**: test through real interfaces. Do not use mocks of internal parts.
 
 ```typescript
-// GOOD: Tests observable behavior
+// GOOD: tests behavior that you can see
 test("user can checkout with valid cart", async () => {
   const cart = createCart();
   cart.add(product);
@@ -14,20 +14,20 @@ test("user can checkout with valid cart", async () => {
 });
 ```
 
-Characteristics:
+A good test has these properties:
 
-- Tests behavior users/callers care about
-- Uses public API only
-- Survives internal refactors
-- Describes WHAT, not HOW
-- One logical assertion per test
+- It tests behavior that is important to users or callers
+- It uses only the public API
+- It continues to pass after an internal refactor
+- It describes WHAT the system does, not HOW
+- It has one logical assertion
 
-## Bad Tests
+## Bad tests
 
-**Implementation-detail tests**: Coupled to internal structure.
+**Tests of implementation details**: they are connected to the internal structure.
 
 ```typescript
-// BAD: Tests implementation details
+// BAD: tests implementation details
 test("checkout calls paymentService.process", async () => {
   const mockPayment = jest.mock(paymentService);
   await checkout(cart, payment);
@@ -35,24 +35,24 @@ test("checkout calls paymentService.process", async () => {
 });
 ```
 
-Red flags:
+These are signs of a bad test:
 
-- Mocking internal collaborators
-- Testing private methods
-- Asserting on call counts/order
-- Test breaks when refactoring without behavior change
-- Test name describes HOW not WHAT
-- Verifying through external means instead of interface
+- It uses mocks of internal parts
+- It tests private methods
+- It examines the number or the sequence of calls
+- It fails after a refactor that did not change the behavior
+- Its name describes HOW, not WHAT
+- It does not use the interface to see the result
 
 ```typescript
-// BAD: Bypasses interface to verify
+// BAD: does not use the interface to see the result
 test("createUser saves to database", async () => {
   await createUser({ name: "Alice" });
   const row = await db.query("SELECT * FROM users WHERE name = ?", ["Alice"]);
   expect(row).toBeDefined();
 });
 
-// GOOD: Verifies through interface
+// GOOD: uses the interface to see the result
 test("createUser makes user retrievable", async () => {
   const user = await createUser({ name: "Alice" });
   const retrieved = await getUser(user.id);
@@ -60,17 +60,17 @@ test("createUser makes user retrievable", async () => {
 });
 ```
 
-**Tautological tests**: Expected value restates the implementation, so the test passes by construction.
+**Tautological tests**: the expected value comes from the same calculation as the code. Thus the test always passes.
 
 ```typescript
-// BAD: Expected value is recomputed the way the code computes it
+// BAD: the test calculates the expected value in the same way as the code
 test("calculateTotal sums line items", () => {
   const items = [{ price: 10 }, { price: 5 }];
   const expected = items.reduce((sum, i) => sum + i.price, 0);
   expect(calculateTotal(items)).toBe(expected);
 });
 
-// GOOD: Expected value is an independent, known literal
+// GOOD: the expected value is an independent, known value
 test("calculateTotal sums line items", () => {
   expect(calculateTotal([{ price: 10 }, { price: 5 }])).toBe(15);
 });

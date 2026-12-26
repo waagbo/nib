@@ -1,27 +1,27 @@
 ---
 name: prototype
-description: Build a throwaway prototype to answer a design question. Use when the user wants to sanity-check whether a state model or logic feels right, or explore what a UI should look like.
+description: Build a temporary prototype that answers a design question. Use when the user wants to try a state model or logic in real cases before the build. Use also when the user wants to compare designs for a user interface.
 user-invocable: false
 ---
 
 # Prototype
 
-A prototype is **throwaway code that answers a question**. The question decides the shape.
+A prototype is **temporary code that answers a question**. The question decides its shape.
 
-## Pick a branch
+## Select a branch
 
-Identify which question is being answered, using the user's prompt, the surrounding code, or by asking if the user is around:
+Find which question the prototype must answer. Use the prompt of the user and the code around it, or ask the user if they are there:
 
-- **"Does this logic / state model feel right?"** → [LOGIC.md](LOGIC.md). Build a single shareable HTML file (free-play buttons plus tabbed guided walkthroughs) that pushes the state machine through cases that are hard to reason about on paper, and that a non-developer can drive.
-- **"What should this look like?"** → [UI.md](UI.md). Generate several radically different UI variations on a single route, switchable via a URL search param and a floating bottom bar.
+- **"Does this logic or state model work in real cases?"** → [LOGIC.md](LOGIC.md). Build one HTML file that you can share. It has buttons for free use, and tabs with guided examples. It moves the state machine through cases that are difficult to think about on paper. A person who is not a developer can use it.
+- **"What can this look like?"** → [UI.md](UI.md). Make some very different variants of the user interface on one route. The user selects a variant with a URL parameter and a bar at the bottom of the page.
 
-The two branches produce very different artifacts, so getting this wrong wastes the whole prototype. If the question is genuinely ambiguous and the user isn't reachable, default to whichever branch better matches the surrounding code (a backend module → logic; a page or component → UI) and state the assumption at the top of the prototype.
+The two branches give very different results. If you select the incorrect branch, the full prototype is waste. If the question is not clear and the user does not answer, select the branch that agrees with the code. For a backend module, use the logic branch. For a page or a component, use the UI branch. Write this assumption at the top of the prototype.
 
-## Rules that apply to both
+## Rules for the two branches
 
-1. **Throwaway from day one, and clearly marked as such.** Locate the prototype code close to where it will actually be used (next to the module or page it's prototyping for) so context is obvious, but name it so a casual reader can see it's a prototype, not production. For throwaway UI routes, obey whatever routing convention the project already uses; don't invent a new top-level structure.
-2. **Trivial to run.** A UI prototype starts from one command in the project's task runner: `pnpm <name>`, `python <path>`, `bun <path>`, etc. A logic demo is a single HTML file the user double-clicks. Either way, no thinking required to start it.
-3. **No persistence by default.** State lives in memory. Persistence is the thing the prototype is _checking_, not something it should depend on. If the question explicitly involves a database, hit a scratch DB or a local file with a clear "PROTOTYPE, wipe me" name.
-4. **Skip the polish.** No tests, no error handling beyond what makes the prototype _runnable_, no abstractions. The point is to learn something fast.
-5. **Surface the state.** After every action (logic) or on every variant switch (UI), print or render the full relevant state so the user can see what changed.
-6. **Capture it when done.** Fold any validated decision into the real code, then capture the prototype itself as a **primary source**: commit it to a throwaway branch, out of main, and leave a context pointer to that branch on the implementation issue. Capture the answer too (the verdict and the question it settled) in the issue or a commit. The main branch keeps only the validated decision.
+1. **It is temporary from the first day, and it tells the reader so.** Put the prototype adjacent to the module or the page that it is for, so that the context is clear. Give it a name that shows that it is a prototype. For temporary UI routes, obey the routing convention of the project. Do not make a new structure at the top level.
+2. **It is easy to run.** A UI prototype starts with one command of the project: `pnpm <name>`, `python <path>`, `bun <path>`. A logic demo is one HTML file that the user opens with a double click.
+3. **It does not store data.** The state is in memory. To store data is what the prototype _examines_, and it must not depend on it. If the question is about a database, use a temporary database or a local file. Give it a clear name: "PROTOTYPE, wipe me".
+4. **It is not polished.** Write no tests and no abstractions. Handle only the errors that prevent a _run_. The purpose is to learn quickly.
+5. **It shows the state.** After each action (logic) or each change of variant (UI), show the full related state. Then the user sees what changed.
+6. **Record it when it is done.** Put each decision that the prototype proved into the real code. Then keep the prototype as a **primary source**. Commit it to a temporary branch, not to main, and put a pointer to that branch on the issue. Record also the answer, with its question, in the issue or in a commit. The main branch contains only the proven decision.

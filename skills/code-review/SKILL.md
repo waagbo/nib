@@ -1,94 +1,94 @@
 ---
 name: code-review
-description: "Review the changes since a fixed point (commit, branch, tag, or merge-base) along two axes: Standards (does the code follow this repo's documented coding standards?) and Spec (does the code match what the originating issue/spec asked for?). Runs both reviews in parallel sub-agents and reports them side by side. Use when the user wants to review a branch, a PR, work-in-progress changes, or asks to \"review since X\"."
+description: "Review the changes since a fixed point (a commit, a branch, a tag or a merge-base) on two axes. Standards: does the code obey the written coding standards of this repository? Specification: does the code do what the issue or the specification asks for? Two subagents do the reviews in parallel. Use when the user asks for a review of a branch, a PR or changes in progress, or asks to \"review since X\"."
 user-invocable: false
 ---
 
-Two-axis review of the diff between `HEAD` and a fixed point the user supplies:
+Review the diff between `HEAD` and a fixed point that the user gives, on two axes:
 
-- **Standards**: does the code conform to this repo's documented coding standards?
-- **Spec**: does the code faithfully implement the originating issue / spec?
+- **Standards**: does the code obey the written coding standards of this repository?
+- **Specification**: does the code do what the issue or the specification asks for?
 
-Both axes run as **parallel sub-agents** so they don't pollute each other's context, then this skill aggregates their findings. Start every sub-agent with a fresh context window.
+One **subagent** does each axis, and the two subagents run in parallel. Thus one review has no effect on the other. Then this skill puts their results together. Start each subagent with an empty context window.
 
-The issue tracker should have been provided to you. If not, tell the user to run `/nib:setup`.
+You must know the issue tracker. If you do not know it, tell the user to run `/nib:setup`.
 
 ## Process
 
-### 1. Pin the fixed point
+### 1. Set the fixed point
 
-Whatever the user said is the fixed point (a commit SHA, branch name, tag, `main`, `HEAD~5`, etc.). If they didn't specify one, ask for it.
+The fixed point is what the user gave: a commit SHA, a branch name, a tag, `main`, `HEAD~5` or similar. If the user gave none, ask for it.
 
-Capture the diff command once: `git diff <fixed-point>...HEAD` (three-dot, so the comparison is against the merge-base). Also note the list of commits via `git log <fixed-point>..HEAD --oneline`.
+Record the diff command: `git diff <fixed-point>...HEAD`. The three dots compare with the merge-base. Record also the list of commits: `git log <fixed-point>..HEAD --oneline`.
 
-Before going further, confirm the fixed point resolves (`git rev-parse <fixed-point>`) and the diff is non-empty. A bad ref or empty diff should fail here, not inside two parallel sub-agents.
+Make sure that the fixed point exists (`git rev-parse <fixed-point>`) and that the diff is not empty. If the reference is incorrect or the diff is empty, stop here and tell the user.
 
-### 2. Identify the spec source
+### 2. Find the specification
 
-Look for the originating spec, in this order:
+Look for the specification in this sequence:
 
-1. The spec the caller passed: a slice, an issue, or a path.
-2. Issue references in the commit messages (`#123`, `Closes #45`, etc.), fetched via the workflow in the tracker doc.
-3. A spec file under `docs/`, `specs/`, `journal/`, or `.scratch/` matching the branch name or feature.
-4. If nothing is found, ask the user where the spec is. If they say there isn't one, the **Spec** sub-agent will skip and report "no spec available".
+1. The specification that the caller gave: a slice, an issue or a path.
+2. The issues that the commit messages refer to (`#123`, `Closes #45`). Get them as the document of the issue tracker tells you.
+3. A specification file in `docs/`, `specs/`, `journal/` or `.scratch/` that agrees with the name of the branch or the feature.
+4. If you find nothing, ask the user for the specification. If there is none, do not start the **Specification** subagent, and report "no specification available".
 
-When the spec is an outline, pin down which of its slices the diff builds. Only those are under review: the rest are later work, not missing requirements.
+If the specification is an outline, find which slices the diff builds. Review only those slices. The other slices are later work, not missing requirements.
 
-### 3. Identify the standards sources
+### 3. Find the standards
 
-Search the repo for every file that documents how code should be written. When `CODING_STANDARDS.md` or `CONTRIBUTING.md` exists, it must be on the list.
+Search the repository for each file that tells how to write code. If `CODING_STANDARDS.md` or `CONTRIBUTING.md` exists, it must be on the list.
 
-On top of whatever the repo documents, the Standards axis always carries the **smell baseline** below: a fixed set of Fowler code smells (_Refactoring_, ch.3) that applies even when a repo documents nothing. Two rules bind it:
+The Standards axis also always uses the **smell baseline** below. This is a fixed set of code smells from Fowler (_Refactoring_, chapter 3). It applies also when a repository has no written standards. Two rules control it:
 
-- **The repo overrides.** A documented repo standard always wins; where it endorses something the baseline would flag, suppress the smell.
-- **Always a judgement call.** Each smell is a labelled heuristic ("possible Feature Envy"), never a hard violation. Like any standard here, skip anything tooling already enforces.
+- **The repository is more important.** A written standard of the repository always wins. If it recommends something that the baseline reports, do not report that smell.
+- **A smell is always a judgment.** Each smell is a possible problem ("possible Feature Envy"), and never a clear violation. As for all standards here, do not report what a tool already finds.
 
-Each smell reads *what it is* → *how to fix*; match it against the diff:
+Each smell tells *what it is* and → *how to correct it*. Compare it with the diff:
 
-- **Mysterious Name**: a function, variable, or type whose name doesn't reveal what it does or holds. → rename it; if no honest name comes, the design's murky.
-- **Duplicated Code**: the same logic shape appears in more than one hunk or file in the change. → extract the shared shape, call it from both.
-- **Feature Envy**: a method that reaches into another object's data more than its own. → move the method onto the data it envies.
-- **Data Clumps**: the same few fields or params keep travelling together (a type wanting to be born). → bundle them into one type, pass that.
-- **Primitive Obsession**: a primitive or string standing in for a domain concept that deserves its own type. → give the concept its own small type.
-- **Repeated Switches**: the same `switch`/`if`-cascade on the same type recurs across the change. → replace with polymorphism, or one map both sites share.
-- **Shotgun Surgery**: one logical change forces scattered edits across many files in the diff. → gather what changes together into one module.
-- **Divergent Change**: one file or module is edited for several unrelated reasons. → split so each module changes for one reason.
-- **Speculative Generality**: abstraction, parameters, or hooks added for needs the spec doesn't have. → delete it; inline back until a real need shows.
-- **Message Chains**: long `a.b().c().d()` navigation the caller shouldn't depend on. → hide the walk behind one method on the first object.
-- **Middle Man**: a class or function that mostly just delegates onward. → cut it, call the real target direct.
-- **Refused Bequest**: a subclass or implementer that ignores or overrides most of what it inherits. → drop the inheritance, use composition.
+- **Mysterious Name**: the name of a function, a variable or a type does not tell what it does or contains. → Give it a new name. If you cannot find a correct name, the design is not clear.
+- **Duplicated Code**: the same logic is in more than one hunk or file of the change. → Move the shared logic to one location, and call it from the two locations.
+- **Feature Envy**: a method uses the data of a different object more than its own data. → Move the method to that data.
+- **Data Clumps**: the same fields or parameters are always together. → Put them into one type, and pass that type.
+- **Primitive Obsession**: a primitive or a string is used for a domain concept that must have its own type. → Give the concept its own small type.
+- **Repeated Switches**: the same `switch` or `if` sequence on the same type occurs again and again. → Use polymorphism, or one map that all locations share.
+- **Shotgun Surgery**: one logical change makes edits necessary in many files. → Put the code that changes together into one module.
+- **Divergent Change**: one file or module changes for two or more reasons that are not related. → Divide it, so that each module changes for one reason.
+- **Speculative Generality**: abstraction, parameters or hooks that the specification does not ask for. → Delete them, and wait until they are necessary.
+- **Message Chains**: a long path such as `a.b().c().d()` that the caller must not know. → Hide the path behind one method of the first object.
+- **Middle Man**: a class or a function that mostly calls a different one, and does almost nothing itself. → Remove it, and call the target directly.
+- **Refused Bequest**: a subclass, or a type that implements an interface, ignores or replaces most of what it inherits. → Remove the inheritance, and use composition.
 
-### 4. Spawn both sub-agents in parallel
+### 4. Start the two subagents in parallel
 
-Issue both sub-agent calls together, in the foreground, and aggregate the reports they return.
+Start the two subagents together, in the foreground. Then put their reports together.
 
-When the caller says the change is **small**, start one sub-agent in place of the two. Give it both prompts, and have it report each axis under its own heading.
+If the caller tells you that the change is **small**, start one subagent and not two. Give it the two prompts. It reports each axis below its own heading.
 
-**Standards sub-agent prompt** should include:
+The prompt for the **Standards subagent** contains:
 
-- The full diff command and commit list.
-- The list of standards-source files you found in step 3, **plus the smell baseline from step 3** pasted in full (the sub-agent has no other access to it).
-- The brief: "Report, per file/hunk where relevant, (a) every place the diff violates a documented standard: cite the standard (file + the rule); and (b) any baseline smell you spot: name it and quote the hunk. Distinguish hard violations from judgement calls: documented-standard breaches can be hard, but baseline smells are always judgement calls, and a documented repo standard overrides the baseline. Skip anything tooling enforces. Under 400 words."
+- The full diff command and the list of commits.
+- The list of standards files from step 3, **and the full smell baseline from step 3**. The subagent cannot read the baseline in a different way.
+- The task: "Report for each file or hunk: (a) each location where the diff violates a written standard. Name the standard (the file and the rule). (b) Each smell of the baseline that you see. Name it and quote the hunk. Tell which results are clear violations and which are judgments. A violation of a written standard can be clear. A smell is always a judgment, and a written standard of the repository is more important than the baseline. Do not report what a tool already finds. Use fewer than 400 words."
 
-**Spec sub-agent prompt** should include:
+The prompt for the **Specification subagent** contains:
 
-- The diff command and commit list.
-- The path or fetched contents of the spec and, for an outline, the slices under review.
-- The brief: "Report: (a) requirements the spec asked for that are missing or partial; (b) behaviour in the diff that wasn't asked for (scope creep); (c) requirements that look implemented but where the implementation looks wrong; (d) behaviour in the diff that no test exercises, unless `docs/testing.md` lists it as checked by hand or not covered. Check the edges of every rule the diff adds or applies: the last value it allows and the first it refuses each need a test. Quote the spec line for each finding that has one. Under 400 words."
+- The diff command and the list of commits.
+- The path or the contents of the specification. For an outline, also the slices that you review.
+- The task: "Report: (a) requirements of the specification that are missing or not complete. (b) Behavior in the diff that nobody asked for. (c) Requirements that look complete, but where the code looks incorrect. (d) Behavior in the diff that no test examines, unless `docs/testing.md` lists it as tested by hand or not tested. Look at the limits of each rule that the diff adds or uses. The last value that the rule accepts must have a test. The first value that it refuses must also have a test. Quote the line of the specification for each result that has one. Use fewer than 400 words."
 
-If the spec is missing, skip the Spec sub-agent and note this in the final report.
+If there is no specification, do not start the Specification subagent. Write this in the final report.
 
-### 5. Aggregate
+### 5. Put the reports together
 
-Present the two reports under `## Standards` and `## Spec` headings, verbatim or lightly cleaned. Do **not** merge or rerank findings, because the two axes are deliberately separate (see _Why two axes_).
+Show the two reports below the headings `## Standards` and `## Specification`. Use the words of the subagents, with only small corrections. Do **not** mix the results or change their sequence, because the two axes are separate on purpose (see _Why there are two axes_).
 
-End with a one-line summary: total findings per axis, and the worst issue _within each axis_ (if any). Don't pick a single winner across axes: that's the reranking the separation exists to prevent.
+At the end, write a summary of one line. It gives the number of results for each axis, and the worst problem _on each axis_, if there is one. Do not select one worst problem from the two axes.
 
-## Why two axes
+## Why there are two axes
 
-A change can pass one axis and fail the other:
+A change can pass on one axis and fail on the other:
 
-- Code that follows every standard but implements the wrong thing → **Standards pass, Spec fail.**
-- Code that does exactly what the issue asked but breaks the project's conventions → **Spec pass, Standards fail.**
+- The code obeys each standard, but it does the wrong thing: **Standards pass, Specification fails.**
+- The code does exactly what the issue asks for, but it does not obey the conventions of the project: **Specification passes, Standards fail.**
 
-Reporting them separately stops one axis from masking the other.
+With separate reports, one axis cannot hide the other.

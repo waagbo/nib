@@ -6,105 +6,127 @@ disable-model-invocation: true
 
 # Outline
 
-Synthesize the conversation and your understanding of the codebase into one **outline**: a short specification plus the **slices** that build it, published as a single issue. This is synthesis: write from what the conversation already settled, and list whatever it left unsettled under Open questions.
+Write one **outline** from the conversation and from your knowledge of the code. The outline is a short specification and the **slices** that build it, in one issue. Get the decisions from the conversation, and do not ask again. Put each question without an answer in the section Open questions.
 
-The issue tracker and triage label vocabulary should have been provided to you. If not, tell the user to run `/nib:setup`.
+You must know the issue tracker and the triage labels. If you do not know them, tell the user to run `/nib:setup`.
 
 ## Process
 
-### 1. Explore
+### 1. Examine the code
 
-Explore the repository to understand the current state of the code, if you haven't already. Use the project's domain glossary vocabulary throughout the outline, and respect any ADRs in the area you're touching.
+If you did not read the code before, read it now to learn its current condition. Use the words of the glossary in all parts of the outline. Obey the ADRs for the area that you change.
 
-Look for prefactoring that makes the build easier: "make the change easy, then make the easy change."
+Look for a change to the current code that makes the build easier: "make the change easy, then make the easy change." This work is a **prefactor**.
 
-### 2. Pick the seams
+### 2. Select the seams
 
-Sketch the seams at which the feature will be tested. Prefer existing seams to new ones, and the highest seam possible. Where a new seam is needed, propose it at the highest point you can. The fewer seams the better; the ideal number is one.
+Decide at which seams you will test the feature. Use an existing seam if possible, and use the highest seam. If a new seam is necessary, propose it at the highest point possible. Use as few seams as possible. One seam is best.
 
-Give each seam its **test type**, from `docs/testing.md` when the repository has it. A test type the repository lacks is a decision of its own: propose it with what it catches that the others miss.
+Give each seam its **test type**. If the repository has `docs/testing.md`, get the test type from there. A test type that the repository does not have is a separate decision. Propose it, and tell the user which mistakes only this type finds.
 
 ### 3. Add the plan to the documents
 
-- **Architecture**, when the feature adds, removes or reconnects a module or an outside system, or changes who may do what, how they prove who they are, or where sensitive data or secrets are kept: call the Skill tool with "nib:architecture" and add the change as **planned**. A feature that fits the structure and its security as they stand changes none of its files.
-- **User stories**, when the repository has `docs/user-stories.md` and the feature changes what a user can do: call the Skill tool with "nib:stories" and add the stories it delivers, or change the ones it touches. Their new criteria are not built yet.
+- **Architecture**: call the Skill tool with "nib:architecture", and add the change with the mark **planned**. Do this in these cases:
+  - The feature adds, removes or reconnects a module or an external system.
+  - The feature changes who is permitted to do what, or how a person proves who they are.
+  - The feature changes where the system keeps sensitive data or secrets.
 
-### 4. Cut the slices
+  If the feature agrees with the current structure and its security, do not change these files.
+- **User stories**, when the repository has `docs/user-stories.md` and the feature changes what a user can do: call the Skill tool with "nib:stories". Add the stories that the feature supplies, or change the stories that it has an effect on. The new criteria are not built.
 
-Break the work into **tracer-bullet** slices, in build order:
+### 4. Divide the work into slices
 
-- Each slice cuts a narrow but COMPLETE path through every layer (schema, API, UI, tests): vertical, never a horizontal cut of one layer.
-- A finished slice is demoable or verifiable on its own.
-- Each slice fits in a single fresh context window.
-- Prefactoring comes first. The slice after it is the thinnest end-to-end path through the feature; every later slice widens that path.
+Divide the work into **tracer-bullet** slices, in the sequence in which you will build them:
 
-Mark a slice `(parallel)` when it builds on none of the slices beside it and shares no module and no part of the domain with them. `/nib:implement` offers to build several slices in one run, one subagent each: parallel slices together, the rest in order.
+- Each slice is a narrow but COMPLETE path through all layers (schema, API, user interface, tests). It is vertical. It is never one horizontal layer.
+- You can show or test a completed slice independently.
+- Each slice is small enough for one new context window.
+- A prefactor is first. The next slice is the thinnest path through the feature from end to end. Each later slice makes that path wider.
 
-The outline is a draft: `/nib:implement` rewrites the remaining slices after each one lands. Give the first slices exact acceptance criteria; a later slice needs only enough to show where the path goes. End a criterion that only a person can check with `(by hand)`.
+Put the mark `(parallel)` on a slice when these two conditions are true:
 
-A **wide refactor** (one mechanical change, such as renaming a column, whose blast radius fans across the whole codebase) cannot land green as a vertical slice. Sequence it as expand–contract: a slice that adds the new form beside the old, slices that migrate the call sites in batches sized by blast radius, then a slice that deletes the old form.
+- The slice does not use the result of the adjacent slices.
+- The slice shares no module and no part of the domain with them.
 
-### 5. Check with the user
+`/nib:implement` can build more than one slice in a run, with one subagent for each slice. It builds parallel slices together, and the other slices in sequence.
 
-Present the seams with their test types, and the slices (title, what each delivers, parallel or not) as a numbered list. Show each diagram step 3 changed, or give its path where the harness can't show it. When step 3 added or changed user stories, show those too. Ask:
+The outline is a draft. `/nib:implement` changes the remaining slices after each completed slice. Give the first slices exact acceptance criteria. For a later slice, it is sufficient to show the direction of the path. If only a person can do the check for a criterion, put `(by hand)` at the end of that criterion.
 
-- Do the seams match their expectations?
-- Does the architecture diagram show the structure they expect?
-- Does the security diagram let the right people in, and nobody else?
-- Do the user stories say what the user will get?
-- Does the granularity feel right: too coarse, too fine, anything to merge or split?
-- Are the slices marked parallel truly independent of each other?
-- Is the first slice the thinnest path worth building?
+A **wide refactor** is one mechanical change that has an effect on all the code, such as a new name for a column. You cannot merge it as one vertical slice with tests that pass. Use the sequence expand–contract:
 
-Iterate until the user approves.
+1. One slice adds the new form adjacent to the old form.
+2. More slices move the callers to the new form, in batches. The number of callers sets the size of a batch.
+3. One slice deletes the old form.
+
+### 5. Ask the user
+
+Show the seams with their test types. Show the slices as a numbered list: the title, what each slice supplies, and if it is parallel. Show each diagram that step 3 changed. If the harness cannot show it, give its path. If step 3 added or changed user stories, show them also.
+
+Ask these questions:
+
+- Are the seams correct?
+- Does the architecture diagram show the correct structure?
+- Does the security diagram let in the correct people, and no other person?
+- Do the user stories tell what the user will get?
+- Is the size of the slices correct? Must you join or divide a slice?
+- Are the slices with the mark `(parallel)` fully independent?
+- Is the first slice the thinnest path that has value?
+
+Change the outline and ask again until the user agrees.
 
 ### 6. Publish
 
-Write the outline from the template below and publish it to the issue tracker as one issue titled `Feature: <feature>`. Apply the `ready-for-agent` triage label.
+Call the Skill tool with "nib:technical-english". Then write the outline in that language, from the template below. Publish it to the issue tracker as one issue with the title `Feature: <feature>`. Add the triage label `ready-for-agent`.
 
-Then commit the documents this session wrote (glossary, ADRs, the architecture and security diagrams and their summary, user stories, a local outline) and nothing else, on the feature's own branch, where `/nib:implement` continues:
+Then commit the documents that this session wrote, and no other files. These are the glossary, the ADRs, the two diagrams and their summary, the user stories and a local outline. Commit them on the branch of the feature, where `/nib:implement` continues:
 
-1. Create the branch with `git switch -c <name>`, named after the issue: `42-dark-mode`, or the folder of a local one. A cloud session told to push only the branch it started on stays on that branch.
-2. Commit, and push with `git push -u origin <name>` when the repository has a remote.
-3. Return with `git switch -`, also when the push failed. The user's branch is then as it was before.
-4. Name the branch on a `Branch:` line at the top of the issue, unless the issue is a file on that branch.
+1. Make the branch with `git switch -c <name>`. Give it the name of the issue: `42-dark-mode`, or the folder name of a local issue. If a cloud session must push only the branch that it started on, stay on that branch.
+2. Commit. If the repository has a remote, push with `git push -u origin <name>`.
+3. Go back with `git switch -`, also when the push failed. Then the branch of the user has not changed.
+4. Write the name of the branch on a `Branch:` line at the top of the issue. Do not do this if the issue is a file on that branch.
 
-A session that wrote no documents makes no branch.
+If the session wrote no documents, do not make a branch.
 
-Tell the user which branch holds the documents, and that they reach the main branch together with the feature. `/nib:implement <reference>` builds the first slice: it finds that branch by itself, so the user stays on their own.
+Tell the user which branch contains the documents. Tell the user that the documents go to the main branch together with the feature. `/nib:implement <reference>` builds the first slice. It finds that branch itself, so the user does not change branches.
 
 <outline-template>
 
 ## Problem
 
-The problem the user is facing, from the user's perspective.
+The problem of the user, from the point of view of the user.
 
 ## Solution
 
-The solution to the problem, from the user's perspective. Name the user stories it delivers, such as US-3, when the repository keeps them.
+The solution, from the point of view of the user. If the repository has user stories, name the stories that the solution supplies, such as US-3.
 
 ## Decisions
 
-The decisions that shape the build: the modules built or changed and their interfaces, architectural choices, schema changes, API contracts, and the seams the tests go through, each with its test type and prior art in the codebase for tests of that kind. Point to `docs/architecture.md` when step 3 changed it.
+The decisions that control the build:
 
-Leave out file paths and code snippets: they go stale fast. The exception is a snippet that encodes a decision more precisely than prose can (a schema, a state machine, a type shape), trimmed to the decision-rich part.
+- The modules that you will build or change, and their interfaces.
+- The decisions about architecture, the schema changes and the API contracts.
+- The seams for the tests. Give each seam its test type, and an example of such a test in the code.
+
+If step 3 changed `docs/architecture.md`, refer to it.
+
+Do not include file paths or code, because they quickly become incorrect. There is one exception: a short piece of code that gives a decision more accurately than words (a schema, a state machine, a type). Keep only the part that contains the decision.
 
 ## Out of scope
 
-What this outline deliberately leaves out.
+What this outline does not include, on purpose.
 
 ## Open questions
 
-Each question still open, with the slice expected to answer it. Omit the section when there are none.
+Each open question, with the slice that will answer it. If there are no open questions, remove this section.
 
 ## Slices
 
-- [ ] **1. <Slice title>**: the end-to-end behaviour this slice makes work, from the user's perspective.
+- [ ] **1. <Slice title>**: the behavior from end to end that this slice supplies, from the point of view of the user.
   - Acceptance criterion 1
   - Acceptance criterion 2
-- [ ] **2. <Slice title>** (parallel): the end-to-end behaviour this slice makes work.
+- [ ] **2. <Slice title>** (parallel): the behavior from end to end that this slice supplies.
   - Acceptance criterion 1
-- [ ] **3. <Slice title>** (parallel): the end-to-end behaviour this slice makes work.
+- [ ] **3. <Slice title>** (parallel): the behavior from end to end that this slice supplies.
   - Acceptance criterion 1
 
 </outline-template>

@@ -1,6 +1,6 @@
 ---
 name: pr
-description: "Use when writing a PR body."
+description: "Write the body of a pull request. Use when you write or change a PR body."
 user-invocable: false
 metadata:
   credits:
@@ -10,27 +10,29 @@ metadata:
     url: "https://github.com/humanlayer/skills/blob/main/plugins/show-me/skills/show-me/SKILL.md"
 ---
 
-A repo's own PR rules outrank this skill. Find them before writing:
+The PR rules of the repository are more important than this skill. Find them before you write:
 
-- **PR template**: `pull_request_template.md` in the repo root, `docs/`, or `.github/`. A `PULL_REQUEST_TEMPLATE/` folder holds several: use the one that fits the change, and ask when none clearly does.
-- **`CONTRIBUTING.md`**: required sections, checklists, sign-off lines.
-- **Title convention**: stated in either of those, or shown by the last merged PRs (`gh pr list --state merged --limit 5`).
+- **PR template**: `pull_request_template.md` at the root of the repository, in `docs/` or in `.github/`. A folder `PULL_REQUEST_TEMPLATE/` contains more than one template. Use the template that agrees with the change. If no template clearly agrees, ask.
+- **`CONTRIBUTING.md`**: the necessary sections, checklists and sign-off lines.
+- **Format of the title**: one of these files gives it, or the last merged PRs show it (`gh pr list --state merged --limit 5`).
 
-A repo template sets the body's structure: put Summary, Evidence, and Merge Danger into its matching sections, and add the ones with no match underneath. Fill in everything else the template asks for.
+If the repository has a template, it gives the structure of the body. Put Summary, Evidence and Merge Danger into its related sections. If a part has no related section, add it at the bottom. Fill in all other parts of the template.
 
-Reference the issue the work came from: `Closes #<issue>` when this PR finishes it, `Part of #<issue>` while slices of its outline remain.
+Refer to the issue of the work. Write `Closes #<issue>` when this PR completes it. Write `Part of #<issue>` when slices of its outline remain.
 
-Without a repo template, use this one for the PR body:
+Call the Skill tool with "nib:technical-english", and write the title and the body in that language.
+
+If the repository has no template, use this template for the PR body:
 
 ```markdown
 ## Summary
 
-<diagram, diff-sketch, or tree>
+<diagram, sketch of a diff, or tree>
 
 ## Evidence
 
-- **Before:** <screenshot/output/failing test run>
-  **After:** <screenshot/output/passing test run>
+- **Before:** <a screenshot, an output, or a test that fails>
+  **After:** <a screenshot, an output, or a test that passes>
 
 ## Merge Danger
 
@@ -40,16 +42,16 @@ Without a repo template, use this one for the PR body:
 
 **Blast Radius:** <one-word description>
 
-<optional: potential ramifications of merge>
+<optional: possible effects of the merge>
 ```
 
 ## Sections
 
-Skip all preambles and keep prose brief. Use the user's domain language from `GLOSSARY.md`.
+Do not write an introduction, and keep the text short. Use the domain language of the user from `GLOSSARY.md`.
 
 ### Summary
 
-Pick the smallest view that makes the key point clear.
+Select the smallest view that makes the most important point clear.
 
 - Show logic or an algorithm as pseudocode:
 
@@ -61,7 +63,7 @@ on(save)
   return fresh result
 ```
 
-- Show runtime control flow as a call tree:
+- Show the control flow of the program as a call tree:
 
 ```text
 submitForm
@@ -71,7 +73,7 @@ submitForm
   navigateToSession
 ```
 
-- Show UI structure as a component tree, including state and module boundaries that matter:
+- Show the structure of the user interface as a component tree. Include the state and the limits of modules that are important:
 
 ```text
 <SessionPage> (apps/example/src/routes/session.tsx)
@@ -80,7 +82,7 @@ submitForm
     <RunSkillButton> (packages/ui)
 ```
 
-- Show file responsibility or a broad refactor as a shallow file tree:
+- Show the work of each file, or a wide refactor, as a file tree with few levels:
 
 ```text
 src/
@@ -89,7 +91,7 @@ src/
 └── transport/      # sends API requests
 ```
 
-- Show component interaction, control flow, or data flow with Mermaid:
+- Show how components work together, the control flow or the data flow with Mermaid:
 
 ```mermaid
 sequenceDiagram
@@ -101,7 +103,7 @@ sequenceDiagram
     Daemon-->>UI: stream result
 ```
 
-- Use `diff` when the point is what changes and the surrounding shape already exists. Match the diff shape to the topic.
+- Use `diff` to show a change in a structure that exists. The shape of the diff must agree with the topic.
 
 For a component change:
 
@@ -114,7 +116,7 @@ For a component change:
 +    <SkillResultCard />
 ```
 
-For a file-layout change:
+For a change of the file layout:
 
 ```diff
  src/
@@ -127,7 +129,7 @@ For a file-layout change:
 +    └── stream.ts
 ```
 
-For a call-tree or call-stack change:
+For a change of the call tree or the call stack:
 
 ```diff
  submitForm
@@ -140,7 +142,7 @@ For a call-tree or call-stack change:
 +    subscribeToEvents
 ```
 
-For a state or control-flow change:
+For a change of the state or the control flow:
 
 ```diff
  on(save)
@@ -151,7 +153,7 @@ For a state or control-flow change:
 +  invalidate cache
 ```
 
-- Show the whole block when most of it is new, when omitted context would hide ownership or order, or when the user needs a copyable target shape:
+- Show the full block when most of it is new. Show it also when a part of the block hides the owner or the sequence. Do the same when the user must copy the result:
 
 ```ts
 function expandSkill(command: string): string {
@@ -162,20 +164,20 @@ function expandSkill(command: string): string {
 
 #### Guidance
 
-Place each visual next to the short text it supports. Keep only the calls, files, props, states, and boundaries needed to answer the user's current question or the options to resolve the current discussion point.
+Put each picture adjacent to the short text that it explains. Keep only the calls, files, props, states and limits that answer the question of the reader.
 
-You may use one of these, you may use several, it is unlikely you will use all of them. Use your judgement and don't overwhelm the user.
+You can use one or more of these views, but usually not all of them. Do not give the reader too much.
 
 ### Evidence
 
-Concrete evidence that the change works. Show a before and after.
+Give clear evidence that the change works. Show the condition before the change and after it.
 
-Screenshots are S-tier - when the environment is set up for it and the change is visual.
+Screenshots are the best evidence for a change that the user can see. Use them when the environment lets you make them.
 
-Execution-based evidence is A-tier. Test results, console output. Show the exact test that now fails and passes, using pseudocode.
+The next best evidence comes from a run: test results or the output of the console. Show the exact test that failed before and passes now, as pseudocode.
 
 ### Merge Danger
 
-Describe whether it's a one-way or two-way door. You can walk back through two-way doors, but not one-way doors. A PR that is cheap to roll back is lower risk. Changes that involve destructive actions or hard-to-reverse decisions are one-way doors.
+Tell if the change is a one-way door or a two-way door. You can go back through a two-way door, but not through a one-way door. If a PR is cheap to reverse, its risk is low. A change that destroys data, or that is difficult to reverse, is a one-way door.
 
-The blast radius is the potential impact or scope of the changes introduced by this PR. Consider all possibilities. Examples are layout shift, breakages for consumers, mobile responsiveness, etc.
+The blast radius tells how much this PR can have an effect on. Think about all possible effects. Examples are a layout that moves, consumers that stop working, or a page that is not correct on a phone.

@@ -1,22 +1,22 @@
-# Triage Labels
+# Triage labels
 
-The skills speak in terms of five canonical triage roles. This file maps those roles to the actual label strings used in this repository's issue tracker.
+The skills use five standard triage roles. This file connects those roles to the labels in the issue tracker of this repository.
+
+| Role                       | Label in our tracker | Meaning                                     |
+| -------------------------- | -------------------- | ------------------------------------------- |
+| `needs-triage`             | `needs-triage`       | A maintainer must examine this issue        |
+| `needs-info`               | `needs-info`         | The reporter must give more information     |
+| `ready-for-agent`          | `ready-for-agent`    | The specification is complete for an agent  |
+| `ready-for-human`          | `ready-for-human`    | A person must build this                    |
+| `wontfix`                  | `wontfix`            | Nobody will do this work                    |
+
+Two more roles tell the type of the issue:
 
 | Role                       | Label in our tracker | Meaning                                  |
 | -------------------------- | -------------------- | ---------------------------------------- |
-| `needs-triage`             | `needs-triage`       | Maintainer needs to evaluate this issue  |
-| `needs-info`               | `needs-info`         | Waiting on reporter for more information |
-| `ready-for-agent`          | `ready-for-agent`    | Fully specified, ready for an AFK agent  |
-| `ready-for-human`          | `ready-for-human`    | Requires human implementation            |
-| `wontfix`                  | `wontfix`            | Will not be actioned                     |
+| `bug`                      | `bug`                | Something does not operate correctly     |
+| `enhancement`              | `enhancement`        | A new feature or an improvement          |
 
-Two more roles say what kind of issue it is:
+When a skill names a role, use the label from these tables.
 
-| Role                       | Label in our tracker | Meaning                                  |
-| -------------------------- | -------------------- | ---------------------------------------- |
-| `bug`                      | `bug`                | Something is broken                      |
-| `enhancement`              | `enhancement`        | New feature or improvement               |
-
-When a skill mentions a role (e.g. "apply the AFK-ready triage label"), use the corresponding label string from these tables.
-
-Edit the "Label in our tracker" column to match whatever vocabulary you actually use.
+Edit the column "Label in our tracker" so that it agrees with the labels that you use.

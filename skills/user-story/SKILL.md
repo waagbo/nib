@@ -6,30 +6,34 @@ disable-model-invocation: true
 
 # User story
 
-Call the Skill tool with "nib:stories" for the format of `docs/user-stories.md` and the rules that keep it true. Take what to do from the user's words. They may name a story by its number or by what it is about: ask when more than one fits.
+Call the Skill tool with "nib:stories". It gives the format of `docs/user-stories.md` and the rules that keep it true. The words of the user tell you what to do. The user can name a story by its number or by its topic. If more than one story agrees with the words, ask which one.
 
 ## Add
 
-Look for a story that already covers it, and propose changing that one instead when it does.
+Look for a story that already contains the goal. If there is one, propose to change that story.
 
-Otherwise write the whole story yourself, in the glossary's words, and fill in what the user left out with your best guess. Show it, say which parts are guesses, and ask what to correct. One goal per story: propose a split when there are two.
+If there is none, write the full story yourself with the words of the glossary. If the user did not give all the facts, use your best estimate. Show the story, tell the user which parts are estimates, and ask what to correct. Each story has one goal. If there are two goals, propose two stories.
 
-Check the code before you write the status, because the system may already do some of it.
+Read the code before you write the status, because the system possibly does a part of the story now.
 
-A goal that is still unclear after one round needs more than a story. Point the user to `/nib:sketch`.
+If the goal is not clear after one round, a story is not sufficient. Tell the user to run `/nib:sketch`.
 
 ## Change
 
-Show the story before and after, and ask for a yes. An edit changes what is wanted, not what is built: check each changed criterion against the code and the tests again, and set its columns to what you find.
+Show the story before and after the change, and ask the user to agree. An edit changes what the user asks for. It does not change what is built. Compare each changed criterion with the code and the tests again, and write what you find in its columns.
 
 ## Delete
 
-Show the story, and what is left behind when it goes: the code that is built, the tests that cover it, and the open issues that name it. Ask for a yes, then remove the story. The code stays. When it should go too, that is work of its own: point the user to `/nib:sketch`.
+Show the story. Show also what remains without it: the code, the tests, and the open issues that name it. Ask the user to agree, then remove the story. The code stays. If the user also wants to remove the code, that is a separate task. Then tell the user to run `/nib:sketch`.
 
-## Bring up to date
+## Update the file
 
-When the user names no story, or the file does not exist yet, check the whole file against the code: every criterion, status and test. Then look for what users can do that no story describes. Correct the columns, and ask which of the missing stories to add.
+Do this when the user names no story, or when the file does not exist.
 
-## Finish
+Compare the full file with the code: each criterion, status and test. Then look for things that users can do but that no story describes. Correct the columns, and ask which of the missing stories to add.
 
-Commit the file and nothing else, on the current branch. When an open issue names a story that changed or went, say which one, and offer to update it. Then tell the user the story's number and status. `/nib:sketch US-<number>` starts the work on one that is not built.
+## Complete the work
+
+Commit the file, and no other files, on the current branch. If an open issue names a story that you changed or deleted, tell the user which issue. Offer to update it.
+
+Then tell the user the number and the status of the story. If a story is not built, `/nib:sketch US-<number>` starts the work on it.

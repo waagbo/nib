@@ -1,3 +1,7 @@
 # Credits
 
-The **Summary** section's menu of visuals (pseudocode, call trees, component trees, file trees, Mermaid, diffs) and its placement guidance come from [Dex Horthy](https://github.com/dexhorthy)'s [`show-me`](https://github.com/humanlayer/humanlayer) skill, reproduced almost word for word and aimed at a diff instead of a live conversation. `pr` does not depend on `show-me` as a skill (it isn't part of this repo, and a hard dependency would break standalone installs), so the content is copied in rather than pointed at; this file is the attribution a dependency would otherwise have carried.
+The list of views in the section **Summary** (pseudocode, call trees, component trees, file trees, Mermaid, diffs) comes from the skill [`show-me`](https://github.com/humanlayer/humanlayer). Its author is [Dex Horthy](https://github.com/dexhorthy). The rules for the position of the views come from the same skill.
+
+The first version of this text was almost the same as the original. It described a diff and not a conversation. This version is in Simplified Technical English.
+
+`pr` does not depend on `show-me`. That skill is not part of this repository, and an installation of `nib` alone must work. Thus the content is copied, and this file names its author.

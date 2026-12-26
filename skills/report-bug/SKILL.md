@@ -1,85 +1,104 @@
 ---
 name: report-bug
-description: "Optional: track down a bug, file it as an issue, and fix it if it is small."
+description: "Optional: find the cause of a bug, record it as an issue, and correct it if it is small."
 disable-model-invocation: true
 ---
 
 # Report a bug
 
-Turn what the user saw into an issue that names the **cause**, so whoever fixes it starts from the answer. Every bug gets its issue, also one that is fixed right away.
+Change what the user saw into an issue that names the **cause**. Then the person who corrects it starts from the answer. Each bug gets an issue, also a bug that you correct immediately.
 
-The issue tracker and triage label vocabulary should have been provided to you. If not, tell the user to run `/nib:setup`.
+You must know the issue tracker and the triage labels. If you do not know them, tell the user to run `/nib:setup`.
 
 ## 1. Understand the report
 
-You need four things: what the user did, what happened, what they expected, and where (version, environment, data). Take them from the report, the code and the logs first. Ask only for what is still missing, in one round.
+You must know four things:
 
-Then settle two questions before you go looking:
+- What the user did.
+- What occurred.
+- What the user expected.
+- Where it occurred (version, environment, data).
 
-- **Is it known?** Search the open and closed issues. When an open one covers it, show it and offer to add what is new there, in place of a second issue. A closed one means the bug came back: name it in the new issue.
-- **Is it a bug?** Find what the system promises: `docs/user-stories.md`, `GLOSSARY.md`, the ADRs, the tests. When it does what was decided, show the user where, and point to `/nib:sketch` if they want it to work differently. When nothing says what is right, the user decides.
+First, get them from the report, the code and the logs. Then ask one time for all the facts that are missing.
 
-Two unrelated causes are two bugs: file each on its own.
+Then answer two questions before you look for the cause:
+
+- **Is the bug known?** Search the open issues and the closed issues. If an open issue contains it, show that issue. Offer to add the new facts there, and do not make a second issue. A closed issue means that the bug came back. Name the closed issue in the new issue.
+- **Is it a bug?** Find what the system promises in `docs/user-stories.md`, `GLOSSARY.md`, the ADRs and the tests. If the system does what was decided, show the user where. Tell them that `/nib:sketch` can change that behavior. If nothing tells what is correct, the user decides.
+
+Two causes without a connection are two bugs. Make an issue for each.
 
 ## 2. Find the cause
 
-Get a **reproduction** first: one command that fails because of this bug, and will pass once it is fixed. Prefer a test of a type the repository already has; otherwise a script or a request. Run it, and see it fail the way the user described. When it takes something you cannot reach (their data, their device, a log), ask for exactly that.
+First, get a **reproduction**. This is one command that fails because of this bug, and that passes when the bug is corrected. A test of an existing test type is best. If that is not possible, use a script or a request. Run it, and make sure that it fails in the way that the user described.
 
-From there, follow the wrong result back to the place where it first goes wrong. Check each guess with a run that would come out differently if the guess were wrong. Then look for the same mistake elsewhere in the code.
+If it must have something that you cannot get (the data of the user, their device, a log), ask for exactly that.
 
-The cause is **proven** when changing that one place makes the reproduction pass. Undo the change, and leave the checkout as you found it: the reproduction goes into the issue.
+Then go back from the incorrect result to the first location where the result becomes incorrect. Test each possible cause with a run that gives a different result if you are wrong. Then look for the same mistake in other parts of the code.
 
-A bug you cannot reproduce is still filed, with what you tried and what is missing.
+The cause is **proven** when a change at that one location makes the reproduction pass. Undo the change, and leave the checkout as you found it. Put the reproduction into the issue.
 
-## 3. File the issue
+If you cannot reproduce the bug, you must still make the issue. Write what you tried and what is missing.
 
-Publish it to the issue tracker, titled `Bug: <what goes wrong, as the user sees it>`, with two labels:
+## 3. Make the issue
 
-- `bug`. Create the label when the tracker lacks it.
-- `ready-for-agent` when the cause is proven and what is right is settled, `needs-info` when something is missing, `needs-triage` when a decision is open.
+Call the Skill tool with "nib:technical-english", and write the issue in that language. Publish it to the issue tracker with the title `Bug: <what goes wrong, as the user sees it>` and two labels:
 
-Keep passwords, keys and personal data out of it. A bug that lets someone see or do what they should not is a security hole: when others can read the tracker, ask the user where to report it before you publish anything.
+- `bug`. Make the label if the tracker does not have it.
+- One label for the state:
+  - `ready-for-agent` when the cause is proven and the correct behavior is known.
+  - `needs-info` when something is missing.
+  - `needs-triage` when a decision is open.
+
+Do not put passwords, keys or personal data in the issue. A bug that lets a person see or do something without permission is a security problem. If other people can read the tracker, ask the user where to report such a bug before you publish anything.
 
 <bug-template>
 
-## What happens
+## What occurs
 
-What the user did and what they got, with the error text. The version or environment, when it matters.
+What the user did, and the result, with the text of the error. Give the version or the environment if it is important.
 
-## What should happen
+## What must occur
 
-The right behaviour, and what says so: a user story (US-3), an ADR, or the user's decision.
+The correct behavior, and its source: a user story (US-3), an ADR, or the decision of the user.
 
 ## Reproduction
 
-The command and its output, with the test or script in full.
+The command and its output, with the full test or script.
 
 ## Cause
 
-What goes wrong, in which module, and how it was proven. Other places with the same mistake.
+What goes wrong, in which module, and how you proved it. Name the other locations with the same mistake.
 
-When it is not proven: what was tried, what was ruled out, and what is missing.
+If it is not proven: what you tried, which causes are not possible, and what is missing.
 
 ## Acceptance criteria
 
 - [ ] The reproduction passes, and stays as a test
-- [ ] <Each related case that must work, or must keep working>
+- [ ] <Each related case that must work, or that must continue to work>
 
 ## Out of scope
 
-What this fix leaves alone.
+What this correction does not change.
 
 </bug-template>
 
-A fix too big for one fresh session gets `## Slices` in place of the acceptance criteria: a numbered checkbox per slice, `- [ ] **1. <title>**: what works after it`, each with its own criteria.
+Some corrections are too large for one new session. Then use `## Slices` in place of the acceptance criteria. Write a numbered checkbox for each slice, `- [ ] **1. <title>**: what works after it`, and give each slice its own criteria.
 
-Commit a local issue and nothing else, on the current branch: `/nib:implement` builds in a worktree, which holds only what is committed.
+Commit a local issue, and no other files, on the current branch. `/nib:implement` builds in a worktree, and a worktree contains only committed files.
 
-## 4. Fix it now, or leave it ready
+## 4. Correct it now, or leave it ready
 
-A bug is **small** when all of this holds: the cause is proven, the fix stays inside one module, it changes no interface, no stored data and no earlier decision, and the reproduction can become a test.
+A bug is **small** when all these conditions are true:
 
-- **Small**: tell the user the cause and the fix in a sentence each, and ask whether to fix it now, through the harness's question dialog when it has one (`AskUserQuestion` in Claude Code). On a yes, read `../implement/SKILL.md` from this skill's folder and follow it from step 1, with this issue as the reference. Its first test is the reproduction.
-- **Anything else**: say what makes it bigger, and that `/nib:implement <reference>` builds the fix in a fresh session. For an issue that is not `ready-for-agent`, say what it is waiting for.
+- The cause is proven.
+- The correction stays in one module.
+- The correction does not change an interface, stored data or an earlier decision.
+- The reproduction can become a test.
 
-Done when the user has the issue's reference and knows what happens next.
+Then do one of these:
+
+- **The bug is small**: tell the user the cause and the correction, in one sentence each. Ask if you must correct it now. If the harness has a question dialog, use it (`AskUserQuestion` in Claude Code). If the user agrees, read `../implement/SKILL.md` from the folder of this skill. Obey it from step 1, with this issue as the reference. Its first test is the reproduction.
+- **The bug is not small**: tell the user why. Tell them that `/nib:implement <reference>` builds the correction in a new session. If the issue is not `ready-for-agent`, tell the user what it waits for.
+
+You are done when the user has the reference of the issue and knows what occurs next.

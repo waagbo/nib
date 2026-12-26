@@ -1,11 +1,11 @@
-# Out-of-Scope Knowledge Base
+# Records of refused requests
 
-The `.out-of-scope/` directory in a repo stores persistent records of rejected feature requests. It serves two purposes:
+The folder `.out-of-scope/` in a repository contains permanent records of refused feature requests. It has two functions:
 
-1. **Institutional memory**: why a feature was rejected, so the reasoning isn't lost when the issue is closed
-2. **Deduplication**: when a new issue comes in that matches a prior rejection, the skill can surface the previous decision instead of re-litigating it
+1. **Memory**: it records why the maintainer refused a feature. Thus the reason stays after the issue is closed.
+2. **No repeated discussion**: when a new issue is similar to a refused request, the skill shows the earlier decision.
 
-## Directory structure
+## Folder structure
 
 ```
 .out-of-scope/
@@ -14,34 +14,34 @@ The `.out-of-scope/` directory in a repo stores persistent records of rejected f
 └── graphql-api.md
 ```
 
-One file per **concept**, not per issue. Multiple issues requesting the same thing are grouped under one file.
+There is one file for each **concept**, not for each issue. If more than one issue asks for the same thing, they are in the same file.
 
 ## File format
 
-The file should be written in a relaxed, readable style, more like a short design document than a database entry. Use paragraphs, code samples, and examples to make the reasoning clear and useful to someone encountering it for the first time.
+Write the file as a short design document, and not as an entry in a database. Use paragraphs, code and examples, so that a new reader understands the reason. Call the Skill tool with "nib:technical-english", and write the file in that language.
 
-```markdown
+````markdown
 # Dark Mode
 
-This project does not support dark mode or user-facing theming.
+This project does not have a dark mode or themes that the user can select.
 
 ## Why this is out of scope
 
-The rendering pipeline assumes a single color palette defined in
-`ThemeConfig`. Supporting multiple themes would require:
+The code that draws the page uses one color palette from `ThemeConfig`. For
+more than one theme, these parts are necessary:
 
-- A theme context provider wrapping the entire component tree
-- Per-component theme-aware style resolution
-- A persistence layer for user theme preferences
+- A provider for the theme around all the components
+- Styles in each component that read the theme
+- A store for the theme that the user selected
 
-This is a significant architectural change that doesn't align with the
-project's focus on content authoring. Theming is a concern for downstream
-consumers who embed or redistribute the output.
+This is a large change of the architecture. It does not agree with the purpose
+of the project, which is to write content. The consumers who show the output
+can add themes themselves.
 
 ```ts
-// The current ThemeConfig interface is not designed for runtime switching:
+// The current ThemeConfig cannot change while the program runs:
 interface ThemeConfig {
-  colors: ColorPalette; // single palette, resolved at build time
+  colors: ColorPalette; // one palette, set when you build the project
   fonts: FontStack;
 }
 ```
@@ -51,55 +51,55 @@ interface ThemeConfig {
 - #42: "Add dark mode support"
 - #87: "Night theme for accessibility"
 - #134: "Dark theme option"
-```
+````
 
-### Naming the file
+### The name of the file
 
-Use a short, descriptive kebab-case name for the concept: `dark-mode.md`, `plugin-system.md`, `graphql-api.md`. The name should be recognizable enough that someone browsing the directory understands what was rejected without opening the file.
+Use a short name for the concept, in kebab-case: `dark-mode.md`, `plugin-system.md`, `graphql-api.md`. The name must tell a reader what the maintainer refused, without the contents of the file.
 
-### Writing the reason
+### The reason
 
-The reason should be substantive: not "we don't want this" but why. Good reasons reference:
+Give the real reason. "We do not want this" is not a reason. A good reason refers to one of these:
 
-- Project scope or philosophy ("This project focuses on X; theming is a downstream concern")
-- Technical constraints ("Supporting this would require Y, which conflicts with our Z architecture")
-- Strategic decisions ("We chose to use A instead of B because...")
+- The scope or the purpose of the project ("This project is for X. Themes are the work of the consumers.")
+- A technical limit ("This makes Y necessary, and Y does not agree with our Z architecture.")
+- A decision about the direction ("We use A and not B, because...")
 
-The reason should be durable. Avoid referencing temporary circumstances ("we're too busy right now"); those aren't real rejections, they're deferrals.
+The reason must stay true for a long time. Do not write about temporary conditions ("we are too busy now"). They are a delay, not a refusal.
 
-## When to check `.out-of-scope/`
+## When to read `.out-of-scope/`
 
-During triage (Step 1: Gather context), read all files in `.out-of-scope/`. When evaluating a new issue:
+In triage (step 1, "Get the context"), read all the files in `.out-of-scope/`. For each new issue:
 
-- Check if the request matches an existing out-of-scope concept
-- Matching is by concept similarity, not keyword: "night theme" matches `dark-mode.md`
-- If there's a match, surface it to the maintainer: "This is similar to `.out-of-scope/dark-mode.md`. We rejected this before because [reason]. Do you still feel the same way?"
+- Compare the request with the concepts in the files.
+- Compare the concept, not the words: "night theme" agrees with `dark-mode.md`.
+- If a concept agrees, tell the maintainer. "This is similar to `.out-of-scope/dark-mode.md`. We refused it before because [reason]. Is that decision still correct?"
 
-The maintainer may:
+The maintainer can give one of these answers:
 
-- **Confirm**: the new issue gets added to the existing file's "Prior requests" list, then closed
-- **Reconsider**: the out-of-scope file gets deleted or updated, and the issue proceeds through normal triage
-- **Disagree**: the issues are related but distinct, proceed with normal triage
+- **Yes**: add the new issue to the list "Prior requests" in the file, then close the issue.
+- **No**: delete or update the file, and continue with the usual triage of the issue.
+- **It is a different request**: continue with the usual triage of the issue.
 
-## When to write to `.out-of-scope/`
+## When to write in `.out-of-scope/`
 
-Only when an **enhancement** (not a bug) is *rejected* as `wontfix`. This applies to enhancement PRs exactly as it does to issues: a rejected PR is recorded here so the same request doesn't return as fresh code.
+Write here only when an **enhancement** (not a bug) is _refused_ as `wontfix`. This applies to enhancement PRs in the same way as to issues. Record a refused PR here, so that the same request does not come back as new code.
 
-Do **not** write here when something is closed as `wontfix` because it's **already implemented**. That's a built feature, not a rejected one; recording it would poison the dedup checks with false rejections. Instead, the closing comment points to where the feature already lives.
+Do **not** write here when something is closed as `wontfix` because it **exists**. That is a built feature, not a refused feature. A record of it makes later comparisons incorrect. The last comment on the issue tells where the feature is.
 
-The flow:
+Do these steps:
 
-1. Maintainer decides a feature request is out of scope
-2. Check if a matching `.out-of-scope/` file already exists
-3. If yes: append the new issue to the "Prior requests" list
-4. If no: create a new file with the concept name, decision, reason, and first prior request
-5. Post a comment on the issue explaining the decision and mentioning the `.out-of-scope/` file
-6. Close the issue with the `wontfix` label
+1. The maintainer decides that a feature request is out of scope.
+2. Look for a file for this concept in `.out-of-scope/`.
+3. If there is one, add the new issue to the list "Prior requests".
+4. If there is none, make a new file. Write the name of the concept, the decision, the reason and the first request.
+5. Write a comment on the issue. Explain the decision and name the file in `.out-of-scope/`.
+6. Close the issue with the label `wontfix`.
 
-## Updating or removing out-of-scope files
+## How to update or remove a file
 
-If the maintainer changes their mind about a previously rejected concept:
+If the maintainer changes a decision about a refused concept:
 
-- Delete the `.out-of-scope/` file
-- The skill does not need to reopen old issues; they're historical records
-- The new issue that triggered the reconsideration proceeds through normal triage
+- Delete the file in `.out-of-scope/`.
+- Do not open the old issues again. They are historical records.
+- Continue with the usual triage of the new issue that caused the change.

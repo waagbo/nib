@@ -1,26 +1,26 @@
 ---
 name: diagram
-description: "Draw or edit a draw.io diagram, a .drawio.svg file. Use for every diagram kept in the repository."
+description: "Draw or edit a draw.io diagram, a .drawio.svg file. Use for each diagram that the repository keeps."
 user-invocable: false
 ---
 
 # Diagram
 
-A `.drawio.svg` file holds two copies of one diagram: the draw.io source, which the user can edit in draw.io, and the picture, which GitHub shows. Edit the source, and let `draw.py` in this skill's folder draw the picture from it. It needs only `python3`.
+A `.drawio.svg` file contains one diagram two times. One is the draw.io source, which the user can edit in draw.io. The other is the picture, which GitHub shows. Edit the source, and let `draw.py` in the folder of this skill draw the picture from it. The script uses only `python3`.
 
-1. Get the source into a temporary file outside the repository: `python3 <skill folder>/draw.py source <file> > <temporary file>`. For a new diagram, start from the example below.
-2. Edit the source. Leave boxes where they are, because the user may have arranged them in draw.io.
-3. Run `python3 <skill folder>/draw.py draw <temporary file> <file>`. It refuses a layout that is hard to read, and names each cell to fix. Done when it prints `Drew`.
+1. Put the source into a temporary file that is not in the repository: `python3 <skill folder>/draw.py source <file> > <temporary file>`. For a new diagram, start from the example below.
+2. Edit the source. Do not move the existing boxes, because the user possibly arranged them in draw.io.
+3. Run `python3 <skill folder>/draw.py draw <temporary file> <file>`. The script refuses a layout that is difficult to read, and names each cell that you must correct. You are done when it prints `Drew`.
 
-When it refuses a shape the user added in draw.io, leave the file as it is and tell the user. When the file has a merge conflict, take one side whole, make the other side's change in its source, and draw it again.
+If the script refuses a shape that the user added in draw.io, do not change the file. Tell the user. If the file has a merge conflict, keep one full side. Make the change of the other side in the source that you kept, and draw it again.
 
 ## Layout
 
-Let the main path run left to right. Columns 320 apart and rows 170 apart leave room for labels. Line up the centers of connected boxes, so arrows run straight. A child's position counts from the corner of its group, and a group comes before its children.
+The main path goes from left to right. Put columns 320 apart and rows 170 apart, so that there is space for labels. Align the centers of connected boxes, so that arrows are straight. The position of a child starts at the corner of its group. A group is before its children in the file.
 
-An arrow between boxes that are not in line needs `exitX`, `exitY`, `entryX` and `entryY`: where it leaves and enters, from 0 to 1 across the box (`exitX=1;exitY=0.5` is the middle of the right side). Its label takes `verticalAlign=bottom` where the line runs sideways, `align=left` where it runs up or down.
+If the two boxes of an arrow are not in line, the arrow must have `exitX`, `exitY`, `entryX` and `entryY`. They tell where the arrow leaves and enters, from 0 to 1 across the box. For example, `exitX=1;exitY=0.5` is the middle of the right side. Use `verticalAlign=bottom` for the label where the line is horizontal, and `align=left` where it is vertical.
 
-This example holds every kind of cell: a group, a box, a dashed box for what is not there, a cylinder, an arrow and a dashed arrow. Copy its styles:
+This example has all the types of cell: a group, a box, a dashed box for a part that does not exist, a cylinder, an arrow and a dashed arrow. Copy its styles:
 
 ```xml
 <mxGraphModel><root>

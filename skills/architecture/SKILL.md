@@ -1,28 +1,34 @@
 ---
 name: architecture
-description: "Keep docs/architecture.md and its architecture and security diagrams true to the system. Use when a change adds, removes or reconnects a module or an outside system, or changes who may do what, how they prove who they are, or where sensitive data or secrets are kept."
+description: "Keep docs/architecture.md and its architecture and security diagrams true to the system. Use when a change adds, removes or reconnects a module or an external system. Use also when a change has an effect on who is permitted to do what, how a person proves who they are, or where the system keeps sensitive data or secrets."
 user-invocable: false
 ---
 
 # Architecture
 
-Three files describe the system, one set per repository:
+Three files describe the system. Each repository has one set:
 
-- The **architecture diagram**, `docs/architecture/architecture.drawio.svg`: the modules, the outside systems they talk to, and what passes between them.
-- The **security diagram**, `docs/architecture/security.drawio.svg`: who gets in, how they prove who they are, and what that protects.
-- The **summary**, `docs/architecture.md`: both in words, on one screen.
+- The **architecture diagram**, `docs/architecture/architecture.drawio.svg`: the modules, the external systems, and the data that goes between them.
+- The **security diagram**, `docs/architecture/security.drawio.svg`: who gets in, how they prove who they are, and what this protects.
+- The **summary**, `docs/architecture.md`: the two diagrams in words, on one screen.
 
 GitHub shows the diagrams, and the user can edit them in draw.io.
 
-Update every file the change touches in the same pass, so they always agree. Done when every box in the architecture diagram has its line in the summary, under the same name, everything the summary and the security diagram say about security is enforced by code you read or marked planned, and the files are ready to commit together.
+Update all the files that the change has an effect on at the same time, so that they always agree. You are done when these conditions are true:
 
-A **planned** part is agreed but not built. Mark it "(planned)" in every file that shows it, so none claims something that does not exist. In a diagram its border or line is also dashed, and a box has a white fill. Once it is built, remove the mark and give it the look of its built neighbours. When it replaces something, keep both until then.
+- Each box in the architecture diagram has a line in the summary, with the same name.
+- The code that you read enforces each statement about security in these files, or the statement has the mark "planned".
+- The files are ready to commit together.
 
-Take every name from `GLOSSARY.md`. A new file shows what exists, read from the code, before anything planned.
+A **planned** part is a part that the user agreed to, but that nobody built. Put "(planned)" in each file that shows it. Thus no file tells the reader that the part is already built. In a diagram, its border or its line is also dashed, and a box has a white fill. When the part is built, remove the mark and use the same style as the built parts. If it replaces a different part, keep the two parts until then.
+
+Use the names in `GLOSSARY.md`. In a new file, first show what exists in the code. Then add the planned parts.
 
 ## Write the summary
 
-Use this template, and stay under 45 lines. When the repository already has an architecture document, update that one and keep its form.
+Call the Skill tool with "nib:technical-english", and write the summary and the diagram labels in that language.
+
+Use this template, with a maximum of 45 lines. If the repository already has an architecture document, update that document and keep its structure.
 
 ```markdown
 # Architecture
@@ -33,7 +39,7 @@ Use this template, and stay under 45 lines. When the repository already has an a
 
 ## Parts
 
-- **<Name>** (`<folder>`): what it does and what it alone is responsible for.
+- **<Name>** (`<folder>`): what it does, and the work that only this part does.
 
 ## Main flow
 
@@ -41,40 +47,40 @@ Use this template, and stay under 45 lines. When the repository already has an a
 
 ## Rules
 
-- <A constraint that keeps the structure intact, such as "only Checkout writes orders">. See [ADR 0003](adr/0003-<slug>.md).
+- <A rule that keeps the structure correct, such as "only Checkout writes orders">. See [ADR 0003](adr/0003-<slug>.md).
 
 ## Security
 
 ![Security](architecture/security.drawio.svg)
 
-- **Access**: <each role, and what it alone may do>.
-- **Identity**: <how a person or a system proves who it is, and the part that checks it>.
-- **Sensitive data**: <what it is, the parts that hold it, and how it is protected>.
-- **Secrets**: <where passwords and keys are kept, and how they reach the parts that use them>.
+- **Access**: <each role, and what only this role can do>.
+- **Identity**: <how a person or a system proves who it is, and the part that does the check>.
+- **Sensitive data**: <what it is, the parts that contain it, and how the system protects it>.
+- **Secrets**: <where the system keeps passwords and keys, and how they get to the parts that use them>.
 ```
 
-Omit a section, a line or a picture that has nothing to show. Reasons belong in the ADRs, so link to them.
+Remove a section, a line or a picture that has no content. The reasons are in the ADRs, so make links to them.
 
-When the code leaves a security hole, tell the user and keep it out of these files, because others may read them.
+If the code has a security problem, tell the user. Do not write it in these files, because other people can read them.
 
 ## Draw the diagrams
 
-Call the Skill tool with "nib:diagram" for how to draw.
+Call the Skill tool with "nib:diagram". It tells you how to draw.
 
 ### Architecture
 
-- **A box** for each module or outside system a newcomer needs to find their way, with its name and one short line on what it does. Twelve boxes at most: past that, draw one level higher.
+- **A box** for each module or external system that a new person must know. It has a name and one short line that tells what it does. Use a maximum of twelve boxes. If there are more, draw one level higher.
 - **A cylinder** for each data store.
-- **A group** around what runs or ships together.
-- **An arrow** for each dependency, from the caller, labelled with what it does or carries in three words or fewer.
+- **A group** around the parts that run together or that you release together.
+- **An arrow** for each dependency. It starts at the part that makes the call. Its label tells what the arrow does or moves, in a maximum of three words.
 
 ### Security
 
-Draw it once the system checks who someone is, or keeps sensitive data or secrets. From left to right, from the least trusted to the most:
+Draw this diagram when the system does a check of who a person is, or keeps sensitive data or secrets. Draw from left to right, from the area with the least trust to the area with the most trust:
 
-- **A group** for each trust zone, named after what it takes to get in: "Anyone", "Signed in", "Internal network".
-- **A box** for each role or outside system that comes in, each part that checks them, and each part a check guards. Its short line says what it may do, checks or protects. Twelve boxes at most: past that, draw the parts behind the same check as one box. A check stands between the zones it separates.
-- **A cylinder** for each store of sensitive data or secrets, with what it holds and how that is protected: "Addresses, encrypted".
-- **An arrow** for each step of an auth flow, labelled with its number and what it carries: "1 password", "2 session cookie". With more than one flow, each gets a letter: "A1", "B1".
-- **An arrow** for each other way in from a less trusted zone, labelled with its proof: "API key", or "no login" where anyone may send input.
-- **An arrow** between each store and the parts that use it, labelled with what it carries: "saves order", "signing key".
+- **A group** for each trust area. Its name tells what is necessary to get in: "Anyone", "Signed in", "Internal network".
+- **A box** for each of these: a role or an external system that comes in, a part that does a check, and a part that a check protects. The short line tells what it can do, which check it does, or what it protects. Use a maximum of twelve boxes. If there are more, draw the parts behind the same check as one box. A check is between the areas that it separates.
+- **A cylinder** for each store of sensitive data or secrets. It tells what is in the store and how the system protects it: "Addresses, encrypted".
+- **An arrow** for each step of an authentication flow. Its label has the step number and what the arrow moves: "1 password", "2 session cookie". If there is more than one flow, give each flow a letter: "A1", "B1".
+- **An arrow** for each other way in from an area with less trust. Its label is the proof: "API key". Use "no login" if anyone can send data.
+- **An arrow** between each store and the parts that use it. Its label tells what the arrow moves: "saves order", "signing key".

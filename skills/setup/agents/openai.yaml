@@ -1,5 +1,5 @@
 interface:
   display_name: "Setup"
-  short_description: "Configure a repository for the skills"
+  short_description: "Prepare a repository for the skills"
 policy:
   allow_implicit_invocation: false

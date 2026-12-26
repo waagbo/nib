@@ -1,82 +1,102 @@
 ---
 name: writing-for-agents
-description: Writing documents for agents. Use when creating or editing skills, or modifying AGENTS.md or CLAUDE.md.
+description: How to write documents for agents. Use when you make or edit skills, or change AGENTS.md or CLAUDE.md.
 user-invocable: false
 ---
 
-Reference for writing any document an agent consumes: a skill, an `AGENTS.md` / `CLAUDE.md`, a doc reached by a pointer. The packaging differs; the writing does not: the same levers make each one predictable, since the agent takes the same _process_ every run rather than producing the same output.
+This is the reference for all documents that an agent reads: a skill, an `AGENTS.md` / `CLAUDE.md`, or a document that a pointer refers to. The package is different for each, but the rules for the text are the same. They make the document **predictable**: the agent does the same _process_ in each run, although the output can be different.
 
-When the document you're writing is a skill, read [`SKILL-MECHANICS.md`](SKILL-MECHANICS.md) for frontmatter, invocation choice, and router skills.
+If the document is a skill, read [`SKILL-MECHANICS.md`](SKILL-MECHANICS.md) also. It explains the frontmatter, the type of invocation and router skills.
+
+Call the Skill tool with "nib:technical-english", and write the document in that language. The rules below come first when the two do not agree.
 
 ## Context pointers
 
-A **context pointer** is a reference held in the agent's context that names some out-of-context material and encodes the condition for reaching it. A skill's description is one; a line in `AGENTS.md` naming a doc is the same object. The pointer's _wording_, not its target, decides when the agent reaches the material, and how reliably. A must-have target behind a weakly worded pointer is a variance bug: sharpen the wording first, and inline the material only if sharpening fails.
+A **context pointer** is a reference in the context of the agent. It names material that is not in the context, and it tells when to get that material. The description of a skill is a context pointer. A line in `AGENTS.md` that names a document is the same thing.
 
-A pointer does two jobs: state what the material is, and list the **branches** that should trigger reaching it (a branch is a distinct case the document handles, so different runs take different paths through it). Every word of an always-loaded pointer costs on every turn, so it earns even harder pruning than the body:
+The _words_ of the pointer decide when the agent gets the material, and how reliably. The target does not decide this. If the agent must have the material but the words of the pointer are weak, the runs will be different. This is a bug. First, make the words exact. Put the material into the document only if that does not help.
 
-- **Front-load the leading word**: the pointer is where it does its triggering work.
-- **One trigger per branch.** Synonyms that rename a single branch are one branch written twice; collapse them and keep only genuinely distinct branches.
-- **Cut identity the body already carries.**
+A pointer does two jobs. It tells what the material is, and it lists the **branches** that make it necessary. A branch is a separate case that the document handles, so different runs use different branches. The words of a pointer that is always in the context have a cost in each turn. Thus remove unnecessary words from a pointer more strictly than from the body:
+
+- **Put the leading word first.** In a pointer, this word makes the agent get the material.
+- **Write one trigger for each branch.** Synonyms for one branch are the same branch, written two times. Join them, and keep only the branches that are really different.
+- **In the pointer, do not tell again what the body already tells.**
 
 ## The two loads
 
-Every document and pointer you add spends one of two budgets:
+Each document and each pointer that you add has one of two costs:
 
-- **Context load** is the cost of always-loaded material on the agent's window: an `AGENTS.md` line, a skill description, anything sitting in context every turn, spending tokens and attention whether or not it fires.
-- **Cognitive load** is the cost on the human: which documents exist and when to reach for each. The human is the index. Not a cost to minimise: it is the price of human agency; spend it where human judgement matters, remove it where it does not.
+- **Context load** is the cost for the context window of the agent. A line in `AGENTS.md`, or the description of a skill, is in the context in each turn. It uses tokens and attention, also when nothing uses it.
+- **Cognitive load** is the cost for the person: which documents exist, and when to use each one. The person is the index. Do not try to remove all of this cost, because it is the price of human control. Keep it where the judgment of a person is important, and remove it in other places.
 
-Material reached only through a pointer escapes context load at the price of the pointer's own line; material with no pointer at all rides entirely on cognitive load.
+Material behind a pointer has no context load, but the line of the pointer has a load. Material without a pointer has only cognitive load.
 
-## Information hierarchy
+## The information hierarchy
 
-A document is built from two content types: **steps** (the ordered actions the agent performs) and **reference** (definitions, rules, facts consulted on demand). The two mix freely: all steps (a recipe), all reference (a review's rules, this skill), or both. The core decision is where each piece sits on the **information hierarchy**, a ladder ranked by how immediately the agent needs the material:
+A document has two types of content. **Steps** are the actions of the agent, in sequence. **Reference** is definitions, rules and facts that the agent reads when they are necessary. You can mix the two types freely. A document can have only steps (a recipe), only reference (the rules of a review, or this skill), or the two together.
 
-1. **In-file step** is the primary tier: what the agent does, in order.
-2. **In-file reference** is consulted on demand. Often a legitimately flat peer-set (every rule of a review on one rung), which is a fine arrangement, not a smell.
-3. **Disclosed reference** is pushed out into a separate file, reached by a context pointer, loaded only when the pointer fires. Spans a sibling file in the same folder through fully external reference that lives anywhere and any document can point at.
+The most important decision is where each part goes on the **information hierarchy**. This is a ladder. The position of a part shows how quickly the agent must have it:
 
-Push too little down and the top bloats; push too much and you hide material the agent actually needs. That tension is the whole decision.
+1. **A step in the file** is the first level: what the agent does, in sequence.
+2. **Reference in the file** is what the agent reads when it is necessary. It is frequently a flat list of equal items, such as all the rules of a review. This is a good structure, not a smell.
+3. **Disclosed reference** is in a separate file. A context pointer refers to it, and the agent reads it only when the pointer applies. It can be a file in the same folder. It can also be an external file that each document can refer to.
 
-**Progressive disclosure** is the move down the ladder (out of the main file and behind a pointer) so the top stays legible. Not primarily a token optimisation: it is how the hierarchy is protected. Branching is the cleanest disclosure test: inline what every branch needs, and push behind a pointer what only some branches reach. When a document has steps, in-file reference that should be disclosed buries them and turns attending to them into a coin-flip: a variance lever, not just a legibility one.
+If you move too little down the ladder, the top becomes too large. If you move too much, you hide material that the agent must have. The full decision is the balance between the two.
 
-**Co-location** is the within-file companion: where the ladder decides _how far down_ a piece sits, co-location decides _what sits beside it_ once there. Keep a concept's definition, rules, and caveats under one heading rather than scattered, so reading one part brings its neighbours with it. The test: the document should read like documentation written for the agent. Grouped material reads that way; scattered material does not. (Distinct from duplication: that repeats one meaning in two places; scattering fragments one meaning across many.)
+**Progressive disclosure** is the move down the ladder: out of the main file and behind a pointer. Then the top stays easy to read. Its primary purpose is not to save tokens, but to protect the hierarchy. The branches give the best test. Keep in the file what each branch uses, and move behind a pointer what only some branches use. If a document has steps, too much reference in the file hides them. Then it is a matter of luck if the agent obeys them.
 
-**Sprawl** is the failure mode here: a document simply too long, even when every line is live and unique. Attention thins across the excess, and every extra line is one more to keep relevant. The cure is the ladder: disclose reference behind pointers, and split by branch or sequence so each path carries only what it needs.
+**Co-location** is the related rule in one file. The ladder decides _how far down_ a part goes. Co-location decides _what is adjacent to it_. Keep the definition, the rules and the exceptions of a concept below one heading. Then the agent reads them together. This is the test: the document must read like documentation that was written for the agent.
+
+This is different from duplication. Duplication gives one meaning in two places. Without co-location, one meaning is in many small parts.
+
+**Sprawl** is the failure here: a document that is too long, although each line is correct and there are no copies. The agent gives less attention to each line, and you must keep more lines correct. The ladder is the solution. Move reference behind pointers, and divide by branch or by sequence. Then each path contains only what it uses.
 
 ## Steps and completion criteria
 
-Every step ends on a **completion criterion**, the condition that tells the agent the work is done. Two properties make it a lever:
+Each step ends with a **completion criterion**. This is the condition that tells the agent that the work is done. Two properties make it strong:
 
-- **Clarity**: can the agent tell done from not-done? A vague bound ("understanding reached") invites **premature completion**: ending the step before it is genuinely done, attention slipping to _being done_. The visible steps still ahead (the **post-completion steps**) supply the pull; the criterion's clarity is the resistance. Defend in order: **sharpen the bound first** (local and cheap); only if it is irreducibly fuzzy _and_ you observe the rush, hide the later steps by splitting the sequence. Hiding only works across a real context boundary (a hand-off or a subagent dispatch; an inline call leaves the later steps in context and clears nothing).
-- **Demand**: how much it requires. "Every modified model accounted for" forces thorough work where "produce a change list" does not. Demand drives **legwork** (the digging the agent does within the work, latent in the wording rather than written as its own step), and it is not step-bound: "every rule applied" binds a body of flat reference just as "every step done" binds a sequence, which is how an all-reference document still carries an exhaustiveness bar.
+- **Clarity**: can the agent see the difference between done and not done? A criterion that is not clear ("you understand the topic") causes **premature completion**. The agent stops the step before it is really done, because its attention goes to the end. The steps that come later (the **post-completion steps**) pull the agent forward, and a clear criterion holds it. Do these two things, in this sequence:
+  1. **Make the criterion exact.** This is cheap, and it changes only one place.
+  2. If you cannot make it exact _and_ you saw the agent hurry, divide the sequence to hide the later steps. This works only with a real limit of the context, such as a new session or a subagent. A call in the same context hides nothing.
+- **Demand**: how much work the criterion asks for. "There is a line for each changed model" causes complete work. "Write a list of changes" does not. Demand causes **legwork**, the examination that the agent does in a step. The words cause it, and it is not a separate step. Demand also applies to reference: "you applied each rule" is as strong as "you did each step". Thus a document with only reference can also ask for complete work.
 
-The strongest criteria are both checkable and exhaustive.
+The best criteria are easy to examine, and they include all the items.
 
-## When to split
+## When to divide a document
 
-Splitting one document into two spends one of the two loads, so split only when the cut earns it:
+When you divide one document into two, you increase one of the two loads. Thus divide it only when you get something for that cost:
 
-- **By sequence**: split a run of steps where the post-completion steps tempt the agent to rush the one in front of it. Keeping them out of view drives more legwork on the current task. Beware the reverse: merging sequences exposes each step's later steps to what follows, inviting premature completion.
-- **By invocation**, skill-specific: see [`SKILL-MECHANICS.md`](SKILL-MECHANICS.md).
+- **By sequence**: divide a set of steps when the later steps make the agent hurry through the current one. If the agent cannot see the later steps, it does more legwork on the current step. The opposite is also true. If you join two sequences, each step can see more later steps, and this can cause premature completion.
+- **By invocation**: this applies only to skills. See [`SKILL-MECHANICS.md`](SKILL-MECHANICS.md).
 
 ## Leading words
 
-A **leading word** is a compact concept already living in the model's pretraining that the agent thinks with while running the document (_lesson_, _fog of war_, _tracer bullets_). Repeated as a token, never as a sentence, it accumulates a distributed definition and anchors a whole region of behaviour in the fewest tokens, by recruiting priors the model already holds. Coining your own works if you define it clearly, but a made-up word recruits no priors: you pay in definition tokens what a pretrained word gives free; reach for an existing word first.
+A **leading word** is a short concept that the model knows from its training. The agent thinks with it while it uses the document. Examples are _lesson_, _fog of war_ and _tracer bullets_. Use the word again and again as one word, and never as a sentence. Thus it gets its definition from all its uses. It controls much behavior with very few tokens, because the model already knows it.
 
-It anchors twice. In the body, _execution_: the agent reaches for the same behaviour every time the word appears, and inside flat reference it focuses attention on a class of thing to look for. In a pointer, _invocation_: when the same word lives in your prompts, your docs, and your codebase, the agent links that shared language to the material and reaches it more reliably.
+You can also make your own word, if you give a clear definition. But the model does not know that word, so you pay for the definition with tokens. Look for an existing word first.
 
-Hunt for opportunities to refactor with leading words. A triad spelled out at three sites, a pointer spending a sentence to gesture at one idea. Each is a passage begging to collapse into a single token:
+A leading word works in two places:
+
+- **In the body, it controls the work.** The agent does the same thing each time it reads the word. In flat reference, the word directs its attention to one type of thing.
+- **In a pointer, it controls the invocation.** When your prompts, your documents and your code use the same word, the agent connects the word to the material. Then it finds the material more reliably.
+
+Look for places where a leading word can replace a longer text. Examples are three words that occur together in three places, or a pointer that uses a full sentence for one idea:
 
 - "fast, deterministic, low-overhead" → _tight_ (a _tight_ loop).
-- "a loop you believe in" → _red_, turning a fuzzy gate into a binary observable state (the loop goes _red_ on the bug, or it doesn't).
+- "a loop you believe in" → _red_. This changes a condition that is not clear into one that you can see: the loop goes _red_ on the bug, or it does not.
 
-You win twice: fewer tokens, and a sharper hook for the agent to hang its thinking on. Assume every document is carrying restatements that leading words retire. Go find them.
+This has two advantages: fewer tokens, and a clearer word for the agent to think with. Assume that each document contains such places, and find them.
 
-**Negation** is the failure mode beside this lever: steering by prohibition drags the forbidden behaviour into context and makes it _more_ available, not less. _Don't think of an elephant_, and the elephant is all there is; the negation is a weak modifier the strongly-activated concept overruns, so the ban half-reads as an instruction to do the thing. Prompt the **positive**: state the target behaviour ("write one-line comments") so the banned one is never spoken. A prohibition earns its place only as a hard guardrail you cannot phrase positively; even then, pair it with the positive target so attention lands on what to do.
+**Negation** is the related failure. A text that tells the agent what not to do puts that behavior into the context. This makes the behavior _more_ probable, not less. If you read _"Do not think of an elephant"_, you think of an elephant. The word "not" is weak, and the concept is strong. Thus write the **positive** instruction. Tell the agent what to do ("write comments of one line"), and do not name the incorrect behavior. Use a prohibition only as a hard limit that you cannot write as a positive instruction. Also then, write what to do instead.
 
-## Pruning
+## How to make a document shorter
 
-- Keep each meaning in a **single source of truth**: one authoritative place, so changing the behaviour is a one-place edit. **Duplication** (the same meaning in more than one place) costs maintenance and tokens, and inflates a meaning's prominence on the ladder past its real rank. (The accidental inverse of a leading word, which repeats a token on purpose, never the meaning.)
-- The **environment** is a source of truth too (`package.json` scripts, config files, the directory layout, `--help` output), and a document that restates it is a **cache**: a copy of a lookup, earning its load only when the lookup is expensive. Cache what the agent cannot find by looking: the unwritten convention, the reason behind a choice, the gotcha no config confesses. Leave the one-file, one-command lookups to the environment, where they cannot go stale.
-- Check every line for **relevance**: does it still bear on what the document does? A line loses relevance by never bearing on the task (mere exposition, or a branch that should be disclosed) or by going stale as the behaviour or world it describes changes. Shorter documents are easier to keep relevant. Without a pruning discipline the default fate is **sediment**: stale layers that settle because adding feels safe and removing feels risky, until you must core down through them to find what is still live.
-- Hunt **no-ops** sentence by sentence: an instruction the model already obeys by default pays load to say nothing. The test (does it change behaviour versus the default?) is model-relative, not reader-relative: two people disagreeing about a no-op disagree about the default, and settle it by running the document, not by debate. When a sentence fails, delete the whole sentence rather than trim words from it. The test also grades leading words: a word too weak to beat the default (_be thorough_ when the agent is already thorough-ish) is a no-op, and the fix is a stronger word (_relentless_), not a different technique.
+- Keep each meaning in one place, the **single source of truth**. Then one edit changes the behavior.
+- Remove **duplication**. Duplication gives the same meaning in more than one place. It costs work and tokens, and it makes the meaning look more important than it is. A leading word is the opposite: it repeats a word on purpose, and never the meaning.
+- Do not repeat the **environment**. It is also a source of truth: the scripts in `package.json`, the configuration files, the folder structure and the output of `--help`. A document that repeats it is a **cache**, a copy of something that the agent can find. A cache is worth its load only when it is expensive to find the fact.
+- Write what the agent cannot find: a convention that nobody wrote down, the reason for a decision, or a problem that no configuration shows. Do not write what one file or one command shows. That information is always correct in the environment.
+- Examine the **relevance** of each line: does it still have an effect on what the document does? There are three causes for a line without relevance. The line never helped the task, only some branches use it, or the behavior that it describes changed. It is easier to keep a short document relevant.
+- Do not wait with this work. If nobody removes lines, the document collects **sediment**: old layers that stay because it feels safe to add and dangerous to remove.
+- Look for **no-ops**, one sentence at a time. A no-op is an instruction that the model obeys without the text. It has a cost and no effect. This is the test: does the sentence change the behavior, compared with the default? The answer depends on the model, and not on the reader. If two persons do not agree, they must run the document and look at the result.
+- Delete the full sentence if it is a no-op. Do not only remove some words.
+- Use the same test for leading words. A weak word (_be thorough_) is a no-op when the agent is already almost thorough. Then use a stronger word (_relentless_), and not a different technique.

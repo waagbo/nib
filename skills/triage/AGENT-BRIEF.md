@@ -1,40 +1,42 @@
-# Writing Agent Briefs
+# How to write an agent brief
 
-An agent brief is a structured comment posted on a GitHub issue or PR when it moves to `ready-for-agent`. It is the authoritative specification that an AFK agent will work from. The original body and discussion are context: the agent brief is the contract.
+An agent brief is a structured comment on a GitHub issue or PR. You write it when the issue changes to `ready-for-agent`. It is the specification for an agent that works without the user. The first text and the discussion are context. The agent brief is the contract.
 
-The brief states **what the agent should do**, which stretches to both surfaces: for an issue, that's building the change from nothing; for a PR, it's what's left to do *to the existing diff*: finish it, close gaps, address review points. Same principles either way; the PR example below shows the difference.
+The brief tells **what the agent must do**. For an issue, the agent builds the full change. For a PR, the agent completes the work _on the existing diff_: it closes gaps and makes the changes that the review comments ask for. The principles are the same. The PR example below shows the difference.
+
+Call the Skill tool with "nib:technical-english", and write the brief in that language.
 
 ## Principles
 
-### Durability over precision
+### A brief must stay correct
 
-The issue may sit in `ready-for-agent` for days or weeks. The codebase will change in the meantime. Write the brief so it stays useful even as files are renamed, moved, or refactored.
+The issue can wait in `ready-for-agent` for days or weeks. During this time the code changes. Write the brief so that it stays useful after files get new names, move or change.
 
-- **Do** describe interfaces, types, and behavioral contracts
-- **Do** name specific types, function signatures, or config shapes that the agent should look for or modify
-- **Don't** reference file paths: they go stale
-- **Don't** reference line numbers
-- **Don't** assume the current implementation structure will remain the same
+- **Do** describe interfaces, types and contracts for behavior.
+- **Do** name the types, function signatures or config shapes that the agent must find or change.
+- **Do not** refer to file paths, because they become incorrect.
+- **Do not** refer to line numbers.
+- **Do not** assume that the structure of the code stays the same.
 
-### Behavioral, not procedural
+### Behavior, not procedure
 
-Describe **what** the system should do, not **how** to implement it. The agent will explore the codebase fresh and make its own implementation decisions.
+Describe **what** the system must do, not **how** to build it. The agent reads the code itself and makes its own decisions about the implementation.
 
-- **Good:** "The `SkillConfig` type should accept an optional `schedule` field of type `CronExpression`"
-- **Bad:** "Open src/types/skill.ts and add a schedule field on line 42"
-- **Good:** "When a user runs `/triage` with no arguments, they should see a summary of issues needing attention"
-- **Bad:** "Add a switch statement in the main handler function"
+- **Good:** "The type `SkillConfig` accepts an optional field `schedule` of type `CronExpression`."
+- **Bad:** "Open src/types/skill.ts and add a schedule field on line 42."
+- **Good:** "When a user runs `/triage` with no arguments, they see a summary of the issues that must have attention."
+- **Bad:** "Add a switch statement in the main handler function."
 
 ### Complete acceptance criteria
 
-The agent needs to know when it's done. Every agent brief must have concrete, testable acceptance criteria. Each criterion should be independently verifiable.
+The agent must know when it is done. Each agent brief must have acceptance criteria that a test can prove. It must be possible to examine each criterion independently.
 
-- **Good:** "Running `gh issue list --label needs-triage` returns issues that have been through initial classification"
-- **Bad:** "Triage should work correctly"
+- **Good:** "`gh issue list --label needs-triage` returns the issues that got their first category."
+- **Bad:** "Triage works correctly."
 
-### Explicit scope boundaries
+### Clear limits for the scope
 
-State what is out of scope. This prevents the agent from gold-plating or making assumptions about adjacent features.
+Tell what is out of scope. Then the agent does not do too much, and does not make assumptions about related features.
 
 ## Template
 
@@ -42,29 +44,29 @@ State what is out of scope. This prevents the agent from gold-plating or making 
 ## Agent Brief
 
 **Category:** bug / enhancement
-**Summary:** one-line description of what needs to happen
+**Summary:** one line that tells what must change
 
 **Current behavior:**
-Describe what happens now. For bugs, this is the broken behavior.
-For enhancements, this is the status quo the feature builds on.
+What occurs now. For a bug, this is the incorrect behavior.
+For an enhancement, this is the condition that the feature starts from.
 
 **Desired behavior:**
-Describe what should happen after the agent's work is complete.
-Be specific about edge cases and error conditions.
+What must occur when the work of the agent is complete.
+Be specific about unusual cases and errors.
 
 **Key interfaces:**
-- `TypeName`: what needs to change and why
-- `functionName()` return type: what it currently returns vs what it should return
-- Config shape: any new configuration options needed
+- `TypeName`: what must change, and why
+- `functionName()` return type: what it returns now, and what it must return
+- Config shape: the new configuration options that are necessary
 
 **Acceptance criteria:**
-- [ ] Specific, testable criterion 1
-- [ ] Specific, testable criterion 2
-- [ ] Specific, testable criterion 3
+- [ ] Specific criterion 1 that a test can prove
+- [ ] Specific criterion 2 that a test can prove
+- [ ] Specific criterion 3 that a test can prove
 
 **Out of scope:**
-- Thing that should NOT be changed or addressed in this issue
-- Adjacent feature that might seem related but is separate
+- A thing that must NOT change in this issue
+- A related feature that is a separate task
 ```
 
 ## Examples
@@ -75,33 +77,31 @@ Be specific about edge cases and error conditions.
 ## Agent Brief
 
 **Category:** bug
-**Summary:** Skill description truncation drops mid-word, producing broken output
+**Summary:** The description of a skill is cut in the middle of a word
 
 **Current behavior:**
-When a skill description exceeds 1024 characters, it is truncated at exactly
-1024 characters regardless of word boundaries. This produces descriptions
-that end mid-word (e.g. "Use when the user wants to confi").
+When the description of a skill has more than 1024 characters, the system cuts
+it at exactly 1024 characters. It does not look at the limits of words. Thus a
+description can stop in the middle of a word ("Use when the user wants to confi").
 
 **Desired behavior:**
-Truncation should break at the last word boundary before 1024 characters
-and append "..." to indicate truncation.
+The system cuts the description at the last space before 1024 characters.
+It adds "..." to show that the text is not complete.
 
 **Key interfaces:**
-- The `SkillMetadata` type's `description` field: no type change needed,
-  but the validation/processing logic that populates it needs to respect
-  word boundaries
-- Any function that reads SKILL.md frontmatter and extracts the description
+- The field `description` of the type `SkillMetadata`: the type does not
+  change, but the logic that fills the field must look at the limits of words
+- Each function that reads the frontmatter of SKILL.md and gets the description
 
 **Acceptance criteria:**
-- [ ] Descriptions under 1024 chars are unchanged
-- [ ] Descriptions over 1024 chars are truncated at the last word boundary
-      before 1024 chars
-- [ ] Truncated descriptions end with "..."
-- [ ] The total length including "..." does not exceed 1024 chars
+- [ ] A description with fewer than 1024 characters does not change
+- [ ] A longer description stops at the last space before 1024 characters
+- [ ] A description that was cut has "..." at the end
+- [ ] The total length with "..." is a maximum of 1024 characters
 
 **Out of scope:**
-- Changing the 1024 char limit itself
-- Multi-line description support
+- A change of the limit of 1024 characters
+- Descriptions with more than one line
 ```
 
 ### Good agent brief (enhancement)
@@ -110,76 +110,74 @@ and append "..." to indicate truncation.
 ## Agent Brief
 
 **Category:** enhancement
-**Summary:** Add `.out-of-scope/` directory support for tracking rejected feature requests
+**Summary:** Record refused feature requests in a folder `.out-of-scope/`
 
 **Current behavior:**
-When a feature request is rejected, the issue is closed with a `wontfix` label
-and a comment. There is no persistent record of the decision or reasoning.
-Future similar requests require the maintainer to recall or search for the
-prior discussion.
+When a maintainer refuses a feature request, the issue is closed with the label
+`wontfix` and a comment. There is no permanent record of the decision or its
+reason. For a similar request, the maintainer must find the old discussion.
 
 **Desired behavior:**
-Rejected feature requests should be documented in `.out-of-scope/<concept>.md`
-files that capture the decision, reasoning, and links to all issues that
-requested the feature. When triaging new issues, these files should be
-checked for matches.
+A file `.out-of-scope/<concept>.md` records each refused feature request. It
+contains the decision, the reason, and links to all the issues that asked for
+the feature. Triage compares each new issue with these files.
 
 **Key interfaces:**
-- Markdown file format in `.out-of-scope/`: each file should have a
-  `# Concept Name` heading, a `**Decision:**` line, a `**Reason:**` line,
-  and a `**Prior requests:**` list with issue links
-- The triage workflow should read all `.out-of-scope/*.md` files early
-  and match incoming issues against them by concept similarity
+- The format of a file in `.out-of-scope/`: a heading `# Concept Name`, a line
+  `**Decision:**`, a line `**Reason:**`, and a list `**Prior requests:**` with
+  links to the issues
+- The triage procedure reads all `.out-of-scope/*.md` files at the start, and
+  compares new issues with them by concept
 
 **Acceptance criteria:**
-- [ ] Closing a feature as wontfix creates/updates a file in `.out-of-scope/`
-- [ ] The file includes the decision, reasoning, and link to the closed issue
-- [ ] If a matching `.out-of-scope/` file already exists, the new issue is
-      appended to its "Prior requests" list rather than creating a duplicate
-- [ ] During triage, existing `.out-of-scope/` files are checked and surfaced
-      when a new issue matches a prior rejection
+- [ ] When a feature is closed as `wontfix`, a file in `.out-of-scope/` is made
+      or updated
+- [ ] The file contains the decision, the reason and a link to the closed issue
+- [ ] If a file for the concept exists, the new issue is added to its list
+      "Prior requests", and there is no second file
+- [ ] If a new issue is similar to a refused request, triage shows the file
 
 **Out of scope:**
-- Automated matching (human confirms the match)
-- Reopening previously rejected features
-- Bug reports (only enhancement rejections go to `.out-of-scope/`)
+- An automatic decision that two requests are the same (a person decides)
+- To open refused features again
+- Bug reports (only refused enhancements go to `.out-of-scope/`)
 ```
 
 ### Good agent brief (PR)
 
-For a PR, "Current behavior" describes the state of the diff, and the brief asks the agent to finish or fix it rather than build from scratch.
+For a PR, "Current behavior" describes the condition of the diff. The brief tells the agent to complete or correct the diff, and not to start from the beginning.
 
 ```markdown
 ## Agent Brief
 
 **Category:** enhancement
-**Summary:** Finish the contributor's `--json` output flag for `triage list`
+**Summary:** Complete the output flag `--json` for `triage list`
 
 **Current behavior:**
-The PR adds a `--json` flag that serializes the issue list to JSON. The happy
-path works and the diff matches the project's command structure. Two gaps
-remain: errors are still printed as human text (not JSON), and the new flag has
-no test coverage.
+The PR adds a flag `--json` that prints the list of issues as JSON. The usual
+case works, and the diff agrees with the command structure of the project. Two
+gaps remain. Errors are printed as text and not as JSON. The new flag has no
+tests.
 
 **Desired behavior:**
-With `--json`, all output (including errors) is well-formed JSON on stdout,
-and the command's exit codes are unchanged. The existing human-readable output
-is untouched when the flag is absent.
+With `--json`, all output on stdout is correct JSON, also for errors. The exit
+codes of the command do not change. Without the flag, the output for people
+does not change.
 
 **Key interfaces:**
-- The command's error path should emit `{ "error": string }` under `--json`
-  instead of the plain-text error
-- Reuse the existing serializer the PR already added; don't introduce a second
+- With `--json`, the error path prints `{ "error": string }` and not text
+- Use the serializer that the PR added. Do not add a second one
 
 **Acceptance criteria:**
-- [ ] `triage list --json` emits valid JSON for both success and error cases
-- [ ] Exit codes match the non-JSON command
-- [ ] A test covers the `--json` success output and one error case
-- [ ] Default (non-JSON) output is byte-for-byte unchanged
+- [ ] `triage list --json` prints correct JSON when it is successful and when
+      it fails
+- [ ] The exit codes are the same as without the flag
+- [ ] A test examines the output of `--json` for a successful case and an error
+- [ ] The output without the flag is the same in each byte
 
 **Out of scope:**
-- Adding `--json` to any other command
-- Changing the JSON shape of the success payload the PR already defined
+- To add `--json` to other commands
+- To change the shape of the JSON that the PR defined for a successful case
 ```
 
 ### Bad agent brief
@@ -198,10 +196,11 @@ The function around line 150 has the issue.
 - src/types.ts (line 42)
 ```
 
-This is bad because:
-- No category
-- Vague description ("the triage thing is broken")
-- References file paths and line numbers that will go stale
-- No acceptance criteria
-- No scope boundaries
-- No description of current vs desired behavior
+This brief is bad for these reasons:
+
+- It has no category.
+- Its description is not clear ("the triage thing is broken").
+- It refers to file paths and line numbers that become incorrect.
+- It has no acceptance criteria.
+- It has no limits for the scope.
+- It does not describe the current behavior and the desired behavior.

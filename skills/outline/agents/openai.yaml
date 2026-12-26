@@ -1,5 +1,5 @@
 interface:
   display_name: "Outline"
-  short_description: "Turn a conversation into a specification and slices"
+  short_description: "Change a conversation into a specification and slices"
 policy:
   allow_implicit_invocation: false

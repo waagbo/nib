@@ -1,11 +1,11 @@
-# Related Repositories
+# Related repositories
 
-Other repositories this one's work depends on knowing. Read them for facts you would otherwise ask the user for: a contract, a type, how a caller uses this repository.
+This repository uses facts from other repositories. Read them for such facts before you ask the user: a contract, a type, or how a caller uses this repository.
 
-- **<name>** (<what it is; when to read it>): `../<name>`. Clone from `<remote>` if missing.
+- **<name>** (<what it is, and when to read it>): `../<name>`. If it does not exist, clone it from `<remote>`.
 
 ## Rules
 
-- **Read its instructions first.** Before reading a related repository's code, read its `AGENTS.md` or `CLAUDE.md`.
-- **A clone can be stale.** Run `git -C <path> fetch` and `git -C <path> status` before trusting it. When it is behind its remote, tell the user; pulling is their call.
-- **Read-only from here.** When a related repository needs a change, tell the user and offer to file an issue in that repository's tracker.
+- **Read its instructions first.** Read the `AGENTS.md` or `CLAUDE.md` of a related repository before you read its code.
+- **A clone can be old.** Run `git -C <path> fetch` and `git -C <path> status` before you use it. If its remote has newer commits, tell the user. The user decides when to pull.
+- **Do not change it from here.** If a related repository must change, tell the user, and offer to make an issue in its tracker.
