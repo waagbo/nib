@@ -1,0 +1,5 @@
+interface:
+  display_name: "Vibe"
+  short_description: "Build a user story in two automated passes"
+policy:
+  allow_implicit_invocation: false

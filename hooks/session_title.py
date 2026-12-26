@@ -22,7 +22,7 @@ import sys
 import tempfile
 import time
 
-COMMANDS = {"setup", "sketch", "experiment", "outline", "implement", "triage", "retro", "report-bug", "user-story", "documentation"}
+COMMANDS = {"setup", "sketch", "experiment", "outline", "implement", "triage", "retro", "report-bug", "user-story", "vibe", "documentation"}
 
 
 def label(command):
@@ -126,8 +126,8 @@ def main():
     own = OWN_TITLE.match(event.get("session_title") or "")
     if event.get("session_title") and not own:
         return log(event, "kept the user's title")
-    # An outline's name already says "Feature:" (once "Outline:"); the command name replaces it.
-    about = re.sub(r"(?i)^(#\d+ )?(?:feature|outline):\s*", r"\1", subject(args, event.get("cwd") or "."))
+    # An issue's name already says "Feature:" (once "Outline:") or "Story:"; the command name replaces it.
+    about = re.sub(r"(?i)^(#\d+ )?(?:feature|outline|story):\s*", r"\1", subject(args, event.get("cwd") or "."))
     if not about and own:
         about = own.group(1) or ""
     title = f"{label(command)}: {about}" if about else label(command)
