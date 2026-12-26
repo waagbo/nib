@@ -57,6 +57,12 @@ describe('editing a card', () => {
     expect(response.body).toEqual({ ...a, title: 'Write notes' });
   });
 
+  test.each(['0001-01-01', '9999-12-31'])('takes the due date %s', async (dueDate) => {
+    const { ada, a } = await setUp();
+
+    expect(await ada.patch(`/api/cards/${a.id}`, { dueDate })).toMatchObject({ status: 200, body: { dueDate } });
+  });
+
   test('with nothing to change answers with the card as it is', async () => {
     const { ada, a } = await setUp();
 
@@ -70,6 +76,7 @@ describe('editing a card', () => {
     ['no description at all', { description: null }],
     ['a date that does not exist', { dueDate: '2027-02-29' }],
     ['the year 0', { dueDate: '0000-01-01' }],
+    ['a year of five digits', { dueDate: '10000-01-01' }],
     ['a date with a time', { dueDate: '2027-03-01T10:00:00Z' }],
     ['an empty date', { dueDate: '' }],
     ['an assignee as text', { assigneeId: '1' }],
@@ -88,7 +95,7 @@ describe('editing a card', () => {
     const { ada, a, cards } = await setUp();
     const stranger = await signUp();
 
-    for (const assigneeId of [stranger.user.id, 999999]) {
+    for (const assigneeId of [stranger.user.id, 999999, 2 ** 31 - 1]) {
       const response = await ada.patch(`/api/cards/${a.id}`, { title: 'New', assigneeId });
 
       expect(response).toMatchObject({ status: 400, body: { error: 'the assignee must be a member of the board' } });

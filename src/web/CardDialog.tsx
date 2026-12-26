@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { MAX_LENGTH } from '../shared/limits.js';
-import type { Card, User } from '../shared/types.js';
+import type { Card, CardFields, User } from '../shared/types.js';
 import styles from './CardDialog.module.css';
 
 /** What a person can change on a card, as the form holds it. */
@@ -11,14 +11,12 @@ const fieldsOf = (card: Card) => ({
   assigneeId: card.assigneeId,
 });
 
-export type CardChanges = Partial<Pick<Card, 'title' | 'description' | 'dueDate' | 'assigneeId'>>;
-
 interface Props {
   card: Card;
   members: User[];
   /** Why the last change failed. */
   error: string | undefined;
-  onSave: (changes: CardChanges) => Promise<boolean>;
+  onSave: (changes: Partial<CardFields>) => Promise<boolean>;
   onDelete: () => Promise<boolean>;
   onClose: () => void;
 }
@@ -52,7 +50,7 @@ export function CardDialog({ card, members, error, onSave, onDelete, onClose }: 
   function save(event: FormEvent) {
     event.preventDefault();
     if (busy || !fields.title.trim()) return;
-    const changes: CardChanges = {};
+    const changes: Partial<CardFields> = {};
     if (fields.title !== opened.title) changes.title = fields.title;
     if (fields.description !== opened.description) changes.description = fields.description;
     if (fields.dueDate !== opened.dueDate) changes.dueDate = fields.dueDate || null;
@@ -74,7 +72,10 @@ export function CardDialog({ card, members, error, onSave, onDelete, onClose }: 
       }}
       // Some browsers close on a second Escape whatever `onCancel` says.
       onClose={(event) => {
-        if (!event.currentTarget.open) onClose();
+        if (event.currentTarget.open) return;
+        // Not while saving: what was typed is needed if that fails.
+        if (busy) event.currentTarget.showModal();
+        else onClose();
       }}
     >
       <form className={styles.form} onSubmit={save}>

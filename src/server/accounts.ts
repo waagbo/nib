@@ -6,7 +6,7 @@ import { clientKey } from './client-key.js';
 import type { Sql } from './db.js';
 import { HttpError } from './errors.js';
 import { rateLimiter, type RateLimits } from './rate-limit.js';
-import { bodyOf, requiredName } from './schemas.js';
+import { anyText, bodyOf, requiredName } from './schemas.js';
 
 declare module 'fastify' {
   interface FastifyRequest {
@@ -106,7 +106,7 @@ export async function accounts(app: FastifyInstance, sql: Sql, { secureCookies, 
     '/api/login',
     {
       schema: bodyOf({
-        email: { type: 'string', maxLength: MAX_LENGTH.email, pattern: '^[^\\u0000]*$' },
+        email: anyText(MAX_LENGTH.email),
         password: { type: 'string' },
       }),
     },

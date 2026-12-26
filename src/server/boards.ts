@@ -1,10 +1,10 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { MAX_LENGTH } from '../shared/limits.js';
-import type { Board, BoardContents, Card, List, User } from '../shared/types.js';
+import type { Board, BoardContents, Card, CardFields, List, User } from '../shared/types.js';
 import type { Accounts } from './accounts.js';
 import type { Sql, Tx } from './db.js';
 import { HttpError } from './errors.js';
-import { bodyOf, description, optionalDate, optionalId, requiredName, requiredTitle } from './schemas.js';
+import { anyText, bodyOf, description, nullableDate, nullableId, requiredName, requiredTitle } from './schemas.js';
 
 /** The largest id PostgreSQL's `integer` holds. */
 const MAX_ID = 2 ** 31 - 1;
@@ -14,15 +14,7 @@ type Resource = 'board' | 'list' | 'card';
 
 const notFound = (what: Resource) => new HttpError(404, `no such ${what}`);
 
-/** The fields of a card that a person fills in. */
-interface CardFields {
-  title?: string;
-  description?: string;
-  dueDate?: string | null;
-  assigneeId?: number | null;
-}
-
-const cardFields = { description, dueDate: optionalDate, assigneeId: optionalId(MAX_ID) };
+const cardFields = { description, dueDate: nullableDate, assigneeId: nullableId(MAX_ID) };
 
 const ownerOnly = () => new HttpError(403, 'only the owner can do that');
 
@@ -180,7 +172,7 @@ export function boards(app: FastifyInstance, sql: Sql, { requireUser }: Accounts
     '/api/boards/:id/members',
     {
       onRequest: [...memberOnly('board').onRequest, requireOwner],
-      schema: bodyOf({ email: { type: 'string', maxLength: MAX_LENGTH.email, pattern: '^[^\\u0000]*$' } }),
+      schema: bodyOf({ email: anyText(MAX_LENGTH.email) }),
     },
     async (request, reply) => {
       const boardId = idFrom(request, 'board');
@@ -239,7 +231,7 @@ export function boards(app: FastifyInstance, sql: Sql, { requireUser }: Accounts
     },
   );
 
-  app.post<{ Body: CardFields & { title: string } }>(
+  app.post<{ Body: Partial<CardFields> & { title: string } }>(
     '/api/lists/:id/cards',
     { ...memberOnly('list'), schema: bodyOf({ title: requiredTitle }, cardFields) },
     async (request, reply) => {
@@ -260,7 +252,7 @@ export function boards(app: FastifyInstance, sql: Sql, { requireUser }: Accounts
     },
   );
 
-  app.patch<{ Body: CardFields }>(
+  app.patch<{ Body: Partial<CardFields> }>(
     '/api/cards/:id',
     { ...memberOnly('card'), schema: bodyOf({}, { title: requiredTitle, ...cardFields }) },
     async (request): Promise<Card> => {

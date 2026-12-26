@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page, type Route } from '@playwright/test';
 import { addCard, boardWithTwoLists, cards, createBoard, drag, list, moved, addList, newEmail, signUp } from './board-page.js';
 
 const dialog = (page: Page) => page.getByRole('dialog', { name: 'Card' });
@@ -113,6 +113,83 @@ test('a failed save says why and keeps what was typed', async ({ page }) => {
   await page.unroute('**/api/cards/*');
   await save(page);
   await expect(cards(page, 'To do')).toHaveText(['Publish notes']);
+});
+
+/** Holds every change to a card until the test lets it through. */
+async function holdCardChanges(page: Page) {
+  const held: Route[] = [];
+  await page.route('**/api/cards/*', (route) => void held.push(route));
+  return held;
+}
+
+test('a card stays open while it is being saved, however often Escape is pressed', async ({ page }) => {
+  await boardWithCard(page);
+  await open(page, 'Write notes');
+  const held = await holdCardChanges(page);
+  await title(page).fill('Publish notes');
+  await button(page, 'Save').click();
+  await expect.poll(() => held.length).toBe(1);
+
+  await expect(button(page, 'Cancel')).toBeDisabled();
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  // A browser that closes it regardless does so after the key press.
+  await page.waitForTimeout(200);
+  await expect(dialog(page)).toBeVisible();
+
+  await held[0]!.abort();
+  await expect(dialog(page).getByRole('alert')).toContainText('could not reach the server');
+  await expect(title(page)).toHaveValue('Publish notes');
+});
+
+test('a failed delete keeps the card open and says why', async ({ page }) => {
+  await boardWithCard(page);
+  await open(page, 'Write notes');
+  await page.route('**/api/cards/*', (route) => route.abort());
+
+  await button(page, 'Delete card').click();
+
+  await expect(dialog(page).getByRole('alert')).toContainText('could not reach the server');
+  await expect(button(page, 'Delete card')).toBeEnabled();
+});
+
+test('a blank title cannot be saved, and saving nothing sends nothing', async ({ page }) => {
+  await boardWithCard(page);
+  await open(page, 'Write notes');
+  const held = await holdCardChanges(page);
+
+  await title(page).fill('  ');
+  await expect(button(page, 'Save')).toBeDisabled();
+
+  await title(page).fill('Write notes');
+  await save(page);
+  expect(held).toHaveLength(0);
+});
+
+test('an assignee who joined since the board was loaded is kept by a save', async ({ page, browser }) => {
+  await boardWithCard(page);
+  const other = await (await browser.newContext()).newPage();
+  await other.goto('/');
+  const email = newEmail();
+  await signUp(other, email, 'Grace');
+  await expect(other.getByRole('heading', { name: 'My boards' })).toBeVisible();
+  const boardId = page.url().split('/').pop();
+  const invited = await (await page.request.post(`/api/boards/${boardId}/members`, { data: { email } })).json();
+  const id = await cardId(page);
+  await page.request.patch(`/api/cards/${id}`, { data: { assigneeId: invited.id } });
+  // Saving the title brings the assignee to this page, but not the member.
+  await open(page, 'Write notes');
+  await title(page).fill('Publish notes');
+  await save(page);
+
+  await open(page, 'Publish notes');
+  await expect(assignee(page).locator('option:checked')).toHaveText('Someone not in the member list');
+  await title(page).fill('Ship notes');
+  await save(page);
+
+  const board = await (await page.request.get(`/api/boards/${boardId}`)).json();
+  expect(board.lists[0].cards[0]).toMatchObject({ title: 'Ship notes', assigneeId: invited.id });
 });
 
 test('a card deleted elsewhere closes when saved, and says so', async ({ page }) => {

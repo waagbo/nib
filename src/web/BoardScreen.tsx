@@ -1,11 +1,11 @@
 import { DragDropContext, Draggable, Droppable, type DropResult } from '@hello-pangea/dnd';
 import { useState } from 'react';
 import { MAX_LENGTH } from '../shared/limits.js';
-import type { BoardContents, Card, List, User } from '../shared/types.js';
+import type { BoardContents, Card, CardFields, List, User } from '../shared/types.js';
 import { AddForm } from './AddForm.js';
 import { api } from './api.js';
 import styles from './BoardScreen.module.css';
-import { CardDialog, type CardChanges } from './CardDialog.js';
+import { CardDialog } from './CardDialog.js';
 import { CardFace } from './CardFace.js';
 import { Members } from './Members.js';
 import { navigate } from './navigation.js';
@@ -91,7 +91,7 @@ export function BoardScreen({ boardId, onSignedOut }: { boardId: number; onSigne
       });
     });
 
-  const saveCard = (cardId: number, changes: CardChanges) =>
+  const saveCard = (cardId: number, changes: Partial<CardFields>) =>
     change(async () => {
       const card = await api.patch<Card>(`/api/cards/${cardId}`, changes);
       return (current) => withCard(current, card);
