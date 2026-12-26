@@ -24,8 +24,8 @@ The browser command builds the app first. To run one API test file, run `npx vit
 | Part | API | Browser | By hand | Not tested |
 | ---- | --- | ------- | ------- | ---------- |
 | Accounts | sign-up, login, logout, session end, cookie flags, limit for failed logins, input limits, stored hashes | sign-up, login, logout, ended session | | removal of old sessions from the database (the server does not remove them) |
-| Boards | create and open, add Lists and Cards, edit, move and delete Cards, moves and deletions at the same time, access check, input limits | add and open | | a large Board |
-| Web app | | drag with mouse and keyboard, reload, quick moves, failed move, failed add, canceled drag, open, edit and delete a Card, failed save, no open after a drag, passed due dates in two time zones, field limits | | touch (drag and open), phone width, browsers other than Chrome, the start distance of a mouse drag, due date marks on a Board that stays open after midnight |
+| Boards | create and open, add Lists and Cards, edit, move and delete Cards, moves and deletions at the same time, access check, input limits, invite, remove and leave, Owner-only actions, Assignees, removal at the same time as a change | add and open, invite, remove, leave, assign, Members with the same name, failed removal, ended session | | a large Board |
+| Web app | | drag with mouse and keyboard, reload, quick moves, failed move, failed add, canceled drag, open, edit and delete a Card, failed save, no open after a drag, passed due dates in two time zones, field limits | | touch (drag and open), phone width, browsers other than Chrome, the start distance of a mouse drag, due date marks on a Board that stays open after midnight, changes by a different Member before a reload, except a refused Assignee |
 | Server start | existing tables keep their data | start on an empty database | install, build and start, default port | the message for a missing `DATABASE_URL` |
 
 ## Manual checks

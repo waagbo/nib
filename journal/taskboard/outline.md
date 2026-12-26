@@ -52,6 +52,9 @@ The planned structure and its security are in `docs/architecture.md`. ADR-0001 g
 - The server keeps the order consistent when two moves arrive at the same time.
 - Each List and each Card has a whole number as its position, from 0 with no gaps.
 - Each change of the order locks the row of the Board in one transaction. The database refuses a double position.
+- Only an Owner learns if an email has a User: a Member who is not the Owner gets 403 for each invitation.
+- "Remove" and "Leave board" do not ask for confirmation.
+- Where two Members have the same name, the screen also shows the email.
 - A name of a User, a Board or a List has a maximum of 100 characters. A Card title has a maximum of 200.
 - The server removes spaces around names and titles. A blank name or title gets 400.
 - A description has a maximum of 10,000 characters. The server counts Unicode characters, and keeps spaces and line breaks.
@@ -98,7 +101,7 @@ The planned structure and its security are in `docs/architecture.md`. ADR-0001 g
   - The Board shows the due date, and clearly marks a passed date. A due date of today is not passed.
   - A Member can delete a Card, and the other Cards in the List close the gap. The gap closes also during moves at the same time.
   - A User who is not a Member gets 404 when they change or delete a Card. A request without a session gets 401.
-- [ ] **3. Members**: the Owner invites and removes people, and Members get Cards.
+- [x] **3. Members**: the Owner invites and removes people, and Members get Cards.
   - The Owner can invite a User by email, without regard to letter case. The answer is 201 with the User.
   - An email that no User has gets 404 with "no user with this email". A second invitation of a Member gets 409.
   - The Owner can remove a Member. A Member who is not the Owner gets 403 for an invitation or a removal of a different Member.
@@ -110,9 +113,16 @@ The planned structure and its security are in `docs/architecture.md`. ADR-0001 g
   - `POST /api/lists/:id/cards` and `PATCH /api/cards/:id` accept `assigneeId`. A User who is not a Member gets 400.
   - When a Member leaves or is removed, their Cards on this Board have no Assignee. This is also true during a change at the same time.
 - [ ] **4. Manage Boards and Lists**: rename and delete Boards, and rename, reorder and delete Lists.
-  - Only the Owner can rename or delete a Board, and the deletion asks for confirmation.
-  - Each Member can rename, reorder and delete Lists. The deletion of a List also deletes its Cards.
-  - A move or a deletion of a List leaves the positions of the Lists with no gaps.
+  - The Owner can rename a Board. A Member who is not the Owner gets 403.
+  - The Owner can delete a Board after a confirmation on the screen. Its Lists, Cards and Members go with it. Then the Owner sees "My boards".
+  - A Member who is not the Owner gets 403 for the deletion, and sees no controls to rename or delete.
+  - Each Member can rename a List, move it left and right, and delete it. The deletion of a List also deletes its Cards.
+  - The screen asks for confirmation before it deletes a List that has Cards.
+  - `PATCH /api/lists/:id` accepts `name`, `position` or both. A position after the end puts the List last.
+  - A move or a deletion of a List leaves the positions of the Lists with no gaps, also during changes at the same time.
+  - A new Card or a moved Card for a List that was deleted at the same time gets 404, not 500.
+  - A new name obeys the same limits as at creation.
+  - A User who is not a Member gets 404 for these requests. A request without a session gets 401.
 - [ ] **5. Phone and finish**: the app is tidy, and it operates well on a phone.
   - At a phone width, a User can read the Board and drag a Card.
   - The README tells how to run the app.
