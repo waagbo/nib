@@ -28,7 +28,7 @@ interface Props {
 export function Lists({ boardId, lists, members, busy, onAdd, onRename, onMove, onDelete, onAddCard, onDropList, onDropCard }: Props) {
   const [name, setName] = useState("");
   const today = useToday();
-  const { shown, active, context } = useBoardDrag(lists, { onMoveList: onDropList, onMoveCard: onDropCard });
+  const { shown, active, dndProps } = useBoardDrag(lists, { onMoveList: onDropList, onMoveCard: onDropCard });
   const draggedList = active?.type === "list" ? shown.find((list) => list.id === active.listId) : undefined;
   const draggedCard =
     active?.type === "card" ? shown.flatMap((list) => list.cards).find((card) => card.id === active.cardId) : undefined;
@@ -42,7 +42,7 @@ export function Lists({ boardId, lists, members, busy, onAdd, onRename, onMove, 
   return (
     <div className="lists">
       {/* Measured throughout, since a Card changing List changes the heights of both. */}
-      <DndContext {...context} measuring={{ droppable: { strategy: MeasuringStrategy.Always } }}>
+      <DndContext {...dndProps} measuring={{ droppable: { strategy: MeasuringStrategy.Always } }}>
         <SortableContext items={shown.map((list) => listDragId(list.id))} strategy={horizontalListSortingStrategy}>
           {shown.map((list, index) => (
             <ListView

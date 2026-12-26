@@ -24,7 +24,7 @@ export const cardDragId = (id: number) => `card-${id}`;
 
 const dataOf = (item: { data: { current?: object } }) => item.data.current as DragData;
 
-/** A List lands on the nearest List. A Card lands in the List whose column the pointer is in. */
+/** A List lands on the nearest List. A Card lands in the List under or above the pointer. */
 const collisionDetection: CollisionDetection = (args) => {
   const lists = args.droppableContainers.filter((each) => dataOf(each).type === "list");
   if (dataOf(args.active).type === "list") return closestCenter({ ...args, droppableContainers: lists });
@@ -32,17 +32,17 @@ const collisionDetection: CollisionDetection = (args) => {
   if (!pointer) return [];
   // A short List takes a drop as far down as the longest one reaches.
   const bottom = Math.max(...lists.map((each) => args.droppableRects.get(each.id)?.bottom ?? 0));
-  const column = lists.find((each) => {
+  const under = lists.find((each) => {
     const rect = args.droppableRects.get(each.id);
     return rect && pointer.x >= rect.left && pointer.x <= rect.right && pointer.y >= rect.top && pointer.y <= bottom;
   });
-  // Outside every column, it stays where it is shown: a drop saves what is on the screen.
-  if (!column) return [{ id: args.active.id }];
+  // Outside every List, it stays where it is shown: a drop saves what is on the screen.
+  if (!under) return [{ id: args.active.id }];
   const cards = args.droppableContainers.filter((each) => {
     const data = dataOf(each);
-    return data.type === "card" && data.listId === dataOf(column).listId;
+    return data.type === "card" && data.listId === dataOf(under).listId;
   });
-  return cards.length ? closestCenter({ ...args, droppableContainers: cards }) : [{ id: column.id }];
+  return cards.length ? closestCenter({ ...args, droppableContainers: cards }) : [{ id: under.id }];
 };
 
 const listWith = (lists: ListWithCards[], cardId: number) => lists.find((list) => list.cards.some((card) => card.id === cardId));
@@ -151,7 +151,7 @@ export function useBoardDrag(lists: ListWithCards[], { onMoveList, onMoveCard }:
   return {
     shown,
     active,
-    context: {
+    dndProps: {
       sensors,
       collisionDetection,
       // Slower and nearer the edge than usual: on a phone, the next List starts close to the edge.
