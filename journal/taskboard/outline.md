@@ -27,6 +27,7 @@ The web app described in [the design](../../docs/design.md). Users sign up, make
 - Only the owner renames or deletes a board and adds or removes other members. Every member can do everything with lists and cards.
 - A member can remove themselves. The owner cannot leave or hand over ownership.
 - A non-member gets 404 for a board and everything on it. A member who tries an owner-only action gets 403.
+- With no live updates, a removed user learns it at their next action or reload.
 - Adding a member takes effect at once, and the person must already have signed up. Members see each other's name and email.
 - Passwords have at least 8 characters. Emails ignore letter case.
 - Sessions last 30 days, and only a hash of the token is stored. Logging out deletes the session.
@@ -90,7 +91,7 @@ Labels, comments, attachments, notifications, search, live updates, email of any
   - Each screen shows a loading state, an empty state where it can be empty, and a message with a retry when loading fails.
   - A failed or timed-out create keeps the typed text. A failed move puts the card back. The board then shows what the server has.
   - An expired or logged-out session sends the user to the log-in screen.
-- [ ] **2. Share a board**: the owner adds a user by email, both work on the board, and membership can end.
+- [x] **2. Share a board**: the owner adds a user by email, both work on the board, and membership can end.
   - The owner adds a member by email, and the board appears on that user's My boards. An unknown email gets 404, and an existing member gets 409.
   - The board shows its members. The owner removes a member, who then gets 404. A member can leave. The owner cannot be removed.
   - A member who adds or removes someone else gets 403.
@@ -100,7 +101,8 @@ Labels, comments, attachments, notifications, search, live updates, email of any
   - Title, description, due date and assignee can be changed and cleared, as in the design. Only a member can be the assignee.
   - `POST /api/lists/:id/cards` also takes the other fields, as in the design. Today it ignores them.
   - The card on the board shows its title, its due date (marked when overdue) and its assignee.
-  - Removing a member unassigns their cards.
+  - Removing a member, and leaving, unassign their cards in the same locked change.
+  - A card save that finds nothing reloads the board, so lost access is noticed.
   - A failed save keeps the unsaved text, closing with unsaved changes asks first, and so does deleting.
   - A card deleted by someone else gives a message and reloads the board.
 - [ ] **4. Tidy up boards and lists**: rename and delete boards, and rename, reorder and delete lists.

@@ -22,6 +22,6 @@ Set `TEST_DATABASE_URL` to a PostgreSQL database that the tests can write to. It
 | ---- | --------- | ------------- | ----------- |
 | API | input checks and their limits, 401, slow request bodies | | the answer 500 for an unknown error |
 | Accounts | sign up, log in, log out, session expiry after 30 days | logging out and in again | |
-| Boards | create, add, move, order without gaps, concurrent changes, non-members get 404 | a board of a different user | the second membership check after the lock, one consistent read of a board |
+| Boards | create, add, move, order without gaps, concurrent changes, non-members get 404, add, remove and leave, owner-only actions | a board of a different user, sharing a board, removal while the user is on it | one consistent read of a board, the same board opened again before a slow leave ends |
 | Database | down at startup or later, slow, cut during a change, recreated empty | tables on an empty database, data after a restart | two servers that prepare the tables at the same time, the limit for an idle transaction, only some tables lost |
 | Web app | | drag and drop, loading, retry, failed creates and moves, ended session | duplicate after a lost answer, drag with the keyboard, cancel of a drag, no drag during a save, other browsers than Chromium, phones |
