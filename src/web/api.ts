@@ -1,14 +1,16 @@
 /** The one way the browser talks to the server, so that every screen meets errors the same way. */
 
 import type { Board } from "../server/access.js";
+import type { Card } from "../server/cards.js";
 import type { List } from "../server/lists.js";
 import type { User } from "../server/sessions.js";
 
-export type { Board, List, User };
+export type { Board, Card, List, User };
+
+export type CardChanges = Partial<Pick<Card, "title" | "description" | "dueDate">>;
 
 export interface ListWithCards extends List {
-  /** Cards cannot be added yet. */
-  cards: never[];
+  cards: Card[];
 }
 
 export interface BoardDetails extends Board {
@@ -68,6 +70,9 @@ export const api = {
   changeList: (listId: number, changes: { name?: string; position?: number }) =>
     request<List>("PATCH", `/lists/${listId}`, changes),
   deleteList: (listId: number) => request<void>("DELETE", `/lists/${listId}`),
+  addCard: (listId: number, title: string) => request<Card>("POST", `/lists/${listId}/cards`, { title }),
+  changeCard: (cardId: number, changes: CardChanges) => request<Card>("PATCH", `/cards/${cardId}`, changes),
+  deleteCard: (cardId: number) => request<void>("DELETE", `/cards/${cardId}`),
 };
 
 export const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));

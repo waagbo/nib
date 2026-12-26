@@ -3,7 +3,7 @@ import { api, ApiError, messageOf, onSessionEnded, type User } from "./api.js";
 import { BoardScreen } from "./BoardScreen.js";
 import { LoginScreen } from "./LoginScreen.js";
 import { MyBoardsScreen } from "./MyBoardsScreen.js";
-import { useOpenBoardId } from "./route.js";
+import { useOpenIds } from "./route.js";
 import { TopBar } from "./TopBar.js";
 
 type Session = { state: "loading" } | { state: "failed"; message: string } | { state: "out" } | { state: "in"; user: User };
@@ -11,7 +11,7 @@ type Session = { state: "loading" } | { state: "failed"; message: string } | { s
 export function App() {
   const [session, setSession] = useState<Session>({ state: "loading" });
 
-  const boardId = useOpenBoardId();
+  const { boardId, cardId } = useOpenIds();
 
   const load = useCallback(async () => {
     try {
@@ -69,7 +69,7 @@ export function App() {
               setSession({ state: "out" });
             }}
           />
-          {boardId ? <BoardScreen key={boardId} boardId={boardId} user={session.user} /> : <MyBoardsScreen />}
+          {boardId ? <BoardScreen key={boardId} boardId={boardId} cardId={cardId} user={session.user} /> : <MyBoardsScreen />}
         </Fragment>
       );
   }

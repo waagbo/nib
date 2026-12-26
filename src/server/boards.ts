@@ -1,6 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import type pg from "pg";
 import { boardColumns, boardNotFound, boardsOf, idFrom, requireMember, requireOwner, type Board } from "./access.js";
+import { cardsOn } from "./cards.js";
 import { HttpError } from "./errors.js";
 import { emailField, nameField } from "./input.js";
 import { listsOf } from "./lists.js";
@@ -38,8 +39,12 @@ export function boardRoutes(app: FastifyInstance, pool: pg.Pool) {
       [board.id],
     );
     const lists = await listsOf(pool, board.id);
-    // Nothing can add a Card yet.
-    return { ...board, members, lists: lists.map((list) => ({ ...list, cards: [] })) };
+    const cards = await cardsOn(pool, board.id);
+    return {
+      ...board,
+      members,
+      lists: lists.map((list) => ({ ...list, cards: cards.filter((card) => card.listId === list.id) })),
+    };
   });
 
   app.patch<ById>("/api/boards/:id", async (request) => {

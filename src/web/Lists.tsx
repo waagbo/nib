@@ -1,7 +1,10 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { ListWithCards } from "./api.js";
+import { formatDate, useToday } from "./dates.js";
+import { cardHref } from "./route.js";
 
 interface Props {
+  boardId: number;
   lists: ListWithCards[];
   busy: boolean;
   /** Each of these answers whether the change was saved. */
@@ -9,11 +12,13 @@ interface Props {
   onRename: (list: ListWithCards, name: string) => Promise<boolean>;
   onMove: (list: ListWithCards, position: number) => Promise<boolean>;
   onDelete: (list: ListWithCards) => void;
+  onAddCard: (list: ListWithCards, title: string) => Promise<boolean>;
 }
 
 /** The Lists of a Board side by side, and a way to add one. */
-export function Lists({ lists, busy, onAdd, onRename, onMove, onDelete }: Props) {
+export function Lists({ boardId, lists, busy, onAdd, onRename, onMove, onDelete, onAddCard }: Props) {
   const [name, setName] = useState("");
+  const today = useToday();
 
   async function add(event: FormEvent) {
     event.preventDefault();
@@ -26,13 +31,16 @@ export function Lists({ lists, busy, onAdd, onRename, onMove, onDelete }: Props)
       {lists.map((list, index) => (
         <ListView
           key={list.id}
+          boardId={boardId}
           list={list}
+          today={today}
           first={index === 0}
           last={index === lists.length - 1}
           busy={busy}
           onRename={(newName) => onRename(list, newName)}
           onMove={(by) => void onMove(list, index + by)}
           onDelete={() => onDelete(list)}
+          onAddCard={(title) => onAddCard(list, title)}
         />
       ))}
       <form className="list add-list" onSubmit={add} noValidate>
@@ -49,7 +57,9 @@ export function Lists({ lists, busy, onAdd, onRename, onMove, onDelete }: Props)
 }
 
 interface ListViewProps {
+  boardId: number;
   list: ListWithCards;
+  today: string;
   first: boolean;
   last: boolean;
   busy: boolean;
@@ -57,9 +67,12 @@ interface ListViewProps {
   /** -1 is one to the left, 1 one to the right. */
   onMove: (by: -1 | 1) => void;
   onDelete: () => void;
+  onAddCard: (title: string) => Promise<boolean>;
 }
 
-function ListView({ list, first, last, busy, onRename, onMove, onDelete }: ListViewProps) {
+function ListView({ boardId, list, today, first, last, busy, onRename, onMove, onDelete, onAddCard }: ListViewProps) {
+  /** The title of the Card being added. */
+  const [title, setTitle] = useState("");
   const [menuOpen, setMenuOpen] = useState(false);
   /** While renaming: the name as it was when renaming began, and as typed so far. */
   const [renaming, setRenaming] = useState<{ from: string; to: string }>();
@@ -79,6 +92,12 @@ function ListView({ list, first, last, busy, onRename, onMove, onDelete }: ListV
     event.preventDefault();
     // An untouched name is not sent: it could overwrite a colleague's newer one.
     if (renaming!.to === renaming!.from || (await onRename(renaming!.to))) setRenaming(undefined);
+  }
+
+  async function addCard(event: FormEvent) {
+    event.preventDefault();
+    // A refused title stays, to be corrected.
+    if (await onAddCard(title)) setTitle("");
   }
 
   /** A choice in the menu closes it. */
@@ -138,6 +157,35 @@ function ListView({ list, first, last, busy, onRename, onMove, onDelete }: ListV
           </button>
         </div>
       )}
+      <ul className="cards">
+        {list.cards.map((card) => {
+          const overdue = card.dueDate !== null && card.dueDate < today;
+          return (
+            <li key={card.id}>
+              <a className={overdue ? "card overdue" : "card"} href={cardHref(boardId, card.id)}>
+                <span>{card.title}</span>
+                {card.dueDate && (
+                  <small>
+                    {overdue ? "Overdue: " : "Due "}
+                    {formatDate(card.dueDate)}
+                  </small>
+                )}
+              </a>
+            </li>
+          );
+        })}
+      </ul>
+      <form className="add-card" onSubmit={addCard} noValidate>
+        <input
+          aria-label={`Title of a new card in ${list.name}`}
+          value={title}
+          onChange={(e) => setTitle(e.target.value)}
+          placeholder="New card"
+        />
+        <button type="submit" className="secondary" disabled={busy}>
+          Add
+        </button>
+      </form>
     </section>
   );
 }

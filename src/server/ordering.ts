@@ -1,6 +1,6 @@
 /**
  * The one place that keeps positions numbered from 0 without gaps. Every change to the order of
- * a Board's Lists (and later of a List's Cards) goes through it, inside a transaction. Each
+ * a Board's Lists and of a List's Cards goes through it, inside a transaction. Each
  * change first locks the row that holds the items, so that changes to one order take turns.
  */
 import type pg from "pg";
@@ -13,6 +13,7 @@ export interface Order {
 }
 
 export const listOrder: Order = { table: "lists", parentTable: "boards", parentColumn: "board_id" };
+export const cardOrder: Order = { table: "cards", parentTable: "lists", parentColumn: "list_id" };
 
 /** Makes this change and every other to the same order take turns. False when the parent is gone. */
 async function lock(client: pg.PoolClient, order: Order, parentId: number): Promise<boolean> {

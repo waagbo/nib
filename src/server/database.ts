@@ -39,6 +39,17 @@ const migrations = [
     UNIQUE (board_id, position) DEFERRABLE INITIALLY DEFERRED
   );
   `,
+  `
+  CREATE TABLE cards (
+    id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    list_id integer NOT NULL REFERENCES lists ON DELETE CASCADE,
+    title text NOT NULL,
+    description text NOT NULL,
+    due_date date,
+    position integer NOT NULL CHECK (position >= 0),
+    UNIQUE (list_id, position) DEFERRABLE INITIALLY DEFERRED
+  );
+  `,
 ];
 
 export async function openDatabase(connectionString: string): Promise<pg.Pool> {

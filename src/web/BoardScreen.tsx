@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
-import { api, ApiError, messageOf, type List, type User } from "./api.js";
+import { api, ApiError, messageOf, type Card, type CardChanges, type List, type User } from "./api.js";
+import { CardDialog } from "./CardDialog.js";
 import { Lists } from "./Lists.js";
 import { LoadState } from "./LoadState.js";
 import { Members } from "./Members.js";
+import { boardHref, cardHref } from "./route.js";
 import { useLoaded } from "./useLoaded.js";
 import { useOnScreen } from "./useOnScreen.js";
 
-export function BoardScreen({ boardId, user }: { boardId: string; user: User }) {
+export function BoardScreen({ boardId, cardId, user }: { boardId: string; cardId?: string; user: User }) {
   const load = useCallback(() => api.board(boardId), [boardId]);
   const { data: board, setData: setBoard, error, reload } = useLoaded(load);
   /** The name being typed, while renaming. */
@@ -15,6 +17,27 @@ export function BoardScreen({ boardId, user }: { boardId: string; user: User }) 
   const [busy, setBusy] = useState(false);
   const onScreen = useOnScreen();
   const errorRef = useRef<HTMLParagraphElement>(null);
+  const openList = board?.lists.find((list) => list.cards.some((card) => String(card.id) === cardId));
+  const openCard = openList?.cards.find((card) => String(card.id) === cardId);
+  /** Whether the open Card was opened from the Board, so that Back leads there. */
+  const openedHere = useRef(false);
+  const wasOnBoard = useRef(false);
+  useEffect(() => {
+    if (!cardId) wasOnBoard.current = true;
+    openedHere.current = Boolean(cardId) && wasOnBoard.current;
+  }, [cardId]);
+
+  // What went wrong before a Card was opened is not about that Card.
+  useEffect(() => {
+    if (cardId) setSaveError("");
+  }, [cardId]);
+
+  function closeCard() {
+    if (openedHere.current) {
+      openedHere.current = false;
+      history.back();
+    } else location.replace(boardHref(Number(boardId)));
+  }
 
   // On a phone, the button that failed can be a screenful below the message.
   useEffect(() => {
@@ -44,7 +67,7 @@ export function BoardScreen({ boardId, user }: { boardId: string; user: User }) 
       await reload();
     });
 
-  /** A change to the Lists. The server numbers them, so the Board is fetched again after it. */
+  /** A change to the Lists or their Cards. The server numbers them, so the Board is fetched again after it. */
   const saveList = (failure: string, change: () => Promise<unknown>) =>
     save(failure, async () => {
       await change();
@@ -54,6 +77,29 @@ export function BoardScreen({ boardId, user }: { boardId: string; user: User }) 
   function deleteList(list: List) {
     if (!confirm(`Delete the list “${list.name}” and its cards? This cannot be undone.`)) return;
     void saveList("The list was not deleted.", () => api.deleteList(list.id));
+  }
+
+  /** A change made from the open Card, which closes it once saved, or once the Card turns out to be gone. */
+  function saveCard(card: Card, failure: string, change: () => Promise<unknown>) {
+    // The User may have left the Card, with Back, while the request was under way.
+    const close = () => {
+      if (onScreen.current && location.hash === cardHref(Number(boardId), card.id)) closeCard();
+    };
+    void save(failure, async () => {
+      try {
+        await change();
+      } catch (error) {
+        if (error instanceof ApiError && error.status === 404) close();
+        throw error;
+      }
+      close();
+      await reload();
+    });
+  }
+
+  function deleteCard(card: Card) {
+    if (!confirm(`Delete the card “${card.title}”? This cannot be undone.`)) return;
+    saveCard(card, "The card was not deleted.", () => api.deleteCard(card.id));
   }
 
   function removeMember(member: User) {
@@ -99,7 +145,8 @@ export function BoardScreen({ boardId, user }: { boardId: string; user: User }) 
       <a className="back" href="#/">
         ← My boards
       </a>
-      {saveError && (
+      {/* While a Card is open, it covers this, and says so itself. */}
+      {saveError && !openCard && (
         <p className="error" role="alert" ref={errorRef}>
           {saveError}
         </p>
@@ -145,14 +192,36 @@ export function BoardScreen({ boardId, user }: { boardId: string; user: User }) 
               </button>
             </form>
           )}
+          {cardId && !openCard && !saveError && (
+            <p className="error" role="alert">
+              That card does not exist. <a href={boardHref(board.id)}>Close</a>
+            </p>
+          )}
           <Lists
+            boardId={board.id}
             lists={board.lists}
             busy={busy}
             onAdd={(name) => saveList("The list was not added.", () => api.addList(boardId, name))}
             onRename={(list, name) => saveList("The new name was not saved.", () => api.changeList(list.id, { name }))}
             onMove={(list, position) => saveList("The list was not moved.", () => api.changeList(list.id, { position }))}
             onDelete={deleteList}
+            onAddCard={(list, title) => saveList("The card was not added.", () => api.addCard(list.id, title))}
           />
+          {openCard && (
+            <CardDialog
+              key={openCard.id}
+              card={openCard}
+              listName={openList!.name}
+              busy={busy}
+              error={saveError}
+              onSave={(changes) => saveCard(openCard, "The card was not saved.", () => api.changeCard(openCard.id, changes))}
+              onDelete={() => deleteCard(openCard)}
+              onClose={() => {
+                setSaveError("");
+                closeCard();
+              }}
+            />
+          )}
           <Members
             board={board}
             user={user}

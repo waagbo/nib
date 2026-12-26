@@ -13,7 +13,7 @@ export function textField(
   if (typeof raw !== "string") throw new HttpError(400, `Enter the ${name}`);
   const value = trim ? raw.trim() : raw;
   const length = [...value].length;
-  if (length === 0) throw new HttpError(400, `Enter the ${name}`);
+  if (length === 0 && min > 0) throw new HttpError(400, `Enter the ${name}`);
   if (length < min) throw new HttpError(400, `The ${name} must be at least ${min} characters`);
   if (length > max) throw new HttpError(400, `The ${name} can be at most ${max} characters`);
   // PostgreSQL cannot store this character in text.
@@ -26,6 +26,23 @@ export const emailField = (body: unknown) => textField(body, "email", { max: 254
 
 /** The name of a Board or a List. */
 export const nameField = (body: unknown) => textField(body, "name", { max: 100, trim: true });
+
+export const titleField = (body: unknown) => textField(body, "title", { max: 200, trim: true });
+
+/** A Card's description, kept as typed. It may be empty. */
+export const descriptionField = (body: unknown) => textField(body, "description", { min: 0, max: 10_000 });
+
+/** Reads a due date: a calendar date such as 2027-03-01, or null for none. Or answers 400. */
+export function dueDateField(body: unknown): string | null {
+  const value = field(body, "dueDate");
+  if (value === null) return null;
+  // Date reads 30 February as 2 March, so a real date is one that comes back unchanged. PostgreSQL has no year 0.
+  const time = typeof value === "string" && /^\d{4}-\d\d-\d\d$/.test(value) && !value.startsWith("0000") ? Date.parse(value) : NaN;
+  if (Number.isNaN(time) || new Date(time).toISOString().slice(0, 10) !== value) {
+    throw new HttpError(400, "The due date must be a date such as 2027-03-01, or null");
+  }
+  return value;
+}
 
 /** A field of a JSON body, whatever its type. Undefined when it is not there. */
 export function field(body: unknown, name: string): unknown {

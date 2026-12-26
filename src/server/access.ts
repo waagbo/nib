@@ -20,6 +20,8 @@ export const boardNotFound = () => new HttpError(404, "That board does not exist
 
 export const listNotFound = () => new HttpError(404, "That list does not exist");
 
+export const cardNotFound = () => new HttpError(404, "That card does not exist");
+
 /** An id from a path. Anything PostgreSQL could not hold as an id belongs to nothing. */
 export function idFrom(value: string): number | undefined {
   const id = /^\d+$/.test(value) ? Number(value) : 0;
@@ -69,4 +71,21 @@ export async function requireListMember(pool: pg.Pool, user: User, listId: strin
     if (rows[0]) return rows[0];
   }
   throw listNotFound();
+}
+
+/** The List a Card is in, for a Member of the Board it is on. */
+export async function requireCardMember(pool: pg.Pool, user: User, cardId: string): Promise<{ id: number; listId: number }> {
+  const id = idFrom(cardId);
+  if (id !== undefined) {
+    const { rows } = await pool.query<{ id: number; listId: number }>(
+      `SELECT cards.id, cards.list_id AS "listId"
+       FROM cards
+       JOIN lists ON lists.id = cards.list_id
+       JOIN board_members ON board_members.board_id = lists.board_id
+       WHERE board_members.user_id = $1 AND cards.id = $2`,
+      [user.id, id],
+    );
+    if (rows[0]) return rows[0];
+  }
+  throw cardNotFound();
 }
