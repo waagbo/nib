@@ -100,6 +100,8 @@ export function Lists({ path, lists, members, onLists, reloadOrLeave, saving }: 
     const saved = await change(async () => {
       const answer = await api<Card>('PATCH', `/cards/${id}`, changes)
       updateCards(listId, (cards) => cards.map((card) => (card.id === id ? answer : card)))
+      // A teammate may have given it to someone who joined after this screen loaded.
+      if (answer.assigneeId !== null && !names.has(answer.assigneeId)) await reloadOrLeave()
     })
     if (saved) setOpenId(undefined)
   }

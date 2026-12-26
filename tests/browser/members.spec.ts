@@ -1,20 +1,9 @@
-import { expect, test, type Browser, type Page } from '@playwright/test'
-import { newUser, signUp } from './users.js'
+import { expect, test, type Page } from '@playwright/test'
+import { newUser, signUp, someoneElse } from './users.js'
 
 const heading = (page: Page, name: string) => page.getByRole('heading', { name, exact: true })
 const members = (page: Page) => page.getByRole('list', { name: 'Members' }).getByRole('listitem')
 const overflow = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
-
-/** Another person, logged in on their own device. */
-async function someoneElse(browser: Browser, name: string) {
-  const context = await browser.newContext()
-  const page = await context.newPage()
-  const user = { ...newUser(), name }
-  await page.goto('/login')
-  await signUp(page, user)
-  await expect(heading(page, 'My boards')).toBeVisible()
-  return { page, user }
-}
 
 async function invite(page: Page, email: string) {
   await page.getByLabel('Email').fill(email)

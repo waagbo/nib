@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { newUser, signUp } from './users.js'
+import { signUp, someoneElse } from './users.js'
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 const cards = (page: Page) => page.getByRole('list', { name: 'Cards in To do' }).getByRole('listitem')
@@ -7,17 +7,11 @@ const dialog = (page: Page) => page.getByRole('dialog', { name: 'Card' })
 const assignee = (page: Page) => dialog(page).getByLabel('Assignee')
 const open = (page: Page) => cards(page).getByRole('button', { name: 'Write brief' }).click()
 
-const grace = { ...newUser(), name: 'Grace Hopper' }
+let grace: Awaited<ReturnType<typeof someoneElse>>['user']
 
 /** Ada's Board, with Grace as a Member and one Card. Grace signs up first, elsewhere. */
 test.beforeEach(async ({ page, browser }) => {
-  grace.email = newUser().email
-  const elsewhere = await browser.newContext()
-  const theirs = await elsewhere.newPage()
-  await theirs.goto('/login')
-  await signUp(theirs, grace)
-  await expect(theirs.getByRole('heading', { name: 'My boards' })).toBeVisible()
-  await elsewhere.close()
+  grace = (await someoneElse(browser, 'Grace Hopper')).user
 
   await page.goto('/login')
   await signUp(page)
@@ -83,17 +77,8 @@ test('choosing someone who has just left says so, and no longer offers them', as
 
 test('Members who share a name can be told apart, and long names fit the screen', async ({ page, browser }) => {
   const name = 'W'.repeat(100)
-  const twins = [
-    { ...newUser(), name },
-    { ...newUser(), name },
-  ]
+  const twins = [(await someoneElse(browser, name)).user, (await someoneElse(browser, name)).user]
   for (const twin of twins) {
-    const elsewhere = await browser.newContext()
-    const theirs = await elsewhere.newPage()
-    await theirs.goto('/login')
-    await signUp(theirs, twin)
-    await expect(theirs.getByRole('heading', { name: 'My boards' })).toBeVisible()
-    await elsewhere.close()
     await page.getByLabel('Email').fill(twin.email)
     await button(page, 'Invite').click()
     await expect(page.getByRole('list', { name: 'Members' }).getByText(twin.email)).toBeVisible()
@@ -107,4 +92,24 @@ test('Members who share a name can be told apart, and long names fit the screen'
 
   await expect(cards(page)).toContainText(`Assignee: ${name} (${twins[1]!.email})`)
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0)
+})
+
+test('saving shows an Assignee who became a Member after the Board was loaded', async ({ page, context, browser }) => {
+  const alan = (await someoneElse(browser, 'Alan Turing')).user
+  const other = await context.newPage()
+  await other.goto(page.url())
+  await other.getByLabel('Email').fill(alan.email)
+  await button(other, 'Invite').click()
+  await open(other)
+  await assignee(other).selectOption('Alan Turing')
+  await button(other, 'Save').click()
+  await expect(dialog(other)).toBeHidden()
+
+  await open(page)
+  await dialog(page).getByLabel('Description').fill('One page')
+  await button(page, 'Save').click()
+
+  await expect(cards(page)).toContainText('Assignee: Alan Turing')
+  await open(page)
+  await expect(assignee(page).locator('option:checked')).toHaveText('Alan Turing')
 })
