@@ -19,11 +19,11 @@ The tests need PostgreSQL. They use `TEST_DATABASE_URL`, or else `DATABASE_URL`,
 | Part | API | Browser | By hand | Not covered |
 | ---- | --- | ------- | ------- | ----------- |
 | Users | sign-up, login, logout, input limits, session cookie, expired session, `TRUST_PROXY` cookie | sign-up, login, logout, failed requests, long password | | limits on attempts (not built), removal of expired sessions |
-| Boards | create, read, add, move, rename, delete, list order, member and owner checks, simultaneous changes | create, add, rename, delete, delete questions, things deleted elsewhere, reload on return to the tab | | very large boards, invites (not built), a list that a tab-return reload removes while the user types its new name |
+| Boards | create, read, add, move, rename, delete, card edit and input limits, list order, member and owner checks, simultaneous changes | create, add, rename, delete, card view and its URL, unsaved card text, due dates and time zones, Back button, delete questions, things deleted elsewhere, reload on return to the tab | | very large boards, invites (not built), a list that a tab-return reload removes while the user types its new name, the back gesture of a phone, the look of the card view and the overdue mark |
 | HTTP API | 401, other origins, body type | | | a body over the size limit |
 | Web app | | loading, empty and failed states, typed text, failed and slow moves, expired session | real phone | closing the page with moves not yet sent, other browsers than Chromium |
 | Drag and drop | | cards and lists by mouse, touch and keyboard, swipe to scroll, scroll speed at the screen edge | real phone | scroll speed at the top and bottom edges, and at any edge on desktop |
-| PostgreSQL | down at start, dropped, stalled, slow query, error, failed deletion, second start | | start of the built server | a lost answer to `COMMIT` |
+| PostgreSQL | down at start, dropped, stalled, slow query, error, failed deletion of a board, list or card, second start | | start of the built server | a lost answer to `COMMIT` |
 | Server process | | start of the built server | `PORT` not set | `SIGINT` and `SIGTERM` |
 
 ## Manual checks

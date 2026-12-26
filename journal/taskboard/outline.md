@@ -39,6 +39,8 @@ The [architecture and security](../../docs/architecture.md), the [tech stack](..
 - Renames and every change of order take the board lock, and look up the list again after taking it. A list or board deleted elsewhere says so, and names what was not saved.
 - A browser field sets no `maxLength` for names and titles (it counts UTF-16 units). The server's 400 message enforces the limit, and the typed text stays.
 - A list is dragged by its name. Delete asks with the browser's own dialog.
+- A card's URL is `/boards/:boardId/cards/:cardId`. One Save button saves all changed fields, and the card stays open. Close, Escape and Back close it and ask before they discard. Back waits while a save or deletion is in flight.
+- All unsaved card fields (title, description, due date) are kept for the tab, per user and card, and are there again after an expired session or a reload. A half-typed date cannot be kept.
 - A card cannot move to another board. An assignee must be a member (400). Removing a member unassigns their cards on that board in the same transaction.
 - Deletes are permanent. The last save wins. A change sends only the fields the user changed.
 - Boards are listed oldest first. A new board has no lists.
@@ -96,7 +98,7 @@ Labels, comments, attachments, notifications, search, live updates, email verifi
   - A list is reordered by mouse, touch and keyboard, and the order is the same after a reload. A swipe still scrolls.
   - The UI asks before it deletes, and keeps the typed name when a save fails. A failed reorder reloads the board and says so.
   - A board deleted while it is open says that it does not exist.
-- [ ] **3. Card details**: open a card on top of the board, edit its title, description and due date, and delete it.
+- [x] **3. Card details**: open a card on top of the board, edit its title, description and due date, and delete it.
   - The card has its own URL; reload and the back button work.
   - `POST /api/lists/:id/cards` takes the other fields too (slice 1 refuses them with 400), except the assignee until slice 4.
   - The board shows the due date and clearly marks an overdue card.
@@ -107,7 +109,10 @@ Labels, comments, attachments, notifications, search, live updates, email verifi
 - [ ] **4. Members**: invite, remove and leave, with owner-only actions, and assign a card.
   - The access rules above hold, including 403 for owner-only actions by a member.
   - A card shows who has it. Removing a member unassigns their cards, under the same board lock as moves.
-  - Tests invite through the API, in place of the direct database insert in `addMember`.
+  - `POST /api/boards/:id/members` and `DELETE /api/boards/:id/members/:userId` answer as the design's API table says: an unknown email 404, an existing member 409, removing the owner 400, a user who is not a member of the board as the target 404. The email is matched like at login (trimmed, ignoring case).
+  - `assigneeId` is accepted by `POST /api/lists/:id/cards` and `PATCH /api/cards/:id` (null clears it); a user who is not a member gives 400, also when removed at the same moment.
+  - The board shows its members with name and email. An assignee is chosen in the card, is part of its unsaved draft, and a draft that names a removed member cannot break the card.
+  - Tests invite through the API, in place of the direct database inserts in both `addMember` helpers and the faked `ownerId` in the browser tests.
   - The UI asks before removing or leaving. A removed user with the board open is told they have no access.
 - [ ] **5. Abuse limits**: rate limits on sign-up and login.
   - The limits above give 429 with a clear message, and the typed email stays.
