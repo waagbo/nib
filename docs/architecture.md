@@ -30,7 +30,7 @@ Taskboard is a web app where a team keeps its work on shared boards. The web app
 
 ![Security](architecture/security.drawio.svg)
 
-- **Access**: anyone can sign up. Only a member sees a board, adds lists, and adds, edits, moves and deletes cards. A member can leave. A member will rename, move and delete lists (planned). Only the owner adds or removes other members, and will rename or delete the board (planned).
+- **Access**: anyone can sign up. Only a member sees a board, adds lists, and adds, edits, moves and deletes cards. A member also renames, moves and deletes lists, and can leave. Only the owner renames or deletes the board, and adds or removes other members.
 - **Identity**: a user logs in with email and password. After that, Accounts accepts a session cookie that expires after 30 days. The server does not verify email addresses.
 - **Sensitive data**: names, emails and board content are in the database. Passwords are stored as `scrypt` hashes, and session tokens as hashes.
 - **Secrets**: the database password is part of `DATABASE_URL`, which the server reads from the environment.

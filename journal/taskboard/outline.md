@@ -41,6 +41,8 @@ The web app described in [the design](../../docs/design.md). Users sign up, make
 - A card is saved with a button, and only the changed fields are sent, so that others' changes to other fields stay.
 - When an answer is lost or the server fails, the UI says that the outcome is unknown.
 - A mouse drag starts after 5 pixels, a touch drag after 250 ms. By keyboard, Enter opens a card and Space picks it up.
+- Lists are reordered with ← and → buttons, not by dragging.
+- A deleted board and a removal from it both answer 404, so one message covers both.
 - The last write wins. A change to something already deleted shows an error and reloads the board.
 - A position past the end means last, and a negative one is refused. Cards and lists cannot move to another board.
 - A card is overdue from the day after its due date, by the viewer's clock.
@@ -108,7 +110,7 @@ Labels, comments, attachments, notifications, search, live updates, email of any
   - A card save that finds nothing reloads the board, so lost access is noticed.
   - A failed save keeps the unsaved text, closing with unsaved changes asks first, and so does deleting.
   - A card deleted by someone else gives a message and reloads the board.
-- [ ] **4. Tidy up boards and lists**: rename and delete boards, and rename, reorder and delete lists.
+- [x] **4. Tidy up boards and lists**: rename and delete boards, and rename, reorder and delete lists.
   - Only the owner renames or deletes a board. Deleting a list or a board deletes what is on it, after a confirmation.
   - The new list order is the same after a reload, with no gaps in positions.
   - A failed change keeps the typed name and shows what the server has. A lost answer is not reported as a certain failure (`outcomeUnknown`), and unsaved names are guarded as on a card (`guardBack`).
@@ -121,6 +123,7 @@ Labels, comments, attachments, notifications, search, live updates, email of any
   - A description of the maximum length still fits in the body limit, also with the worst JSON escaping.
   - The README says how to run the app and its tests, and how to deploy it behind a proxy. It says to stop the server by running `node dist/server/main.js` directly or signalling the process group: SIGTERM to `npm start` alone leaves it running.
 - [ ] **6. Phone and look**: the board is pleasant to use on a phone and on a computer.
+  - The small list buttons are large enough to tap.
   - On a narrow screen, lists scroll sideways, and press-and-hold starts a drag while a swipe still scrolls.
   - Opening a card on a phone does not cover it with the keyboard at once.
   - Dragging works on a real phone, and so do the date field and "Clear date". (by hand)
