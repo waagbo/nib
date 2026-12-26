@@ -5,6 +5,7 @@ import { authRoutes } from "./auth.js";
 import { boardRoutes } from "./boards.js";
 import { openDatabase } from "./database.js";
 import { errorResponses, HttpError } from "./errors.js";
+import { listRoutes } from "./lists.js";
 
 interface Options {
   databaseUrl: string;
@@ -27,6 +28,7 @@ export async function startServer({ databaseUrl, port, webRoot }: Options) {
   await app.register(fastifyCookie);
   authRoutes(app, pool);
   boardRoutes(app, pool);
+  listRoutes(app, pool);
   if (webRoot) await app.register(fastifyStatic, { root: webRoot });
   await app.listen({ port, host: "0.0.0.0" });
   return app;

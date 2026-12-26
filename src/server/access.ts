@@ -18,6 +18,8 @@ export const boardColumns = `boards.id, boards.name, boards.owner_id AS "ownerId
 /** An outsider is told the same as for a Board that does not exist, so they cannot tell it does. */
 export const boardNotFound = () => new HttpError(404, "That board does not exist");
 
+export const listNotFound = () => new HttpError(404, "That list does not exist");
+
 /** An id from a path. Anything PostgreSQL could not hold as an id belongs to nothing. */
 export function idFrom(value: string): number | undefined {
   const id = /^\d+$/.test(value) ? Number(value) : 0;
@@ -52,4 +54,19 @@ export async function requireOwner(pool: pg.Pool | pg.PoolClient, user: User, bo
   const board = await requireMember(pool, user, boardId);
   if (board.ownerId !== user.id) throw new HttpError(403, "Only the owner of the board can do that");
   return board;
+}
+
+/** The Board a List is on, for a Member of that Board. */
+export async function requireListMember(pool: pg.Pool, user: User, listId: string): Promise<{ id: number; boardId: number }> {
+  const id = idFrom(listId);
+  if (id !== undefined) {
+    const { rows } = await pool.query<{ id: number; boardId: number }>(
+      `SELECT lists.id, lists.board_id AS "boardId"
+       FROM lists JOIN board_members ON board_members.board_id = lists.board_id
+       WHERE board_members.user_id = $1 AND lists.id = $2`,
+      [user.id, id],
+    );
+    if (rows[0]) return rows[0];
+  }
+  throw listNotFound();
 }

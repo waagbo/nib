@@ -2,12 +2,11 @@ import type { FastifyInstance } from "fastify";
 import type pg from "pg";
 import { boardColumns, boardNotFound, boardsOf, idFrom, requireMember, requireOwner, type Board } from "./access.js";
 import { HttpError } from "./errors.js";
-import { emailField, textField } from "./input.js";
+import { emailField, nameField } from "./input.js";
+import { listColumns, type List } from "./lists.js";
 import { requireUser, type User } from "./sessions.js";
 
 type ById = { Params: { id: string } };
-
-const nameField = (body: unknown) => textField(body, "name", { max: 100, trim: true });
 
 export function boardRoutes(app: FastifyInstance, pool: pg.Pool) {
   app.get("/api/boards", async (request) => boardsOf(pool, await requireUser(pool, request)));
@@ -38,8 +37,12 @@ export function boardRoutes(app: FastifyInstance, pool: pg.Pool) {
        ORDER BY lower(users.name), users.id`,
       [board.id],
     );
-    // Nothing can add a List yet.
-    return { ...board, members, lists: [] };
+    const { rows: lists } = await pool.query<List>(
+      `SELECT ${listColumns} FROM lists WHERE board_id = $1 ORDER BY position`,
+      [board.id],
+    );
+    // Nothing can add a Card yet.
+    return { ...board, members, lists: lists.map((list) => ({ ...list, cards: [] })) };
   });
 
   app.patch<ById>("/api/boards/:id", async (request) => {

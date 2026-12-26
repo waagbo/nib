@@ -1,14 +1,19 @@
 /** The one way the browser talks to the server, so that every screen meets errors the same way. */
 
 import type { Board } from "../server/access.js";
+import type { List } from "../server/lists.js";
 import type { User } from "../server/sessions.js";
 
-export type { Board, User };
+export type { Board, List, User };
+
+export interface ListWithCards extends List {
+  /** Cards cannot be added yet. */
+  cards: never[];
+}
 
 export interface BoardDetails extends Board {
   members: User[];
-  /** Lists cannot be added yet. */
-  lists: never[];
+  lists: ListWithCards[];
 }
 
 export class ApiError extends Error {
@@ -59,6 +64,10 @@ export const api = {
   deleteBoard: (id: string) => request<void>("DELETE", `/boards/${id}`),
   invite: (boardId: string, email: string) => request<User>("POST", `/boards/${boardId}/members`, { email }),
   removeMember: (boardId: string, userId: number) => request<void>("DELETE", `/boards/${boardId}/members/${userId}`),
+  addList: (boardId: string, name: string) => request<List>("POST", `/boards/${boardId}/lists`, { name }),
+  changeList: (listId: number, changes: { name?: string; position?: number }) =>
+    request<List>("PATCH", `/lists/${listId}`, changes),
+  deleteList: (listId: number) => request<void>("DELETE", `/lists/${listId}`),
 };
 
 export const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));

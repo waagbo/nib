@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
-import { api, ApiError, messageOf, type User } from "./api.js";
+import { api, ApiError, messageOf, type List, type User } from "./api.js";
+import { Lists } from "./Lists.js";
 import { LoadState } from "./LoadState.js";
 import { Members } from "./Members.js";
 import { useLoaded } from "./useLoaded.js";
@@ -30,7 +31,7 @@ export function BoardScreen({ boardId, user }: { boardId: string; user: User }) 
       saved = true;
     } catch (error) {
       setSaveError(`${failure} ${messageOf(error)}`);
-      // The board is gone: show what is there now.
+      // Something acted on is gone: show what is there now.
       if (error instanceof ApiError && error.status === 404) await reload();
     }
     setBusy(false);
@@ -42,6 +43,18 @@ export function BoardScreen({ boardId, user }: { boardId: string; user: User }) 
       await api.invite(boardId, email);
       await reload();
     });
+
+  /** A change to the Lists. The server numbers them, so the Board is fetched again after it. */
+  const saveList = (failure: string, change: () => Promise<unknown>) =>
+    save(failure, async () => {
+      await change();
+      await reload();
+    });
+
+  function deleteList(list: List) {
+    if (!confirm(`Delete the list “${list.name}” and its cards? This cannot be undone.`)) return;
+    void saveList("The list was not deleted.", () => api.deleteList(list.id));
+  }
 
   function removeMember(member: User) {
     if (!confirm(`Remove ${member.name} from this board?`)) return;
@@ -82,7 +95,7 @@ export function BoardScreen({ boardId, user }: { boardId: string; user: User }) 
   }
 
   return (
-    <main className="page">
+    <main className="page board">
       <a className="back" href="#/">
         ← My boards
       </a>
@@ -132,6 +145,14 @@ export function BoardScreen({ boardId, user }: { boardId: string; user: User }) 
               </button>
             </form>
           )}
+          <Lists
+            lists={board.lists}
+            busy={busy}
+            onAdd={(name) => saveList("The list was not added.", () => api.addList(boardId, name))}
+            onRename={(list, name) => saveList("The new name was not saved.", () => api.changeList(list.id, { name }))}
+            onMove={(list, position) => saveList("The list was not moved.", () => api.changeList(list.id, { position }))}
+            onDelete={deleteList}
+          />
           <Members
             board={board}
             user={user}
@@ -140,7 +161,6 @@ export function BoardScreen({ boardId, user }: { boardId: string; user: User }) 
             onRemove={removeMember}
             onLeave={() => leave(board.name)}
           />
-          <p>This board has no lists yet.</p>
         </>
       )}
     </main>

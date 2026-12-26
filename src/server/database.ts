@@ -29,6 +29,16 @@ const migrations = [
   );
   CREATE INDEX board_members_user_id ON board_members (user_id);
   `,
+  `
+  CREATE TABLE lists (
+    id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    board_id integer NOT NULL REFERENCES boards ON DELETE CASCADE,
+    name text NOT NULL,
+    position integer NOT NULL CHECK (position >= 0),
+    -- Checked at commit, because a move passes through duplicates on the way.
+    UNIQUE (board_id, position) DEFERRABLE INITIALLY DEFERRED
+  );
+  `,
 ];
 
 export async function openDatabase(connectionString: string): Promise<pg.Pool> {
@@ -44,10 +54,24 @@ export async function openDatabase(connectionString: string): Promise<pg.Pool> {
   return pool;
 }
 
-async function migrate(pool: pg.Pool) {
+/** Runs the queries `work` makes on the client as one transaction. */
+export async function transaction<T>(pool: pg.Pool, work: (client: pg.PoolClient) => Promise<T>): Promise<T> {
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
+    const result = await work(client);
+    await client.query("COMMIT");
+    return result;
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+function migrate(pool: pg.Pool) {
+  return transaction(pool, async (client) => {
     // Two servers starting at once must not both apply a step.
     await client.query("SELECT pg_advisory_xact_lock(hashtext('taskboard:migrate'))");
     await client.query("CREATE TABLE IF NOT EXISTS migrations (step integer PRIMARY KEY)");
@@ -56,11 +80,5 @@ async function migrate(pool: pg.Pool) {
       await client.query(migrations[step]!);
       await client.query("INSERT INTO migrations (step) VALUES ($1)", [step + 1]);
     }
-    await client.query("COMMIT");
-  } catch (error) {
-    await client.query("ROLLBACK");
-    throw error;
-  } finally {
-    client.release();
-  }
+  });
 }
