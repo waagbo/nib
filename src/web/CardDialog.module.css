@@ -19,6 +19,9 @@
 .dialog form {
   gap: 0.75rem;
 }
+.dialog select {
+  min-width: 0;
+}
 .dialog textarea {
   font: inherit;
   padding: 0.4rem 0.6rem;

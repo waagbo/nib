@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { startApp } from '../../src/server/app.ts';
-import { makeBoard, signUp, startTestApp, titles, type TestApp } from './helpers.ts';
+import { addMember, makeBoard, signUp, startTestApp, titles, type TestApp } from './helpers.ts';
 
 let app: TestApp;
 afterEach(async () => app.stop());
@@ -121,6 +121,31 @@ describe('a deletion that fails part of the way', () => {
     const id = { boards: board.id, lists: board.lists.todo, cards: board.cards.a }[kind];
     expect((await ada.delete(`/api/${kind}/${id}`)).status).toBe(500);
     expect(await titles(ada, board.id)).toEqual({ todo: ['a', 'b'], done: ['x'] });
+  });
+});
+
+describe('a removal of a member that fails part of the way', () => {
+  beforeEach(async () => {
+    app = await startTestApp();
+    await app.schema.query(`CREATE FUNCTION fail() RETURNS trigger LANGUAGE plpgsql
+      AS 'BEGIN RAISE ''broken''; END'`);
+  });
+
+  it.each([
+    ['when unassigning fails', 'UPDATE ON cards'],
+    ['when taking the member off fails', 'DELETE ON board_members'],
+  ])('%s, leaves the member and their cards as they were', async (_what, event) => {
+    const ada = await signUp(app);
+    const bo = await signUp(app, 'Bo');
+    const board = await makeBoard(ada, { todo: ['a'] });
+    await addMember(ada, board.id, bo.user.email);
+    await ada.patch(`/api/cards/${board.cards.a}`, { assigneeId: bo.user.id });
+    await app.schema.query(`CREATE TRIGGER fail BEFORE ${event} FOR EACH ROW EXECUTE FUNCTION fail()`);
+
+    expect((await ada.delete(`/api/boards/${board.id}/members/${bo.user.id}`)).status).toBe(500);
+    const { body } = await ada.get(`/api/boards/${board.id}`);
+    expect(body.members).toEqual([ada.user, bo.user]);
+    expect(body.lists[0].cards[0].assigneeId).toBe(bo.user.id);
   });
 });
 

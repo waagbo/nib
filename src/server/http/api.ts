@@ -77,6 +77,21 @@ export function registerApi(app: FastifyInstance, users: Users, boards: Boards) 
     return reply.code(204).send();
   });
 
+  app.post<ById>('/api/boards/:id/members', async (request, reply) => {
+    const user = await currentUser(request);
+    const boardId = input.pathId(request.params.id);
+    const email = input.loginEmail(input.object(request.body));
+    reply.code(201);
+    return boards.addMember(user.id, boardId, email);
+  });
+
+  app.delete<{ Params: { id: string; userId: string } }>('/api/boards/:id/members/:userId', async (request, reply) => {
+    const user = await currentUser(request);
+    const boardId = input.pathId(request.params.id);
+    await boards.removeMember(user.id, boardId, input.pathId(request.params.userId));
+    return reply.code(204).send();
+  });
+
   app.post<ById>('/api/boards/:id/lists', async (request, reply) => {
     const user = await currentUser(request);
     const boardId = input.pathId(request.params.id);
@@ -104,12 +119,11 @@ export function registerApi(app: FastifyInstance, users: Users, boards: Boards) 
 
   /** The fields of a card that the body has. */
   function cardFields(body: input.Body) {
-    // Refused rather than dropped, so that nothing a caller sends is lost unnoticed.
-    if ('assigneeId' in body) throw new AppError(400, 'A card cannot be assigned yet');
     return {
       title: 'title' in body ? input.text(body, 'title', 200) : undefined,
       description: 'description' in body ? input.description(body) : undefined,
       dueDate: 'dueDate' in body ? input.dueDate(body) : undefined,
+      assigneeId: 'assigneeId' in body ? input.assigneeId(body) : undefined,
     };
   }
 
@@ -128,7 +142,7 @@ export function registerApi(app: FastifyInstance, users: Users, boards: Boards) 
     const cardId = input.pathId(request.params.id);
     const fields = cardFields(input.object(request.body));
     if (Object.values(fields).every((value) => value === undefined)) {
-      throw new AppError(400, 'Send a title, a description or a due date');
+      throw new AppError(400, 'Send a title, a description, a due date or an assignee');
     }
     return boards.updateCard(user.id, cardId, fields);
   });

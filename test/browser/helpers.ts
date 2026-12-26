@@ -1,21 +1,24 @@
 import { randomBytes } from 'node:crypto';
-import { expect, type Locator, type Page } from '@playwright/test';
-import pg from 'pg';
-import { schemaUrl } from '../database.ts';
+import { type APIRequestContext, expect, type Locator, type Page } from '@playwright/test';
 
 export const newEmail = () => `user-${randomBytes(6).toString('hex')}@example.com`;
 export const PASSWORD = 'correct horse';
 
 /** Signs up without the screens; the page keeps the session cookie. */
-export async function signedUp(page: Page, name = 'Ada') {
+export async function signedUp(caller: Caller, name = 'Ada') {
   const email = newEmail();
-  const response = await page.request.post('/api/signup', { data: { name, email, password: PASSWORD } });
+  const response = await requests(caller).post('/api/signup', { data: { name, email, password: PASSWORD } });
   expect(response.status()).toBe(201);
-  return { email, name };
+  const { id } = await response.json();
+  return { id: id as number, email, name };
 }
 
-export async function makeBoard(page: Page, lists: Record<string, string[]>) {
-  const post = async (path: string, data: object) => (await page.request.post(path, { data })).json();
+/** Who sends a request: the user of a page, or one without a screen, such as the `request` fixture. */
+type Caller = Page | APIRequestContext;
+const requests = (caller: Caller) => ('request' in caller ? caller.request : caller);
+
+export async function makeBoard(owner: Caller, lists: Record<string, string[]>) {
+  const post = async (path: string, data: object) => (await requests(owner).post(path, { data })).json();
   const board = await post('/api/boards', { name: 'Work' });
   const listIds: Record<string, number> = {};
   for (const [name, titles] of Object.entries(lists)) {
@@ -26,7 +29,9 @@ export async function makeBoard(page: Page, lists: Record<string, string[]>) {
 }
 
 export const list = (page: Page, name: string) => page.getByRole('region', { name, exact: true });
-export const card = (page: Page, title: string) => page.getByRole('listitem').filter({ hasText: title });
+/** A card on the board, and not another item that has the words. */
+export const card = (page: Page, title: string) =>
+  page.getByRole('listitem').filter({ has: page.locator('[data-card]') }).filter({ hasText: title });
 export const cardsOn = (page: Page, name: string) => list(page, name).getByRole('listitem');
 
 async function centre(target: Locator) {
@@ -106,16 +111,7 @@ export async function moveByKeyboard(page: Page, title: string, ...arrows: strin
   }
 }
 
-/** Inviting is not built yet, so a second member is put in the database directly. */
-export async function addMember(boardId: number, email: string) {
-  const client = new pg.Client({ connectionString: schemaUrl('test_browser') });
-  await client.connect();
-  try {
-    await client.query(
-      'INSERT INTO board_members (board_id, user_id) SELECT $1, id FROM users WHERE email = $2',
-      [boardId, email],
-    );
-  } finally {
-    await client.end();
-  }
+export async function addMember(owner: Caller, boardId: number, email: string) {
+  const response = await requests(owner).post(`/api/boards/${boardId}/members`, { data: { email } });
+  expect(response.status()).toBe(201);
 }

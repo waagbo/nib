@@ -60,8 +60,11 @@ export function newPassword(body: Body) {
   return value;
 }
 
+/** An email that is only looked up, so that one that cannot exist is simply not found. */
+export const loginEmail = (body: Body) => string(body, 'email').trim();
+
 export function credentials(body: Body) {
-  return { email: string(body, 'email').trim(), password: string(body, 'password') };
+  return { email: loginEmail(body), password: string(body, 'password') };
 }
 
 const MAX_ID = 2_147_483_647;
@@ -81,6 +84,9 @@ export function bodyId(body: Body, field: string) {
   if (!isId(value)) throw new AppError(400, `The ${field} is not valid`);
   return value;
 }
+
+/** The user a card is given to, or null for nobody. */
+export const assigneeId = (body: Body) => (body.assigneeId === null ? null : bodyId(body, 'assigneeId'));
 
 export function position(body: Body) {
   const value = body.position;

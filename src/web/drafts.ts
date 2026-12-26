@@ -4,9 +4,9 @@
  * this tab only, and gone when the tab is closed.
  */
 
-const FIELDS = ['title', 'description', 'dueDate'] as const;
+const FIELDS = ['title', 'description', 'dueDate', 'assigneeId'] as const;
 
-/** Fields as they are typed; an empty due date is none. */
+/** Fields as they are typed or chosen; an empty due date or assignee is none. */
 export type Draft = Partial<Record<(typeof FIELDS)[number], string>>;
 
 const key = (userId: number, cardId: number) => `taskboard:draft:${userId}:${cardId}`;

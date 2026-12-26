@@ -28,11 +28,13 @@ import { formatDay, useToday } from './dates.ts';
 import styles from './Lists.module.css';
 import { moveCard } from './moveCard.ts';
 import { NameBar } from './NameBar.tsx';
-import type { Card, List } from './types.ts';
+import type { Card, List, User } from './types.ts';
 import { AddForm } from './ui.tsx';
 
 interface Props {
   lists: List[];
+  /** For the names of who has each card. */
+  members: User[];
   onDragging: (active: boolean) => void;
   onMove: (cardId: number, listId: number, position: number) => void;
   onMoveList: (listId: number, position: number) => void;
@@ -89,8 +91,10 @@ function locate(lists: List[], key: string | number) {
   }
 }
 
-export function Lists({ lists, onDragging, onMove, onMoveList, onCancel, children, ...actions }: Props) {
+export function Lists({ lists, members, onDragging, onMove, onMoveList, onCancel, children, ...actions }: Props) {
   const today = useToday();
+  const names = new Map(members.map((member) => [member.id, member.name]));
+  const assignee = (card: Card) => (card.assigneeId === null ? undefined : names.get(card.assigneeId));
   // The order while a card or a list is in the air.
   const [draft, setDraft] = useState<List[]>();
   const [activeKey, setActiveKey] = useState<string>();
@@ -186,7 +190,14 @@ export function Lists({ lists, onDragging, onMove, onMoveList, onCancel, childre
       <div className={styles.lists}>
         <SortableContext items={shown.map((list) => listKey(list.id))} strategy={horizontalListSortingStrategy}>
           {shown.map((list) => (
-            <ListSection key={list.id} list={list} today={today} draggingList={activeList !== undefined} {...actions} />
+            <ListSection
+              key={list.id}
+              list={list}
+              today={today}
+              assignee={assignee}
+              draggingList={activeList !== undefined}
+              {...actions}
+            />
           ))}
         </SortableContext>
         {children}
@@ -194,7 +205,7 @@ export function Lists({ lists, onDragging, onMove, onMoveList, onCancel, childre
       <DragOverlay>
         {active && (
           <div className={`${styles.card} ${styles.lifted}`}>
-            <CardFace card={active} today={today} />
+            <CardFace card={active} today={today} assignee={assignee(active)} />
           </div>
         )}
         {activeList && (
@@ -202,7 +213,7 @@ export function Lists({ lists, onDragging, onMove, onMoveList, onCancel, childre
             <p className={styles.title}>{activeList.name}</p>
             {activeList.cards.map((card) => (
               <div key={card.id} className={styles.card}>
-                <CardFace card={card} today={today} />
+                <CardFace card={card} today={today} assignee={assignee(card)} />
               </div>
             ))}
           </div>
@@ -215,10 +226,11 @@ export function Lists({ lists, onDragging, onMove, onMoveList, onCancel, childre
 type ListProps = Pick<Props, 'openCard' | 'addCard' | 'renameList' | 'deleteList'> & {
   list: List;
   today: string;
+  assignee: (card: Card) => string | undefined;
   draggingList: boolean;
 };
 
-function ListSection({ list, today, draggingList, openCard, addCard, renameList, deleteList }: ListProps) {
+function ListSection({ list, today, assignee, draggingList, openCard, addCard, renameList, deleteList }: ListProps) {
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } =
     useSortable({ id: listKey(list.id) });
   const count = list.cards.length;
@@ -253,7 +265,14 @@ function ListSection({ list, today, draggingList, openCard, addCard, renameList,
       <SortableContext items={list.cards.map((card) => cardKey(card.id))} strategy={verticalListSortingStrategy}>
         <ul>
           {list.cards.map((card) => (
-            <CardItem key={card.id} card={card} today={today} draggingList={draggingList} open={openCard} />
+            <CardItem
+              key={card.id}
+              card={card}
+              today={today}
+              assignee={assignee(card)}
+              draggingList={draggingList}
+              open={openCard}
+            />
           ))}
         </ul>
       </SortableContext>
@@ -264,7 +283,7 @@ function ListSection({ list, today, draggingList, openCard, addCard, renameList,
 }
 
 /** What a card shows on the board. It is overdue from the day after its due date. */
-function CardFace({ card, today }: { card: Card; today: string }) {
+function CardFace({ card, today, assignee }: { card: Card; today: string; assignee: string | undefined }) {
   const overdue = card.dueDate !== null && card.dueDate < today;
   return (
     <>
@@ -275,6 +294,7 @@ function CardFace({ card, today }: { card: Card; today: string }) {
           <time dateTime={card.dueDate}>{formatDay(card.dueDate)}</time>
         </span>
       )}
+      {assignee !== undefined && <span className={styles.assignee}>Assigned to {assignee}</span>}
     </>
   );
 }
@@ -282,11 +302,12 @@ function CardFace({ card, today }: { card: Card; today: string }) {
 interface CardItemProps {
   card: Card;
   today: string;
+  assignee: string | undefined;
   draggingList: boolean;
   open: (cardId: number) => void;
 }
 
-function CardItem({ card, today, draggingList, open }: CardItemProps) {
+function CardItem({ card, today, assignee, draggingList, open }: CardItemProps) {
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } =
     // A list in the air can only be put where a list is.
     useSortable({ id: cardKey(card.id), disabled: { droppable: draggingList } });
@@ -309,7 +330,7 @@ function CardItem({ card, today, draggingList, open }: CardItemProps) {
         // A long press would otherwise open the phone's menu.
         onContextMenu={(event) => event.preventDefault()}
       >
-        <CardFace card={card} today={today} />
+        <CardFace card={card} today={today} assignee={assignee} />
       </div>
     </li>
   );

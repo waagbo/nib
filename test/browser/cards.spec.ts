@@ -1,5 +1,5 @@
 import { expect, type Page, type Route, test } from '@playwright/test';
-import { addMember, card, cardsOn, drag, list, makeBoard, newEmail, PASSWORD, saving, signedUp } from './helpers.ts';
+import { addMember, card, cardsOn, drag, list, makeBoard, PASSWORD, saving, signedUp } from './helpers.ts';
 
 /** A signed-up user on a board of their own. */
 async function open(page: Page, lists: Record<string, string[]>) {
@@ -398,10 +398,9 @@ test('a board deleted while a card has unsaved text says so, and keeps the text'
 
 test('unsaved fields are there again after the session expired, for the same user only', async ({ page }) => {
   const board = await open(page, { todo: ['one'] });
-  const other = newEmail();
-  await page.request.post('/api/signup', { data: { name: 'Bo', email: other, password: PASSWORD } });
-  await addMember(board.id, other);
+  const { email: other } = await signedUp(page, 'Bo');
   await page.request.post('/api/login', { data: { email: board.user.email, password: PASSWORD } });
+  await addMember(page, board.id, other);
 
   const logIn = async (email: string) => {
     await page.getByLabel('Email').fill(email);
@@ -631,7 +630,7 @@ for (const [method, busy] of [
       void answer(page, true);
       await press(page, 'Delete card');
     }
-    for (const field of [title(page), description(page), dueDate(page)]) {
+    for (const field of [title(page), description(page), dueDate(page), dialog(page).getByLabel('Assignee')]) {
       await expect(field).not.toBeEditable();
     }
     const buttons = dialog(page).getByRole('button');

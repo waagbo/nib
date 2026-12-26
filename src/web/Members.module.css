@@ -1,0 +1,35 @@
+.members {
+  max-width: 32rem;
+  margin: 0.75rem 0;
+}
+.members ul {
+  list-style: none;
+  margin: 0 0 0.5rem;
+  padding: 0;
+}
+.members li {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 0.25rem;
+  overflow-wrap: anywhere;
+}
+.members li > span {
+  min-width: 0;
+}
+.members button {
+  padding: 0.25rem 0.4rem;
+  font-size: 0.8rem;
+}
+.label {
+  margin: 0 0 0.25rem;
+  font-weight: bold;
+}
+.note {
+  color: #5b6576;
+}
+.error {
+  margin: 0.4rem 0 0;
+  color: #a1180f;
+}

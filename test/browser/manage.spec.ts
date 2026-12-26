@@ -1,5 +1,5 @@
 import { expect, type Locator, type Page, type Request, type Route, test } from '@playwright/test';
-import { card, cardsOn, drag, list, makeBoard, moveByKeyboard, newEmail, PASSWORD, signedUp, touch } from './helpers.ts';
+import { addMember, card, cardsOn, drag, list, makeBoard, moveByKeyboard, newEmail, PASSWORD, signedUp, touch } from './helpers.ts';
 
 const unavailable = (route: Route) =>
   route.fulfill({ status: 503, json: { error: 'The database is not available, try again soon' } });
@@ -94,14 +94,11 @@ test('the owner renames and deletes the board', async ({ page }) => {
   await expect(page.getByText('You have no boards yet')).toBeVisible();
 });
 
-test('a member who is not the owner is not offered to rename or delete the board', async ({ page }) => {
-  await signedUp(page);
-  const board = await makeBoard(page, { todo: [] });
-  // Inviting is not built yet: the answer says that someone else owns the board.
-  await page.route(`**/api/boards/${board.id}`, async (route) => {
-    const response = await route.fetch();
-    await route.fulfill({ response, json: { ...(await response.json()), ownerId: 0 } });
-  });
+test('a member who is not the owner is not offered to rename or delete the board', async ({ page, request }) => {
+  await signedUp(request);
+  const board = await makeBoard(request, { todo: [] });
+  const member = await signedUp(page, 'Bo');
+  await addMember(request, board.id, member.email);
   await page.goto(`/boards/${board.id}`);
   await expect(page.getByRole('button', { name: 'Rename list' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Rename board' })).toHaveCount(0);

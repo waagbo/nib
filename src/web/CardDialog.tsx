@@ -3,23 +3,30 @@ import { ApiError } from './api.ts';
 import styles from './CardDialog.module.css';
 import { type Draft, keepDraft, readDraft } from './drafts.ts';
 import { closeTo, useUnsaved } from './router.tsx';
-import type { Card } from './types.ts';
+import type { Card, User } from './types.ts';
 
 /** The fields of a card as the server takes them. */
 export interface CardChanges {
   title?: string;
   description?: string;
   dueDate?: string | null;
+  assigneeId?: number | null;
 }
 
 type Fields = Required<Draft>;
 type Field = keyof Fields;
 
-const LABELS: Record<Field, string> = { title: 'Title', description: 'Description', dueDate: 'Due date' };
+const LABELS: Record<Field, string> = {
+  title: 'Title',
+  description: 'Description',
+  dueDate: 'Due date',
+  assigneeId: 'Assignee',
+};
 const fieldsOf = (card: Card): Fields => ({
   title: card.title,
   description: card.description,
   dueDate: card.dueDate ?? '',
+  assigneeId: card.assigneeId === null ? '' : String(card.assigneeId),
 });
 
 /** Titles are trimmed by the server, so spaces around one change nothing. */
@@ -42,12 +49,13 @@ interface Props {
   cardId: number;
   /** Undefined when the board no longer has it. */
   card: Card | undefined;
+  members: User[];
   boardGone: boolean;
   save: (changes: CardChanges) => Promise<void>;
   remove: () => Promise<void>;
 }
 
-export function CardDialog({ userId, boardId, cardId, card, boardGone, save, remove }: Props) {
+export function CardDialog({ userId, boardId, cardId, card, members, boardGone, save, remove }: Props) {
   // The card as it was last seen, for when it is deleted while it is open.
   const known = useRef(card);
   if (card) known.current = card;
@@ -69,6 +77,15 @@ export function CardDialog({ userId, boardId, cardId, card, boardGone, save, rem
     mounted.current = true;
     return () => void (mounted.current = false);
   }, []);
+
+  const member = (id: string) => members.find((m) => String(m.id) === id);
+  // Someone was chosen who has been removed since. The server would refuse them, so the
+  // choice is taken back here; the rest of what was typed stays.
+  const [choiceLost, setChoiceLost] = useState(false);
+  if (!boardGone && edits.assigneeId && !member(edits.assigneeId)) {
+    setEdits(({ assigneeId, ...rest }) => rest);
+    setChoiceLost(true);
+  }
 
   const differs = (field: Field) => {
     const value = edits[field];
@@ -101,6 +118,7 @@ export function CardDialog({ userId, boardId, cardId, card, boardGone, save, rem
   };
 
   function edit(field: Field, value: string) {
+    if (field === 'assigneeId') setChoiceLost(false);
     setEdits((old) => {
       const next = { ...old, [field]: value };
       if (value === saved?.[field] && !unsure.current.has(field)) delete next[field];
@@ -134,6 +152,7 @@ export function CardDialog({ userId, boardId, cardId, card, boardGone, save, rem
     for (const field of changed) {
       const value = edits[field]!;
       if (field === 'dueDate') changes.dueDate = value || null;
+      else if (field === 'assigneeId') changes.assigneeId = value ? Number(value) : null;
       else changes[field] = value;
     }
     const send = () =>
@@ -164,6 +183,12 @@ export function CardDialog({ userId, boardId, cardId, card, boardGone, save, rem
   if (boardGone && !changed.length) return null;
 
   const value = (field: Field) => edits[field] ?? saved?.[field] ?? '';
+  /** A value as it is read, where the field itself is not there to show it. */
+  const shown = (field: Field) => {
+    if (field !== 'assigneeId') return value(field) || 'None';
+    const chosen = member(value(field));
+    return chosen ? `${chosen.name} (${chosen.email})` : 'Nobody';
+  };
   const input = (field: Field) => ({
     value: value(field),
     readOnly: busy !== undefined,
@@ -185,7 +210,7 @@ export function CardDialog({ userId, boardId, cardId, card, boardGone, save, rem
                 {field === 'description' ? (
                   <textarea readOnly rows={8} value={value(field)} />
                 ) : (
-                  <input readOnly value={value(field) || 'None'} />
+                  <input readOnly value={shown(field)} />
                 )}
               </label>
             ))}
@@ -215,6 +240,23 @@ export function CardDialog({ userId, boardId, cardId, card, boardGone, save, rem
           {LABELS.dueDate}
           <input ref={dateField} type="date" max="9999-12-31" {...input('dueDate')} />
         </label>
+        <label>
+          {LABELS.assigneeId}
+          <select
+            value={value('assigneeId')}
+            // A select cannot be read-only.
+            disabled={busy !== undefined}
+            onChange={(event) => edit('assigneeId', event.target.value)}
+          >
+            <option value="">Nobody</option>
+            {members.map((m) => (
+              <option key={m.id} value={m.id}>
+                {m.name} ({m.email})
+              </option>
+            ))}
+          </select>
+        </label>
+        {choiceLost && <p role="status">The member you chose is no longer on this board.</p>}
         {error && (
           <p role="alert" className={styles.error}>
             {error}

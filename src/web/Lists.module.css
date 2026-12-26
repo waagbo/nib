@@ -51,6 +51,12 @@
   font-size: 0.8rem;
   color: #5b6576;
 }
+.assignee {
+  display: block;
+  margin-top: 0.4rem;
+  font-size: 0.8rem;
+  color: #5b6576;
+}
 .overdue {
   padding: 0.1rem 0.4rem;
   border-radius: 4px;

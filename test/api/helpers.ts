@@ -123,7 +123,7 @@ export async function inTurn(app: TestApp, boardId: number, first: () => unknown
   }
 }
 
-/** Inviting is not built yet, so a second member is put in the database directly. */
-export async function addMember(app: TestApp, boardId: number, userId: number) {
-  await app.schema.query('INSERT INTO board_members (board_id, user_id) VALUES ($1, $2)', [boardId, userId]);
+export async function addMember(owner: Client, boardId: number, email: string) {
+  const response = await owner.post(`/api/boards/${boardId}/members`, { email });
+  if (response.status !== 201) throw new Error(`invite failed: ${response.status} ${response.text}`);
 }

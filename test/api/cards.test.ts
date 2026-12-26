@@ -28,7 +28,7 @@ describe('adding a card with its details', () => {
     expect((await ada.get(`/api/boards/${board.id}`)).body.lists[1].cards[1]).toEqual(added.body);
   });
 
-  it.each([{ assigneeId: null }, { description: null }, { description: 'd'.repeat(10_001) }, { dueDate: '2027-02-29' }])(
+  it.each([{ description: null }, { description: 'd'.repeat(10_001) }, { dueDate: '2027-02-29' }])(
     'answers 400 for %o, and adds nothing',
     async (field) => {
       const { ada, board } = await setUp();
@@ -92,8 +92,6 @@ describe('changing a card', () => {
     { dueDate: '2027-3-1' },
     { dueDate: '2027-03-01T00:00:00Z' },
     { dueDate: 20270301 },
-    { assigneeId: null },
-    { title: 'new', assigneeId: 1 },
     { title: 'new', dueDate: 'soon' },
   ])('answers 400 for %j, and changes nothing', async (body) => {
     const { ada, board, card } = await setUp();
@@ -167,7 +165,7 @@ describe('who may change or delete a card', () => {
   it('lets any member do it', async () => {
     const { ada, board } = await setUp();
     const bo = await signUp(app, 'Bo');
-    await addMember(app, board.id, bo.user.id);
+    await addMember(ada, board.id, bo.user.email);
     expect((await bo.patch(`/api/cards/${board.cards.a}`, { title: 'A' })).status).toBe(200);
     expect((await bo.delete(`/api/cards/${board.cards.b}`)).status).toBe(204);
     expect(await titles(ada, board.id)).toEqual({ todo: ['A', 'c'], done: ['x'] });

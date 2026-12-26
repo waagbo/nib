@@ -23,13 +23,15 @@ interface AddFormProps {
   label: string;
   button: string;
   add: (value: string) => Promise<void>;
+  /** An email is typed. Not type="email", which refuses some addresses that the server takes. */
+  email?: boolean;
 }
 
 /**
  * One field that adds something. What was typed stays until it is saved.
  * No maxLength: it counts otherwise than the server does, and cuts a paste without a word.
  */
-export function AddForm({ label, button, add }: AddFormProps) {
+export function AddForm({ label, button, add, email }: AddFormProps) {
   const [value, setValue] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -55,6 +57,8 @@ export function AddForm({ label, button, add }: AddFormProps) {
         aria-label={label}
         placeholder={label}
         value={value}
+        inputMode={email ? 'email' : undefined}
+        autoCapitalize={email ? 'none' : undefined}
         required
         readOnly={saving}
         onChange={(event) => setValue(event.target.value)}

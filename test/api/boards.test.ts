@@ -57,7 +57,6 @@ describe('boards, lists and cards', () => {
     expect(await status(`/api/boards/${board.id}/lists`, { name: 'n'.repeat(101) })).toBe(400);
     expect(await status(`/api/lists/${list}/cards`, { title: ' ' })).toBe(400);
     expect(await status(`/api/lists/${list}/cards`, { title: 't'.repeat(201) })).toBe(400);
-    expect(await status(`/api/lists/${list}/cards`, { title: 't', assigneeId: ada.user.id })).toBe(400);
     expect(await status(`/api/lists/${list}/cards`, { title: 't'.repeat(200) })).toBe(201);
   });
 });
@@ -82,7 +81,7 @@ describe('moving a card', () => {
   it('moves to another list, and a second member sees the same order', async () => {
     const { ada, board, move } = await setUp();
     const bo = await signUp(app, 'Bo');
-    await addMember(app, board.id, bo.user.id);
+    await addMember(ada, board.id, bo.user.email);
 
     const moved = await move('b', 'done', 0);
     expect(moved.status).toBe(200);

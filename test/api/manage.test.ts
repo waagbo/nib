@@ -53,7 +53,7 @@ describe('renaming and deleting a board', () => {
     const ada = await signUp(app);
     const bo = await signUp(app, 'Bo');
     const board = await makeBoard(ada, { todo: ['a'] });
-    await addMember(app, board.id, bo.user.id);
+    await addMember(ada, board.id, bo.user.email);
 
     expect((await bo.patch(`/api/boards/${board.id}`, { name: 'x' })).status).toBe(403);
     expect((await bo.delete(`/api/boards/${board.id}`)).status).toBe(403);
@@ -141,7 +141,7 @@ describe('renaming, reordering and deleting a list', () => {
   it('lets any member do it', async () => {
     const { ada, board } = await setUp();
     const bo = await signUp(app, 'Bo');
-    await addMember(app, board.id, bo.user.id);
+    await addMember(ada, board.id, bo.user.email);
     expect((await bo.patch(`/api/lists/${board.lists.a}`, { name: 'x', position: 2 })).status).toBe(200);
     expect((await bo.delete(`/api/lists/${board.lists.b}`)).status).toBe(204);
     expect(await titles(ada, board.id)).toEqual({ c: [], x: ['1'] });
