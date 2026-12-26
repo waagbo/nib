@@ -1,0 +1,44 @@
+# Testing
+
+Before a merge, run `npm run typecheck` and `npm test`. The two commands must pass. There is no CI service, thus a person or an agent runs them.
+
+The tests use `DATABASE_URL`. Its role must be able to create databases. Each test file or worker makes its own database and drops it after the tests.
+
+![Testing](testing/testing.drawio.svg)
+
+## Test types
+
+| Type | Command | Runs | Catches | Fakes |
+| ---- | ------- | ---- | ------- | ----- |
+| Types | `npm run typecheck` | by hand | type errors in server, web app and tests | nothing |
+| API | `npm run test:api` | by hand | errors in access, order, limits and database failures | a proxy makes the database fail |
+| Browser | `npm run test:browser` | by hand | errors in drag and drop, screen states and browser requests | some tests fake server answers and the clock |
+
+To run one API file, use `npx vitest run tests/api/boards.test.ts`. To run one browser file, use `npm run build && npx playwright test states.spec.ts`.
+
+## Coverage
+
+| Part | API | Browser | By hand | Not covered |
+| ---- | --- | ------- | ------- | ----------- |
+| Accounts | sign-up rules, limits of name and email, session cookie, session end | sign-up screen states | | `Secure` cookie over HTTPS |
+| Boards | access (404, 401), lists and cards, moves at the same time, retried creates | make a board, drag and drop, failed move, typed text | | touch drag, phone width |
+| Server | database down, slow, dropped or with errors, time limits, bad paths | start without `PORT` or `DATABASE_URL` | install and start | |
+| Web app | | loading, empty and failed states, time limit, warning before the page closes | layout with long words | browsers other than Chromium |
+
+## Manual checks
+
+### Install and start
+
+When: before a release, or after a change to `package.json` or the build.
+
+1. Clone the repository into an empty folder.
+2. Run `npm install`, `npm run build` and `npm start`.
+3. Open `http://localhost:3000`. The sign-up screen must show.
+
+### Layout with long words
+
+When: after a change to a style or to a screen.
+
+1. Make a board, a list and a card. Give each a name of 100 letters without spaces. Use the same type of name for the user.
+2. Open each screen in a window 1280 px wide and in a window 375 px wide.
+3. The page must not scroll sideways. The row of lists can scroll sideways.

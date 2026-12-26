@@ -34,6 +34,9 @@ Structure and security: `docs/architecture.md`. Terms: `GLOSSARY.md`. Stack: ADR
 - The last save wins, field by field. A save sends only the changed fields. No live updates.
 - A move or reorder is one transaction, so positions on a board stay 0, 1, 2… also when two requests arrive together.
 - A card can move only within its board, and its assignee must be a member.
+- IDs are UUIDs. The three create requests for boards, lists and cards take an optional `id` from the client, so that a retry after a lost answer creates nothing twice. An `id` taken elsewhere answers 409.
+- Names and titles are trimmed and not empty. An email has at most 254 characters.
+- A database that is down or slow gives 503, another database error 500. The server waits 5 s for the database and 10 s for a request to arrive; the web app waits 10 s for an answer.
 
 **Screens**
 - A card is overdue from the day after its due date, in the viewer's time.
@@ -57,7 +60,7 @@ Labels, comments, attachments, notifications, search, live updates, password res
 
 ## Slices
 
-- [ ] **1. First board**: a user signs up, creates a board, adds a list and cards, drags them, reloads and finds the same order.
+- [x] **1. First board**: a user signs up, creates a board, adds a list and cards, drags them, reloads and finds the same order.
   - `npm install`, `npm run build`, `npm start` run it. The server reads `DATABASE_URL` and `PORT` (3000 when not set) and makes its own tables, also on a second start.
   - Sign-up follows the decisions above and logs the user in. `GET /api/me` answers the user or 401.
   - My boards lists the user's boards. A board shows lists side by side, and a card is added with a title and placed last.
@@ -70,9 +73,12 @@ Labels, comments, attachments, notifications, search, live updates, password res
   - A failed move puts the card back and shows an error.
 - [ ] **2. Log in and out**: a user logs out and logs in again.
   - Wrong email and wrong password give the same 401.
-  - Logout ends the session on the server.
-  - The failed-login limit and `TRUST_PROXY` work as decided. The screen says to try again later.
-  - When a session ends while a screen is open, the screen asks for login and keeps unsaved text.
+  - A person without a session can switch between log in and sign up. Email case is ignored at login, and a right login answers 200 with the user.
+  - Logout ends the session on the server. The next user in the same tab sees none of the previous user's boards or typed text.
+  - The 10th failed login in 15 minutes for one email and address is still answered 401, the next one 429, also with the right password. `LOGIN_FAILURE_LIMIT` changes the number, and the count survives a restart. The screen says to try again later.
+  - With `TRUST_PROXY` on, the address and HTTPS come from the proxy headers, and the cookie is Secure. With it off, the headers are ignored.
+  - When a session ends while a screen is open, the screen asks for login and keeps unsaved text. After the same user logs in, the text is there. Another user does not see it.
+  - The login screen has a loading and a failed state, and typed text stays.
 - [ ] **3. Members**: the owner invites a user by email and removes them again.
   - The board shows its members. The invited user sees the board on My boards.
   - A member can change lists and cards, and gets 403 on invite and remove.
