@@ -28,7 +28,7 @@ export function Lists({ board, reload, fail, disabled }: Props) {
       )}
       <div className="lists">
         {board.lists.map((list, index) => (
-          <ListColumn
+          <ListPanel
             key={list.id}
             list={list}
             isLast={index === board.lists.length - 1}
@@ -45,14 +45,14 @@ export function Lists({ board, reload, fail, disabled }: Props) {
   );
 }
 
-interface ColumnProps {
+interface PanelProps {
   list: List;
   isLast: boolean;
   change: (request: () => Promise<unknown>) => Promise<boolean>;
   disabled: boolean;
 }
 
-function ListColumn({ list, isLast, change, disabled }: ColumnProps) {
+function ListPanel({ list, isLast, change, disabled }: PanelProps) {
   const path = `/api/lists/${list.id}`;
   // The new name while renaming, otherwise undefined.
   const [draft, setDraft] = useState<string>();

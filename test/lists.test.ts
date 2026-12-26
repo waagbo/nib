@@ -19,6 +19,14 @@ describe("adding a List", () => {
       { ...second.body, cards: [] },
     ]);
   });
+
+  it("answers 400 for a blank or over-long name on a new List", async () => {
+    const { browser, path } = await ownedBoard(server);
+    for (const name of [undefined, " ", "x".repeat(201)]) {
+      expect((await browser.post(`${path}/lists`, { name })).status).toBe(400);
+    }
+    expect((await browser.post(`${path}/lists`, { name: "x".repeat(200) })).status).toBe(201);
+  });
 });
 
 const names = async (browser: Client, path: string) =>
@@ -97,14 +105,6 @@ describe("deleting a List", () => {
 });
 
 describe("access", () => {
-  it("answers 400 for a blank or over-long name on a new List", async () => {
-    const { browser, path } = await ownedBoard(server);
-    for (const name of [undefined, " ", "x".repeat(201)]) {
-      expect((await browser.post(`${path}/lists`, { name })).status).toBe(400);
-    }
-    expect((await browser.post(`${path}/lists`, { name: "x".repeat(200) })).status).toBe(201);
-  });
-
   it("answers 404 to a non-Member, even with a bad body, and changes nothing", async () => {
     const { browser: owner, path, listPaths } = await boardWith("A", "B");
     const { browser } = await signedUp(server);
