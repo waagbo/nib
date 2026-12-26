@@ -76,6 +76,15 @@ A user name, board name or list name has a maximum of 100 characters. A card tit
 | HTTP API (the main seam) | Vitest against a real PostgreSQL | A person who is not a member asks for a board and gets 404 |
 | Browser | A few Playwright tests | A person drags a card to another list, reloads, and the card is still there |
 
+### Phone and visual style
+
+- On a narrow screen, the lists stay side by side and scroll sideways. A part of the next list shows.
+- A finger holds a card for 250 ms to pick it up. A swipe scrolls, and a tap opens the card.
+- With the keyboard, Space picks up a card and the arrow keys move it. Space, Enter or Tab drops it, and Escape cancels.
+- During a drag, the board scrolls more slowly than the library default, so that a person can stop at a list.
+- The style is light only: a gray page, white cards, one blue color for the main action and red text for deletion.
+- A button or a field has a height of at least 44 pixels.
+
 ## Out of scope
 
 - Labels, comments, attachments, notifications, search and live updates.
@@ -84,11 +93,6 @@ A user name, board name or list name has a maximum of 100 characters. A card tit
 - An archive or an undo for deletion.
 - A "completed" state for a card.
 - The selection of a hosting service.
-
-## Open questions
-
-- What layout and drag gestures work well on a phone? Slice 6 answers this.
-- What visual style makes the app tidy and pleasant to use? Slice 6 answers this.
 
 ## Slices
 
@@ -144,3 +148,7 @@ A user name, board name or list name has a maximum of 100 characters. A card tit
   - The login screen, the card screen and the member controls also obey the two rules below.
   - The four screens are usable on a narrow screen (by hand).
   - The app looks tidy (by hand).
+
+## Comments
+
+Slice 6 is built, and its automatic tests pass. It has no tick, because the checks by hand are not done. `docs/testing.md` gives the steps under "Manual checks".
