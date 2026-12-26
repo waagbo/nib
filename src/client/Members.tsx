@@ -1,6 +1,6 @@
 import { useState, type SubmitEvent } from "react";
 import { leaveBoardScreen } from "./address";
-import { api, RequestError, type OpenBoard, type User } from "./api";
+import { api, orReload, type OpenBoard, type User } from "./api";
 import { useAttempt } from "./useAttempt";
 
 interface Props {
@@ -18,7 +18,7 @@ export function Members({ board, user, onChange }: Props) {
   function add(event: SubmitEvent) {
     event.preventDefault();
     attempt(async () => {
-      await api("POST", `/boards/${board.id}/members`, { email });
+      await orReload(api("POST", `/boards/${board.id}/members`, { email }), onChange);
       setEmail("");
       await onChange();
     });
@@ -27,13 +27,7 @@ export function Members({ board, user, onChange }: Props) {
   function remove(member: User) {
     if (!window.confirm(`Remove ${member.name} from the board “${board.name}”?`)) return;
     attempt(async () => {
-      try {
-        await api("DELETE", `/boards/${board.id}/members/${member.id}`);
-      } catch (failure) {
-        // They have gone already, so the list on screen is out of date.
-        if (failure instanceof RequestError && failure.status === 404) await onChange();
-        throw failure;
-      }
+      await orReload(api("DELETE", `/boards/${board.id}/members/${member.id}`), onChange);
       await onChange();
     });
   }
@@ -41,7 +35,7 @@ export function Members({ board, user, onChange }: Props) {
   function leave() {
     if (!window.confirm(`Leave the board “${board.name}”? A member would have to add you again.`)) return;
     attempt(async () => {
-      await api("DELETE", `/boards/${board.id}/members/${user.id}`);
+      await orReload(api("DELETE", `/boards/${board.id}/members/${user.id}`), onChange);
       leaveBoardScreen(board.id);
     });
   }

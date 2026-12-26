@@ -1,7 +1,7 @@
 import { DndContext, DragOverlay } from "@dnd-kit/core";
 import { horizontalListSortingStrategy, SortableContext } from "@dnd-kit/sortable";
 import { useEffect, useRef, useState, type SubmitEvent } from "react";
-import { api, type Card, type List, type OpenBoard } from "./api";
+import { api, orReload, type Card, type List, type OpenBoard } from "./api";
 import { BoardList } from "./BoardList";
 import { CardDialog } from "./CardDialog";
 import { cardClass, CardFace } from "./CardFace";
@@ -54,7 +54,25 @@ export function Lists({ board, onChange, onCardSaved, onCardMoved, onListMoved }
     alert.current?.scrollIntoView({ block: "nearest" });
   }, [shownError]);
 
+  /**
+   * Says that what the User acted on is gone, and loads the Board without it. This is told
+   * here, since the part of the screen that found out goes with it.
+   */
+  function reportGone(message: string) {
+    setError(message);
+    onChange().catch(() => {});
+  }
+
+  // The open Card can be taken away by loading the Board again, which closes it.
+  useEffect(() => {
+    if (openId === undefined || open) return;
+    setOpenId(undefined);
+    // Unless what the User did to it has already been answered.
+    if (!moves.error) setError((current) => current || "The card you had open was deleted");
+  }, [openId, open, moves.error, setError]);
+
   function openCard(card: Card) {
+    setError("");
     moves.clearError();
     setOpenId(card.id);
   }
@@ -74,7 +92,7 @@ export function Lists({ board, onChange, onCardSaved, onCardMoved, onListMoved }
     event.preventDefault();
     moves.clearError();
     attempt(async () => {
-      await api("POST", `/boards/${board.id}/lists`, { name });
+      await orReload(api("POST", `/boards/${board.id}/lists`, { name }), onChange);
       // Unless the next name has been typed in the meantime.
       setName((typed) => (typed === name ? "" : typed));
       await onChange();
@@ -90,7 +108,7 @@ export function Lists({ board, onChange, onCardSaved, onCardMoved, onListMoved }
   function change(method: "PATCH" | "DELETE", list: List, body?: object, done?: () => void) {
     moves.clearError();
     attempt(async () => {
-      await api(method, `/lists/${list.id}`, body);
+      await orReload(api(method, `/lists/${list.id}`, body), onChange);
       done?.();
       await onChange();
     });
@@ -126,6 +144,7 @@ export function Lists({ board, onChange, onCardSaved, onCardMoved, onListMoved }
                     onCancel={() => setError("")}
                     onOpenCard={openCard}
                     onCardsChange={onChange}
+                    onGone={reportGone}
                   />
                 ))}
               </ul>
@@ -166,7 +185,12 @@ export function Lists({ board, onChange, onCardSaved, onCardMoved, onListMoved }
             // The change is saved whether or not the Board can be loaded again.
             onChange().catch((failure) => setError(failure.message));
           }}
-          onDeleted={() => onChange().catch((failure) => setError(failure.message))}
+          onDeleted={() => {
+            // Closed first, so that it is not taken for someone else's doing.
+            setOpenId(undefined);
+            onChange().catch((failure) => setError(failure.message));
+          }}
+          onGone={reportGone}
           onClose={closeCard}
         />
       )}

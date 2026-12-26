@@ -45,6 +45,23 @@ export class RequestError extends Error {
   }
 }
 
+/** Whether a request failed because what it was about is not there, or is no longer the User's. */
+export const isNotFound = (failure: unknown) => failure instanceof RequestError && failure.status === 404;
+
+/**
+ * Waits for a change to a Board. If something it needs is not found, the screen is out of date,
+ * so the Board is loaded again before the failure is passed on.
+ */
+export async function orReload<T>(request: Promise<T>, reload: () => Promise<void>) {
+  try {
+    return await request;
+  } catch (failure) {
+    // Why the change failed matters more than why the reload did.
+    if (isNotFound(failure)) await reload().catch(() => {});
+    throw failure;
+  }
+}
+
 let loginEnded = () => {};
 
 /** Sets what happens when any request finds that the User is no longer logged in. */

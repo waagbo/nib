@@ -1,11 +1,13 @@
-import { useEffect, useRef, useState, type SubmitEvent } from "react";
-import { leaveBoardScreen } from "./address";
-import { api, type Board, type Card, type List, type OpenBoard, type User } from "./api";
+import { useCallback, useEffect, useRef, useState, type SubmitEvent } from "react";
+import { boardIdIn, leaveBoardScreen } from "./address";
+import { api, orReload, type Board, type Card, type List, type OpenBoard, type User } from "./api";
 import { withCardAt } from "./cardOrder";
 import { withListAt } from "./listOrder";
 import { Lists } from "./Lists";
 import { Members } from "./Members";
 import { useAttempt } from "./useAttempt";
+
+const boardGone = "This board is no longer available. It may have been deleted, or you may have been removed from it.";
 
 interface Props {
   id: string;
@@ -21,34 +23,41 @@ export function BoardScreen({ id, user, onMissing }: Props) {
   const [newName, setNewName] = useState<string>();
   const { error, setError, busy, attempt } = useAttempt();
 
-  useEffect(() => {
-    // An answer that arrives after the User has moved on is ignored.
-    let current = true;
-    api<OpenBoard>("GET", `/boards/${id}`).then(
-      (loaded) => current && setBoard(loaded),
+  // How many times the Board has been asked for, and the latest of those requests.
+  const asks = useRef(0);
+  const latest = useRef(Promise.resolve());
+  const shown = useRef(false);
+
+  /** Loads the Board, or finds that it is no longer there for this User. */
+  const reload = useCallback((): Promise<void> => {
+    const asked = ++asks.current;
+    latest.current = api<OpenBoard>("GET", `/boards/${id}`).then(
+      (loaded) => {
+        // A later request has a newer answer on the way, which is the one to wait for.
+        if (asked !== asks.current) return latest.current;
+        shown.current = true;
+        setBoard(loaded);
+      },
       (failure) => {
-        if (!current) return;
-        if (failure.status === 404) onMissing(failure.message);
-        else setError(failure.message);
+        if (asked !== asks.current) return latest.current;
+        if (failure.status !== 404) throw failure;
+        // Unless the User has moved on in the meantime.
+        if (boardIdIn(window.location.pathname) !== id) return;
+        // A Board that was on screen has been taken away, rather than never having been there.
+        onMissing(shown.current ? boardGone : failure.message);
       },
     );
-    return () => {
-      current = false;
-    };
-  }, [id, onMissing, setError]);
+    return latest.current;
+  }, [id, onMissing]);
 
-  // How many times the Board has been asked for again.
-  const reloads = useRef(0);
-
-  // The Members and Lists come together, since Cards name their Assignees from among the Members.
-  // The Board's name is left alone, so that a slow answer cannot bring back an old one.
-  async function reload() {
-    const asked = ++reloads.current;
-    const { members, lists } = await api<OpenBoard>("GET", `/boards/${id}`);
-    // A later request has a newer answer on the way.
-    if (asked !== reloads.current) return;
-    setBoard((current) => current && { ...current, members, lists });
-  }
+  useEffect(() => {
+    reload().catch((failure) => setError(failure.message));
+    // Others may have changed things while the User was away. If this fails, what is on screen
+    // stays, and the next thing the User does says what is wrong.
+    const comeBack = () => void reload().catch(() => {});
+    window.addEventListener("focus", comeBack);
+    return () => window.removeEventListener("focus", comeBack);
+  }, [reload, setError]);
 
   function replaceCard(card: Card) {
     setBoard(
@@ -76,16 +85,18 @@ export function BoardScreen({ id, user, onMissing }: Props) {
   function rename(event: SubmitEvent) {
     event.preventDefault();
     attempt(async () => {
-      const renamed = await api<Board>("PATCH", `/boards/${id}`, { name: newName });
+      const renamed = await orReload(api<Board>("PATCH", `/boards/${id}`, { name: newName }), reload);
       setBoard((current) => current && { ...current, ...renamed });
       setNewName(undefined);
+      // So that an answer already on its way cannot bring back the old name.
+      reload().catch((failure) => setError(failure.message));
     });
   }
 
   function remove(name: string) {
     if (!window.confirm(`Delete the board “${name}”? This cannot be undone.`)) return;
     attempt(async () => {
-      await api("DELETE", `/boards/${id}`);
+      await orReload(api("DELETE", `/boards/${id}`), reload);
       leaveBoardScreen(Number(id));
     });
   }

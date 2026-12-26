@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type SyntheticEvent } from "react";
-import { api, type Card, type List, type User } from "./api";
+import { api, isNotFound, type Card, type List, type User } from "./api";
 import { memberName } from "./memberName";
 import { MoveCard } from "./MoveCard";
 
@@ -42,13 +42,15 @@ interface Props {
   onAssigneeRefused: () => void;
   /** Called with the Card each time a change to it has been saved. */
   onSaved: (card: Card) => void;
-  /** Loads the Board again once the Card has been deleted. It reports its own failure. */
-  onDeleted: () => Promise<void>;
+  /** Called once the Card has been deleted, to close it and load the Board again. */
+  onDeleted: () => void;
+  /** Called when a change cannot be made because something it needs is not found. */
+  onGone: (message: string) => void;
   onClose: () => void;
 }
 
 /** The open Card, on top of the Board. Each field saves when the User finishes editing it. */
-export function CardDialog({ card, members, lists, moving, moveError, onMove, onAssigneeRefused, onSaved, onDeleted, onClose }: Props) {
+export function CardDialog({ card, members, lists, moving, moveError, onMove, onAssigneeRefused, onSaved, onDeleted, onGone, onClose }: Props) {
   const [draft, setDraft] = useState(() => typed(card));
   // Why each field that is not saved was refused.
   const [errors, setErrors] = useState<Partial<Record<Field, string>>>({});
@@ -71,14 +73,20 @@ export function CardDialog({ card, members, lists, moving, moveError, onMove, on
   const latest = useRef(draft);
   latest.current = draft;
 
-  // Removing a Member unassigns their Cards, which this one may learn of while open.
-  const assigneeId = typed(card).assigneeId;
+  // Others may change the Card while it is open, which shows when the Board is loaded again.
   useEffect(() => {
-    const before = saved.current.assigneeId;
-    saved.current.assigneeId = assigneeId;
-    // Unless someone else has been picked and not yet saved.
-    setDraft((current) => (current.assigneeId === before ? { ...current, assigneeId } : current));
-  }, [assigneeId]);
+    const server = typed(card);
+    for (const field of fields) {
+      const before = saved.current[field];
+      const now = server[field];
+      if (now === before) continue;
+      saved.current[field] = now;
+      // A date that is only partly typed reads as empty, but is being edited all the same.
+      if (field === "dueDate" && dueInput.current?.validity.badInput) continue;
+      // Unless it has been edited and not yet saved.
+      setDraft((current) => (current[field] === before ? { ...current, [field]: now } : current));
+    }
+  }, [card]);
 
   useLayoutEffect(() => {
     const shown = dialog.current!;
@@ -128,6 +136,7 @@ export function CardDialog({ card, members, lists, moving, moveError, onMove, on
         onSaved(changed);
       } catch (failure) {
         refuse(field, value, (failure as Error).message);
+        if (isNotFound(failure)) return onGone(`Change not saved: ${(failure as Error).message}`);
         if (field !== "assigneeId") return;
         // A choice that was not saved must not look like the Card's Assignee.
         const kept = saved.current.assigneeId;
@@ -173,11 +182,11 @@ export function CardDialog({ card, members, lists, moving, moveError, onMove, on
     } catch (failure) {
       setDeleteError((failure as Error).message);
       setDeleting(false);
+      if (isNotFound(failure)) onGone(`Not deleted: ${(failure as Error).message}`);
       return;
     }
     deleted.current = true;
-    await onDeleted();
-    onClose();
+    onDeleted();
   }
 
   const field = (name: Field) => ({

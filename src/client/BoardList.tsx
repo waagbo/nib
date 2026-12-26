@@ -25,9 +25,11 @@ interface Props {
   onOpenCard: (card: Card) => void;
   /** Loads the Board again after its Cards have changed. */
   onCardsChange: () => Promise<void>;
+  /** Called when a Card cannot be added because something it needs is not found. */
+  onGone: (message: string) => void;
 }
 
-export function BoardList({ list, members, first, last, busy, moving, onRename, onMove, onDelete, onCancel, onOpenCard, onCardsChange }: Props) {
+export function BoardList({ list, members, first, last, busy, moving, onRename, onMove, onDelete, onCancel, onOpenCard, onCardsChange, onGone }: Props) {
   // The name being typed, or undefined when not renaming
   const [newName, setNewName] = useState<string>();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -139,7 +141,7 @@ export function BoardList({ list, members, first, last, busy, moving, onRename, 
           </button>
         </div>
       )}
-      <Cards list={list} members={members} moving={moving} onOpen={onOpenCard} onChange={onCardsChange} />
+      <Cards list={list} members={members} moving={moving} onOpen={onOpenCard} onChange={onCardsChange} onGone={onGone} />
     </li>
   );
 }

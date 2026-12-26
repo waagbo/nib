@@ -1,7 +1,7 @@
 import { SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { useState, type SubmitEvent } from "react";
-import { api, type Card, type List, type User } from "./api";
+import { api, isNotFound, type Card, type List, type User } from "./api";
 import { cardClass, CardFace } from "./CardFace";
 import { useToday } from "./dueDate";
 import { useAttempt } from "./useAttempt";
@@ -15,10 +15,12 @@ interface Props {
   onOpen: (card: Card) => void;
   /** Loads the Board again after its Cards have changed. */
   onChange: () => Promise<void>;
+  /** Called when a Card cannot be added because something it needs is not found. */
+  onGone: (message: string) => void;
 }
 
 /** A List's Cards, followed by the way to add one. */
-export function Cards({ list, members, moving, onOpen, onChange }: Props) {
+export function Cards({ list, members, moving, onOpen, onChange, onGone }: Props) {
   const [title, setTitle] = useState("");
   const { error, busy, attempt } = useAttempt();
   const today = useToday();
@@ -26,7 +28,12 @@ export function Cards({ list, members, moving, onOpen, onChange }: Props) {
   function add(event: SubmitEvent) {
     event.preventDefault();
     attempt(async () => {
-      await api("POST", `/lists/${list.id}/cards`, { title });
+      try {
+        await api("POST", `/lists/${list.id}/cards`, { title });
+      } catch (failure) {
+        if (!isNotFound(failure)) throw failure;
+        return onGone(`Card not added: ${(failure as Error).message}`);
+      }
       // Unless the next title has been typed in the meantime.
       setTitle((typed) => (typed === title ? "" : typed));
       await onChange();
