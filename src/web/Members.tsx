@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import type { FullBoard, InviteBody, User } from '../shared/api';
 import { AddForm } from './AddForm';
-import { api, ApiError, messageOf } from './api';
+import { api, ApiError, deleteIfPresent, messageOf } from './api';
 import styles from './BoardPage.module.css';
+import { inOrder } from './queue';
 import { navigate } from './router';
 
 interface MembersProps {
@@ -28,12 +29,8 @@ export function Members({ board, user, onChange }: MembersProps) {
     setBusy(true);
     setError('');
     try {
-      try {
-        await api('DELETE', `/api/boards/${board.id}/members/${member.id}`);
-      } catch (e) {
-        // With 404, the membership stopped before this.
-        if (!(e instanceof ApiError && e.status === 404)) throw e;
-      }
+      // In order, so that a leave does not overtake a card move, which the server would then refuse.
+      await inOrder(() => deleteIfPresent(`/api/boards/${board.id}/members/${member.id}`));
       await next();
     } catch (e) {
       setError(messageOf(e));

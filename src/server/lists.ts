@@ -1,8 +1,18 @@
 import type pg from 'pg';
 import type { List, PatchListBody } from '../shared/api.js';
+import { listColumns } from './columns.js';
 import { cleanText } from './input.js';
 
-const listColumns = 'id, name, position';
+/** Puts a new list last on the board. The caller must hold the board lock. */
+export async function createList(db: pg.PoolClient, boardId: number, name: string) {
+  const { rows } = await db.query<List>(
+    `INSERT INTO lists (board_id, name, position)
+     VALUES ($1, $2, (SELECT count(*) FROM lists WHERE board_id = $1))
+     RETURNING ${listColumns}`,
+    [boardId, cleanText(name, 'name', 100)],
+  );
+  return rows[0]!;
+}
 
 /**
  * Changes the name and the place of a list, as the body asks. A position past the

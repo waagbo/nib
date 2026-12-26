@@ -167,6 +167,23 @@ describe('a list deletion', () => {
   });
 });
 
+describe('a list change on one board', () => {
+  it.each([
+    ['move', 'PATCH', { position: 2 }],
+    ['deletion', 'DELETE', undefined],
+  ] as const)('of the %s type leaves the positions of a different board', async (_type, method, body) => {
+    const changed = await newBoard();
+    const other = await newBoard();
+    const positions = async () => (await other.read()).body.lists;
+    const before = await positions();
+
+    const response = await changed.ada.request(method, `/api/lists/${changed.ids['To do']}`, body);
+
+    expect(response.status).toBeLessThan(300);
+    expect(await positions()).toEqual(before);
+  });
+});
+
 describe('a request that waits while its board is deleted', () => {
   it('gets 404, also a second deletion', async () => {
     const { ada, grace, board, ids, path, rows } = await newBoard();

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { drag } from './drag.js';
 
 let people = 0;
 
@@ -186,3 +187,151 @@ test('a member who is not the owner has no board actions', async ({ browser }) =
   await expect(button(member, 'Rename board')).toHaveCount(0);
   await expect(button(member, 'Delete board')).toHaveCount(0);
 });
+
+const cards = (page: Page, name: string) => list(page, name).getByRole('listitem');
+
+/** Holds back each card move until `release`. `sent` gets each change that reaches the server, in order. */
+async function holdMoves(page: Page) {
+  let release = () => {};
+  const gate = new Promise<void>((resolve) => (release = resolve));
+  const sent: string[] = [];
+  await page.route('**/api/**', async (route) => {
+    const request = route.request();
+    const move = request.url().endsWith('/move');
+    if (move) await gate;
+    if (request.method() !== 'GET') sent.push(`${request.method()} ${move ? 'move' : new URL(request.url()).pathname}`);
+    await route.continue();
+  });
+  return { release, sent };
+}
+
+/** Moves the card "Write" from "To do" to "Doing". The move does not reach the server yet. */
+async function moveWrite(page: Page) {
+  await drag(page, cards(page, 'To do').filter({ hasText: 'Write' }), list(page, 'Doing'));
+  await expect(cards(page, 'Doing')).toHaveText(['Write']);
+  // For 50 ms after a drop, the drag library takes the next click.
+  await page.waitForTimeout(100);
+}
+
+test('a list deletion does not overtake a card move out of the list', async ({ page }) => {
+  const { ids } = await openBoard(page);
+  const held = await holdMoves(page);
+  await moveWrite(page);
+
+  answer(page, true);
+  await button(page, 'Delete list To do').click();
+  // The screen is right before the server has the changes.
+  await expect(headings(page)).toHaveText(['Doing', 'Done']);
+  held.release();
+
+  await expect.poll(() => held.sent).toEqual(['POST move', `DELETE /api/lists/${ids['To do']}`]);
+  await page.reload();
+  await expect(headings(page)).toHaveText(['Doing', 'Done']);
+  await expect(cards(page, 'Doing')).toHaveText(['Write']);
+});
+
+test('a list deletion does not overtake a card move from before a visit to a different page', async ({ page }) => {
+  await openBoard(page);
+  const held = await holdMoves(page);
+  await moveWrite(page);
+  await page.getByRole('link', { name: 'My boards' }).click();
+  await page.getByRole('link', { name: 'Launch' }).click();
+
+  answer(page, true);
+  await button(page, 'Delete list To do').click();
+  await expect(headings(page)).toHaveText(['Doing', 'Done']);
+  held.release();
+
+  await expect.poll(() => held.sent.length).toBe(2);
+  await page.reload();
+  await expect(cards(page, 'Doing')).toHaveText(['Write']);
+});
+
+test('a card deletion waits for the card moves', async ({ page }) => {
+  const { ids } = await openBoard(page);
+  await page.request.post(`/api/lists/${ids.Done}/cards`, { data: { title: 'Send' } });
+  await page.reload();
+  const held = await holdMoves(page);
+  await moveWrite(page);
+
+  await cards(page, 'Done').click();
+  answer(page, true);
+  await button(page, 'Delete card').click();
+  await expect(button(page, 'Delete card')).toBeDisabled();
+  held.release();
+
+  await expect(page.getByRole('dialog')).toBeHidden();
+  await expect(cards(page, 'Done')).toHaveCount(0);
+  expect(held.sent.map((change) => change.split(' ')[0])).toEqual(['POST', 'DELETE']);
+});
+
+test('a logout waits for the card moves', async ({ page }) => {
+  await openBoard(page);
+  const held = await holdMoves(page);
+  await moveWrite(page);
+
+  await button(page, 'Log out').click();
+  held.release();
+
+  await expect.poll(() => held.sent).toEqual(['POST move', 'POST /api/logout']);
+});
+
+test('a member leaves the board after the card moves', async ({ browser }) => {
+  const owner = await (await browser.newContext()).newPage();
+  const member = await (await browser.newContext()).newPage();
+  const { id } = await openBoard(owner);
+  const email = `manage-leaver-${process.pid}-${++people}@example.com`;
+  await member.request.post('/api/signup', { data: { name: 'Grace', email, password: 'correct horse' } });
+  await owner.request.post(`/api/boards/${id}/members`, { data: { email } });
+  await member.goto(`/boards/${id}`);
+  const held = await holdMoves(member);
+  await moveWrite(member);
+
+  answer(member, true);
+  await button(member, 'Leave board').click();
+  held.release();
+
+  await expect(member.getByRole('heading', { name: 'My boards' })).toBeVisible();
+  await owner.reload();
+  await expect(cards(owner, 'Doing')).toHaveText(['Write']);
+});
+
+test('a new name shows while a card move waits', async ({ page }) => {
+  await openBoard(page);
+  const held = await holdMoves(page);
+  await moveWrite(page);
+
+  await rename(page, 'Rename list Done', 'New list name', 'Sent');
+  await expect(headings(page)).toHaveText(['To do', 'Doing', 'Sent']);
+  await rename(page, 'Rename board', 'New board name', 'Release');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Release');
+  held.release();
+
+  await expect.poll(() => held.sent.length).toBe(3);
+  await page.reload();
+  await expect(headings(page)).toHaveText(['To do', 'Doing', 'Sent']);
+  await expect(cards(page, 'Doing')).toHaveText(['Write']);
+});
+
+for (const [action, act] of [
+  ['list rename', (page: Page) => rename(page, 'Rename list Done', 'New list name', 'Sent')],
+  ['board rename', (page: Page) => rename(page, 'Rename board', 'New board name', 'Release')],
+  [
+    'list deletion',
+    async (page: Page) => {
+      answer(page, true);
+      await button(page, 'Delete list Done').click();
+    },
+  ],
+] as const) {
+  test(`a board that was deleted elsewhere goes from the screen after a ${action}`, async ({ page }) => {
+    const { id } = await openBoard(page);
+    await page.request.delete(`/api/boards/${id}`);
+
+    await act(page);
+
+    await expect(page.getByRole('alert')).toHaveText('board not found');
+    await expect(headings(page)).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Add list' })).toHaveCount(0);
+  });
+}

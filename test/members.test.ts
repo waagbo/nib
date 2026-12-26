@@ -313,9 +313,11 @@ describe('a removal at the same time as other requests', () => {
       () => grace.request('POST', `/api/cards/${card.id}/move`, { listId: list.id, position: 0 }),
       () => grace.request('DELETE', `/api/cards/${card.id}`),
       () => grace.request('POST', `/api/boards/${board.id}/lists`, { name: 'Mine' }),
+      () => grace.request('PATCH', `/api/lists/${list.id}`, { name: 'Mine', position: 0 }),
+      () => grace.request('DELETE', `/api/lists/${list.id}`),
     );
 
-    expect(responses.map((r) => r.status)).toEqual(Array(5).fill(404));
+    expect(responses.map((r) => r.status)).toEqual(Array(7).fill(404));
     expect((await ada.request('GET', `/api/boards/${board.id}`)).body.lists).toEqual([{ ...list, cards: [card] }]);
   });
 

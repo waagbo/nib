@@ -4,6 +4,7 @@ import { AccountPage } from './AccountPage';
 import { api, ApiError, messageOf } from './api';
 import { BoardPage } from './BoardPage';
 import { BoardsPage } from './BoardsPage';
+import { inOrder } from './queue';
 import { Link, navigate, usePath } from './router';
 
 export function App() {
@@ -23,7 +24,8 @@ export function App() {
   async function logOut() {
     setLogOutError('');
     try {
-      await api('POST', '/api/logout');
+      // In order, so that the card moves reach the server while the session lives.
+      await inOrder(() => api('POST', '/api/logout'));
     } catch (e) {
       // With 401, the session stopped before this. The person is logged out.
       if (!(e instanceof ApiError && e.status === 401)) return setLogOutError(messageOf(e));

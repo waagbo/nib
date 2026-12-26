@@ -24,17 +24,11 @@ export async function api<T>(method: 'GET' | 'POST' | 'PATCH' | 'DELETE', path: 
 
 export const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
-/**
- * Saves a new name of a board or a list, and loads the board again. Loads it also
- * when the thing is gone, so that the screen does not keep it.
- */
-export async function saveName(path: string, name: string, load: () => Promise<void>) {
+/** Deletes a board, a list or a membership. With 404, it was gone before this, which is also good. */
+export async function deleteIfPresent(path: string) {
   try {
-    await api('PATCH', path, { name });
+    await api('DELETE', path);
   } catch (e) {
-    // A failed load must not hide the reason.
-    if (e instanceof ApiError && e.status === 404) await load().catch(() => {});
-    throw e;
+    if (!(e instanceof ApiError && e.status === 404)) throw e;
   }
-  await load();
 }

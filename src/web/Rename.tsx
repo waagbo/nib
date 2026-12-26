@@ -9,6 +9,7 @@ interface RenameProps {
   label: string;
   /** The name of the text field. */
   field: string;
+  /** Saves the new name, and shows it. */
   onRename: (name: string) => Promise<unknown>;
 }
 

@@ -1,12 +1,12 @@
 import type { FastifyInstance } from 'fastify';
 import type pg from 'pg';
-import type { Board, Card, CreateCardBody, FullBoard, List, MoveBody, PatchCardBody, PatchListBody, User } from '../shared/api.js';
+import type { Board, Card, CreateCardBody, FullBoard, List, MoveBody, PatchCardBody, PatchListBody, RenameBoardBody, User } from '../shared/api.js';
 import { changeAsMember, findAsMember, requireOwner } from './access.js';
-import { cardColumns } from './columns.js';
+import { cardColumns, listColumns } from './columns.js';
 import { transaction } from './db.js';
 import { cleanText, stringBody } from './input.js';
 import { changeCard, createCard, deleteCard } from './cards.js';
-import { changeList, deleteList } from './lists.js';
+import { changeList, createList, deleteList } from './lists.js';
 import { moveCard } from './move.js';
 import { memberRoutes } from './members.js';
 import { requireSession } from './sessions.js';
@@ -76,7 +76,7 @@ export function boardRoutes(app: FastifyInstance, pool: pg.Pool, now: () => Date
 
   app.get<ById>('/api/boards/:id', async (request) => readBoard(pool, request.params.id, request.user.id));
 
-  app.patch<ById & { Body: { name: string } }>(
+  app.patch<ById & { Body: RenameBoardBody }>(
     '/api/boards/:id',
     { schema: { body: stringBody('name') } },
     async (request) =>
@@ -104,16 +104,9 @@ export function boardRoutes(app: FastifyInstance, pool: pg.Pool, now: () => Date
     '/api/boards/:id/lists',
     { schema: { body: stringBody('name') } },
     async (request, reply) => {
-      const list = await changeAsMember(pool, 'board', request.params.id, request.user.id, async (db, { boardId }) => {
-        const name = cleanText(request.body.name, 'name', 100);
-        const { rows } = await db.query<List>(
-          `INSERT INTO lists (board_id, name, position)
-           VALUES ($1, $2, (SELECT count(*) FROM lists WHERE board_id = $1))
-           RETURNING id, name, position`,
-          [boardId, name],
-        );
-        return rows[0]!;
-      });
+      const list = await changeAsMember(pool, 'board', request.params.id, request.user.id, (db, { boardId }) =>
+        createList(db, boardId, request.body.name),
+      );
       return reply.code(201).send(list);
     },
   );
@@ -177,7 +170,7 @@ async function readBoard(pool: pg.Pool, pathId: string, userId: number): Promise
       [boardId],
     );
     const lists = await db.query<List>(
-      'SELECT id, name, position FROM lists WHERE board_id = $1 ORDER BY position',
+      `SELECT ${listColumns} FROM lists WHERE board_id = $1 ORDER BY position`,
       [boardId],
     );
     const cards = await db.query<Card>(

@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import type { Card, PatchCardBody, User } from '../shared/api';
 import { api, messageOf } from './api';
 import styles from './CardDialog.module.css';
+import { inOrder } from './queue';
 
 interface CardDialogProps {
   /** The card as it was when the member opened it. */
@@ -69,7 +70,7 @@ export function CardDialog({ card, members, listName, onChanged, onClose }: Card
   }
 
   function remove() {
-    if (window.confirm(`Delete the card "${card.title}"?`)) void change(() => api('DELETE', `/api/cards/${card.id}`));
+    if (window.confirm(`Delete the card "${card.title}"?`)) void change(() => inOrder(() => api('DELETE', `/api/cards/${card.id}`)));
   }
 
   return (

@@ -22,3 +22,9 @@ export function applyListMove(board: FullBoard, listId: number, position: number
   lists.splice(position, 0, list);
   return { ...board, lists: lists.map((l, i) => ({ ...l, position: i })) };
 }
+
+/** The board as it will be after the deletion of a list. */
+export function applyListDeletion(board: FullBoard, listId: number): FullBoard {
+  const lists = board.lists.filter((l) => l.id !== listId);
+  return { ...board, lists: lists.map((l, i) => ({ ...l, position: i })) };
+}

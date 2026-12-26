@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { api, ApiError, messageOf } from './api';
+import { messageOf } from './api';
 
 interface DeleteButtonProps {
   button: string;
@@ -7,14 +7,11 @@ interface DeleteButtonProps {
   label: string;
   /** What the browser asks before the deletion. */
   question: string;
-  /** The API path of the board or list. */
-  path: string;
-  /** The next step, such as a new load of the board. */
-  onDeleted: () => unknown;
+  onDelete: () => unknown;
 }
 
-/** Asks for confirmation, and then deletes a board or a list. */
-export function DeleteButton({ button, label, question, path, onDeleted }: DeleteButtonProps) {
+/** Asks for confirmation before the deletion of a board or a list. */
+export function DeleteButton({ button, label, question, onDelete }: DeleteButtonProps) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
@@ -23,13 +20,7 @@ export function DeleteButton({ button, label, question, path, onDeleted }: Delet
     setBusy(true);
     setError('');
     try {
-      try {
-        await api('DELETE', path);
-      } catch (e) {
-        // With 404, it was gone before this.
-        if (!(e instanceof ApiError && e.status === 404)) throw e;
-      }
-      await onDeleted();
+      await onDelete();
     } catch (e) {
       setError(messageOf(e));
     }

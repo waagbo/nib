@@ -2,21 +2,23 @@ import { DndContext, DragOverlay, PointerSensor, useSensor, useSensors, type Dra
 import { useState } from 'react';
 import type { Card, User } from '../shared/api';
 import { AddForm } from './AddForm';
-import { api, saveName } from './api';
+import { api, deleteIfPresent } from './api';
 import { BoardList } from './BoardList';
 import { CardDialog } from './CardDialog';
 import { CardFace } from './CardFace';
 import { DeleteButton } from './DeleteButton';
 import { Members } from './Members';
+import { inOrder } from './queue';
 import { Rename } from './Rename';
 import { navigate } from './router';
+import { saveName } from './saveName';
 import styles from './BoardPage.module.css';
 import { collisionDetection, moveForDrop } from './drag';
 import { useBoard } from './useBoard';
 import { useToday } from './useToday';
 
 export function BoardPage({ boardId, user }: { boardId: number; user: User }) {
-  const { board, error, load, reload, moveCard, moveList } = useBoard(boardId);
+  const { board, error, load, reload, show, moveCard, moveList, deleteList } = useBoard(boardId);
   const today = useToday();
   /** The card as it was when the member opened it. */
   const [opened, setOpened] = useState<Card>();
@@ -45,14 +47,18 @@ export function BoardPage({ boardId, user }: { boardId: number; user: User }) {
             button="Rename board"
             label="Rename board"
             field="New board name"
-            onRename={(name) => saveName(`/api/boards/${boardId}`, name, load)}
+            onRename={(name) =>
+              saveName(`/api/boards/${boardId}`, { name }, () => show((b) => ({ ...b, name: name.trim() })), load)
+            }
           />
           <DeleteButton
             button="Delete board"
             label="Delete board"
             question={`Delete the board "${board.name}" with its lists and cards?`}
-            path={`/api/boards/${boardId}`}
-            onDeleted={() => navigate('/')}
+            onDelete={async () => {
+              await inOrder(() => deleteIfPresent(`/api/boards/${boardId}`));
+              navigate('/');
+            }}
           />
         </div>
       )}
@@ -72,6 +78,10 @@ export function BoardPage({ boardId, user }: { boardId: number; user: User }) {
               list={list}
               isLast={list.position === board.lists.length - 1}
               onMove={(position) => moveList(list.id, position)}
+              onRenamed={(name) =>
+                show((b) => ({ ...b, lists: b.lists.map((l) => (l.id === list.id ? { ...l, name } : l)) }))
+              }
+              onDelete={() => deleteList(list.id)}
               members={board.members}
               today={today}
               onOpen={setOpened}
