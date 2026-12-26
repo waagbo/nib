@@ -46,11 +46,17 @@ interface Props {
   /** To name the assignees. */
   members: User[];
   onOpen: (card: Card) => void;
-  onAddCard: (listId: number, title: string) => Promise<void>;
+  onAddCard: (list: ListWithCards, title: string) => Promise<void>;
+  /** True while a list is being moved or deleted: the next change of a list waits. */
+  changingList: boolean;
+  onRenameList: (list: ListWithCards) => void;
+  onMoveList: (list: ListWithCards, position: number) => void;
+  onDeleteList: (list: ListWithCards) => void;
   children: ReactNode;
 }
 
-export function Lists({ lists, members, saving, onMove, onOpen, onAddCard, children }: Props) {
+export function Lists(props: Props) {
+  const { lists, members, saving, onMove, onOpen, onAddCard, children } = props;
   // The order under the pointer, while a card is being dragged.
   const [dragged, setDragged] = useState<Order>();
   const latest = useRef<Order>({});
@@ -86,7 +92,16 @@ export function Lists({ lists, members, saving, onMove, onOpen, onAddCard, child
     >
       <div className="lists">
         {lists.map((list) => (
-          <ListSection key={list.id} list={list} onAddCard={(title) => onAddCard(list.id, title)}>
+          <ListSection
+            key={list.id}
+            list={list}
+            count={lists.length}
+            changing={props.changingList}
+            onRename={() => props.onRenameList(list)}
+            onMove={(position) => props.onMoveList(list, position)}
+            onDelete={() => props.onDeleteList(list)}
+            onAddCard={(title) => onAddCard(list, title)}
+          >
             {order[listKey(list.id)]?.map((id, index) => {
               const card = cards.get(id);
               return (
@@ -112,7 +127,19 @@ export function Lists({ lists, members, saving, onMove, onOpen, onAddCard, child
   );
 }
 
-function ListSection(props: { list: ListWithCards; onAddCard: (title: string) => Promise<void>; children: ReactNode }) {
+interface ListProps {
+  list: ListWithCards;
+  /** How many lists the board has. */
+  count: number;
+  changing: boolean;
+  onRename: () => void;
+  onMove: (position: number) => void;
+  onDelete: () => void;
+  onAddCard: (title: string) => Promise<void>;
+  children: ReactNode;
+}
+
+function ListSection(props: ListProps) {
   const { list } = props;
   // The whole list takes a drop, so that an empty list can. A card under the pointer counts first.
   const { ref } = useDroppable({
@@ -125,6 +152,36 @@ function ListSection(props: { list: ListWithCards; onAddCard: (title: string) =>
   return (
     <section ref={ref} className="list" aria-labelledby={`heading-${list.id}`}>
       <h2 id={`heading-${list.id}`}>{list.name}</h2>
+      <div className="list-actions">
+        <button type="button" aria-label={`Rename list ${list.name}`} onClick={props.onRename}>
+          Rename
+        </button>
+        <button
+          type="button"
+          aria-label={`Move list ${list.name} left`}
+          disabled={props.changing || list.position === 0}
+          onClick={() => props.onMove(list.position - 1)}
+        >
+          ←
+        </button>
+        <button
+          type="button"
+          aria-label={`Move list ${list.name} right`}
+          disabled={props.changing || list.position === props.count - 1}
+          onClick={() => props.onMove(list.position + 1)}
+        >
+          →
+        </button>
+        <button
+          type="button"
+          className="delete"
+          aria-label={`Delete list ${list.name}`}
+          disabled={props.changing}
+          onClick={props.onDelete}
+        >
+          Delete
+        </button>
+      </div>
       {empty && <p className="empty">No cards</p>}
       <ul>{props.children}</ul>
       <AddForm label="New card" button="Add card" onAdd={props.onAddCard} />

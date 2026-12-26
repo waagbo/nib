@@ -1,9 +1,9 @@
 /** One card on top of the board, to edit every field and to delete it. */
-import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import type { Card, CardFields, User } from '../shared/types.js';
 import { ApiError } from './api.js';
 import { LoadError } from './components.js';
-import { guardBack } from './navigation.js';
+import { useModalDialog } from './dialog.js';
 
 export type Change = 'saved' | 'deleted';
 
@@ -43,42 +43,7 @@ export function CardDialog(props: Props) {
   const dirty = changed.length > 0;
   const edit = (change: Partial<CardFields>) => setDraft((current) => ({ ...current, ...change }));
 
-  const dialog = useRef<HTMLDialogElement>(null);
-  const open = useRef(true);
-  // A layout effect, so that the dialog is closed while it is still on the page.
-  useLayoutEffect(() => {
-    open.current = true;
-    const element = dialog.current!;
-    if (!element.open) element.showModal();
-    return () => {
-      open.current = false;
-      // Gives the focus back to where it was.
-      element.close();
-    };
-  }, []);
-
-  /** Asks before something would be lost from view. */
-  function mayClose(): boolean {
-    if (busy) {
-      return window.confirm(`The card is still being ${busy}. Close it anyway? You will be told if that fails.`);
-    }
-    return !dirty || window.confirm('Close the card and discard your unsaved changes?');
-  }
-  const close = () => {
-    if (mayClose()) props.onClose();
-  };
-
-  // The back button and leaving the page would lose the text too.
-  const unsaved = dirty || busy !== undefined;
-  const ask = useRef(mayClose);
-  ask.current = mayClose;
-  useEffect(() => guardBack(() => ask.current()), []);
-  useEffect(() => {
-    if (!unsaved) return;
-    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
-    addEventListener('beforeunload', warn);
-    return () => removeEventListener('beforeunload', warn);
-  }, [unsaved]);
+  const { open, close, dialogProps } = useModalDialog({ thing: 'card', busy, dirty, onClose: props.onClose });
 
   async function run(change: Change, work: () => Promise<void>) {
     setBusy(change);
@@ -113,21 +78,7 @@ export function CardDialog(props: Props) {
   const locked = busy !== undefined;
   const assigneeIsMember = props.members.some((member) => member.id === values.assigneeId);
   return (
-    <dialog
-      ref={dialog}
-      className="card-dialog"
-      aria-labelledby="card-heading"
-      // Escape is taken here, before the browser closes the dialog by itself.
-      onKeyDown={(event) => {
-        if (event.key !== 'Escape') return;
-        event.preventDefault();
-        close();
-      }}
-      onCancel={(event) => {
-        event.preventDefault();
-        close();
-      }}
-    >
+    <dialog {...dialogProps} className="popup" aria-labelledby="card-heading">
       <h2 id="card-heading">Card</h2>
       {/* The one on the board is out of reach while the card is open. */}
       {props.loadError && <LoadError message={props.loadError} onRetry={props.onReload} />}

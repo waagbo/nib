@@ -56,3 +56,11 @@ export async function request<T>(method: 'GET' | 'POST' | 'PATCH' | 'DELETE', pa
 export const outcomeUnknown = (error: unknown) => error instanceof ApiError && (error.status === 0 || error.status >= 500);
 
 export const messageOf = (error: unknown) => (error instanceof Error ? error.message : 'Something went wrong.');
+
+/** What to say when `subject`, such as "the card", may or may not have been changed. */
+export function failureOf(subject: string, done: string, error: unknown): string {
+  const what = outcomeUnknown(error)
+    ? `It is not known whether ${subject} was ${done}.`
+    : `${subject[0]!.toUpperCase()}${subject.slice(1)} was not ${done}.`;
+  return `${what} ${messageOf(error)}`;
+}

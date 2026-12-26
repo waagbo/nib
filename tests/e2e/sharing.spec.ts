@@ -130,7 +130,7 @@ test.describe('a user who is removed while on the board is told and sent to My b
       await expect(member(page, 'Grace')).toHaveCount(0);
 
       await act(grace.page);
-      await expect(grace.page.getByText('You no longer have access to the board “Work”.')).toBeVisible();
+      await expect(grace.page.getByText('The board “Work” has been deleted, or you no longer have access to it.')).toBeVisible();
       await expect(grace.page).toHaveURL('/');
       await expect(grace.page.getByText('No boards yet')).toBeVisible();
 
@@ -248,7 +248,7 @@ test.describe('a change of members whose answer is lost', () => {
     const { grace } = await sharedBoard(page, browser);
     await grace.page.route(MEMBER, loseAnswer);
     await leave(grace.page);
-    await expect(grace.page.getByText('You no longer have access to the board “Work”.')).toBeVisible();
+    await expect(grace.page.getByText('The board “Work” has been deleted, or you no longer have access to it.')).toBeVisible();
     await expect(grace.page.getByText('No boards yet')).toBeVisible();
     await grace.close();
   });

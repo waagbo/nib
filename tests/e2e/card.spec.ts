@@ -457,8 +457,9 @@ test('a delete by a user who has been removed from the board sends them to My bo
   const question = answerNextQuestion(grace.page, 'yes');
   await button(grace.page, 'Delete card').click();
   await question;
-  await expect(grace.page.getByRole('alert')).toHaveText('You no longer have access to the board “Work”.');
+  // Only after the redirect: until then, the board says what else it found.
   await expect(grace.page).toHaveURL('/');
+  await expect(grace.page.getByRole('alert')).toHaveText('The board “Work” has been deleted, or you no longer have access to it.');
   await expect(cardsIn(page, 'To do')).toHaveText(['alpha']);
   await grace.close();
 });
@@ -490,7 +491,7 @@ test('a save by a user who has been removed from the board sends them to My boar
   await field(grace.page, 'Title').fill('beta');
   expect((await page.request.delete(`/api/boards/${id}/members/${added.id}`)).status()).toBe(204);
   await button(grace.page, 'Save').click();
-  await expect(grace.page.getByText('You no longer have access to the board “Work”.')).toBeVisible();
+  await expect(grace.page.getByText('The board “Work” has been deleted, or you no longer have access to it.')).toBeVisible();
   await expect(grace.page).toHaveURL('/');
   await grace.close();
 });
