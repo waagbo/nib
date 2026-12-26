@@ -3,7 +3,7 @@ import pg from "pg";
 import type { User } from "../../shared/types.js";
 import { userColumns } from "../columns.js";
 import type { Database } from "../db.js";
-import { HttpError, nothingAsked } from "../errors.js";
+import { HttpError, withoutMaybeSaved } from "../errors.js";
 import { body, text } from "../schema.js";
 import { hashPassword, verifyPassword } from "./password.js";
 import { createLoginPause } from "./pause.js";
@@ -20,12 +20,10 @@ interface Login {
   password: string;
 }
 
-/** A user, or nulls for an email that has no account. */
 interface Account {
+  /** The email in the case that tells users apart. */
   key: string;
-  id: number | null;
-  name: string | null;
-  email: string | null;
+  user: User | null;
   passwordHash: string | null;
 }
 
@@ -76,18 +74,20 @@ export function accountRoutes(app: FastifyInstance, database: Database, pause: L
         // The database folds the case of the key as it does to find the user,
         // so that no other spelling of an email gets a count of its own.
         const result = await db.query<Account>(
-          `SELECT given.email AS key, u.id, u.name, u.email, u.password_hash AS "passwordHash"
+          `SELECT given.email AS key, u.password_hash AS "passwordHash",
+             CASE WHEN u.id IS NOT NULL
+               THEN json_build_object('id', u.id, 'name', u.name, 'email', u.email) END AS "user"
            FROM (SELECT lower($1::text) AS email) given LEFT JOIN users u ON lower(u.email) = given.email`,
           [request.body.email.trim()],
         );
         return result.rows[0]!;
       }, "READ ONLY");
-      const { key, passwordHash, ...user } = found;
+      const { key, user, passwordHash } = found;
       const right = await pause(JSON.stringify([request.ip, key]), async () =>
-        (await verifyPassword(request.body.password, passwordHash)) ? user : undefined,
+        (await verifyPassword(request.body.password, passwordHash)) && user ? user : undefined,
       );
       if (!right) throw new HttpError(401, "Wrong email or password");
-      const token = await database.transaction((db) => createSession(db, right.id!)).catch(nothingAsked);
+      const token = await database.transaction((db) => createSession(db, right.id)).catch(withoutMaybeSaved);
       setSessionCookie(request, reply, token);
       return right;
     },

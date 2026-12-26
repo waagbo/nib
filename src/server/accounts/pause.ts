@@ -37,7 +37,7 @@ export function createLoginPause(limit: number, now: () => number) {
    * is paused. However many attempts come at once, no more than `limit` wrong
    * passwords are checked.
    */
-  return async function attempt<Result>(key: string, check: () => Promise<Result | undefined>) {
+  async function attempt<Result>(key: string, check: () => Promise<Result | undefined>) {
     sweep();
     let pair = pairs.get(key);
     if (!pair) pairs.set(key, (pair = { failures: [], checking: 0, waiting: [] }));
@@ -61,5 +61,9 @@ export function createLoginPause(limit: number, now: () => number) {
       pair.checking--;
       pair.waiting.splice(0).forEach((resume) => resume());
     }
-  };
+  }
+
+  /** The keys that are kept in memory. */
+  const held = () => [...pairs.keys()];
+  return Object.assign(attempt, { held });
 }

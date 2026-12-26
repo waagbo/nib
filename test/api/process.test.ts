@@ -65,6 +65,42 @@ test("LOGIN_ATTEMPTS and TRUST_PROXY set the login pause", async () => {
   expect(await logIn("203.0.113.2")).toBe(401);
 });
 
+/** Starts the server and tries to log in from `address`, as a proxy would report it. */
+async function startForLogin(env: Record<string, string>) {
+  start({ DATABASE_URL: database.url, PORT: "3000", ...env });
+  await vi.waitFor(async () => expect((await fetch("http://127.0.0.1:3000/api/me")).status).toBe(401), {
+    timeout: 10_000,
+  });
+  return async (email: string, address: string) => {
+    const response = await fetch("http://127.0.0.1:3000/api/login", {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-forwarded-for": address },
+      body: JSON.stringify({ email, password: "wrong" }),
+    });
+    return response.status;
+  };
+}
+
+test.each([
+  ["1", 401],
+  ["0", 429],
+  ["false", 429],
+])("TRUST_PROXY=%s", async (value, other) => {
+  const logIn = await startForLogin({ LOGIN_ATTEMPTS: "1", TRUST_PROXY: value });
+
+  expect(await logIn("nobody@example.com", "203.0.113.1")).toBe(401);
+  expect(await logIn("nobody@example.com", "203.0.113.2")).toBe(other);
+});
+
+test("without the settings, 10 wrong passwords pause, and the proxy header is ignored", async () => {
+  const logIn = await startForLogin({});
+
+  const statuses = [];
+  for (let i = 0; i < 11; i++) statuses.push(await logIn("nobody@example.com", `203.0.113.${i}`));
+
+  expect(statuses).toEqual([...Array(10).fill(401), 429]);
+});
+
 test.each([
   ["LOGIN_ATTEMPTS", "0"],
   ["LOGIN_ATTEMPTS", "ten"],

@@ -12,16 +12,17 @@ function refuse(message: string): never {
   process.exit(1);
 }
 
-const attempts = process.env.LOGIN_ATTEMPTS || "10";
-if (!/^[1-9]\d*$/.test(attempts)) refuse("Set LOGIN_ATTEMPTS to a whole number of at least 1");
+// An unset value leaves the default of `createApp`.
+const attempts = process.env.LOGIN_ATTEMPTS || undefined;
+if (attempts !== undefined && !/^[1-9]\d*$/.test(attempts)) refuse("Set LOGIN_ATTEMPTS to a whole number of at least 1");
 
-const proxy = process.env.TRUST_PROXY || "false";
-if (!["true", "false", "1", "0"].includes(proxy)) refuse("Set TRUST_PROXY to true or false");
+const proxy = process.env.TRUST_PROXY || undefined;
+if (proxy !== undefined && !["true", "false", "1", "0"].includes(proxy)) refuse("Set TRUST_PROXY to true or false");
 
 const app = await createApp({
   databaseUrl,
-  loginAttempts: Number(attempts),
-  trustProxy: proxy === "true" || proxy === "1",
+  loginAttempts: attempts === undefined ? undefined : Number(attempts),
+  trustProxy: proxy === undefined ? undefined : proxy === "true" || proxy === "1",
   log: true,
 });
 await app.listen({ port: Number(process.env.PORT || 3000), host: "0.0.0.0" });

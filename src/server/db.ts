@@ -6,7 +6,7 @@ export interface Queryable {
 }
 
 /** SQLSTATE classes and codes that mean "not now", not "wrong request" or "bug". */
-const unavailableStates = /^(08|25P03|28|3D|40001|40P01|53|55P03|57|58)/;
+const unavailableStates = /^(08|25006|25P03|28|3D|40001|40P01|53|55P03|57|58)/;
 
 function translate(error: unknown): unknown {
   // Errors without a SQLSTATE come from the network or from a timeout of ours.

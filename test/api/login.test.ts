@@ -1,6 +1,7 @@
 import pg from "pg";
-import { afterAll, beforeAll, describe, expect, test } from "vitest";
-import { signUp, startApp, waitUntilReady, type Client } from "../support/app.js";
+import { afterAll, beforeAll, describe, expect, test, vi } from "vitest";
+import { logIn, signUp, startApp, waitUntilReady } from "../support/app.js";
+import { createBoard } from "../support/board.js";
 import { createDatabase } from "../support/database.js";
 
 let database: Awaited<ReturnType<typeof createDatabase>>;
@@ -30,8 +31,6 @@ async function sql(text: string, params: unknown[] = []) {
 
 const password = "correct horse";
 const wrong = { status: 401, body: { error: "Wrong email or password" } };
-const logIn = (client: Client, email: string, secret = password) =>
-  client.post("/api/login", { email, password: secret });
 const withCookie = (cookie: string) => server.client().request("GET", "/api/me", undefined, { cookie });
 
 async function newUser() {
@@ -82,6 +81,26 @@ describe("login", () => {
     expect(await server.client().post("/api/login", body)).toMatchObject({ status: 400, body: { error } });
   });
 
+  test("takes an email of 320 characters", async () => {
+    const email = `${"l".repeat(320 - "@example.com".length)}@example.com`;
+    await server.client().post("/api/signup", { name: "Ada", email, password });
+
+    expect(await logIn(server.client(), email)).toMatchObject({ status: 200, body: { email } });
+  });
+
+  test("sets a Secure cookie over HTTPS, at login and at renewal", async () => {
+    const { user } = await newUser();
+    const client = server.client();
+    const https = { "x-forwarded-proto": "https" };
+
+    const login = await logIn(client, user.email, password, https);
+    const use = await client.request("GET", "/api/me", undefined, https);
+
+    expect(login.headers.getSetCookie()[0]).toMatch(/; Secure/i);
+    expect(use.headers.getSetCookie()[0]).toMatch(/; Secure/i);
+    expect((await client.get("/api/me")).headers.getSetCookie()[0]).not.toMatch(/; Secure/i);
+  });
+
   test("works for many logins of one user at the same time", async () => {
     const { user } = await newUser();
     const clients = Array.from({ length: 15 }, () => server.client());
@@ -113,6 +132,33 @@ describe("logout", () => {
     await client.post("/api/logout");
 
     expect((await other.get("/api/me")).status).toBe(200);
+  });
+
+  test("a request still under way at logout does not set the cookie again", async () => {
+    const { client } = await newUser();
+    const board = await createBoard(client, {});
+    const holder = new pg.Client({ connectionString: database.url });
+    await holder.connect();
+    try {
+      // Holds the request after its session is checked and before it is answered.
+      await holder.query("BEGIN");
+      await holder.query("LOCK TABLE boards IN ACCESS EXCLUSIVE MODE");
+      const late = client.get("/api/boards");
+      await vi.waitFor(async () => {
+        const waiting = await sql("SELECT 1 FROM pg_locks WHERE NOT granted AND relation = 'boards'::regclass");
+        expect(waiting).toHaveLength(1);
+      });
+      const cookie = client.cookie();
+
+      expect((await client.request("POST", "/api/logout", undefined, { cookie })).status).toBe(204);
+      await holder.query("COMMIT");
+
+      const response = await late;
+      expect(response).toMatchObject({ status: 200, body: [{ id: board.id }] });
+      expect(response.headers.getSetCookie()).toEqual([]);
+    } finally {
+      await holder.end();
+    }
   });
 
   test("answers 204 without a session, and touches no cookie", async () => {

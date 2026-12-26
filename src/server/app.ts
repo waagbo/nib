@@ -7,6 +7,7 @@ import Fastify, { type FastifyError } from "fastify";
 import pg from "pg";
 import { createLoginPause } from "./accounts/pause.js";
 import { accountRoutes } from "./accounts/routes.js";
+import { renewSessionCookie } from "./accounts/sessions.js";
 import { boardRoutes } from "./boards/boards.js";
 import { cardRoutes } from "./boards/cards.js";
 import { listRoutes } from "./boards/lists.js";
@@ -92,6 +93,8 @@ export async function createApp({
   // Another site can send a text/plain form without asking. Accept JSON only.
   app.removeContentTypeParser("text/plain");
   app.decorateRequest("user");
+  app.decorateRequest("heldSession");
+  app.addHook("onSend", renewSessionCookie);
 
   app.addHook("onRequest", async (request, reply) => {
     if (!request.url.startsWith("/api/")) return;

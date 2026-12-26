@@ -47,6 +47,14 @@ export async function signUp(client: Client, name = "Ada") {
   return response.body as { id: number; name: string; email: string };
 }
 
+/** Logs in with the password that `signUp` gives, unless another is named. */
+export const logIn = (
+  client: Client,
+  email: string,
+  password = "correct horse",
+  headers: Record<string, string> = {},
+) => client.request("POST", "/api/login", { email, password }, headers);
+
 /** Waits until the server has prepared its tables. */
 export async function waitUntilReady(client: Client): Promise<void> {
   await vi.waitFor(async () => expect((await client.get("/api/me")).status).not.toBe(503), {

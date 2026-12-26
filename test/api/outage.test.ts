@@ -1,6 +1,6 @@
 import pg from "pg";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { createClient, signUp, startApp, waitUntilReady, type Client } from "../support/app.js";
+import { createClient, logIn, signUp, startApp, waitUntilReady, type Client } from "../support/app.js";
 import { createBoard, readLayout } from "../support/board.js";
 import { createDatabase } from "../support/database.js";
 import { startProxy } from "../support/proxy.js";
@@ -247,6 +247,31 @@ test("a board is read as one snapshot, so a card moved meanwhile cannot vanish f
   await other.close();
 });
 
+test("a database that only reads gives 503, and works once it writes again", async () => {
+  const { client } = await setUp();
+  const admin = new pg.Client({ connectionString: database.url });
+  await admin.connect();
+  const name = new URL(database.url).pathname.slice(1);
+  const readOnly = async (value: "on" | "off") => {
+    await admin.query(`ALTER DATABASE ${name} SET default_transaction_read_only = ${value}`);
+    proxy.cut(); // Only new connections take the setting.
+  };
+
+  await readOnly("on");
+  await vi.waitFor(async () => {
+    const response = await client.post("/api/boards", { name: "Refused" });
+    expect(response).toMatchObject(unavailable);
+    expect(response.body).not.toHaveProperty("maybeSaved");
+  });
+  // Once more, on a connection that surely has the setting.
+  expect(await client.post("/api/boards", { name: "Refused" })).toMatchObject(unavailable);
+
+  await readOnly("off");
+  await admin.end();
+  await works(client);
+  expect((await client.get("/api/boards")).body).toHaveLength(1);
+});
+
 describe("login and logout when the database fails", () => {
   /** A user's email and their client, on a server that pauses after one wrong password. */
   async function withUser() {
@@ -256,32 +281,31 @@ describe("login and logout when the database fails", () => {
     const { email } = await signUp(client);
     return { client, email };
   }
-  const logIn = (email: string, password = "correct horse") => server.client().post("/api/login", { email, password });
 
   test.each(["down", "stall"] as const)("login: 503 while it is %s, and nothing is counted", async (fault) => {
     const { email } = await withUser();
     if (fault === "down") await proxy.down();
     else proxy.stall();
 
-    expect(await logIn(email, "wrong")).toMatchObject(unavailable);
-    expect(await logIn(email)).toMatchObject(unavailable);
+    expect(await logIn(server.client(), email, "wrong")).toMatchObject(unavailable);
+    expect(await logIn(server.client(), email)).toMatchObject(unavailable);
 
     if (fault === "down") await proxy.up();
     else proxy.resume();
-    await vi.waitFor(async () => expect((await logIn(email)).status).toBe(200), { timeout: 5000, interval: 100 });
+    await vi.waitFor(async () => expect((await logIn(server.client(), email)).status).toBe(200), { timeout: 5000, interval: 100 });
   });
 
   test("login whose session is not confirmed: 503 without a cookie or a doubt, and a retry works", async () => {
     const { email } = await withUser();
     proxy.on("COMMIT", "lose-reply", { after: "INSERT INTO sessions" });
 
-    const response = await logIn(email);
+    const response = await logIn(server.client(), email);
 
     expect(response).toMatchObject(unavailable);
     expect(response.body).not.toHaveProperty("maybeSaved");
     expect(response.headers.getSetCookie()).toEqual([]);
     expect(proxy.sprung()).toBe(true);
-    await vi.waitFor(async () => expect((await logIn(email)).status).toBe(200), { timeout: 5000, interval: 100 });
+    await vi.waitFor(async () => expect((await logIn(server.client(), email)).status).toBe(200), { timeout: 5000, interval: 100 });
   });
 
   test("logout: 503 while it is down, and the session stays until a later logout", async () => {

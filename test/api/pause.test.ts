@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
-import { signUp, startApp, waitUntilReady, type Client } from "../support/app.js";
+import { createLoginPause } from "../../src/server/accounts/pause.js";
+import { logIn, signUp, startApp, waitUntilReady } from "../support/app.js";
 import { createDatabase } from "../support/database.js";
 
 const minute = 60_000;
@@ -27,9 +28,6 @@ async function start(options: { loginAttempts?: number; trustProxy?: boolean } =
 type Server = Awaited<ReturnType<typeof startApp>>;
 
 const newEmail = async (server: Server) => (await signUp(server.client())).email;
-const logIn = (client: Client, email: string, password = "correct horse", headers: Record<string, string> = {}) =>
-  client.request("POST", "/api/login", { email, password }, headers);
-
 /** The statuses of `count` wrong passwords, one after another. */
 async function fail(server: Server, email: string, count: number, headers: Record<string, string> = {}) {
   const statuses = [];
@@ -137,4 +135,28 @@ describe("the login pause", () => {
     // The proxy adds the address it saw at the end. What stands before it is the visitor's own claim.
     expect(await fail(server, email, 1, from("198.51.100.7, 203.0.113.1"))).toEqual([429]);
   });
+});
+
+// Memory is not to be seen over HTTP, so this one asks the pause itself.
+test("forgets the pairs whose wrong passwords are old, and keeps the others", async () => {
+  let clock = 0;
+  const pause = createLoginPause(1, () => clock);
+  const wrong = async () => undefined;
+  let finish = () => {};
+  await pause("old", wrong);
+  clock = 1 * minute;
+  await pause("recent", wrong);
+  const slow = pause("checking", () => new Promise<undefined>((resolve) => (finish = () => resolve(undefined))));
+
+  clock = 15 * minute;
+  await pause("other", async () => "right");
+
+  // "other" is new, and a right password leaves nothing to count, until the next sweep.
+  expect(pause.held()).toEqual(["recent", "checking", "other"]);
+  await expect(pause("recent", wrong)).rejects.toMatchObject({ statusCode: 429 });
+  finish();
+  await slow;
+  clock = 30 * minute;
+  await pause("last", async () => "right");
+  expect(pause.held()).toEqual(["last"]);
 });

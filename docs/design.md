@@ -31,7 +31,7 @@ It should look tidy and be pleasant to use. The board must also be usable on a p
 
 ## The API
 
-JSON in and out. The login is kept in a cookie. Errors have a fitting status code and the body `{ "error": "what went wrong" }`. When the server does not know if a change was saved, the body of its 503 also has `maybeSaved: true`.
+JSON in and out. The login is kept in a cookie. Errors have a fitting status code and the body `{ "error": "what went wrong" }`. When the server does not know if a change was saved, the body of its 503 also has `maybeSaved: true`. The exception is a write that the user did not ask for, the creation of a session at login or its renewal by use: that 503 has no `maybeSaved`.
 
 | Request | Body | Answer |
 | --- | --- | --- |
