@@ -47,7 +47,8 @@ The [architecture and security](../../docs/architecture.md), the [tech stack](..
 
 ### Screens
 
-- Cards can be dragged by mouse, by touch and by keyboard.
+- Cards can be dragged by mouse, by touch and by keyboard. A card held at an edge scrolls at about 500 pixels a second at most.
+- Unsaved description text survives an expired session: it is there again after the same user logs in.
 - English. Each card has its own URL. The board reloads its data when the user returns to the tab.
 - Lists scroll sideways on a phone, where press and hold starts a drag.
 - A card is overdue from the day after its due date in the viewer's time zone, in every list.
@@ -67,7 +68,6 @@ Labels, comments, attachments, notifications, search, live updates, email verifi
 
 ## Open questions
 
-- When a session expires while the user edits a description, is the unsaved text kept through the new login? Today the login screen replaces the page and typed text is lost. Slice 3.
 - What do the colours, spacing and phone layout look like? Slice 6, with the user, on the working app.
 
 ## Slices
@@ -97,6 +97,7 @@ Labels, comments, attachments, notifications, search, live updates, email verifi
   - The card has its own URL; reload and the back button work.
   - `POST /api/lists/:id/cards` takes the other fields too (slice 1 refuses them with 400), except the assignee until slice 4.
   - The board shows the due date and clearly marks an overdue card.
+  - When the session expires while a description has unsaved text, the login screen shows, and after the same user logs in the text is there again, not yet saved. Another user who logs in does not see it.
   - A failed save keeps the text. Closing with unsaved text or deleting asks first. A card that no longer exists says so.
 - [ ] **4. Members**: invite, remove and leave, with owner-only actions, and assign a card.
   - The access rules above hold, including 403 for owner-only actions by a member.
@@ -108,4 +109,4 @@ Labels, comments, attachments, notifications, search, live updates, email verifi
   - With `TRUST_PROXY` off, forwarded headers do not change the counted address.
 - [ ] **6. Look and phone layout**: the app looks tidy and is pleasant to use, also on a phone.
   - The user approves colours, spacing and phone layout on the running app (by hand).
-  - To look at: a list is only as tall as its cards, so a card dropped below a short list goes back. The lists scroll fast when a card is held at the edge of a phone screen.
+  - To look at: a list is only as tall as its cards, so a card dropped below a short list goes back.

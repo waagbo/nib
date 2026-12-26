@@ -31,6 +31,10 @@ interface Props {
   children: ReactNode;
 }
 
+// While a card is held near an edge. About 500 pixels a second at the very edge, slower
+// further in; dnd-kit's own 2000 runs past every list on a phone before one can stop.
+const AUTO_SCROLL = { acceleration: 7, interval: 16 };
+
 const cardKey = (id: number) => `card-${id}`;
 const isCardKey = (key: string | number) => String(key).startsWith('card-');
 const cardId = (key: string | number) => Number(String(key).slice('card-'.length));
@@ -115,6 +119,7 @@ export function Lists({ lists, onDragging, onMove, onCancel, addCard, children }
   return (
     <DndContext
       sensors={sensors}
+      autoScroll={AUTO_SCROLL}
       collisionDetection={collisions}
       onDragStart={({ active }) => {
         onDragging(true);

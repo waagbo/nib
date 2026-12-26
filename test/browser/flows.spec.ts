@@ -115,3 +115,36 @@ test('a card moves to another list by keyboard', async ({ page }) => {
   await expect(cardsOn(page, 'todo')).toHaveCount(0);
   await expect(cardsOn(page, 'done')).toContainText(['one']);
 });
+
+test('a card held at the screen edge scrolls slowly enough to stop at a list', async ({ page, isMobile }) => {
+  test.skip(!isMobile, 'a phone-sized screen');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signedUp(page);
+  const board = await makeBoard(page, { first: ['one'], second: [], third: [], fourth: [], fifth: [] });
+  await page.goto(`/boards/${board.id}`);
+  const box = (await card(page, 'one').boundingBox())!;
+  const from = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  const edge = { x: 390 - 4, y: from.y };
+  const left = async (name: string) => (await list(page, name).boundingBox())!.x;
+  const start = await left('third');
+
+  const finger = await touch(page);
+  await finger.start(from);
+  await page.waitForTimeout(400);
+  await finger.move(from, edge);
+  await expect.poll(() => left('third')).toBeLessThan(start - 20);
+  const before = { x: await left('third'), at: Date.now() };
+  await page.waitForTimeout(500);
+  const speed = ((before.x - (await left('third'))) / (Date.now() - before.at)) * 1000;
+  // Pixels a second: a list is about 280 wide, so there is time to see it and stop.
+  expect(speed).toBeGreaterThan(150);
+  expect(speed).toBeLessThan(600);
+
+  // Stop when the third list is in view, a moment late as a person would be.
+  await expect.poll(() => left('third'), { intervals: [50] }).toBeLessThan(150);
+  await page.waitForTimeout(250);
+  await finger.move(edge, { x: 195, y: from.y }, 1);
+  await page.waitForTimeout(150);
+  await saving(page, async () => void (await finger.end()));
+  await expect(cardsOn(page, 'third')).toHaveText(['one']);
+});

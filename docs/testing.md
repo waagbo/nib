@@ -22,7 +22,7 @@ The tests need PostgreSQL. They use `TEST_DATABASE_URL`, or else `DATABASE_URL`,
 | Boards | create, read, add, move, member check, simultaneous moves | create, add, reload on return to the tab | | very large boards, invites (not built) |
 | HTTP API | 401, other origins, body type | | | a body over the size limit |
 | Web app | | loading, empty and failed states, typed text, failed and slow moves, expired session | real phone | closing the page with moves not yet sent, other browsers than Chromium |
-| Drag and drop | | mouse, touch, keyboard, swipe to scroll | real phone | scroll speed at the screen edge |
+| Drag and drop | | mouse, touch, keyboard, swipe to scroll, scroll speed at the screen edge | real phone | scroll speed at the top and bottom edges |
 | PostgreSQL | down at start, dropped, stalled, slow query, error, second start | | start of the built server | a lost answer to `COMMIT` |
 | Server process | | start of the built server | `PORT` not set | `SIGINT` and `SIGTERM` |
 
