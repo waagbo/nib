@@ -3,7 +3,7 @@ import type pg from "pg";
 import { boardNotFound, listNotFound, requireListMember, requireMember } from "./access.js";
 import { transaction } from "./database.js";
 import { field, nameField, positionField } from "./input.js";
-import { lastPosition, listOrder, moveTo, remove } from "./ordering.js";
+import { listOrder, lockForAppend, moveTo, remove } from "./ordering.js";
 import { requireUser } from "./sessions.js";
 
 export interface List {
@@ -12,16 +12,23 @@ export interface List {
   position: number;
 }
 
+type ById = { Params: { id: string } };
+
 /** A List's columns, in the shape the API answers with. */
-export const listColumns = "id, name, position";
+const listColumns = "id, name, position";
+
+export async function listsOf(pool: pg.Pool, boardId: number): Promise<List[]> {
+  const { rows } = await pool.query<List>(`SELECT ${listColumns} FROM lists WHERE board_id = $1 ORDER BY position`, [boardId]);
+  return rows;
+}
 
 export function listRoutes(app: FastifyInstance, pool: pg.Pool) {
-  app.post<{ Params: { id: string } }>("/api/boards/:id/lists", async (request, reply) => {
+  app.post<ById>("/api/boards/:id/lists", async (request, reply) => {
     const user = await requireUser(pool, request);
     const board = await requireMember(pool, user, request.params.id);
     const name = nameField(request.body);
     const list = await transaction(pool, async (client) => {
-      const position = await lastPosition(client, listOrder, board.id);
+      const position = await lockForAppend(client, listOrder, board.id);
       // The Owner may have deleted the Board since we looked.
       if (position === undefined) throw boardNotFound();
       const { rows } = await client.query<List>(
@@ -33,7 +40,7 @@ export function listRoutes(app: FastifyInstance, pool: pg.Pool) {
     return reply.code(201).send(list);
   });
 
-  app.patch<{ Params: { id: string } }>("/api/lists/:id", async (request) => {
+  app.patch<ById>("/api/lists/:id", async (request) => {
     const user = await requireUser(pool, request);
     const list = await requireListMember(pool, user, request.params.id);
     // Read everything before changing anything. A request with nothing to change lacks a name.
@@ -54,7 +61,7 @@ export function listRoutes(app: FastifyInstance, pool: pg.Pool) {
     });
   });
 
-  app.delete<{ Params: { id: string } }>("/api/lists/:id", async (request, reply) => {
+  app.delete<ById>("/api/lists/:id", async (request, reply) => {
     const user = await requireUser(pool, request);
     const list = await requireListMember(pool, user, request.params.id);
     await transaction(pool, async (client) => {

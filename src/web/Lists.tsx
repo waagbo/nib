@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { ListWithCards } from "./api.js";
 
 interface Props {
@@ -24,7 +24,7 @@ export function Lists({ lists, busy, onAdd, onRename, onMove, onDelete }: Props)
   return (
     <div className="lists">
       {lists.map((list, index) => (
-        <ListColumn
+        <ListView
           key={list.id}
           list={list}
           first={index === 0}
@@ -48,7 +48,7 @@ export function Lists({ lists, busy, onAdd, onRename, onMove, onDelete }: Props)
   );
 }
 
-interface ColumnProps {
+interface ListViewProps {
   list: ListWithCards;
   first: boolean;
   last: boolean;
@@ -59,14 +59,26 @@ interface ColumnProps {
   onDelete: () => void;
 }
 
-function ListColumn({ list, first, last, busy, onRename, onMove, onDelete }: ColumnProps) {
+function ListView({ list, first, last, busy, onRename, onMove, onDelete }: ListViewProps) {
   const [menuOpen, setMenuOpen] = useState(false);
-  /** The name being typed, while renaming. */
-  const [newName, setNewName] = useState<string>();
+  /** While renaming: the name as it was when renaming began, and as typed so far. */
+  const [renaming, setRenaming] = useState<{ from: string; to: string }>();
+  const ref = useRef<HTMLElement>(null);
+
+  // A tap or click elsewhere closes the menu.
+  useEffect(() => {
+    if (!menuOpen) return;
+    const close = (event: PointerEvent) => {
+      if (!ref.current?.contains(event.target as Node)) setMenuOpen(false);
+    };
+    document.addEventListener("pointerdown", close);
+    return () => document.removeEventListener("pointerdown", close);
+  }, [menuOpen]);
 
   async function rename(event: FormEvent) {
     event.preventDefault();
-    if (await onRename(newName!)) setNewName(undefined);
+    // An untouched name is not sent: it could overwrite a colleague's newer one.
+    if (renaming!.to === renaming!.from || (await onRename(renaming!.to))) setRenaming(undefined);
   }
 
   /** A choice in the menu closes it. */
@@ -77,16 +89,17 @@ function ListColumn({ list, first, last, busy, onRename, onMove, onDelete }: Col
 
   return (
     <section
+      ref={ref}
       className="list"
       aria-label={list.name}
       // Like Cancel, Escape cannot call back a name that is already being saved.
       onKeyDown={(e) => {
         if (e.key !== "Escape" || busy) return;
         setMenuOpen(false);
-        setNewName(undefined);
+        setRenaming(undefined);
       }}
     >
-      {newName === undefined ? (
+      {!renaming ? (
         <div className="list-header">
           <h2>{list.name}</h2>
           <button
@@ -100,18 +113,18 @@ function ListColumn({ list, first, last, busy, onRename, onMove, onDelete }: Col
         </div>
       ) : (
         <form className="list-rename" onSubmit={rename} noValidate>
-          <input aria-label="Name of the list" value={newName} onChange={(e) => setNewName(e.target.value)} autoFocus />
+          <input aria-label="Name of the list" value={renaming.to} onChange={(e) => setRenaming({ ...renaming, to: e.target.value })} autoFocus />
           <button type="submit" disabled={busy}>
             Save
           </button>
-          <button type="button" className="secondary" disabled={busy} onClick={() => setNewName(undefined)}>
+          <button type="button" className="secondary" disabled={busy} onClick={() => setRenaming(undefined)}>
             Cancel
           </button>
         </form>
       )}
-      {menuOpen && newName === undefined && (
+      {menuOpen && !renaming && (
         <div className="list-menu">
-          <button className="secondary" disabled={busy} onClick={choose(() => setNewName(list.name))}>
+          <button className="secondary" disabled={busy} onClick={choose(() => setRenaming({ from: list.name, to: list.name }))}>
             Rename
           </button>
           <button className="secondary" disabled={busy || first} onClick={choose(() => onMove(-1))}>

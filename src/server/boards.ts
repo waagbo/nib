@@ -3,7 +3,7 @@ import type pg from "pg";
 import { boardColumns, boardNotFound, boardsOf, idFrom, requireMember, requireOwner, type Board } from "./access.js";
 import { HttpError } from "./errors.js";
 import { emailField, nameField } from "./input.js";
-import { listColumns, type List } from "./lists.js";
+import { listsOf } from "./lists.js";
 import { requireUser, type User } from "./sessions.js";
 
 type ById = { Params: { id: string } };
@@ -37,10 +37,7 @@ export function boardRoutes(app: FastifyInstance, pool: pg.Pool) {
        ORDER BY lower(users.name), users.id`,
       [board.id],
     );
-    const { rows: lists } = await pool.query<List>(
-      `SELECT ${listColumns} FROM lists WHERE board_id = $1 ORDER BY position`,
-      [board.id],
-    );
+    const lists = await listsOf(pool, board.id);
     // Nothing can add a Card yet.
     return { ...board, members, lists: lists.map((list) => ({ ...list, cards: [] })) };
   });

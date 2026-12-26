@@ -39,10 +39,10 @@ async function positionOf(client: pg.PoolClient, order: Order, parentId: number,
 }
 
 /**
- * The position that places a new item last. The caller inserts the item there, in the same
- * transaction. Undefined when the parent no longer exists.
+ * Locks the order and answers the position that places a new item last. The caller inserts the
+ * item there, in the same transaction. Undefined when the parent no longer exists.
  */
-export async function lastPosition(client: pg.PoolClient, order: Order, parentId: number): Promise<number | undefined> {
+export async function lockForAppend(client: pg.PoolClient, order: Order, parentId: number): Promise<number | undefined> {
   return (await lock(client, order, parentId)) ? count(client, order, parentId) : undefined;
 }
 
