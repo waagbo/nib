@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" version="1.1" width="1200" height="580" viewBox="-20 -60 1200 580" content="&lt;mxfile&gt;&lt;diagram id=&quot;page&quot; name=&quot;Page&quot;&gt;&lt;mxGraphModel&gt;&lt;root&gt;
+&lt;mxCell id=&quot;0&quot;/&gt;
+&lt;mxCell id=&quot;1&quot; parent=&quot;0&quot;/&gt;
+&lt;mxCell id=&quot;browser&quot; value=&quot;&amp;lt;b&amp;gt;Browser app&amp;lt;/b&amp;gt;&amp;lt;br&amp;gt;Screens and drag and drop&quot; style=&quot;rounded=1;whiteSpace=wrap;html=1;fillColor=#dbeafe;strokeColor=#3b82f6;fontColor=#0f172a;fontSize=12;spacing=10;&quot; vertex=&quot;1&quot; parent=&quot;1&quot;&gt;&lt;mxGeometry x=&quot;0&quot; y=&quot;170&quot; width=&quot;180&quot; height=&quot;90&quot; as=&quot;geometry&quot;/&gt;&lt;/mxCell&gt;
+&lt;mxCell id=&quot;server&quot; value=&quot;Server&quot; style=&quot;rounded=1;whiteSpace=wrap;html=1;fillColor=none;strokeColor=#6e7781;dashed=1;fontColor=#6e7781;fontSize=12;verticalAlign=top;spacingTop=6;arcSize=6;container=1;collapsible=0;&quot; vertex=&quot;1&quot; parent=&quot;1&quot;&gt;&lt;mxGeometry x=&quot;300&quot; y=&quot;-40&quot; width=&quot;560&quot; height=&quot;540&quot; as=&quot;geometry&quot;/&gt;&lt;/mxCell&gt;
+&lt;mxCell id=&quot;web&quot; value=&quot;&amp;lt;b&amp;gt;Web server&amp;lt;/b&amp;gt;&amp;lt;br&amp;gt;Serves the app and routes the API&quot; style=&quot;rounded=1;whiteSpace=wrap;html=1;fillColor=#dbeafe;strokeColor=#3b82f6;fontColor=#0f172a;fontSize=12;spacing=10;&quot; vertex=&quot;1&quot; parent=&quot;server&quot;&gt;&lt;mxGeometry x=&quot;20&quot; y=&quot;210&quot; width=&quot;180&quot; height=&quot;90&quot; as=&quot;geometry&quot;/&gt;&lt;/mxCell&gt;
+&lt;mxCell id=&quot;accounts&quot; value=&quot;&amp;lt;b&amp;gt;Accounts&amp;lt;/b&amp;gt;&amp;lt;br&amp;gt;Log in and sessions&quot; style=&quot;rounded=1;whiteSpace=wrap;html=1;fillColor=#dbeafe;strokeColor=#3b82f6;fontColor=#0f172a;fontSize=12;spacing=10;&quot; vertex=&quot;1&quot; parent=&quot;server&quot;&gt;&lt;mxGeometry x=&quot;340&quot; y=&quot;40&quot; width=&quot;180&quot; height=&quot;90&quot; as=&quot;geometry&quot;/&gt;&lt;/mxCell&gt;
+&lt;mxCell id=&quot;boards&quot; value=&quot;&amp;lt;b&amp;gt;Boards&amp;lt;/b&amp;gt;&amp;lt;br&amp;gt;Boards, lists, cards and order&quot; style=&quot;rounded=1;whiteSpace=wrap;html=1;fillColor=#dbeafe;strokeColor=#3b82f6;fontColor=#0f172a;fontSize=12;spacing=10;&quot; vertex=&quot;1&quot; parent=&quot;server&quot;&gt;&lt;mxGeometry x=&quot;340&quot; y=&quot;210&quot; width=&quot;180&quot; height=&quot;90&quot; as=&quot;geometry&quot;/&gt;&lt;/mxCell&gt;
+&lt;mxCell id=&quot;access&quot; value=&quot;&amp;lt;b&amp;gt;Board access&amp;lt;/b&amp;gt;&amp;lt;br&amp;gt;Locks a board, checks membership&quot; style=&quot;rounded=1;whiteSpace=wrap;html=1;fillColor=#dbeafe;strokeColor=#3b82f6;fontColor=#0f172a;fontSize=12;spacing=10;&quot; vertex=&quot;1&quot; parent=&quot;server&quot;&gt;&lt;mxGeometry x=&quot;340&quot; y=&quot;400&quot; width=&quot;180&quot; height=&quot;90&quot; as=&quot;geometry&quot;/&gt;&lt;/mxCell&gt;
+&lt;mxCell id=&quot;db&quot; value=&quot;&amp;lt;b&amp;gt;Database&amp;lt;/b&amp;gt;&amp;lt;br&amp;gt;PostgreSQL&quot; style=&quot;shape=cylinder3;size=12;whiteSpace=wrap;html=1;fillColor=#dbeafe;strokeColor=#3b82f6;fontColor=#0f172a;fontSize=12;spacing=10;&quot; vertex=&quot;1&quot; parent=&quot;1&quot;&gt;&lt;mxGeometry x=&quot;980&quot; y=&quot;170&quot; width=&quot;180&quot; height=&quot;90&quot; as=&quot;geometry&quot;/&gt;&lt;/mxCell&gt;
+&lt;mxCell id=&quot;browser-web&quot; value=&quot;HTTP&quot; style=&quot;edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#6e7781;fontColor=#6e7781;fontSize=11;labelBackgroundColor=none;endArrow=block;endFill=1;verticalAlign=bottom;&quot; edge=&quot;1&quot; parent=&quot;1&quot; source=&quot;browser&quot; target=&quot;web&quot;&gt;&lt;mxGeometry relative=&quot;1&quot; as=&quot;geometry&quot;/&gt;&lt;/mxCell&gt;
+&lt;mxCell id=&quot;web-accounts&quot; value=&quot;routes&quot; style=&quot;edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#6e7781;fontColor=#6e7781;fontSize=11;labelBackgroundColor=none;endArrow=block;endFill=1;verticalAlign=bottom;exitX=0.5;exitY=0;entryX=0;entryY=0.5;&quot; edge=&quot;1&quot; parent=&quot;1&quot; source=&quot;web&quot; target=&quot;accounts&quot;&gt;&lt;mxGeometry relative=&quot;1&quot; as=&quot;geometry&quot;/&gt;&lt;/mxCell&gt;
+&lt;mxCell id=&quot;web-boards&quot; value=&quot;routes&quot; style=&quot;edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#6e7781;fontColor=#6e7781;fontSize=11;labelBackgroundColor=none;endArrow=block;endFill=1;verticalAlign=bottom;&quot; edge=&quot;1&quot; parent=&quot;1&quot; source=&quot;web&quot; target=&quot;boards&quot;&gt;&lt;mxGeometry relative=&quot;1&quot; as=&quot;geometry&quot;/&gt;&lt;/mxCell&gt;
+&lt;mxCell id=&quot;boards-access&quot; value=&quot;checks member&quot; style=&quot;edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#6e7781;fontColor=#6e7781;fontSize=11;labelBackgroundColor=none;endArrow=block;endFill=1;align=left;&quot; edge=&quot;1&quot; parent=&quot;1&quot; source=&quot;boards&quot; target=&quot;access&quot;&gt;&lt;mxGeometry relative=&quot;1&quot; as=&quot;geometry&quot;/&gt;&lt;/mxCell&gt;
+&lt;mxCell id=&quot;accounts-db&quot; value=&quot;users, sessions&quot; style=&quot;edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#6e7781;fontColor=#6e7781;fontSize=11;labelBackgroundColor=none;endArrow=block;endFill=1;verticalAlign=bottom;exitX=1;exitY=0.5;entryX=0.5;entryY=0;&quot; edge=&quot;1&quot; parent=&quot;1&quot; source=&quot;accounts&quot; target=&quot;db&quot;&gt;&lt;mxGeometry relative=&quot;1&quot; as=&quot;geometry&quot;/&gt;&lt;/mxCell&gt;
+&lt;mxCell id=&quot;boards-db&quot; value=&quot;reads, writes&quot; style=&quot;edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#6e7781;fontColor=#6e7781;fontSize=11;labelBackgroundColor=none;endArrow=block;endFill=1;verticalAlign=bottom;&quot; edge=&quot;1&quot; parent=&quot;1&quot; source=&quot;boards&quot; target=&quot;db&quot;&gt;&lt;mxGeometry relative=&quot;1&quot; as=&quot;geometry&quot;/&gt;&lt;/mxCell&gt;
+&lt;mxCell id=&quot;access-db&quot; value=&quot;locks, reads&quot; style=&quot;edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#6e7781;fontColor=#6e7781;fontSize=11;labelBackgroundColor=none;endArrow=block;endFill=1;verticalAlign=bottom;exitX=1;exitY=0.5;entryX=0.5;entryY=1;&quot; edge=&quot;1&quot; parent=&quot;1&quot; source=&quot;access&quot; target=&quot;db&quot;&gt;&lt;mxGeometry relative=&quot;1&quot; as=&quot;geometry&quot;/&gt;&lt;/mxCell&gt;
+&lt;/root&gt;&lt;/mxGraphModel&gt;&lt;/diagram&gt;&lt;/mxfile&gt;">
+<defs>
+<marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#6e7781"/></marker>
+</defs>
+<rect x="0" y="170" width="180" height="90" rx="13.5" fill="#dbeafe" stroke="#3b82f6"/>
+<text x="90" y="211.4" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="bold" fill="#0f172a" text-anchor="middle">Browser app</text>
+<text x="90" y="227" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#0f172a" text-anchor="middle">Screens and drag and drop</text>
+<rect x="300" y="-40" width="560" height="540" rx="32.4" fill="none" stroke="#6e7781" stroke-dasharray="6 4"/>
+<text x="580" y="-20" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#6e7781" text-anchor="middle">Server</text>
+<rect x="320" y="170" width="180" height="90" rx="13.5" fill="#dbeafe" stroke="#3b82f6"/>
+<text x="410" y="203.6" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="bold" fill="#0f172a" text-anchor="middle">Web server</text>
+<text x="410" y="219.2" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#0f172a" text-anchor="middle">Serves the app and routes</text>
+<text x="410" y="234.8" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#0f172a" text-anchor="middle">the API</text>
+<rect x="640" y="0" width="180" height="90" rx="13.5" fill="#dbeafe" stroke="#3b82f6"/>
+<text x="730" y="41.4" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="bold" fill="#0f172a" text-anchor="middle">Accounts</text>
+<text x="730" y="57" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#0f172a" text-anchor="middle">Log in and sessions</text>
+<rect x="640" y="170" width="180" height="90" rx="13.5" fill="#dbeafe" stroke="#3b82f6"/>
+<text x="730" y="211.4" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="bold" fill="#0f172a" text-anchor="middle">Boards</text>
+<text x="730" y="227" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#0f172a" text-anchor="middle">Boards, lists, cards and order</text>
+<rect x="640" y="360" width="180" height="90" rx="13.5" fill="#dbeafe" stroke="#3b82f6"/>
+<text x="730" y="393.6" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="bold" fill="#0f172a" text-anchor="middle">Board access</text>
+<text x="730" y="409.2" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#0f172a" text-anchor="middle">Locks a board, checks</text>
+<text x="730" y="424.8" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#0f172a" text-anchor="middle">membership</text>
+<path d="M980 182A90 12 0 0 1 1160 182V248A90 12 0 0 1 980 248Z" fill="#dbeafe" stroke="#3b82f6"/><path d="M980 182A90 12 0 0 0 1160 182" fill="none" stroke="#3b82f6"/>
+<text x="1070" y="217.4" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="bold" fill="#0f172a" text-anchor="middle">Database</text>
+<text x="1070" y="233" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#0f172a" text-anchor="middle">PostgreSQL</text>
+<path d="M180 215L320 215" fill="none" stroke="#6e7781" marker-end="url(#arrow)"/>
+<path d="M410 170L410 45L640 45" fill="none" stroke="#6e7781" marker-end="url(#arrow)"/>
+<path d="M500 215L640 215" fill="none" stroke="#6e7781" marker-end="url(#arrow)"/>
+<path d="M730 260L730 360" fill="none" stroke="#6e7781" marker-end="url(#arrow)"/>
+<path d="M820 45L1070 45L1070 170" fill="none" stroke="#6e7781" marker-end="url(#arrow)"/>
+<path d="M820 215L980 215" fill="none" stroke="#6e7781" marker-end="url(#arrow)"/>
+<path d="M820 405L1070 405L1070 260" fill="none" stroke="#6e7781" marker-end="url(#arrow)"/>
+<text x="250" y="207.7" font-family="Helvetica, Arial, sans-serif" font-size="11" fill="#6e7781" text-anchor="middle">HTTP</text>
+<text x="462.5" y="37.7" font-family="Helvetica, Arial, sans-serif" font-size="11" fill="#6e7781" text-anchor="middle">routes</text>
+<text x="570" y="207.7" font-family="Helvetica, Arial, sans-serif" font-size="11" fill="#6e7781" text-anchor="middle">routes</text>
+<text x="774.813" y="313.85" font-family="Helvetica, Arial, sans-serif" font-size="11" fill="#6e7781" text-anchor="middle">checks member</text>
+<text x="1007.5" y="37.7" font-family="Helvetica, Arial, sans-serif" font-size="11" fill="#6e7781" text-anchor="middle">users, sessions</text>
+<text x="900" y="207.7" font-family="Helvetica, Arial, sans-serif" font-size="11" fill="#6e7781" text-anchor="middle">reads, writes</text>
+<text x="1017.5" y="397.7" font-family="Helvetica, Arial, sans-serif" font-size="11" fill="#6e7781" text-anchor="middle">locks, reads</text>
+</svg>
