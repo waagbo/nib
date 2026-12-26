@@ -157,7 +157,7 @@ describe('ending a membership', () => {
     const { ada, grace, board } = await sharedBoard();
     await remove(ada, board.id, grace);
     expect((await remove(ada, board.id, grace)).status).toBe(404);
-    for (const id of ['999999999', '2147483648', 'abc']) {
+    for (const id of ['999999999', '2147483647', '2147483648', 'abc']) {
       expect((await ada.send('DELETE', `/api/boards/${board.id}/members/${id}`)).status).toBe(404);
     }
   });

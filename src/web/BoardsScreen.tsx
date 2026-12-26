@@ -1,11 +1,17 @@
+import { useEffect } from 'react';
 import type { Board } from '../shared/types.js';
 import { request } from './api.js';
 import { AddForm, Link, LoadError, Loading } from './components.js';
 import { Header, type SignedInProps } from './Header.js';
 import { useLoad } from './useLoad.js';
 
-export function BoardsScreen({ notice, ...session }: SignedInProps & { notice?: string }) {
+export function BoardsScreen(session: SignedInProps) {
   const { data: boards, error, reload, setData } = useLoad<Board[]>('/api/boards');
+
+  // A notice tells of a change made elsewhere, which the list may not show yet.
+  useEffect(() => {
+    if (session.notice) void reload();
+  }, [session.notice, reload]);
 
   async function create(name: string) {
     try {
@@ -21,11 +27,6 @@ export function BoardsScreen({ notice, ...session }: SignedInProps & { notice?: 
     <>
       <Header title="My boards" {...session} />
       <main>
-        {notice && (
-          <p role="alert" className="notice">
-            {notice}
-          </p>
-        )}
         {error && <LoadError message={error.message} onRetry={reload} />}
         {!boards && !error && <Loading />}
         {boards && (

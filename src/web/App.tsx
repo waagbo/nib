@@ -15,16 +15,13 @@ export function App() {
   const [ended, setEnded] = useState(false);
   const [error, setError] = useState<string>();
   const path = usePath();
-  // Said once on My boards, about a board the user was sent away from.
-  const [notice, setNotice] = useState<string>();
+  // Said on the screen at the address `at`, and forgotten when the user goes elsewhere.
+  const [notice, setNotice] = useState<{ message: string; at: string }>();
 
-  const leaveBoard = useCallback((message: string) => {
-    setNotice(message);
-    navigate('/', { replace: true });
-  }, []);
+  const tell = useCallback((message: string) => setNotice({ message, at: location.pathname }), []);
 
   useEffect(() => {
-    if (path !== '/') setNotice(undefined);
+    setNotice((current) => (current?.at === path ? current : undefined));
   }, [path]);
 
   const check = useCallback(async () => {
@@ -70,11 +67,12 @@ export function App() {
     await request('POST', '/api/logout');
     setUser(null);
   };
+  const session = { user, onLogOut: logOut, notice: notice?.message };
   const boardId = /^\/boards\/(\d+)$/.exec(path)?.[1];
 
   return boardId ? (
-    <BoardScreen key={boardId} boardId={Number(boardId)} user={user} onLogOut={logOut} onGone={leaveBoard} />
+    <BoardScreen key={boardId} boardId={Number(boardId)} tell={tell} {...session} />
   ) : (
-    <BoardsScreen user={user} onLogOut={logOut} notice={notice} />
+    <BoardsScreen {...session} />
   );
 }

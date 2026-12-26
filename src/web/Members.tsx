@@ -13,7 +13,7 @@ interface Props {
 
 export function Members({ board, user, onAdd, onRemove }: Props) {
   const [busy, setBusy] = useState(false);
-  const owner = user.id === board.ownerId;
+  const isOwner = user.id === board.ownerId;
 
   async function end(member: User) {
     const question =
@@ -37,7 +37,7 @@ export function Members({ board, user, onAdd, onRemove }: Props) {
           <li key={member.id}>
             <span>{member.name}</span> <span className="email">{member.email}</span>
             {member.id === board.ownerId && <span className="role">Owner</span>}
-            {owner && member.id !== board.ownerId && (
+            {isOwner && member.id !== board.ownerId && (
               <button type="button" disabled={busy} aria-label={`Remove ${member.name}`} onClick={() => void end(member)}>
                 Remove
               </button>
@@ -45,7 +45,7 @@ export function Members({ board, user, onAdd, onRemove }: Props) {
           </li>
         ))}
       </ul>
-      {owner ? (
+      {isOwner ? (
         <AddForm type="email" label="Email of the new member" button="Add member" onAdd={onAdd} />
       ) : (
         <button type="button" disabled={busy} onClick={() => void end(user)}>

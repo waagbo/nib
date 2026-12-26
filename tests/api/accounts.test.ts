@@ -132,6 +132,8 @@ describe('without a session', () => {
     ['GET', '/api/boards'],
     ['POST', '/api/boards'],
     ['GET', '/api/boards/1'],
+    ['POST', '/api/boards/1/members'],
+    ['DELETE', '/api/boards/1/members/1'],
     ['POST', '/api/boards/1/lists'],
     ['POST', '/api/lists/1/cards'],
     ['POST', '/api/cards/1/move'],
