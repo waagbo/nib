@@ -14,8 +14,7 @@ export async function moveCard(db: pg.PoolClient, boardId: number, cardId: numbe
     'SELECT list_id, position FROM cards WHERE id = $1',
     [cardId],
   );
-  if (!card.rows[0]) throw new HttpError(404, 'card not found');
-  const from = card.rows[0];
+  const from = card.rows[0]!;
 
   const target = await db.query('SELECT 1 FROM lists WHERE id = $1 AND board_id = $2', [
     parseId(listId),

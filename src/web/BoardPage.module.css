@@ -55,7 +55,8 @@
 }
 
 .due,
-.overdue {
+.overdue,
+.assigned {
   display: block;
   width: fit-content;
   margin-top: 0.25rem;
@@ -68,4 +69,9 @@
   font-weight: bold;
   background: #b00020;
   border-radius: 4px;
+}
+
+.members {
+  margin-bottom: 1rem;
+  overflow-wrap: anywhere;
 }

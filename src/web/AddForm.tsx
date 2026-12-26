@@ -1,8 +1,13 @@
 import { useState, type FormEvent } from 'react';
 import { messageOf } from './api';
 
-/** One text field and a button, to make a board, a list or a card. */
-export function AddForm(props: { label: string; button: string; onAdd: (value: string) => Promise<unknown> }) {
+/** One text field and a button, to make a board, a list or a card, or to invite a user. */
+export function AddForm(props: {
+  label: string;
+  button: string;
+  type?: 'text' | 'email';
+  onAdd: (value: string) => Promise<unknown>;
+}) {
   const [value, setValue] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -23,7 +28,7 @@ export function AddForm(props: { label: string; button: string; onAdd: (value: s
   return (
     <form onSubmit={submit}>
       <label>
-        {props.label} <input value={value} onChange={(e) => setValue(e.target.value)} required />
+        {props.label} <input type={props.type} value={value} onChange={(e) => setValue(e.target.value)} required />
       </label>{' '}
       <button disabled={busy}>{props.button}</button>
       {error && <p role="alert">{error}</p>}

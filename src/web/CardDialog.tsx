@@ -1,11 +1,13 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
-import type { Card, PatchCardBody } from '../shared/api';
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import type { Card, PatchCardBody, User } from '../shared/api';
 import { api, messageOf } from './api';
 import styles from './CardDialog.module.css';
 
 interface CardDialogProps {
   /** The card as it was when the member opened it. */
   card: Card;
+  /** The members of the board at this time. */
+  members: User[];
   listName: string | undefined;
   /** Loads the board again, after a save or a deletion. */
   onChanged: () => Promise<void>;
@@ -13,11 +15,13 @@ interface CardDialogProps {
 }
 
 /** The card screen, on top of the board. */
-export function CardDialog({ card, listName, onChanged, onClose }: CardDialogProps) {
+export function CardDialog({ card, members, listName, onChanged, onClose }: CardDialogProps) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [title, setTitle] = useState(card.title);
   const [description, setDescription] = useState(card.description);
   const [dueDate, setDueDate] = useState(card.dueDate ?? '');
+  const [assigneeId, setAssigneeId] = useState(card.assigneeId);
+  const assigneeField = useId();
   const [busy, setBusy] = useState(false);
   /** True until the server answers. The dialog stays open, so that a failure is not lost. */
   const pending = useRef(false);
@@ -58,6 +62,7 @@ export function CardDialog({ card, listName, onChanged, onClose }: CardDialogPro
       ...(title !== card.title && { title }),
       ...(description !== card.description && { description }),
       ...(dueDate !== (card.dueDate ?? '') && { dueDate: dueDate || null }),
+      ...(assigneeId !== card.assigneeId && { assigneeId }),
     };
     if (Object.keys(body).length === 0) return dialog.current!.close();
     void change(() => api('PATCH', `/api/cards/${card.id}`, body));
@@ -93,6 +98,26 @@ export function CardDialog({ card, listName, onChanged, onClose }: CardDialogPro
             Remove due date
           </button>
         )}
+        {/* The label is apart, so that the names of the members are not part of it. */}
+        <div className={styles.field}>
+          <label htmlFor={assigneeField}>Assigned member</label>
+          <select
+            id={assigneeField}
+            value={assigneeId ?? ''}
+            onChange={(e) => setAssigneeId(e.target.value ? Number(e.target.value) : null)}
+          >
+            <option value="">Nobody</option>
+            {members.map((member) => (
+              <option key={member.id} value={member.id}>
+                {member.name} ({member.email})
+              </option>
+            ))}
+            {/* A removal can come while the card is open. */}
+            {assigneeId !== null && !members.some((member) => member.id === assigneeId) && (
+              <option value={assigneeId}>Not a member of the board</option>
+            )}
+          </select>
+        </div>
         {error && <p role="alert">{error}</p>}
         <div className={styles.actions}>
           <button disabled={busy}>Save</button>

@@ -1,12 +1,13 @@
 import type { FastifyInstance } from 'fastify';
 import type pg from 'pg';
 import type { Board, Card, CreateCardBody, FullBoard, List, MoveBody, PatchCardBody, User } from '../shared/api.js';
-import { findAsMember } from './access.js';
+import { changeAsMember, findAsMember } from './access.js';
 import { cardColumns } from './columns.js';
 import { transaction } from './db.js';
 import { cleanText, stringBody } from './input.js';
-import { cardValues, changeCard, deleteCard } from './cards.js';
+import { changeCard, createCard, deleteCard } from './cards.js';
 import { moveCard } from './move.js';
+import { memberRoutes } from './members.js';
 import { requireSession } from './sessions.js';
 
 type ById = { Params: { id: string } };
@@ -23,6 +24,7 @@ const patchCardBody = {
     title: { type: 'string' },
     description: { type: 'string' },
     dueDate: { type: ['string', 'null'] },
+    assigneeId: { type: ['integer', 'null'] },
   },
 };
 
@@ -30,19 +32,9 @@ const createCardBody = { ...patchCardBody, required: ['title'] };
 
 const boardColumns = 'boards.id, boards.name, boards.owner_id AS "ownerId"';
 
-/**
- * All changes of positions on one board run one after the other.
- * Without this lock, two requests can give two things the same position.
- */
-async function withBoardLock<T>(pool: pg.Pool, boardId: number, work: (db: pg.PoolClient) => Promise<T>) {
-  return transaction(pool, async (db) => {
-    await db.query('SELECT 1 FROM boards WHERE id = $1 FOR UPDATE', [boardId]);
-    return work(db);
-  });
-}
-
 export function boardRoutes(app: FastifyInstance, pool: pg.Pool, now: () => Date) {
   app.addHook('onRequest', requireSession(pool, now));
+  memberRoutes(app, pool);
 
   app.get('/api/boards', async (request) => {
     const { rows } = await pool.query<Board>(
@@ -76,18 +68,14 @@ export function boardRoutes(app: FastifyInstance, pool: pg.Pool, now: () => Date
     },
   );
 
-  app.get<ById>('/api/boards/:id', async (request) => {
-    const { boardId } = await findAsMember(pool, 'board', request.params.id, request.user.id);
-    return readBoard(pool, boardId);
-  });
+  app.get<ById>('/api/boards/:id', async (request) => readBoard(pool, request.params.id, request.user.id));
 
   app.post<ById & { Body: { name: string } }>(
     '/api/boards/:id/lists',
     { schema: { body: stringBody('name') } },
     async (request, reply) => {
-      const { boardId } = await findAsMember(pool, 'board', request.params.id, request.user.id);
-      const name = cleanText(request.body.name, 'name', 100);
-      const list = await withBoardLock(pool, boardId, async (db) => {
+      const list = await changeAsMember(pool, 'board', request.params.id, request.user.id, async (db, { boardId }) => {
+        const name = cleanText(request.body.name, 'name', 100);
         const { rows } = await db.query<List>(
           `INSERT INTO lists (board_id, name, position)
            VALUES ($1, $2, (SELECT count(*) FROM lists WHERE board_id = $1))
@@ -104,44 +92,39 @@ export function boardRoutes(app: FastifyInstance, pool: pg.Pool, now: () => Date
     '/api/lists/:id/cards',
     { schema: { body: createCardBody } },
     async (request, reply) => {
-      const { id: listId, boardId } = await findAsMember(pool, 'list', request.params.id, request.user.id);
-      const { title, description = '', due_date = null } = cardValues(request.body);
-      const card = await withBoardLock(pool, boardId, async (db) => {
-        const { rows } = await db.query<Card>(
-          `INSERT INTO cards (list_id, title, description, due_date, position)
-           VALUES ($1, $2, $3, $4, (SELECT count(*) FROM cards WHERE list_id = $1))
-           RETURNING ${cardColumns}`,
-          [listId, title, description, due_date],
-        );
-        return rows[0]!;
-      });
+      const card = await changeAsMember(pool, 'list', request.params.id, request.user.id, (db, { id, boardId }) =>
+        createCard(db, boardId, id, request.body),
+      );
       return reply.code(201).send(card);
     },
   );
 
-  app.patch<ById & { Body: PatchCardBody }>('/api/cards/:id', { schema: { body: patchCardBody } }, async (request) => {
-    const { id: cardId, boardId } = await findAsMember(pool, 'card', request.params.id, request.user.id);
-    // The lock is necessary although no position changes: without it, a change
-    // during a move can cause a deadlock on the unique positions.
-    return withBoardLock(pool, boardId, (db) => changeCard(db, cardId, request.body));
-  });
+  // The lock is necessary although no position changes: without it, a change
+  // during a move can cause a deadlock on the unique positions.
+  app.patch<ById & { Body: PatchCardBody }>('/api/cards/:id', { schema: { body: patchCardBody } }, async (request) =>
+    changeAsMember(pool, 'card', request.params.id, request.user.id, (db, { id, boardId }) =>
+      changeCard(db, boardId, id, request.body),
+    ),
+  );
 
   app.delete<ById>('/api/cards/:id', async (request, reply) => {
-    const { id: cardId, boardId } = await findAsMember(pool, 'card', request.params.id, request.user.id);
-    await withBoardLock(pool, boardId, (db) => deleteCard(db, cardId));
+    await changeAsMember(pool, 'card', request.params.id, request.user.id, (db, { id }) => deleteCard(db, id));
     return reply.code(204).send();
   });
 
-  app.post<ById & { Body: MoveBody }>('/api/cards/:id/move', { schema: { body: moveBody } }, async (request) => {
-    const { id: cardId, boardId } = await findAsMember(pool, 'card', request.params.id, request.user.id);
-    return withBoardLock(pool, boardId, (db) => moveCard(db, boardId, cardId, request.body));
-  });
+  app.post<ById & { Body: MoveBody }>('/api/cards/:id/move', { schema: { body: moveBody } }, async (request) =>
+    changeAsMember(pool, 'card', request.params.id, request.user.id, (db, { id, boardId }) =>
+      moveCard(db, boardId, id, request.body),
+    ),
+  );
 }
 
 /** Reads everything in one transaction, so that a move cannot show a card two times. */
-async function readBoard(pool: pg.Pool, boardId: number): Promise<FullBoard> {
+async function readBoard(pool: pg.Pool, pathId: string, userId: number): Promise<FullBoard> {
   return transaction(pool, async (db) => {
     await db.query('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY');
+    // In the same transaction, so that a removed member cannot see a later state.
+    const { boardId } = await findAsMember(db, 'board', pathId, userId);
     const board = await db.query<Board>(`SELECT ${boardColumns} FROM boards WHERE id = $1`, [boardId]);
     const members = await db.query<User>(
       `SELECT users.id, users.name, users.email FROM board_members

@@ -41,6 +41,8 @@ export interface Card {
   description: string;
   /** A calendar date such as `2027-03-01`, without a time zone. */
   dueDate: string | null;
+  /** The id of the assigned member. */
+  assigneeId: number | null;
   /** Counts from 0. */
   position: number;
 }
@@ -61,10 +63,16 @@ export interface PatchCardBody {
   description?: string;
   /** Null removes the due date. */
   dueDate?: string | null;
+  /** Null removes the assigned member. */
+  assigneeId?: number | null;
 }
 
 /** A new card. It must have a title. */
 export type CreateCardBody = PatchCardBody & { title: string };
+
+export interface InviteBody {
+  email: string;
+}
 
 export interface MoveBody {
   listId: number;

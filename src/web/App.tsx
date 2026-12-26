@@ -47,7 +47,7 @@ export function App() {
         </button>
       </header>
       {logOutError && <p role="alert">{logOutError}</p>}
-      {boardId ? <BoardPage key={boardId} boardId={Number(boardId)} /> : <BoardsPage />}
+      {boardId ? <BoardPage key={boardId} boardId={Number(boardId)} user={user} /> : <BoardsPage />}
     </>
   );
 }

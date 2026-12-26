@@ -158,7 +158,7 @@ for (const action of ['Save', 'Delete card']) {
     await dialog(page).getByRole('button', { name: action }).click();
 
     await expect(dialog(page).getByRole('alert')).toHaveText('card not found');
-    await expect(page.getByRole('listitem')).toHaveCount(0);
+    await expect(list(page, 'To do').getByRole('listitem')).toHaveCount(0);
   });
 }
 

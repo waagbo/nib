@@ -56,6 +56,7 @@ describe('lists and cards', () => {
       title: 'Write',
       description: '',
       dueDate: null,
+      assigneeId: null,
       position: 0,
     });
     expect(second.body.position).toBe(1);
