@@ -1,0 +1,88 @@
+# Feature: Taskboard
+
+Status: ready-for-agent
+Category: enhancement
+
+## Problem
+
+A team needs one shared place to see its work and move it along.
+
+## Solution
+
+The app described in `docs/design.md`: boards with lists and cards that members drag between lists, usable on desktop and phone. That document holds the screens, the technology and the API contract, and this outline adds what it left open. Terms are those of `GLOSSARY.md`.
+
+## Decisions
+
+**Structure.** See `docs/architecture.md`. A web app, and one server with two modules: Accounts (sign-up, login, sessions) and Boards (boards, members, lists, cards, access and order). Web app and server share the API's types. The stack is ADR-0001.
+
+**Access.**
+
+- Sign-up is open, emails are unverified and an invite takes effect at once (ADR-0002). The app is treated as reachable from the internet.
+- Only the owner renames or deletes a board, invites, and removes others. Every member does everything with lists and cards.
+- A non-member gets 404 for a board and everything on it. A member attempting an owner-only action gets 403.
+- A member may leave by removing themselves with the member removal request. The owner can't be removed, and ownership can't be transferred.
+- A removed or departed member's assigned cards become unassigned.
+- Inviting an email nobody has signed up with fails with "no user with that email". There are no pending invites.
+- Emails are compared ignoring case.
+
+**Login.**
+
+- Passwords have at least 8 characters and are hashed with Node's scrypt (N=2^17, r=8, p=1, per the OWASP Password Storage Cheat Sheet). Node rejects these values unless `maxmem` is raised above its 32 MiB default.
+- 10 failed logins in 15 minutes for one pair of email and client address block further tries for that pair. The count is held in memory. Trusting a reverse proxy's client address is set up when a host is chosen.
+- The session ID is random, and only its hash is stored. A session lasts 30 days from last use.
+- The cookie is `HttpOnly`, `SameSite=Lax`, and `Secure` when the app is reached over HTTPS. Plain HTTP keeps working for local network use.
+- The API accepts only JSON bodies, which with `SameSite` covers cross-site request forgery.
+
+**Behaviour.**
+
+- There are no conflict warnings: the last write wins. Each move runs in a transaction, so order stays correct when two people act at once.
+- A position past the end means last. Acting on something already deleted gets 404, and the web app reloads the board.
+- An edit sends only the changed fields.
+- Deleting a board, list or card is permanent and asks for confirmation first.
+- A card is overdue when its due date is before today in the viewer's time zone, whichever list it is in.
+
+**Test seams.** The repository has no tests yet, so both types are new and have no prior art.
+
+- The HTTP API, the main seam: Vitest calling the server in-process against a real PostgreSQL. Covers permissions, validation, order and transactions.
+- The built app in a browser: Playwright, at desktop size and phone size with touch. Covers drag and drop, the screens' use of the API, and that build and start work.
+
+## Out of scope
+
+Labels, comments, attachments, notifications, search, live updates, password reset, changing a profile, deleting an account, ownership transfer, email verification, pending invites, and choosing a host.
+
+## Open questions
+
+- How should dragging feel on a phone (scroll versus drag), and is a "move to…" menu also needed? Slice 1 gives the first evidence, slice 5 decides.
+- Does `@dnd-kit/react` work with React 19? Slice 1.
+- What should the screens look like? Slice 5.
+
+## Slices
+
+- [ ] **1. First path**: a person signs up, logs in and out, creates a board, adds lists and cards, and drags a card to a new place that survives a reload.
+  - `npm install`, `npm run build` and `npm start` run the app with only `DATABASE_URL` and `PORT` (3000 when unset), and the server prepares its own tables, also on a second start
+  - Sign-up, login, logout and `GET /api/me` answer as in the design's API table, with errors as `{ "error": ... }`
+  - The password, session, cookie and failed-login decisions above hold
+  - My boards shows the boards the user is a member of and creates new ones
+  - On a board, a member adds lists and cards with a title, each placed last
+  - A card dragged within its list or to another list keeps its place after a reload, at desktop size and at phone size with touch
+  - A signed-in non-member gets 404 on every board, list and card request built so far, and a signed-out request gets 401
+  - Both test types run, and `docs/testing.md` describes them
+  - The README says how to run the app and its tests
+  - On a real phone, the board can be scrolled and a card dragged (by hand)
+- [ ] **2. Sharing a board**: the owner invites people by email and removes them, a member can leave, and the board shows its members.
+  - An invited user sees the board at once and can change its lists and cards
+  - An unknown email gives the "no user with that email" error, and case is ignored
+  - A member who is not the owner gets 403 on inviting or removing others
+  - A removed or departed member gets 404 on the board, and their cards are unassigned
+  - The owner can't be removed
+- [ ] **3. Card details**: a member opens a card over the board, edits title, description, due date and assignee, and deletes it.
+  - Only a member of the board can be the assignee
+  - A card on the board shows its title, due date and assignee, and an overdue one is clearly marked
+  - An edit sends only the changed fields
+  - Deleting asks for confirmation
+- [ ] **4. Managing lists and boards**: members rename, reorder and delete lists, and the owner renames and deletes boards.
+  - A deleted list takes its cards with it, after a confirmation
+  - A member who is not the owner gets 403 on renaming or deleting a board
+- [ ] **5. Look and phone polish**: the four screens look tidy and work well on a phone.
+  - The look is agreed with the user (by hand)
+  - Scrolling and dragging on a real phone feel right, and the "move to…" question is decided (by hand)
