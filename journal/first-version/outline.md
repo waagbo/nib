@@ -60,7 +60,7 @@ The basic design gives the screens and the API. [ADR 0001](../../docs/adr/0001-t
 
 ### Length limits
 
-A user name, board name or list name has a maximum of 100 characters. A card title has 200, and an email address has 254.
+A user name, board name or list name has a maximum of 100 characters. A card title has 200, a description 10,000, and an email address 254.
 
 ### Test seams
 
@@ -101,7 +101,7 @@ A user name, board name or list name has a maximum of 100 characters. A card tit
   - The server refuses login attempts above the limit.
   - A session stops after 30 days without use.
   - With `TRUST_PROXY`, the server uses the client address from the proxy, and sets a `Secure` cookie over HTTPS.
-- [ ] **3. Card details**: a member opens a card, changes its title, description and due date, and deletes it.
+- [x] **3. Card details**: a member opens a card, changes its title, description and due date, and deletes it.
   - The card screen shows every field that exists at this time.
   - The board marks an overdue card clearly.
   - The browser sends only the changed fields.
@@ -115,7 +115,13 @@ A user name, board name or list name has a maximum of 100 characters. A card tit
 - [ ] **4. Members**: the owner invites and removes members, a member can leave, and a member assigns a card.
   - The access rules above apply, with 403 for an owner action by a different member.
   - The board shows its members and the assigned member of each card.
-  - Only a member of the board can be an assigned member.
+  - Only a member of the board can be an assigned member. This applies when a member adds a card and when they change one.
+  - An invitation uses the email address without regard to case. An unknown email gives 404 with "no user with that email".
+  - An invitation for an existing member fails.
+  - A member who is not the owner can leave. The owner cannot leave, and nobody can remove the owner.
+  - When a member leaves or is removed, their cards on that board have no assigned member. A new invitation does not restore it.
+  - A removed member gets 404 for the board and everything on it.
+  - A removal and an assignment at the same time never leave a card assigned to a person who is not a member.
 - [ ] **5. Manage boards and lists**: the owner renames and deletes a board. Members rename, reorder and delete lists.
   - The deletion of a board or a list also deletes its cards, after a confirmation.
   - A new order of lists is the same after a reload.
