@@ -5,6 +5,7 @@ import helmet from "@fastify/helmet";
 import staticFiles from "@fastify/static";
 import Fastify, { type FastifyError } from "fastify";
 import pg from "pg";
+import { createLoginPause } from "./accounts/pause.js";
 import { accountRoutes } from "./accounts/routes.js";
 import { boardRoutes } from "./boards/boards.js";
 import { cardRoutes } from "./boards/cards.js";
@@ -18,6 +19,12 @@ export interface AppOptions {
   databaseUrl: string;
   /** How long the database may take to connect or to answer. */
   dbTimeoutMs?: number;
+  /** How many wrong passwords within 15 minutes pause login for an email and address. */
+  loginAttempts?: number;
+  /** Take the visitor's address from the one proxy in front of the server. */
+  trustProxy?: boolean;
+  /** The clock of the login pause, in milliseconds. */
+  now?: () => number;
   /** The built browser app. */
   webRoot?: string;
   log?: boolean;
@@ -30,10 +37,17 @@ export async function createApp({
   dbTimeoutMs = 5000,
   webRoot = fileURLToPath(new URL("../web/", import.meta.url)),
   log = false,
+  loginAttempts = 10,
+  trustProxy = false,
+  // Not `Date.now`: setting the machine's clock must not end or stretch a pause.
+  now = () => performance.now(),
 }: AppOptions) {
   const app = Fastify({
     logger: log,
     forceCloseConnections: true,
+    // Only who connects to the server is believed, so that a visitor cannot
+    // choose their own address with a header.
+    trustProxy: trustProxy && ((_address: string, hop: number) => hop === 0),
     ajv: { customOptions: { coerceTypes: false } },
     schemaErrorFormatter: describeInvalid,
   });
@@ -101,7 +115,7 @@ export async function createApp({
     return reply.code(status).send({ error: message, ...(maybeSaved && { maybeSaved }) });
   });
 
-  accountRoutes(app, database);
+  accountRoutes(app, database, createLoginPause(loginAttempts, now));
   boardRoutes(app, database);
   listRoutes(app, database);
   cardRoutes(app, database);

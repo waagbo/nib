@@ -17,6 +17,7 @@ export function describeInvalid(errors: FastifySchemaValidationError[]): Error {
     case "pattern":
       return new Error(`${field} is required`);
     case "minLength":
+      if (error!.params.limit === 1) return new Error(`${field} is required`);
       return new Error(`${field} must have at least ${error!.params.limit} characters`);
     case "maxLength":
       return new Error(`${field} is too long`);

@@ -246,3 +246,84 @@ test("a board is read as one snapshot, so a card moved meanwhile cannot vanish f
   expect(titles).toEqual([["a", "b"], ["c"]]);
   await other.close();
 });
+
+describe("login and logout when the database fails", () => {
+  /** A user's email and their client, on a server that pauses after one wrong password. */
+  async function withUser() {
+    server = await startApp({ databaseUrl: proxy.url, dbTimeoutMs: timeoutMs, loginAttempts: 1 });
+    await waitUntilReady(server.client());
+    const client = server.client();
+    const { email } = await signUp(client);
+    return { client, email };
+  }
+  const logIn = (email: string, password = "correct horse") => server.client().post("/api/login", { email, password });
+
+  test.each(["down", "stall"] as const)("login: 503 while it is %s, and nothing is counted", async (fault) => {
+    const { email } = await withUser();
+    if (fault === "down") await proxy.down();
+    else proxy.stall();
+
+    expect(await logIn(email, "wrong")).toMatchObject(unavailable);
+    expect(await logIn(email)).toMatchObject(unavailable);
+
+    if (fault === "down") await proxy.up();
+    else proxy.resume();
+    await vi.waitFor(async () => expect((await logIn(email)).status).toBe(200), { timeout: 5000, interval: 100 });
+  });
+
+  test("login whose session is not confirmed: 503 without a cookie or a doubt, and a retry works", async () => {
+    const { email } = await withUser();
+    proxy.on("COMMIT", "lose-reply", { after: "INSERT INTO sessions" });
+
+    const response = await logIn(email);
+
+    expect(response).toMatchObject(unavailable);
+    expect(response.body).not.toHaveProperty("maybeSaved");
+    expect(response.headers.getSetCookie()).toEqual([]);
+    expect(proxy.sprung()).toBe(true);
+    await vi.waitFor(async () => expect((await logIn(email)).status).toBe(200), { timeout: 5000, interval: 100 });
+  });
+
+  test("logout: 503 while it is down, and the session stays until a later logout", async () => {
+    const { client } = await withUser();
+    await proxy.down();
+
+    const response = await client.post("/api/logout");
+    expect(response).toMatchObject(unavailable);
+    expect(response.headers.getSetCookie()).toEqual([]);
+
+    await proxy.up();
+    await works(client);
+    expect((await client.post("/api/logout")).status).toBe(204);
+    expect((await client.get("/api/me")).status).toBe(401);
+  });
+
+  test("logout that is not confirmed says so, and a retry answers 204", async () => {
+    const { client } = await withUser();
+    const cookie = client.cookie();
+    proxy.on("COMMIT", "lose-reply", { after: "DELETE FROM sessions" });
+
+    const response = await client.post("/api/logout");
+    expect(response).toMatchObject(unconfirmed);
+    expect(response.headers.getSetCookie()).toEqual([]);
+    expect(proxy.sprung()).toBe(true);
+
+    await vi.waitFor(async () => expect((await client.post("/api/logout")).status).toBe(204), {
+      timeout: 5000,
+      interval: 100,
+    });
+    expect((await server.client().request("GET", "/api/me", undefined, { cookie })).status).toBe(401);
+  });
+
+  test("an unconfirmed renewal of the session does not say that anything may have been saved", async () => {
+    const { client } = await withUser();
+    proxy.on("COMMIT", "lose-reply", { after: "UPDATE sessions" });
+
+    const response = await client.post("/api/boards", { name: "Not made" });
+
+    expect(response).toMatchObject(unavailable);
+    expect(response.body).not.toHaveProperty("maybeSaved");
+    await works(client);
+    expect((await client.get("/api/boards")).body).toEqual([]);
+  });
+});

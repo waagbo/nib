@@ -3,10 +3,11 @@ import pg from "pg";
 import type { User } from "../../shared/types.js";
 import { userColumns } from "../columns.js";
 import type { Database } from "../db.js";
-import { HttpError } from "../errors.js";
+import { HttpError, nothingAsked } from "../errors.js";
 import { body, text } from "../schema.js";
-import { hashPassword } from "./password.js";
-import { createSession, requireSession, setSessionCookie } from "./sessions.js";
+import { hashPassword, verifyPassword } from "./password.js";
+import { createLoginPause } from "./pause.js";
+import { createSession, endSession, requireSession, setSessionCookie } from "./sessions.js";
 
 interface SignUp {
   name: string;
@@ -14,14 +15,32 @@ interface SignUp {
   password: string;
 }
 
-export function accountRoutes(app: FastifyInstance, database: Database): void {
+interface Login {
+  email: string;
+  password: string;
+}
+
+/** A user, or nulls for an email that has no account. */
+interface Account {
+  key: string;
+  id: number | null;
+  name: string | null;
+  email: string | null;
+  passwordHash: string | null;
+}
+
+type LoginPause = ReturnType<typeof createLoginPause>;
+
+// The longest possible address, which the unique index can also hold.
+const email = { ...text, maxLength: 320 };
+
+export function accountRoutes(app: FastifyInstance, database: Database, pause: LoginPause): void {
   app.post<{ Body: SignUp }>(
     "/api/signup",
     {
       schema: body(["name", "email", "password"], {
         name: text,
-        // The longest possible address, which the unique index can also hold.
-        email: { ...text, maxLength: 320 },
+        email,
         password: { type: "string", minLength: 8 },
       }),
     },
@@ -48,6 +67,36 @@ export function accountRoutes(app: FastifyInstance, database: Database): void {
       return reply.code(201).send(user);
     },
   );
+
+  app.post<{ Body: Login }>(
+    "/api/login",
+    { schema: body(["email", "password"], { email, password: { type: "string", minLength: 1 } }) },
+    async (request, reply) => {
+      const found = await database.transaction(async (db) => {
+        // The database folds the case of the key as it does to find the user,
+        // so that no other spelling of an email gets a count of its own.
+        const result = await db.query<Account>(
+          `SELECT given.email AS key, u.id, u.name, u.email, u.password_hash AS "passwordHash"
+           FROM (SELECT lower($1::text) AS email) given LEFT JOIN users u ON lower(u.email) = given.email`,
+          [request.body.email.trim()],
+        );
+        return result.rows[0]!;
+      }, "READ ONLY");
+      const { key, passwordHash, ...user } = found;
+      const right = await pause(JSON.stringify([request.ip, key]), async () =>
+        (await verifyPassword(request.body.password, passwordHash)) ? user : undefined,
+      );
+      if (!right) throw new HttpError(401, "Wrong email or password");
+      const token = await database.transaction((db) => createSession(db, right.id!)).catch(nothingAsked);
+      setSessionCookie(request, reply, token);
+      return right;
+    },
+  );
+
+  app.post("/api/logout", async (request, reply) => {
+    await endSession(database, request, reply);
+    return reply.code(204).send();
+  });
 
   app.get("/api/me", { onRequest: requireSession(database) }, async (request) => request.user);
 }

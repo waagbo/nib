@@ -18,3 +18,11 @@ export class DatabaseUnavailable extends HttpError {
     this.cause = cause;
   }
 }
+
+/**
+ * For a change that the user did not ask for, such as renewing a session: an
+ * unconfirmed one is not worth telling them about.
+ */
+export function nothingAsked(error: unknown): never {
+  throw error instanceof DatabaseUnavailable ? new DatabaseUnavailable(error.cause) : error;
+}
