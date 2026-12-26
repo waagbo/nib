@@ -19,27 +19,32 @@ export function Members({ board, user, onChange }: MembersProps) {
   const [error, setError] = useState('');
   const isOwner = board.ownerId === user.id;
 
-  async function end(member: User, question: string, after: () => unknown) {
+  /**
+   * Asks for confirmation, ends the membership of this member, and then does the
+   * next step, such as a new load of the board.
+   */
+  async function endMembership(member: User, question: string, next: () => unknown) {
     if (!window.confirm(question)) return;
     setBusy(true);
     setError('');
     try {
-      await api('DELETE', `/api/boards/${board.id}/members/${member.id}`);
-    } catch (e) {
-      // With 404, the membership stopped before this.
-      if (!(e instanceof ApiError && e.status === 404)) {
-        setError(messageOf(e));
-        return setBusy(false);
+      try {
+        await api('DELETE', `/api/boards/${board.id}/members/${member.id}`);
+      } catch (e) {
+        // With 404, the membership stopped before this.
+        if (!(e instanceof ApiError && e.status === 404)) throw e;
       }
+      await next();
+    } catch (e) {
+      setError(messageOf(e));
     }
-    await after();
     setBusy(false);
   }
 
   const remove = (member: User) =>
-    end(member, `Remove ${member.name} from the board? Their cards will have no assigned member.`, onChange);
+    endMembership(member, `Remove ${member.name} from the board? Their cards will have no assigned member.`, onChange);
   const leave = () =>
-    end(user, `Leave the board "${board.name}"? Your cards will have no assigned member.`, () => navigate('/'));
+    endMembership(user, `Leave the board "${board.name}"? Your cards will have no assigned member.`, () => navigate('/'));
 
   return (
     <section className={styles.members} aria-label="Members">
@@ -66,7 +71,13 @@ export function Members({ board, user, onChange }: MembersProps) {
           button="Invite"
           onAdd={async (email) => {
             const body: InviteBody = { email };
-            await api('POST', `/api/boards/${board.id}/members`, body);
+            try {
+              await api('POST', `/api/boards/${board.id}/members`, body);
+            } catch (e) {
+              // With 409, the list on this page is old. A failed load must not hide the reason.
+              if (e instanceof ApiError && e.status === 409) await onChange().catch(() => {});
+              throw e;
+            }
             await onChange();
           }}
         />

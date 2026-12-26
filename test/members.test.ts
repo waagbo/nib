@@ -240,6 +240,19 @@ describe('the owner of a board', () => {
     expect((await ada.request('GET', `/api/boards/${board.id}`)).body.members).toEqual([ada.user, grace.user]);
   });
 
+  it.each(['stranger', '999999999', '2147483648', 'abc', '-1'])(
+    'is the only one who learns that %s is not a member: a different member gets 403',
+    async (value) => {
+      const { ada, grace, board, members } = await sharedBoard();
+      const id = value === 'stranger' ? (await server.signedUp('Mallory')).user.id : value;
+
+      const response = await grace.request('DELETE', `${members}/${id}`);
+
+      expect(response.status).toBe(403);
+      expect((await ada.request('GET', `/api/boards/${board.id}`)).body.members).toEqual([ada.user, grace.user]);
+    },
+  );
+
   it.each(['999999999', '2147483648', 'abc', '-1'])('gets 404 for a removal of the member %s', async (id) => {
     const { ada, members } = await sharedBoard();
 

@@ -109,3 +109,105 @@ test('an assignment of a member who was removed fails, and another one succeeds'
   await expect(dialog(ada.page)).toBeHidden();
   await expect(card(ada.page)).toHaveText('Write');
 });
+
+/** The board of Ada, open on the page of Ada, with Grace as a member. */
+async function sharedBoard(browser: Browser) {
+  const board = await adasBoard(browser);
+  await invite(board.ada.page, board.grace.email);
+  await expect(memberItems(board.ada.page)).toHaveCount(2);
+  return board;
+}
+
+const fail = { status: 500, json: { error: 'something went wrong' } };
+const removeGrace = (page: Page) => members(page).getByRole('button', { name: 'Remove Grace' });
+const leaveBoard = (page: Page) => members(page).getByRole('button', { name: 'Leave board' });
+
+/** Removes the member from a different device, so that the page does not know. */
+async function removeElsewhere(page: Page, url: string, userId: number) {
+  const response = await page.request.delete(`/api${url}/members/${userId}`);
+  expect(response.status()).toBe(204);
+}
+
+test('a failed removal shows the reason, and the owner can try again', async ({ browser }) => {
+  const { ada } = await sharedBoard(browser);
+  await ada.page.route('**/members/*', (route) => route.fulfill(fail));
+  ada.page.once('dialog', (confirm) => void confirm.accept());
+
+  await removeGrace(ada.page).click();
+
+  await expect(members(ada.page).getByRole('alert')).toHaveText('something went wrong');
+  await expect(removeGrace(ada.page)).toBeEnabled();
+  await expect(memberItems(ada.page)).toHaveCount(2);
+});
+
+test('when the board cannot load after a removal, the reason shows and the buttons work', async ({ browser }) => {
+  const { ada, url } = await sharedBoard(browser);
+  await ada.page.route(`**/api${url}`, (route) => route.fulfill(fail));
+  ada.page.once('dialog', (confirm) => void confirm.accept());
+
+  await removeGrace(ada.page).click();
+
+  await expect(members(ada.page).getByRole('alert')).toHaveText('something went wrong');
+  await expect(removeGrace(ada.page)).toBeEnabled();
+});
+
+test('a removal of a member who is gone updates the list', async ({ browser }) => {
+  const { ada, grace, url } = await sharedBoard(browser);
+  await removeElsewhere(ada.page, url, grace.id);
+  ada.page.once('dialog', (confirm) => void confirm.accept());
+
+  await removeGrace(ada.page).click();
+
+  await expect(memberItems(ada.page)).toHaveCount(1);
+  await expect(members(ada.page).getByRole('alert')).toHaveCount(0);
+});
+
+test('a failed leave shows the reason, and the member stays on the board', async ({ browser }) => {
+  const { grace, url } = await sharedBoard(browser);
+  await grace.page.goto(url);
+  await grace.page.route('**/members/*', (route) => route.fulfill(fail));
+  grace.page.once('dialog', (confirm) => void confirm.accept());
+
+  await leaveBoard(grace.page).click();
+
+  await expect(members(grace.page).getByRole('alert')).toHaveText('something went wrong');
+  await expect(leaveBoard(grace.page)).toBeEnabled();
+});
+
+test('a member who was removed and then leaves sees their boards', async ({ browser }) => {
+  const { ada, grace, url } = await sharedBoard(browser);
+  await grace.page.goto(url);
+  await expect(leaveBoard(grace.page)).toBeVisible();
+  await removeElsewhere(ada.page, url, grace.id);
+  grace.page.once('dialog', (confirm) => void confirm.accept());
+
+  await leaveBoard(grace.page).click();
+
+  await expect(grace.page.getByRole('heading', { name: 'My boards' })).toBeVisible();
+});
+
+test('an invitation of a member who the page does not show updates the list', async ({ browser }) => {
+  const { ada, grace, url } = await adasBoard(browser);
+  await expect(memberItems(ada.page)).toHaveCount(1);
+  await ada.page.request.post(`/api${url}/members`, { data: { email: grace.email } });
+
+  await invite(ada.page, grace.email);
+
+  await expect(members(ada.page).getByRole('alert')).toHaveText('that user is already a member');
+  await expect(memberItems(ada.page)).toHaveCount(2);
+});
+
+test('a card saves another field after its assigned member was removed', async ({ browser }) => {
+  const { ada, grace, url } = await sharedBoard(browser);
+  await assign(ada.page, `Grace (${grace.email})`);
+  await card(ada.page).click();
+  await removeElsewhere(ada.page, url, grace.id);
+  await dialog(ada.page).getByLabel('Title').fill('Send');
+  const request = ada.page.waitForRequest((r) => r.method() === 'PATCH');
+
+  await dialog(ada.page).getByRole('button', { name: 'Save' }).click();
+
+  expect((await request).postDataJSON()).toEqual({ title: 'Send' });
+  await expect(dialog(ada.page)).toBeHidden();
+  await expect(card(ada.page)).toHaveText('Send');
+});

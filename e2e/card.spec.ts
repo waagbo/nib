@@ -101,8 +101,11 @@ test('a drag moves a card and does not open it', async ({ page }) => {
 
   await expect(list(page, 'Doing').getByRole('listitem')).toHaveText(['Write']);
   await expect(dialog(page)).toBeHidden();
-  await card(page, 'Write').click();
-  await expect(dialog(page)).toBeVisible();
+  // For a short time after a drag, the drag library stops clicks.
+  await expect(async () => {
+    await card(page, 'Write').click();
+    await expect(dialog(page)).toBeVisible({ timeout: 500 });
+  }).toPass();
 });
 
 test('a drag in the same list, and a drop in place, do not open the card', async ({ page }) => {
@@ -184,7 +187,8 @@ test('Close and Escape do not discard a save in progress, so its failure shows',
 
   await expect(dialog(page).getByRole('alert')).toHaveText('something went wrong');
   await expect(dialog(page).getByLabel('Title')).toHaveValue('Send');
-  // After the answer, the member can close it again.
+  // After the answer and the new load of the board, the member can close it again.
+  await expect(dialog(page).getByRole('button', { name: 'Close' })).toBeEnabled();
   await page.keyboard.press('Escape');
   await expect(dialog(page)).toBeHidden();
 });
