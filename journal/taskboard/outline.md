@@ -40,14 +40,16 @@ The web app described in [the design](../../docs/design.md). Users sign up, make
 - The last write wins. A change to something already deleted shows an error and reloads the board.
 - A position past the end means last, and a negative one is refused. Cards and lists cannot move to another board.
 - A card is overdue from the day after its due date, by the viewer's clock.
-- Names have at most 100 characters, card titles 200 and descriptions 10,000, all plain text.
+- Names have at most 100 characters, card titles 200 and descriptions 10,000, all plain text. Names and titles are trimmed, and a blank one is refused.
+- An email has at most 254 characters.
 
 ### Errors and failures
 
 - 400 for bad input, 401 for no session or a wrong login, 409 for a duplicate or a full cap, 415 for a body that is not JSON, 429 for a rate limit, 503 when the database cannot be reached.
 - With the database down, also at startup, the server stays up, answers 503 and recovers without a restart. It prepares its tables as soon as it can.
 - A missing `DATABASE_URL` stops the server with a message.
-- Database work times out after 5 seconds, and requests from the browser after 10.
+- Database work times out after 5 seconds in total for one request, and requests from the browser after 10. A request whose body does not arrive within 10 seconds gets 408.
+- An answer the browser cannot read counts as a failure.
 
 ### Public internet
 
@@ -76,7 +78,7 @@ Labels, comments, attachments, notifications, search, live updates, email of any
 
 ## Slices
 
-- [ ] **1. Move a card on a new board**: a user signs up, creates a board, adds two lists and a card, drags the card to the other list, and finds it there after a reload.
+- [x] **1. Move a card on a new board**: a user signs up, creates a board, adds two lists and a card, drags the card to the other list, and finds it there after a reload.
   - `npm install`, `npm run build` and `npm start` run the app on `PORT`, or 3000, and the server prepares its own tables. Starting it again keeps the data.
   - Sign up, log in, log out and `GET /api/me` work as in the design. A taken email, in any letter case, gets 409. A wrong email and a wrong password get the same 401.
   - A user creates a board, sees it on My boards, and adds lists and cards (by title) that appear last.
@@ -96,6 +98,7 @@ Labels, comments, attachments, notifications, search, live updates, email of any
   - A failed request shows a message and keeps the typed email.
 - [ ] **3. Work on a card**: a member opens a card on top of the board, edits every field and deletes it.
   - Title, description, due date and assignee can be changed and cleared, as in the design. Only a member can be the assignee.
+  - `POST /api/lists/:id/cards` also takes the other fields, as in the design. Today it ignores them.
   - The card on the board shows its title, its due date (marked when overdue) and its assignee.
   - Removing a member unassigns their cards.
   - A failed save keeps the unsaved text, closing with unsaved changes asks first, and so does deleting.
@@ -107,8 +110,10 @@ Labels, comments, attachments, notifications, search, live updates, email of any
 - [ ] **5. Ready for the public internet**: the app withstands casual abuse by strangers. Do not deploy publicly before this slice.
   - `TRUST_PROXY`, the `Secure` cookie, the rate limits, the caps, the body limit, the 415 answer and the Content Security Policy work as under Decisions.
   - Without `TRUST_PROXY`, a forged forwarding header does not change which address is counted.
+  - The browser tests run with `TRUST_PROXY=1` and give each test its own address.
+  - Drag and drop still works under the Content Security Policy: `dnd-kit` adds a `<style>` element, which needs its `nonce` option.
   - The UI shows a clear message for a rate limit or a full cap, and keeps the typed text.
-  - The README says how to run the app and its tests, and how to deploy it behind a proxy.
+  - The README says how to run the app and its tests, and how to deploy it behind a proxy. It says to stop the server by running `node dist/server/main.js` directly or signalling the process group: SIGTERM to `npm start` alone leaves it running.
 - [ ] **6. Phone and look**: the board is pleasant to use on a phone and on a computer.
   - On a narrow screen, lists scroll sideways, and press-and-hold starts a drag while a swipe still scrolls.
   - Dragging works on a real phone. (by hand)

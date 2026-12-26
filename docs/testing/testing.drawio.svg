@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" version="1.1" width="1220" height="610" viewBox="-20 -20 1220 610" content="&lt;mxfile&gt;&lt;diagram id=&quot;page&quot; name=&quot;Page&quot;&gt;&lt;mxGraphModel&gt;&lt;root&gt;
+&lt;mxCell id=&quot;0&quot;/&gt;
+&lt;mxCell id=&quot;1&quot; parent=&quot;0&quot;/&gt;
+&lt;mxCell id=&quot;dev&quot; value=&quot;&amp;lt;b&amp;gt;Developer&amp;lt;/b&amp;gt;&amp;lt;br&amp;gt;Before a merge&quot; style=&quot;rounded=1;whiteSpace=wrap;html=1;fillColor=#dbeafe;strokeColor=#3b82f6;fontColor=#0f172a;fontSize=12;spacing=10;&quot; vertex=&quot;1&quot; parent=&quot;1&quot;&gt;&lt;mxGeometry x=&quot;0&quot; y=&quot;40&quot; width=&quot;180&quot; height=&quot;90&quot; as=&quot;geometry&quot;/&gt;&lt;/mxCell&gt;
+&lt;mxCell id=&quot;g1&quot; value=&quot;Type check&quot; style=&quot;rounded=1;whiteSpace=wrap;html=1;fillColor=none;strokeColor=#6e7781;dashed=1;fontColor=#6e7781;fontSize=12;verticalAlign=top;spacingTop=6;arcSize=6;container=1;collapsible=0;&quot; vertex=&quot;1&quot; parent=&quot;1&quot;&gt;&lt;mxGeometry x=&quot;320&quot; y=&quot;0&quot; width=&quot;220&quot; height=&quot;150&quot; as=&quot;geometry&quot;/&gt;&lt;/mxCell&gt;
+&lt;mxCell id=&quot;tsc&quot; value=&quot;&amp;lt;b&amp;gt;TypeScript&amp;lt;/b&amp;gt;&amp;lt;br&amp;gt;npm run typecheck&quot; style=&quot;rounded=1;whiteSpace=wrap;html=1;fillColor=#dbeafe;strokeColor=#3b82f6;fontColor=#0f172a;fontSize=12;spacing=10;&quot; vertex=&quot;1&quot; parent=&quot;g1&quot;&gt;&lt;mxGeometry x=&quot;20&quot; y=&quot;40&quot; width=&quot;180&quot; height=&quot;90&quot; as=&quot;geometry&quot;/&gt;&lt;/mxCell&gt;
+&lt;mxCell id=&quot;g2&quot; value=&quot;API tests&quot; style=&quot;rounded=1;whiteSpace=wrap;html=1;fillColor=none;strokeColor=#6e7781;dashed=1;fontColor=#6e7781;fontSize=12;verticalAlign=top;spacingTop=6;arcSize=6;container=1;collapsible=0;&quot; vertex=&quot;1&quot; parent=&quot;1&quot;&gt;&lt;mxGeometry x=&quot;320&quot; y=&quot;190&quot; width=&quot;860&quot; height=&quot;170&quot; as=&quot;geometry&quot;/&gt;&lt;/mxCell&gt;
+&lt;mxCell id=&quot;vitest&quot; value=&quot;&amp;lt;b&amp;gt;Vitest&amp;lt;/b&amp;gt;&amp;lt;br&amp;gt;npm run test:api&quot; style=&quot;rounded=1;whiteSpace=wrap;html=1;fillColor=#dbeafe;strokeColor=#3b82f6;fontColor=#0f172a;fontSize=12;spacing=10;&quot; vertex=&quot;1&quot; parent=&quot;g2&quot;&gt;&lt;mxGeometry x=&quot;20&quot; y=&quot;50&quot; width=&quot;180&quot; height=&quot;90&quot; as=&quot;geometry&quot;/&gt;&lt;/mxCell&gt;
+&lt;mxCell id=&quot;api&quot; value=&quot;&amp;lt;b&amp;gt;Server&amp;lt;/b&amp;gt;&amp;lt;br&amp;gt;Started in the test process&quot; style=&quot;rounded=1;whiteSpace=wrap;html=1;fillColor=#dbeafe;strokeColor=#3b82f6;fontColor=#0f172a;fontSize=12;spacing=10;&quot; vertex=&quot;1&quot; parent=&quot;g2&quot;&gt;&lt;mxGeometry x=&quot;340&quot; y=&quot;50&quot; width=&quot;180&quot; height=&quot;90&quot; as=&quot;geometry&quot;/&gt;&lt;/mxCell&gt;
+&lt;mxCell id=&quot;db1&quot; value=&quot;&amp;lt;b&amp;gt;PostgreSQL&amp;lt;/b&amp;gt;&amp;lt;br&amp;gt;TEST_DATABASE_URL&quot; style=&quot;shape=cylinder3;size=12;rounded=1;whiteSpace=wrap;html=1;fillColor=#dbeafe;strokeColor=#3b82f6;fontColor=#0f172a;fontSize=12;spacing=10;&quot; vertex=&quot;1&quot; parent=&quot;g2&quot;&gt;&lt;mxGeometry x=&quot;660&quot; y=&quot;50&quot; width=&quot;180&quot; height=&quot;90&quot; as=&quot;geometry&quot;/&gt;&lt;/mxCell&gt;
+&lt;mxCell id=&quot;g3&quot; value=&quot;Browser tests&quot; style=&quot;rounded=1;whiteSpace=wrap;html=1;fillColor=none;strokeColor=#6e7781;dashed=1;fontColor=#6e7781;fontSize=12;verticalAlign=top;spacingTop=6;arcSize=6;container=1;collapsible=0;&quot; vertex=&quot;1&quot; parent=&quot;1&quot;&gt;&lt;mxGeometry x=&quot;320&quot; y=&quot;400&quot; width=&quot;860&quot; height=&quot;170&quot; as=&quot;geometry&quot;/&gt;&lt;/mxCell&gt;
+&lt;mxCell id=&quot;pw&quot; value=&quot;&amp;lt;b&amp;gt;Playwright&amp;lt;/b&amp;gt;&amp;lt;br&amp;gt;npm run test:e2e&quot; style=&quot;rounded=1;whiteSpace=wrap;html=1;fillColor=#dbeafe;strokeColor=#3b82f6;fontColor=#0f172a;fontSize=12;spacing=10;&quot; vertex=&quot;1&quot; parent=&quot;g3&quot;&gt;&lt;mxGeometry x=&quot;20&quot; y=&quot;50&quot; width=&quot;180&quot; height=&quot;90&quot; as=&quot;geometry&quot;/&gt;&lt;/mxCell&gt;
+&lt;mxCell id=&quot;app&quot; value=&quot;&amp;lt;b&amp;gt;Server&amp;lt;/b&amp;gt;&amp;lt;br&amp;gt;Started with npm start&quot; style=&quot;rounded=1;whiteSpace=wrap;html=1;fillColor=#dbeafe;strokeColor=#3b82f6;fontColor=#0f172a;fontSize=12;spacing=10;&quot; vertex=&quot;1&quot; parent=&quot;g3&quot;&gt;&lt;mxGeometry x=&quot;340&quot; y=&quot;50&quot; width=&quot;180&quot; height=&quot;90&quot; as=&quot;geometry&quot;/&gt;&lt;/mxCell&gt;
+&lt;mxCell id=&quot;db2&quot; value=&quot;&amp;lt;b&amp;gt;PostgreSQL&amp;lt;/b&amp;gt;&amp;lt;br&amp;gt;TEST_DATABASE_URL&quot; style=&quot;shape=cylinder3;size=12;rounded=1;whiteSpace=wrap;html=1;fillColor=#dbeafe;strokeColor=#3b82f6;fontColor=#0f172a;fontSize=12;spacing=10;&quot; vertex=&quot;1&quot; parent=&quot;g3&quot;&gt;&lt;mxGeometry x=&quot;660&quot; y=&quot;50&quot; width=&quot;180&quot; height=&quot;90&quot; as=&quot;geometry&quot;/&gt;&lt;/mxCell&gt;
+&lt;mxCell id=&quot;dev-tsc&quot; value=&quot;runs&quot; style=&quot;edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#6e7781;fontColor=#6e7781;fontSize=11;labelBackgroundColor=none;endArrow=block;endFill=1;verticalAlign=bottom;&quot; edge=&quot;1&quot; parent=&quot;1&quot; source=&quot;dev&quot; target=&quot;tsc&quot;&gt;&lt;mxGeometry relative=&quot;1&quot; as=&quot;geometry&quot;/&gt;&lt;/mxCell&gt;
+&lt;mxCell id=&quot;dev-vitest&quot; value=&quot;runs&quot; style=&quot;edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#6e7781;fontColor=#6e7781;fontSize=11;labelBackgroundColor=none;endArrow=block;endFill=1;verticalAlign=bottom;exitX=0.7;exitY=1;entryX=0;entryY=0.5;&quot; edge=&quot;1&quot; parent=&quot;1&quot; source=&quot;dev&quot; target=&quot;vitest&quot;&gt;&lt;mxGeometry relative=&quot;1&quot; as=&quot;geometry&quot;/&gt;&lt;/mxCell&gt;
+&lt;mxCell id=&quot;dev-pw&quot; value=&quot;runs&quot; style=&quot;edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#6e7781;fontColor=#6e7781;fontSize=11;labelBackgroundColor=none;endArrow=block;endFill=1;align=left;exitX=0.3;exitY=1;entryX=0;entryY=0.5;&quot; edge=&quot;1&quot; parent=&quot;1&quot; source=&quot;dev&quot; target=&quot;pw&quot;&gt;&lt;mxGeometry relative=&quot;1&quot; as=&quot;geometry&quot;/&gt;&lt;/mxCell&gt;
+&lt;mxCell id=&quot;vitest-api&quot; value=&quot;HTTP&quot; style=&quot;edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#6e7781;fontColor=#6e7781;fontSize=11;labelBackgroundColor=none;endArrow=block;endFill=1;verticalAlign=bottom;&quot; edge=&quot;1&quot; parent=&quot;1&quot; source=&quot;vitest&quot; target=&quot;api&quot;&gt;&lt;mxGeometry relative=&quot;1&quot; as=&quot;geometry&quot;/&gt;&lt;/mxCell&gt;
+&lt;mxCell id=&quot;api-db1&quot; value=&quot;SQL&quot; style=&quot;edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#6e7781;fontColor=#6e7781;fontSize=11;labelBackgroundColor=none;endArrow=block;endFill=1;verticalAlign=bottom;&quot; edge=&quot;1&quot; parent=&quot;1&quot; source=&quot;api&quot; target=&quot;db1&quot;&gt;&lt;mxGeometry relative=&quot;1&quot; as=&quot;geometry&quot;/&gt;&lt;/mxCell&gt;
+&lt;mxCell id=&quot;pw-app&quot; value=&quot;clicks&quot; style=&quot;edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#6e7781;fontColor=#6e7781;fontSize=11;labelBackgroundColor=none;endArrow=block;endFill=1;verticalAlign=bottom;&quot; edge=&quot;1&quot; parent=&quot;1&quot; source=&quot;pw&quot; target=&quot;app&quot;&gt;&lt;mxGeometry relative=&quot;1&quot; as=&quot;geometry&quot;/&gt;&lt;/mxCell&gt;
+&lt;mxCell id=&quot;app-db2&quot; value=&quot;SQL&quot; style=&quot;edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#6e7781;fontColor=#6e7781;fontSize=11;labelBackgroundColor=none;endArrow=block;endFill=1;verticalAlign=bottom;&quot; edge=&quot;1&quot; parent=&quot;1&quot; source=&quot;app&quot; target=&quot;db2&quot;&gt;&lt;mxGeometry relative=&quot;1&quot; as=&quot;geometry&quot;/&gt;&lt;/mxCell&gt;
+&lt;/root&gt;&lt;/mxGraphModel&gt;&lt;/diagram&gt;&lt;/mxfile&gt;">
+<defs>
+<marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#6e7781"/></marker>
+</defs>
+<rect x="0" y="40" width="180" height="90" rx="13.5" fill="#dbeafe" stroke="#3b82f6"/>
+<text x="90" y="81.4" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="bold" fill="#0f172a" text-anchor="middle">Developer</text>
+<text x="90" y="97" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#0f172a" text-anchor="middle">Before a merge</text>
+<rect x="320" y="0" width="220" height="150" rx="9" fill="none" stroke="#6e7781" stroke-dasharray="6 4"/>
+<text x="430" y="20" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#6e7781" text-anchor="middle">Type check</text>
+<rect x="340" y="40" width="180" height="90" rx="13.5" fill="#dbeafe" stroke="#3b82f6"/>
+<text x="430" y="81.4" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="bold" fill="#0f172a" text-anchor="middle">TypeScript</text>
+<text x="430" y="97" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#0f172a" text-anchor="middle">npm run typecheck</text>
+<rect x="320" y="190" width="860" height="170" rx="10.2" fill="none" stroke="#6e7781" stroke-dasharray="6 4"/>
+<text x="750" y="210" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#6e7781" text-anchor="middle">API tests</text>
+<rect x="340" y="240" width="180" height="90" rx="13.5" fill="#dbeafe" stroke="#3b82f6"/>
+<text x="430" y="281.4" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="bold" fill="#0f172a" text-anchor="middle">Vitest</text>
+<text x="430" y="297" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#0f172a" text-anchor="middle">npm run test:api</text>
+<rect x="660" y="240" width="180" height="90" rx="13.5" fill="#dbeafe" stroke="#3b82f6"/>
+<text x="750" y="281.4" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="bold" fill="#0f172a" text-anchor="middle">Server</text>
+<text x="750" y="297" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#0f172a" text-anchor="middle">Started in the test process</text>
+<path d="M980 252A90 12 0 0 1 1160 252V318A90 12 0 0 1 980 318Z" fill="#dbeafe" stroke="#3b82f6"/><path d="M980 252A90 12 0 0 0 1160 252" fill="none" stroke="#3b82f6"/>
+<text x="1070" y="287.4" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="bold" fill="#0f172a" text-anchor="middle">PostgreSQL</text>
+<text x="1070" y="303" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#0f172a" text-anchor="middle">TEST_DATABASE_URL</text>
+<rect x="320" y="400" width="860" height="170" rx="10.2" fill="none" stroke="#6e7781" stroke-dasharray="6 4"/>
+<text x="750" y="420" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#6e7781" text-anchor="middle">Browser tests</text>
+<rect x="340" y="450" width="180" height="90" rx="13.5" fill="#dbeafe" stroke="#3b82f6"/>
+<text x="430" y="491.4" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="bold" fill="#0f172a" text-anchor="middle">Playwright</text>
+<text x="430" y="507" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#0f172a" text-anchor="middle">npm run test:e2e</text>
+<rect x="660" y="450" width="180" height="90" rx="13.5" fill="#dbeafe" stroke="#3b82f6"/>
+<text x="750" y="491.4" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="bold" fill="#0f172a" text-anchor="middle">Server</text>
+<text x="750" y="507" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#0f172a" text-anchor="middle">Started with npm start</text>
+<path d="M980 462A90 12 0 0 1 1160 462V528A90 12 0 0 1 980 528Z" fill="#dbeafe" stroke="#3b82f6"/><path d="M980 462A90 12 0 0 0 1160 462" fill="none" stroke="#3b82f6"/>
+<text x="1070" y="497.4" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="bold" fill="#0f172a" text-anchor="middle">PostgreSQL</text>
+<text x="1070" y="513" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#0f172a" text-anchor="middle">TEST_DATABASE_URL</text>
+<path d="M180 85L340 85" fill="none" stroke="#6e7781" marker-end="url(#arrow)"/>
+<path d="M126 130L126 285L340 285" fill="none" stroke="#6e7781" marker-end="url(#arrow)"/>
+<path d="M54 130L54 495L340 495" fill="none" stroke="#6e7781" marker-end="url(#arrow)"/>
+<path d="M520 285L660 285" fill="none" stroke="#6e7781" marker-end="url(#arrow)"/>
+<path d="M840 285L980 285" fill="none" stroke="#6e7781" marker-end="url(#arrow)"/>
+<path d="M520 495L660 495" fill="none" stroke="#6e7781" marker-end="url(#arrow)"/>
+<path d="M840 495L980 495" fill="none" stroke="#6e7781" marker-end="url(#arrow)"/>
+<text x="260" y="77.7" font-family="Helvetica, Arial, sans-serif" font-size="11" fill="#6e7781" text-anchor="middle">runs</text>
+<text x="155.5" y="277.7" font-family="Helvetica, Arial, sans-serif" font-size="11" fill="#6e7781" text-anchor="middle">runs</text>
+<text x="70.6975" y="459.35" font-family="Helvetica, Arial, sans-serif" font-size="11" fill="#6e7781" text-anchor="middle">runs</text>
+<text x="590" y="277.7" font-family="Helvetica, Arial, sans-serif" font-size="11" fill="#6e7781" text-anchor="middle">HTTP</text>
+<text x="910" y="277.7" font-family="Helvetica, Arial, sans-serif" font-size="11" fill="#6e7781" text-anchor="middle">SQL</text>
+<text x="590" y="487.7" font-family="Helvetica, Arial, sans-serif" font-size="11" fill="#6e7781" text-anchor="middle">clicks</text>
+<text x="910" y="487.7" font-family="Helvetica, Arial, sans-serif" font-size="11" fill="#6e7781" text-anchor="middle">SQL</text>
+</svg>
