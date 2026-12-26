@@ -53,8 +53,11 @@ describe('failed logins', () => {
     const held = await logIn(client, user.email, 'correct horse');
     expect(held.body).toEqual({ error: 'Too many failed logins, try again in 1 minute' });
 
-    // The refused attempt has not made the wait longer.
-    pass(MINUTE);
+    pass(MINUTE - 1);
+    expect((await logIn(client, user.email, 'correct horse')).status).toBe(429);
+
+    // The refused attempts have not made the wait longer.
+    pass(1);
     expect((await logIn(client, user.email, 'correct horse')).status).toBe(200);
   });
 
@@ -70,7 +73,17 @@ describe('failed logins', () => {
     expect((await logIn(client, user.email, 'correct horse')).status).toBe(429);
   });
 
-  it('counts the email trimmed and ignoring case, as the account is found', async () => {
+  it('keeps the earlier failures after a successful login', async () => {
+    const { user } = await signUp(app);
+    const client = app.client();
+    await fail(client, user.email, 9);
+    expect((await logIn(client, user.email, 'correct horse')).status).toBe(200);
+    await fail(client, user.email, 1);
+
+    expect((await logIn(client, user.email, 'correct horse')).status).toBe(429);
+  });
+
+  it('counts the email trimmed and ignoring case, as the user is found', async () => {
     const client = app.client();
     await client.post('/api/signup', { name: 'Iris', email: 'iris@example.com', password: 'correct horse' });
     // PostgreSQL reads each of these as iris@example.com; JavaScript reads the dotted I differently.
@@ -152,29 +165,29 @@ describe('a failure of the server', () => {
 });
 
 let emails = 0;
-const newAccount = () => ({ name: 'Sam', email: `sam${++emails}@example.com`, password: 'correct horse' });
-const register = (client: Client, body: object = newAccount()) => client.post('/api/signup', body);
+const newSignUp = () => ({ name: 'Sam', email: `sam${++emails}@example.com`, password: 'correct horse' });
+const register = (client: Client, body: object = newSignUp()) => client.post('/api/signup', body);
 
 describe('sign-ups', () => {
   it('holds back the 11th from one address, until the hour has passed', async () => {
     const client = app.client();
     for (let i = 0; i < 10; i++) expect((await register(client)).status).toBe(201);
 
-    const eleventh = newAccount();
+    const eleventh = newSignUp();
     const held = await register(client, eleventh);
     expect(held.status).toBe(429);
     expect(held.body).toEqual({ error: 'Too many sign-ups from your address, try again in 60 minutes' });
     expect((await register(app.client())).status).toBe(201);
 
-    pass(59 * MINUTE);
+    pass(60 * MINUTE - 1);
     expect((await register(client, eleventh)).status).toBe(429);
-    pass(MINUTE);
+    pass(1);
     // Nothing was saved for it, so the email is still free.
     expect((await register(client, eleventh)).status).toBe(201);
   });
 
   it('counts an email in use, so that it cannot be asked about without end', async () => {
-    const taken = newAccount();
+    const taken = newSignUp();
     await register(app.client(), taken);
     const client = app.client();
     for (let i = 0; i < 10; i++) expect((await register(client, taken)).status).toBe(409);
@@ -183,7 +196,7 @@ describe('sign-ups', () => {
 
   it('does not count input that is refused', async () => {
     const client = app.client();
-    for (let i = 0; i < 11; i++) expect((await register(client, { ...newAccount(), password: 'short' })).status).toBe(400);
+    for (let i = 0; i < 11; i++) expect((await register(client, { ...newSignUp(), password: 'short' })).status).toBe(400);
     for (let i = 0; i < 10; i++) expect((await register(client)).status).toBe(201);
   });
 
@@ -203,13 +216,13 @@ describe('the counted address', () => {
     const direct = await startTestApp({ trustProxy: false });
     try {
       for (let i = 0; i < 10; i++) expect((await register(from(direct, `192.0.2.${i}`))).status).toBe(201);
-      const held = await from(direct, '192.0.2.200').request('POST', '/api/signup', newAccount(), {
+      const held = await from(direct, '192.0.2.200').request('POST', '/api/signup', newSignUp(), {
         forwarded: 'for=192.0.2.201',
         'x-real-ip': '192.0.2.202',
       });
       expect(held.status).toBe(429);
 
-      const { email } = newAccount();
+      const { email } = newSignUp();
       for (let i = 0; i < 10; i++) expect((await logIn(from(direct, `192.0.2.${i}`), email)).status).toBe(401);
       expect((await logIn(from(direct, '192.0.2.200'), email)).status).toBe(429);
     } finally {

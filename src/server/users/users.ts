@@ -39,12 +39,17 @@ async function startSession(db: Queryable, userId: number) {
 }
 
 /**
- * The user who signed up with an email, matched ignoring case: the one rule for logging in
- * and for inviting. The hash is kept apart, so that the user can be sent as it is.
+ * How an email is compared, as SQL: ignoring case, as PostgreSQL lowers it. JavaScript lowers
+ * some letters differently, so a limit keyed by that could be passed by another spelling.
+ */
+const compared = (email: string) => `lower(${email})`;
+
+/**
+ * The user who signed up with an email: the one rule for logging in and for inviting. The hash is kept apart, so that the user can be sent as it is.
  */
 export async function findByEmail(db: Queryable, email: string) {
   const { rows } = await db.query<User & { password_hash: string }>(
-    'SELECT id, name, email, password_hash FROM users WHERE lower(email) = lower($1)',
+    `SELECT id, name, email, password_hash FROM users WHERE ${compared('email')} = ${compared('$1')}`,
     [email],
   );
   if (!rows[0]) return undefined;
@@ -52,13 +57,10 @@ export async function findByEmail(db: Queryable, email: string) {
   return { user, passwordHash };
 }
 
-/**
- * The email as `findByEmail` compares it. PostgreSQL lowers it, because JavaScript lowers some
- * letters differently: a limit keyed by that could be passed by spelling the email another way.
- */
-async function lowered(db: Queryable, email: string) {
-  const { rows } = await db.query<{ email: string }>('SELECT lower($1) AS email', [email]);
-  return rows[0]!.email;
+/** The email as `findByEmail` compares it, to count its failed logins by. */
+async function emailKey(db: Queryable, email: string) {
+  const { rows } = await db.query<{ key: string }>(`SELECT ${compared('$1')} AS key`, [email]);
+  return rows[0]!.key;
 }
 
 export function createUsers(db: Database) {
@@ -94,7 +96,7 @@ export function createUsers(db: Database) {
 
     async logIn(email: string, password: string, address: string) {
       // Counted as a failure until it turns out not to be one.
-      const notAFailure = failedLogins.take(address, await lowered(db, email));
+      const notAFailure = failedLogins.take(address, await emailKey(db, email));
       try {
         const found = await findByEmail(db, email);
         const matches = await passwordMatches(password, found?.passwordHash ?? (await nobody));
