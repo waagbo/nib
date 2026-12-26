@@ -103,6 +103,99 @@ describe("deleting a Card", () => {
   });
 });
 
+describe("moving a Card", () => {
+  it.each([
+    ["A", 2, ["B", "C", "A", "D"]],
+    ["D", 1, ["A", "D", "B", "C"]],
+    ["B", 1, ["A", "B", "C", "D"]],
+    ["B", 99, ["A", "C", "D", "B"]],
+    ["C", 1e20, ["A", "B", "D", "C"]],
+  ])("within its List puts %s at position %d, and the others make room", async (title, position, expected) => {
+    const { user, list, cards, shown, order } = await listWithCards("A", "B", "C", "D");
+    const card = cards.find((each) => each.title === title)!;
+
+    const moved = await user.request("POST", `/api/cards/${card.id}/move`, { listId: list.id, position });
+
+    expect(moved.status).toBe(200);
+    expect(moved.body).toEqual({ ...card, position: expected.indexOf(title) });
+    expect(await order()).toEqual(expected);
+    expect(await shown()).toContainEqual(moved.body);
+  });
+
+  /** Cards A, B and C in "To do", and these in "Done". */
+  async function twoLists(...done: string[]) {
+    const setup = await listWithCards("A", "B", "C");
+    const { body: other } = await setup.user.request("POST", `${setup.path}/lists`, { name: "Done" });
+    for (const title of done) await setup.user.request("POST", `/api/lists/${other.id}/cards`, { title });
+    /** The titles in each List, after checking that positions count from 0 without gaps. */
+    const orders = async () => {
+      const lists: { cards: { title: string; position: number }[] }[] = (await setup.user.request("GET", setup.path)).body.lists;
+      for (const { cards } of lists) expect(cards.map((card) => card.position)).toEqual(cards.map((_, index) => index));
+      return lists.map((list) => list.cards.map((card) => card.title));
+    };
+    return { ...setup, other, orders };
+  }
+
+  it.each([
+    [["D", "E"], "A", 0, ["B", "C"], ["A", "D", "E"]],
+    [["D", "E"], "B", 1, ["A", "C"], ["D", "B", "E"]],
+    [["D", "E"], "C", 2, ["A", "B"], ["D", "E", "C"]],
+    [["D", "E"], "B", 99, ["A", "C"], ["D", "E", "B"]],
+    [[], "B", 0, ["A", "C"], ["B"]],
+    [[], "B", 5, ["A", "C"], ["B"]],
+  ])("to another List holding %j puts %s at position %d", async (done, title, position, from, to) => {
+    const { user, other, cards, orders } = await twoLists(...done);
+    const card = cards.find((each) => each.title === title)!;
+
+    const moved = await user.request("POST", `/api/cards/${card.id}/move`, { listId: other.id, position });
+
+    expect(moved).toMatchObject({ status: 200 });
+    expect(moved.body).toEqual({ ...card, listId: other.id, position: to.indexOf(title) });
+    expect(await orders()).toEqual([from, to]);
+  });
+});
+
+describe("a move that is refused", () => {
+  async function card() {
+    const setup = await listWithCards("A", "B");
+    return { ...setup, url: `/api/cards/${setup.cards[0]!.id}/move` };
+  }
+
+  it.each([
+    ["a negative position", { position: -1 }],
+    ["a position that is not whole", { position: 0.5 }],
+    ["a position that is not a number", { position: "1" }],
+    ["no position", { position: undefined }],
+    ["no List", { listId: undefined }],
+    ["a List id sent as text", { listId: "1" }],
+    ["a List id too large to be one", { listId: 2147483648 }],
+  ])("answers 400 to %s, and changes nothing", async (_, wrong) => {
+    const { user, list, url, order } = await card();
+
+    const response = await user.request("POST", url, { listId: list.id, position: 1, ...wrong });
+
+    expect(response).toMatchObject({ status: 400, body: error });
+    expect(await order()).toEqual(["A", "B"]);
+  });
+
+  it("answers 400 for a List on another Board the requester can see, and 404 for one they cannot", async () => {
+    const { user, url, order } = await card();
+    const mine = (await user.request("POST", "/api/boards", { name: "Other" })).body;
+    const { body: myList } = await user.request("POST", `/api/boards/${mine.id}/lists`, { name: "There" });
+    const theirs = await listWithCards();
+
+    const seen = await user.request("POST", url, { listId: myList.id, position: 0 });
+    const unseen = await user.request("POST", url, { listId: theirs.list.id, position: 0 });
+    const missing = await user.request("POST", url, { listId: 999999999, position: 0 });
+
+    expect(seen).toMatchObject({ status: 400, body: error });
+    expect(unseen).toMatchObject({ status: 404, body: error });
+    expect(unseen.body).toEqual(missing.body);
+    expect(await order()).toEqual(["A", "B"]);
+    expect(await theirs.order()).toEqual([]);
+  });
+});
+
 describe("requests at the same time", () => {
   it("add every Card, each with a place of its own", async () => {
     const titles = ["A", "B", "C", "D", "E", "F"];
@@ -129,6 +222,88 @@ describe("requests at the same time", () => {
   });
 });
 
+describe("moves at the same time", () => {
+  const titles = ["A", "B", "C", "D", "E", "F"];
+
+  /** Six Cards in "To do", and an empty "Done". */
+  async function twoLists() {
+    const setup = await listWithCards(...titles);
+    const { body: other } = await setup.user.request("POST", `${setup.path}/lists`, { name: "Done" });
+    const move = (index: number, listId: number, position: number) =>
+      setup.user.request("POST", `/api/cards/${setup.cards[index]!.id}/move`, { listId, position });
+    /** Every title on the Board, after checking that each List counts from 0 without gaps. */
+    const everywhere = async () => {
+      const lists: { cards: { title: string; position: number }[] }[] = (await setup.user.request("GET", setup.path)).body.lists;
+      for (const { cards } of lists) expect(cards.map((card) => card.position)).toEqual(cards.map((_, index) => index));
+      return lists.flatMap((list) => list.cards.map((card) => card.title)).sort();
+    };
+    return { ...setup, other, move, everywhere };
+  }
+
+  it("leave no gaps or duplicates, within and between Lists, both ways", async () => {
+    const { list, other, move, everywhere } = await twoLists();
+    await move(0, other.id, 0);
+    await move(1, other.id, 0);
+
+    for (let round = 0; round < 5; round++) {
+      const [here, there] = round % 2 ? [other.id, list.id] : [list.id, other.id];
+      const responses = await Promise.all([
+        move(0, here, 0),
+        move(1, here, 2),
+        move(2, there, 0),
+        move(3, there, 1),
+        move(4, here, 99),
+        move(5, there, 99),
+      ]);
+
+      expect(responses.map((response) => response.status)).toEqual(titles.map(() => 200));
+      expect(await everywhere()).toEqual(titles);
+    }
+  });
+
+  it("leave no gaps or duplicates beside adding and deleting", async () => {
+    const { user, add, cards, other, move, everywhere } = await twoLists();
+
+    const responses = await Promise.all([
+      move(1, other.id, 0),
+      user.request("DELETE", `/api/cards/${cards[0]!.id}`),
+      move(3, other.id, 0),
+      user.request("POST", add, { title: "G" }),
+      user.request("POST", `/api/lists/${other.id}/cards`, { title: "H" }),
+      move(5, other.id, 1),
+    ]);
+
+    expect(responses.map((response) => response.status)).toEqual([200, 204, 200, 201, 201, 200]);
+    expect(await everywhere()).toEqual(["B", "C", "D", "E", "F", "G", "H"]);
+  });
+
+  it("do not stop a Card being deleted while it is moved", async () => {
+    const { user, cards, other, move, everywhere } = await twoLists();
+
+    const responses = await Promise.all(
+      cards.flatMap((card, index) => [move(index, other.id, 0), user.request("DELETE", `/api/cards/${card.id}`)]),
+    );
+
+    // The move answers 404 when the delete got there first. The delete always succeeds.
+    expect(responses.filter((_, index) => index % 2).map((response) => response.status)).toEqual(titles.map(() => 204));
+    expect(await everywhere()).toEqual([]);
+  });
+
+  it("answer 404, and keep the Card, when the List moved to is deleted", async () => {
+    const { user, other, move, everywhere } = await twoLists();
+
+    const [deleted, ...moves] = await Promise.all([
+      user.request("DELETE", `/api/lists/${other.id}`),
+      ...titles.map((_, index) => move(index, other.id, 0)),
+    ]);
+
+    expect(deleted.status).toBe(204);
+    for (const response of moves) expect([200, 404]).toContain(response.status);
+    // Those that got there before the delete went with the List.
+    expect((await everywhere()).length).toBe(moves.filter((response) => response.status === 404).length);
+  });
+});
+
 describe("an outsider, and a Card or List that does not exist", () => {
   it.each([
     ["POST", "list", { title: "Mine now" }],
@@ -136,10 +311,13 @@ describe("an outsider, and a Card or List that does not exist", () => {
     ["PATCH", "card", { title: "Mine now" }],
     ["PATCH", "card", { dueDate: "never" }],
     ["DELETE", "card", undefined],
+    ["POST", "move", { listId: 999999999, position: 0 }],
+    ["POST", "move", {}],
   ])("get the same 404 from %s on a %s with %o", async (method, on, body) => {
     const { add, cards, order } = await listWithCards("A");
     const { user: outsider } = await signUp(server, "Eve");
-    const target = (listPath: string, cardId: number) => (on === "list" ? listPath : `/api/cards/${cardId}`);
+    const target = (listPath: string, cardId: number) =>
+      on === "list" ? listPath : `/api/cards/${cardId}${on === "move" ? "/move" : ""}`;
 
     const response = await outsider.request(method, target(add, cards[0]!.id), body);
     const missing = await outsider.request(method, target("/api/lists/999999999/cards", 999999999), body);
@@ -180,6 +358,7 @@ describe("the card routes", () => {
     ["POST", "/api/lists/1/cards"],
     ["PATCH", "/api/cards/1"],
     ["DELETE", "/api/cards/1"],
+    ["POST", "/api/cards/1/move"],
   ])("answer 401 to %s %s without a login", async (method, path) => {
     expect(await visitor(server).request(method, path)).toMatchObject({ status: 401, body: error });
   });

@@ -55,6 +55,13 @@ export function assigneeIdField(body: unknown): number | null {
   return value;
 }
 
+/** Reads the id of the List to move a Card to, or answers 400. */
+export function listIdField(body: unknown): number {
+  const value = field(body, "listId");
+  if (typeof value !== "number" || !isId(value)) throw new HttpError(400, "Choose a list to move the card to");
+  return value;
+}
+
 /** A field of a JSON body, whatever its type. Undefined when it is not there. */
 export function field(body: unknown, name: string): unknown {
   return typeof body === "object" && body !== null ? (body as Record<string, unknown>)[name] : undefined;

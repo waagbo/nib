@@ -80,22 +80,39 @@ export function BoardScreen({ boardId, cardId, user }: { boardId: string; cardId
     void saveAndReload("The list was not deleted.", () => api.deleteList(list.id));
   }
 
+  function closeIfOpen(card: Card) {
+    // The User may have left the Card, with Back, while the request was under way.
+    if (onScreen.current && location.hash === cardHref(Number(boardId), card.id)) closeCard();
+  }
+
   /** A change made from the open Card, which closes it once saved, or once the Card turns out to be gone. */
   function saveCard(card: Card, failure: string, change: () => Promise<unknown>) {
-    // The User may have left the Card, with Back, while the request was under way.
-    const close = () => {
-      if (onScreen.current && location.hash === cardHref(Number(boardId), card.id)) closeCard();
-    };
     void save(failure, async () => {
       try {
         await change();
       } catch (error) {
-        if (error instanceof ApiError && error.status === 404) close();
+        if (error instanceof ApiError && error.status === 404) closeIfOpen(card);
         // A refused Assignee has stopped being a Member: fetch who the Members are now.
         if (error instanceof ApiError && error.status === 400) await reload();
         throw error;
       }
-      close();
+      closeIfOpen(card);
+      await reload();
+    });
+  }
+
+  function moveCard(card: Card, listId: number, position: number) {
+    return save(`The card “${card.title}” was not moved.`, async () => {
+      try {
+        await api.moveCard(card.id, listId, position);
+      } catch (error) {
+        // The 404 can be for the chosen List. The Card is closed only if it is what has gone.
+        if (error instanceof ApiError && error.status === 404) {
+          const now = await api.board(boardId).catch(() => undefined);
+          if (now && !now.lists.some((list) => list.cards.some((each) => each.id === card.id))) closeIfOpen(card);
+        }
+        throw error;
+      }
       await reload();
     });
   }
@@ -215,7 +232,7 @@ export function BoardScreen({ boardId, cardId, user }: { boardId: string; cardId
             <CardDialog
               key={open.card.id}
               card={open.card}
-              listName={open.list.name}
+              lists={board.lists}
               members={board.members}
               busy={busy}
               error={saveError}
@@ -223,6 +240,7 @@ export function BoardScreen({ boardId, cardId, user }: { boardId: string; cardId
               onSave={(changes) =>
                 saveCard(open.card, `The card “${open.card.title}” was not saved.`, () => api.changeCard(open.card.id, changes))
               }
+              onMove={(listId, position) => moveCard(open.card, listId, position)}
               onDelete={() => deleteCard(open.card)}
               onClose={() => {
                 setSaveError("");

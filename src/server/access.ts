@@ -88,7 +88,7 @@ export async function requireListMember(pool: pg.Pool, user: User, listId: strin
   throw listNotFound();
 }
 
-/** The List a Card is in, for a Member of the Board it is on. */
+/** The Card's Board and the List it is in now, for a Member of that Board. */
 export async function requireCardMember(pool: pg.Pool, user: User, cardId: string): Promise<{ id: number; listId: number; boardId: number }> {
   const id = idFrom(cardId);
   if (id !== undefined) {

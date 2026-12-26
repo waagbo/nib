@@ -72,6 +72,8 @@ export const api = {
   deleteList: (listId: number) => request<void>("DELETE", `/lists/${listId}`),
   addCard: (listId: number, title: string) => request<Card>("POST", `/lists/${listId}/cards`, { title }),
   changeCard: (cardId: number, changes: CardChanges) => request<Card>("PATCH", `/cards/${cardId}`, changes),
+  moveCard: (cardId: number, listId: number, position: number) =>
+    request<Card>("POST", `/cards/${cardId}/move`, { listId, position }),
   deleteCard: (cardId: number) => request<void>("DELETE", `/cards/${cardId}`),
 };
 

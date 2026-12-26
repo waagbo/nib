@@ -3,8 +3,8 @@ import type pg from "pg";
 import { cardNotFound, listNotFound, requireAssignee, requireCardMember, requireListMember } from "./access.js";
 import { transaction } from "./database.js";
 import { HttpError } from "./errors.js";
-import { assigneeIdField, descriptionField, dueDateField, optional, titleField } from "./input.js";
-import { cardOrder, lockBoardOrders, lockForAppend, remove } from "./ordering.js";
+import { assigneeIdField, descriptionField, dueDateField, listIdField, optional, positionField, titleField } from "./input.js";
+import { cardOrder, listOrder, lockBoardOrders, lockForAppend, moveTo, parentOf, remove, transfer } from "./ordering.js";
 import { requireUser } from "./sessions.js";
 
 export interface Card {
@@ -96,11 +96,35 @@ export function cardRoutes(app: FastifyInstance, pool: pg.Pool) {
     });
   });
 
+  app.post<ById>("/api/cards/:id/move", async (request) => {
+    const user = await requireUser(pool, request);
+    const card = await requireCardMember(pool, user, request.params.id);
+    const listId = listIdField(request.body);
+    const position = positionField(request.body);
+    // A List the User cannot see is 404, and one they can see on another Board is 400.
+    const target = await requireListMember(pool, user, String(listId));
+    if (target.boardId !== card.boardId) throw new HttpError(400, "A card can only move to a list on its own board");
+    return transaction(pool, async (client) => {
+      await lockBoardOrders(client, card.boardId);
+      // Since we looked, another Member may have moved or deleted the Card, or deleted the List.
+      const from = await parentOf(client, cardOrder, card.id);
+      if (from === undefined) throw cardNotFound();
+      if (from === target.id) await moveTo(client, cardOrder, from, card.id, position);
+      else if ((await parentOf(client, listOrder, target.id)) === undefined) throw listNotFound();
+      else await transfer(client, cardOrder, from, target.id, card.id, position);
+      const { rows } = await client.query<Card>(`SELECT ${cardColumns} FROM cards WHERE id = $1`, [card.id]);
+      return rows[0]!;
+    });
+  });
+
   app.delete<ById>("/api/cards/:id", async (request, reply) => {
     const user = await requireUser(pool, request);
     const card = await requireCardMember(pool, user, request.params.id);
     await transaction(pool, async (client) => {
-      if (!(await remove(client, cardOrder, card.listId, card.id))) throw cardNotFound();
+      await lockBoardOrders(client, card.boardId);
+      // Since we looked, another Member may have moved it to another List.
+      const listId = await parentOf(client, cardOrder, card.id);
+      if (listId === undefined || !(await remove(client, cardOrder, listId, card.id))) throw cardNotFound();
     });
     return reply.code(204).send();
   });

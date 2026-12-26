@@ -82,6 +82,40 @@ export async function moveTo(client: pg.PoolClient, order: Order, parentId: numb
   return true;
 }
 
+/** The parent the item is in now. Undefined when it is gone. Call only after locking the parents it can move between. */
+export async function parentOf(client: pg.PoolClient, order: Order, id: number): Promise<number | undefined> {
+  const { rows } = await client.query<{ parent: number }>(
+    `SELECT ${order.parentColumn} AS parent FROM ${order.table} WHERE id = $1`,
+    [id],
+  );
+  return rows[0]?.parent;
+}
+
+/**
+ * Takes the item from one parent and puts it at this position in another, as `moveTo` does within
+ * one. The caller has locked both, and found the item in the first and the second still there.
+ */
+export async function transfer(
+  client: pg.PoolClient,
+  order: Order,
+  fromParentId: number,
+  toParentId: number,
+  id: number,
+  position: number,
+): Promise<void> {
+  const from = (await positionOf(client, order, fromParentId, id))!;
+  const to = Math.min(position, await count(client, order, toParentId));
+  await client.query(`UPDATE ${order.table} SET position = position + 1 WHERE ${order.parentColumn} = $1 AND position >= $2`, [
+    toParentId,
+    to,
+  ]);
+  await client.query(`UPDATE ${order.table} SET ${order.parentColumn} = $1, position = $2 WHERE id = $3`, [toParentId, to, id]);
+  await client.query(`UPDATE ${order.table} SET position = position - 1 WHERE ${order.parentColumn} = $1 AND position > $2`, [
+    fromParentId,
+    from,
+  ]);
+}
+
 /** Deletes the item and closes the gap it leaves. False when it no longer exists. */
 export async function remove(client: pg.PoolClient, order: Order, parentId: number, id: number): Promise<boolean> {
   if (!(await lock(client, order, parentId))) return false;
