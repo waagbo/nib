@@ -19,9 +19,13 @@ beforeAll(async () => {
 type Ids = typeof ids;
 const requests: [string, 'GET' | 'POST' | 'PATCH' | 'DELETE', (ids: Ids) => string, (ids: Ids) => object | undefined][] = [
   ['get a board', 'GET', (i) => `/api/boards/${i.board}`, () => undefined],
+  ['rename a board', 'PATCH', (i) => `/api/boards/${i.board}`, () => ({ name: 'Mine now' })],
+  ['delete a board', 'DELETE', (i) => `/api/boards/${i.board}`, () => undefined],
   ['invite a member', 'POST', (i) => `/api/boards/${i.board}/members`, () => ({ email: 'user2@example.com' })],
   ['remove a member', 'DELETE', (i) => `/api/boards/${i.board}/members/1`, () => undefined],
   ['add a list', 'POST', (i) => `/api/boards/${i.board}/lists`, () => ({ name: 'Mine now' })],
+  ['change a list', 'PATCH', (i) => `/api/lists/${i.list}`, () => ({ name: 'Mine now' })],
+  ['delete a list', 'DELETE', (i) => `/api/lists/${i.list}`, () => undefined],
   ['add a card', 'POST', (i) => `/api/lists/${i.list}/cards`, () => ({ title: 'Mine now' })],
   ['move a card', 'POST', (i) => `/api/cards/${i.card}/move`, (i) => ({ listId: i.list, position: 0 })],
   ['edit a card', 'PATCH', (i) => `/api/cards/${i.card}`, () => ({ title: 'Mine now' })],

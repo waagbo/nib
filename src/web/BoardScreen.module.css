@@ -1,10 +1,15 @@
 .screen { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 1.25rem 1.25rem 0; }
-.title { overflow-wrap: anywhere; }
+.title { overflow-wrap: anywhere; margin: 0; }
 .message { padding: 1.5rem 1.25rem; }
 .error { margin: 0 0 1rem; }
 /* The one scroll container around the lists: drag and drop does not support nested ones. */
-.lists { flex: 1; min-height: 0; overflow: auto; display: flex; align-items: flex-start; gap: 1rem; padding-bottom: 1.25rem; }
-.list, .newList { flex: 0 0 18rem; padding: 0.75rem; border-radius: 12px; }
+.lists { flex: 1; min-height: 0; overflow: auto; display: flex; align-items: flex-start; padding-bottom: 1.25rem; }
+.columns { display: flex; align-items: flex-start; }
+/* A margin, not a gap, so that the drag and drop library measures the space. */
+.column { flex: 0 0 18rem; margin-right: 1rem; }
+.list, .newList { padding: 0.75rem; border-radius: 12px; }
+.newList { flex: 0 0 18rem; }
+.listName { flex: 1; min-width: 0; border-radius: 4px; }
 .list { display: flex; flex-direction: column; gap: 0.5rem; background: #e7eaf1; }
 .list h2 { padding: 0 0.25rem; overflow-wrap: anywhere; }
 .newList { border: 1px dashed var(--line); background: var(--surface); }

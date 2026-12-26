@@ -1,0 +1,5 @@
+.dialog { width: min(24rem, calc(100vw - 2rem)); padding: 1.25rem; border: 1px solid var(--line); border-radius: 12px; color: inherit; box-shadow: 0 16px 48px rgb(29 36 51 / 25%); overflow-wrap: anywhere; }
+.dialog::backdrop { background: rgb(29 36 51 / 45%); }
+.actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.5rem; }
+.cancel { background: none; border: 1px solid var(--line); color: inherit; }
+.confirm { background: var(--danger); }

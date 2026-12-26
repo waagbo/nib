@@ -4,7 +4,7 @@ import type { Board, BoardContents, Card, CardFields, List, User } from '../shar
 import type { Accounts } from './accounts.js';
 import type { Sql, Tx } from './db.js';
 import { HttpError } from './errors.js';
-import { anyText, bodyOf, description, nullableDate, nullableId, requiredName, requiredTitle } from './schemas.js';
+import { anyText, bodyOf, description, nullableDate, nullableId, position, requiredName, requiredTitle } from './schemas.js';
 
 /** The largest id PostgreSQL's `integer` holds. */
 const MAX_ID = 2 ** 31 - 1;
@@ -82,6 +82,8 @@ export function boards(app: FastifyInstance, sql: Sql, { requireUser }: Accounts
     if ((await ownerIdOf(sql, idFrom(request, 'board'))) !== request.userId) throw ownerOnly();
   }
 
+  const ownerOnlyRoute = { onRequest: [...memberOnly('board').onRequest, requireOwner] };
+
   /**
    * Makes changes of order and removals of members on one board take turns until
    * the transaction ends. Read positions only after this.
@@ -115,6 +117,21 @@ export function boards(app: FastifyInstance, sql: Sql, { requireUser }: Accounts
       update cards set list_id = ${listId}, position = placed.ordinality - 1
       from unnest(${cardIds}::int[]) with ordinality as placed (id, ordinality)
       where cards.id = placed.id`;
+  }
+
+  /** Numbers the lists of a board 0, 1, 2 and so on in the order given. */
+  async function placeLists(tx: Tx, listIds: number[]): Promise<void> {
+    if (listIds.length === 0) return;
+    await tx`
+      update lists set position = placed.ordinality - 1
+      from unnest(${listIds}::int[]) with ordinality as placed (id, ordinality)
+      where lists.id = placed.id`;
+  }
+
+  async function listIdsOn(tx: Tx, boardId: number, except: number): Promise<number[]> {
+    const rows = await tx<{ id: number }[]>`
+      select id from lists where board_id = ${boardId} and id <> ${except} order by position`;
+    return rows.map((row) => row.id);
   }
 
   async function cardIdsIn(tx: Tx, listId: number, except: number): Promise<number[]> {
@@ -168,10 +185,29 @@ export function boards(app: FastifyInstance, sql: Sql, { requireUser }: Accounts
     });
   });
 
+  app.patch<{ Body: { name: string } }>(
+    '/api/boards/:id',
+    { ...ownerOnlyRoute, schema: bodyOf({ name: requiredName }) },
+    async (request): Promise<Board> => {
+      const [board] = await sql<Board[]>`
+        update boards b set name = ${request.body.name.trim()} where id = ${idFrom(request, 'board')}
+        returning ${boardColumns}`;
+      if (!board) throw notFound('board');
+      return board;
+    },
+  );
+
+  // Its members, lists and cards go with it.
+  app.delete('/api/boards/:id', ownerOnlyRoute, async (request, reply) => {
+    const deleted = await sql`delete from boards where id = ${idFrom(request, 'board')}`;
+    if (!deleted.count) throw notFound('board');
+    return reply.code(204).send();
+  });
+
   app.post<{ Body: { email: string } }>(
     '/api/boards/:id/members',
     {
-      onRequest: [...memberOnly('board').onRequest, requireOwner],
+      ...ownerOnlyRoute,
       schema: bodyOf({ email: anyText(MAX_LENGTH.email) }),
     },
     async (request, reply) => {
@@ -180,9 +216,12 @@ export function boards(app: FastifyInstance, sql: Sql, { requireUser }: Accounts
         select id, name, email from users where lower(email) = lower(${request.body.email.trim()})`;
       if (!user) throw new HttpError(404, 'no user with that email');
 
-      // Of invites of one user made at the same moment, the database lets one through.
-      const added = await sql`
-        insert into members (board_id, user_id) values (${boardId}, ${user.id}) on conflict do nothing`;
+      // Locked, so that the board cannot be deleted in between. Of invites of one user
+      // made at the same moment, the database lets one through.
+      const added = await sql.begin(async (tx) => {
+        await lockBoardOf(tx, 'board', boardId, request.userId);
+        return tx`insert into members (board_id, user_id) values (${boardId}, ${user.id}) on conflict do nothing`;
+      });
       if (added.count === 0) throw new HttpError(409, 'that user is already a member');
       return reply.code(201).send(user);
     },
@@ -230,6 +269,40 @@ export function boards(app: FastifyInstance, sql: Sql, { requireUser }: Accounts
       return reply.code(201).send(list);
     },
   );
+
+  app.patch<{ Body: { name?: string; position?: number } }>(
+    '/api/lists/:id',
+    { ...memberOnly('list'), schema: bodyOf({}, { name: requiredName, position }) },
+    async (request): Promise<List> => {
+      const listId = idFrom(request, 'list');
+      const { name, position } = request.body;
+
+      return sql.begin(async (tx) => {
+        const boardId = await lockBoardOf(tx, 'list', listId, request.userId);
+        if (name !== undefined) await tx`update lists set name = ${name.trim()} where id = ${listId}`;
+        if (position !== undefined) {
+          // A position past the end means last, which is what splice does.
+          const order = await listIdsOn(tx, boardId, listId);
+          order.splice(position, 0, listId);
+          await placeLists(tx, order);
+        }
+
+        const [list] = await tx<List[]>`select id, name, position from lists where id = ${listId}`;
+        return list!;
+      });
+    },
+  );
+
+  // Its cards go with it.
+  app.delete('/api/lists/:id', memberOnly('list'), async (request, reply) => {
+    const listId = idFrom(request, 'list');
+    await sql.begin(async (tx) => {
+      const boardId = await lockBoardOf(tx, 'list', listId, request.userId);
+      await tx`delete from lists where id = ${listId}`;
+      await placeLists(tx, await listIdsOn(tx, boardId, listId));
+    });
+    return reply.code(204).send();
+  });
 
   app.post<{ Body: Partial<CardFields> & { title: string } }>(
     '/api/lists/:id/cards',
@@ -297,7 +370,7 @@ export function boards(app: FastifyInstance, sql: Sql, { requireUser }: Accounts
       ...memberOnly('card'),
       schema: bodyOf({
         listId: { type: 'integer', minimum: 1, maximum: MAX_ID },
-        position: { type: 'integer', minimum: 0 },
+        position,
       }),
     },
     async (request): Promise<Card> => {

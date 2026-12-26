@@ -1,7 +1,14 @@
 import { expect, test, type Page, type Route } from '@playwright/test';
 import { addCard, boardWithTwoLists, cards, createBoard, drag, list, moved, addList, newEmail, signUp } from './board-page.js';
 
-const dialog = (page: Page) => page.getByRole('dialog', { name: 'Card' });
+const dialog = (page: Page) => page.getByRole('dialog', { name: 'Card', exact: true });
+const confirmation = (page: Page) => page.getByRole('dialog', { name: /^Delete / });
+
+/** Presses delete on the open card, and confirms. */
+async function deleteCard(page: Page) {
+  await button(page, 'Delete card').click();
+  await confirmation(page).getByRole('button', { name: 'Delete' }).click();
+}
 const title = (page: Page) => dialog(page).getByLabel('Title');
 const description = (page: Page) => dialog(page).getByLabel('Description');
 const dueDate = (page: Page) => dialog(page).getByLabel('Due date');
@@ -148,7 +155,7 @@ test('a failed delete keeps the card open and says why', async ({ page }) => {
   await open(page, 'Write notes');
   await page.route('**/api/cards/*', (route) => route.abort());
 
-  await button(page, 'Delete card').click();
+  await deleteCard(page);
 
   await expect(dialog(page).getByRole('alert')).toContainText('could not reach the server');
   await expect(button(page, 'Delete card')).toBeEnabled();
@@ -210,12 +217,27 @@ test('a card is deleted from its dialog', async ({ page }) => {
   await addCard(page, 'To do', 'Keep me');
 
   await open(page, 'Write notes');
-  await button(page, 'Delete card').click();
+  await deleteCard(page);
 
   await expect(dialog(page)).toHaveCount(0);
   await expect(cards(page, 'To do')).toHaveText(['Keep me']);
   await page.reload();
   await expect(cards(page, 'To do')).toHaveText(['Keep me']);
+});
+
+test('a card not confirmed for deletion stays, open as it was', async ({ page }) => {
+  await boardWithCard(page);
+  await open(page, 'Write notes');
+  await title(page).fill('Half typed');
+
+  await button(page, 'Delete card').click();
+  await expect(confirmation(page)).toContainText('Write notes');
+  await page.keyboard.press('Escape');
+
+  await expect(confirmation(page)).toHaveCount(0);
+  await expect(title(page)).toHaveValue('Half typed');
+  await button(page, 'Cancel').click();
+  await expect(cards(page, 'To do')).toHaveText(['Write notes']);
 });
 
 test('a dragged card does not open', async ({ page }) => {
