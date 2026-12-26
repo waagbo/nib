@@ -1,5 +1,5 @@
 interface:
   display_name: "User story"
-  short_description: "Add, change or delete a user story"
+  short_description: "Write a user story and post it as an issue"
 policy:
   allow_implicit_invocation: false

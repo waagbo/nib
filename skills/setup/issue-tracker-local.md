@@ -6,6 +6,7 @@ Issues and specifications for this repository live as markdown files in `journal
 
 - One feature per directory: `journal/<feature-slug>/`
 - The outline is `journal/<feature-slug>/outline.md`: the specification and its slices in one file, edited in place as slices land
+- A user story is `journal/<feature-slug>/story.md`
 - A bug is `journal/<bug-slug>/bug.md`
 - Any other issue is its own file in the directory of its feature
 - Triage state is recorded as a `Status:` line near the top of each issue file (see `triage-labels.md` for the role strings)

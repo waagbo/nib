@@ -12,7 +12,7 @@ Take the documents the user names, or else all three. Call the Skill tool for ea
 
 1. "nib:architecture" for `docs/architecture.md`, with its architecture and security diagrams.
 2. "nib:testing" for `docs/testing.md`, with its diagram.
-3. "nib:stories" for `docs/user-stories.md`.
+3. "nib:stories" for `docs/user-stories.md`. Look also for what users can do that no story describes, and add it.
 
 A document that exists is checked in full against the code, line by line, and corrected. Leave out a document that would have nothing to say, such as the testing document of a repository without tests, and tell the user.
 
