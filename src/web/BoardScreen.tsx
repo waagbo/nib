@@ -174,21 +174,21 @@ export function BoardScreen({ id, onError }: { id: string; onError: (error: unkn
 }
 
 /** How a Card on the Board opens. */
-interface Opening {
+interface OpenHandlers {
   onOpen: (card: Card) => void;
   /** A pointer goes down on a Card, so a new click starts. */
   onPress: () => void;
   wasDragged: () => boolean;
 }
 
-function ListColumn({ list, onAdd, ...opening }: Opening & { list: List; onAdd: (title: string) => Promise<void> }) {
+function ListColumn({ list, onAdd, ...openHandlers }: OpenHandlers & { list: List; onAdd: (title: string) => Promise<void> }) {
   const { setNodeRef } = useDroppable({ id: listKey(list.id) });
   return (
     <section className="list" aria-label={list.name}>
       <h2>{list.name}</h2>
       <SortableContext items={list.cards.map((c) => cardKey(c.id))} strategy={verticalListSortingStrategy}>
         <ul ref={setNodeRef}>
-          {list.cards.map((card) => <CardItem key={card.id} card={card} {...opening} />)}
+          {list.cards.map((card) => <CardItem key={card.id} card={card} {...openHandlers} />)}
         </ul>
       </SortableContext>
       <NewItem label="New card" button="Add card" maxLength={200} onAdd={onAdd} />
@@ -196,14 +196,15 @@ function ListColumn({ list, onAdd, ...opening }: Opening & { list: List; onAdd: 
   );
 }
 
-function CardItem({ card, onOpen, onPress, wasDragged }: Opening & { card: Card }) {
+function CardItem({ card, onOpen, onPress, wasDragged }: OpenHandlers & { card: Card }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } =
     useSortable({ id: cardKey(card.id) });
   return (
     <li ref={setNodeRef} style={{ transform: CSS.Translate.toString(transform), transition }}>
       <div className={isDragging ? 'card placeholder' : 'card'} {...attributes} {...listeners}
         onPointerDownCapture={onPress}
-        onClick={() => { if (!wasDragged()) onOpen(card); }}
+        // A click without a pointer has no detail, and it cannot be the end of a drag.
+        onClick={(event) => { if (event.detail === 0 || !wasDragged()) onOpen(card); }}
         onKeyDown={(event) => {
           listeners?.onKeyDown(event);
           // During a drag, the Enter key drops the Card.

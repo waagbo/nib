@@ -14,7 +14,8 @@ export function CardDialog(props: {
   const dialog = useRef<HTMLDialogElement>(null);
   const [title, setTitle] = useState(card.title);
   const [description, setDescription] = useState(card.description);
-  const [dueDate, setDueDate] = useState(card.dueDate ?? '');
+  const openedDueDate = card.dueDate ?? '';
+  const [dueDate, setDueDate] = useState(openedDueDate);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
@@ -47,7 +48,7 @@ export function CardDialog(props: {
     const changes: CardChanges = {};
     if (title !== card.title) changes.title = title;
     if (description !== card.description) changes.description = description;
-    if (dueDate !== (card.dueDate ?? '')) changes.dueDate = dueDate || null;
+    if (dueDate !== openedDueDate) changes.dueDate = dueDate || null;
     if (Object.keys(changes).length === 0) return close();
     void run(() => props.onSave(changes));
   }

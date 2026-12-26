@@ -6,6 +6,7 @@ import { body, description, dueDate, HttpError, text } from './http.js';
 
 type Tx = Transaction<Database>;
 type Params = { Params: { id: string } };
+type CardDetails = { title: string; description?: string; dueDate?: string | null };
 
 const notFound = () => new HttpError(404, 'not found');
 
@@ -144,7 +145,7 @@ export function boards(app: FastifyInstance, db: Db, session: {
     },
   );
 
-  app.post<Params & { Body: { title: string; description?: string; dueDate?: string | null } }>(
+  app.post<Params & { Body: CardDetails }>(
     '/api/lists/:id/cards',
     { ...loggedIn, schema: body({ title: text(200) }, { description, dueDate }) },
     async (request, reply) => {
@@ -164,7 +165,7 @@ export function boards(app: FastifyInstance, db: Db, session: {
     },
   );
 
-  app.patch<Params & { Body: { title?: string; description?: string; dueDate?: string | null } }>(
+  app.patch<Params & { Body: Partial<CardDetails> }>(
     '/api/cards/:id',
     { ...loggedIn, schema: body({}, { title: text(200), description, dueDate }) },
     async (request) => {

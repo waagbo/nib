@@ -251,13 +251,21 @@ describe('the details of a Card', () => {
       expect(await create(good), String(good)).toMatchObject({ status: 201, body: { dueDate: good } });
     }
     for (const bad of ['2027-02-29', '2027-13-01', '2027-04-31', '0000-01-01', '2027-3-1', '01-03-2027',
-      '2027-03-01T00:00:00Z', ' 2027-03-01', '2027-03-01\n', 'tomorrow', '', 20270301]) {
+      '2027-03-01T00:00:00Z', ' 2027-03-01', '2027-03-01\n', 'tomorrow', '', 20270301, '10000-01-01']) {
       expect((await create(bad)).status, String(bad)).toBe(400);
     }
   });
 });
 
 describe('a change of a Card', () => {
+  test('a change or a deletion accepts identifiers up to the largest one', async () => {
+    const ada = await signedUp();
+    for (const id of ['0', 'abc', '2147483647', '2147483648']) {
+      expect((await ada.request('PATCH', `/api/cards/${id}`, { title: 'x' })).status, id).toBe(404);
+      expect((await ada.request('DELETE', `/api/cards/${id}`)).status, id).toBe(404);
+    }
+  });
+
   test('changes only the fields that the request contains', async () => {
     const { ada, board, todo, cards } = await boardWithCards();
     const url = `/api/cards/${cards.B.id}`;

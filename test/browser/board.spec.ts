@@ -296,6 +296,35 @@ test('a drag does not open the Card', async ({ page }) => {
   await expect(dialog(page).getByLabel('Title')).toHaveValue('Card B');
 });
 
+test('after a drag, a click without a pointer opens a Card', async ({ page }) => {
+  await boardPage(page, 'assist@example.com');
+  await drag(page, 'Card B', card(page, 'Card A'));
+  await expect(cardsIn(page, 'To do')).toHaveText(['Card B', 'Card A']);
+  await page.waitForTimeout(300); // The drop animation ends.
+  // Some assistive technology sends only the click.
+  await card(page, 'Card A').dispatchEvent('click');
+  await expect(dialog(page).getByLabel('Title')).toHaveValue('Card A');
+});
+
+test('the fields of a Card stop at their limits', async ({ page }) => {
+  await boardPage(page, 'fields@example.com');
+  await card(page, 'Card A').click();
+  await expect(dialog(page).getByLabel('Title')).toHaveAttribute('maxlength', '200');
+  await expect(dialog(page).getByLabel('Description')).toHaveAttribute('maxlength', '10000');
+});
+
+test.describe('due dates on a device behind UTC', () => {
+  test.use({ timezoneId: 'America/Los_Angeles', locale: 'en-US' });
+
+  test('the Board shows the date that the User selected', async ({ page }) => {
+    await boardPage(page, 'west@example.com');
+    await card(page, 'Card A').click();
+    await dialog(page).getByLabel('Due date').fill('2030-05-17');
+    await dialog(page).getByRole('button', { name: 'Save' }).click();
+    await expect(card(page, 'Card A Due May 17, 2030')).toBeVisible();
+  });
+});
+
 test.describe('due dates on a device in Auckland', () => {
   test.use({ timezoneId: 'Pacific/Auckland', locale: 'en-US' });
 
