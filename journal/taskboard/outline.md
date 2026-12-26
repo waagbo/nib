@@ -55,6 +55,9 @@ The planned structure and its security are in `docs/architecture.md`. ADR-0001 g
 - Only an Owner learns if an email has a User: a Member who is not the Owner gets 403 for each invitation.
 - "Remove" and "Leave board" do not ask for confirmation.
 - Where two Members have the same name, the screen also shows the email.
+- A User moves a List with the buttons "←" and "→". Lists do not move by drag and drop.
+- Before it asks about a List deletion, the screen waits for its own moves and reads the List again. An empty List has no confirmation.
+- A Card that a different Member adds while the screen asks is deleted with the List.
 - A name of a User, a Board or a List has a maximum of 100 characters. A Card title has a maximum of 200.
 - The server removes spaces around names and titles. A blank name or title gets 400.
 - A description has a maximum of 10,000 characters. The server counts Unicode characters, and keeps spaces and line breaks.
@@ -112,7 +115,7 @@ The planned structure and its security are in `docs/architecture.md`. ADR-0001 g
   - A Member can set and clear the Assignee in the open Card. The Board shows the name of the Assignee.
   - `POST /api/lists/:id/cards` and `PATCH /api/cards/:id` accept `assigneeId`. A User who is not a Member gets 400.
   - When a Member leaves or is removed, their Cards on this Board have no Assignee. This is also true during a change at the same time.
-- [ ] **4. Manage Boards and Lists**: rename and delete Boards, and rename, reorder and delete Lists.
+- [x] **4. Manage Boards and Lists**: rename and delete Boards, and rename, reorder and delete Lists.
   - The Owner can rename a Board. A Member who is not the Owner gets 403.
   - The Owner can delete a Board after a confirmation on the screen. Its Lists, Cards and Members go with it. Then the Owner sees "My boards".
   - A Member who is not the Owner gets 403 for the deletion, and sees no controls to rename or delete.
@@ -124,6 +127,11 @@ The planned structure and its security are in `docs/architecture.md`. ADR-0001 g
   - A new name obeys the same limits as at creation.
   - A User who is not a Member gets 404 for these requests. A request without a session gets 401.
 - [ ] **5. Phone and finish**: the app is tidy, and it operates well on a phone.
-  - At a phone width, a User can read the Board and drag a Card.
+  - At a width of 375 pixels, no screen scrolls sideways, but the Lists of a Board do.
+  - At that width, a User can read the Board, and drag a Card with a long press. A swipe scrolls and does not drag.
+  - At that width, a tap opens a Card, and the open Card fits on the screen.
+  - Each button and field is a minimum of 44 pixels high on a touch screen. The small List controls are the first to examine.
+  - The Board name and the Members do not push the Lists off the first screen.
+  - After "←" or "→", the keyboard focus stays on the controls of that List.
   - The README tells how to run the app.
   - Drag and drop operates correctly on a real phone (by hand).

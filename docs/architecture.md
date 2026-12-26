@@ -22,14 +22,14 @@ Taskboard lets a team keep its work on shared Boards. A web app in the browser c
 
 - Only Boards changes the order of Lists and Cards.
 - Each request for a Board, a List or a Card goes through one access check.
-- Changes of the order, the Members and the Cards of one Board operate one at a time.
+- Changes of one Board, its Members, Lists and Cards operate one at a time.
 - An Assignee is always a Member of the Board.
 
 ## Security
 
 ![Security](architecture/security.drawio.svg)
 
-- **Access**: a Member sees the Board and changes its Lists and Cards. A person who is not a Member gets 404. A Member can leave, but the Owner cannot. Only the Owner invites or removes people. Only the Owner renames or deletes the Board (planned).
+- **Access**: a Member sees the Board and changes its Lists and Cards. A person who is not a Member gets 404. A Member can leave, but the Owner cannot. Only the Owner invites or removes people. Only the Owner renames or deletes the Board.
 - **Identity**: Accounts checks the email and password, and limits failed logins. A session cookie proves who the User is until logout, or for 30 days.
 - **Sensitive data**: the Database keeps password hashes (`scrypt`), hashes of session identifiers, emails and Board content.
 - **Secrets**: the server reads `DATABASE_URL` from the environment.
