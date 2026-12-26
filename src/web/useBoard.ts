@@ -12,10 +12,10 @@ export function useBoard(boardId: number) {
   const queue = useRef(Promise.resolve());
 
   const load = useCallback(async () => {
-    const load = ++latestLoad.current;
+    const thisLoad = ++latestLoad.current;
     const loaded = await api<FullBoard>('GET', `/api/boards/${boardId}`);
     // An old answer, or one from before a move, must not replace a newer state.
-    if (load === latestLoad.current && pendingMoves.current === 0) setBoard(loaded);
+    if (thisLoad === latestLoad.current && pendingMoves.current === 0) setBoard(loaded);
   }, [boardId]);
 
   useEffect(() => {

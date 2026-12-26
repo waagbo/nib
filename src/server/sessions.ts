@@ -15,9 +15,15 @@ declare module 'fastify' {
 
 const hashToken = (token: string) => createHash('sha256').update(token).digest();
 
-export async function startSession(db: pg.Pool, userId: number, request: FastifyRequest, reply: FastifyReply) {
+/** Stores a new session, and returns its token. Only the hash goes into the database. */
+export async function createSession(db: pg.Pool | pg.PoolClient, userId: number) {
   const token = randomBytes(32).toString('base64url');
   await db.query('INSERT INTO sessions (token_hash, user_id) VALUES ($1, $2)', [hashToken(token), userId]);
+  return token;
+}
+
+/** Call this only after the database has the session. */
+export function setSessionCookie(token: string, request: FastifyRequest, reply: FastifyReply) {
   reply.setCookie(cookieName, token, {
     path: '/',
     httpOnly: true,

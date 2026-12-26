@@ -107,3 +107,23 @@ describe('session', () => {
     expect(response.json()).toEqual({ error: 'you are not logged in' });
   });
 });
+
+describe('a sign-up that fails in the server', () => {
+  it('keeps no user, and the 500 hides its details', async () => {
+    const body = { ...ada, email: 'atomic@example.com' };
+    await server.db.query(`
+      CREATE FUNCTION fail() RETURNS trigger LANGUAGE plpgsql
+        AS $$ BEGIN RAISE EXCEPTION 'secret detail'; END $$;
+      CREATE TRIGGER fail BEFORE INSERT ON sessions FOR EACH ROW EXECUTE FUNCTION fail();
+    `);
+
+    const failed = await server.client().request('POST', '/api/signup', body);
+    await server.db.query('DROP TRIGGER fail ON sessions; DROP FUNCTION fail()');
+    const again = await server.client().request('POST', '/api/signup', body);
+
+    expect(failed.status).toBe(500);
+    expect(failed.body).toEqual({ error: 'something went wrong' });
+    expect(failed.cookies).toEqual([]);
+    expect(again.status).toBe(201);
+  });
+});

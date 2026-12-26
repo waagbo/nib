@@ -6,7 +6,7 @@ import { HttpError } from './errors.js';
  * A person who is not a member gets the same 404 as for a thing that does not exist.
  */
 
-const parents = {
+const boardIdQueries = {
   board: 'SELECT board_members.board_id FROM board_members WHERE board_members.board_id = $1',
   list: `SELECT lists.board_id FROM lists
          JOIN board_members USING (board_id) WHERE lists.id = $1`,
@@ -21,20 +21,23 @@ export function parseId(value: string | number) {
   return /^\d+$/.test(String(value)) && id <= 2147483647 ? id : null;
 }
 
-/** The id of the board that the thing is on, if the user is a member of it. */
-export async function memberBoardId(
+/**
+ * Finds a board, list or card for a member of its board.
+ * Returns the id of the thing as a number, and the id of its board.
+ */
+export async function findAsMember(
   db: pg.Pool | pg.PoolClient,
-  kind: keyof typeof parents,
-  id: string | number,
+  kind: keyof typeof boardIdQueries,
+  pathId: string,
   userId: number,
 ) {
-  const parsed = parseId(id);
-  if (parsed !== null) {
+  const id = parseId(pathId);
+  if (id !== null) {
     const { rows } = await db.query<{ board_id: number }>(
-      `${parents[kind]} AND board_members.user_id = $2`,
-      [parsed, userId],
+      `${boardIdQueries[kind]} AND board_members.user_id = $2`,
+      [id, userId],
     );
-    if (rows[0]) return rows[0].board_id;
+    if (rows[0]) return { id, boardId: rows[0].board_id };
   }
   throw new HttpError(404, `${kind} not found`);
 }

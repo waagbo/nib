@@ -1,7 +1,8 @@
 import type { FastifyInstance } from 'fastify';
 import type pg from 'pg';
 import type { Board, Card, FullBoard, List, MoveBody, User } from '../shared/api.js';
-import { memberBoardId } from './access.js';
+import { findAsMember } from './access.js';
+import { cardColumns } from './columns.js';
 import { transaction } from './db.js';
 import { cleanText, stringBody } from './input.js';
 import { moveCard } from './move.js';
@@ -16,7 +17,6 @@ const moveBody = {
 };
 
 const boardColumns = 'boards.id, boards.name, boards.owner_id AS "ownerId"';
-const cardColumns = 'cards.id, cards.list_id AS "listId", cards.title, cards.position';
 
 /**
  * All changes of positions on one board run one after the other.
@@ -65,7 +65,7 @@ export function boardRoutes(app: FastifyInstance, pool: pg.Pool) {
   );
 
   app.get<ById>('/api/boards/:id', async (request) => {
-    const boardId = await memberBoardId(pool, 'board', request.params.id, request.user.id);
+    const { boardId } = await findAsMember(pool, 'board', request.params.id, request.user.id);
     return readBoard(pool, boardId);
   });
 
@@ -73,7 +73,7 @@ export function boardRoutes(app: FastifyInstance, pool: pg.Pool) {
     '/api/boards/:id/lists',
     { schema: { body: stringBody('name') } },
     async (request, reply) => {
-      const boardId = await memberBoardId(pool, 'board', request.params.id, request.user.id);
+      const { boardId } = await findAsMember(pool, 'board', request.params.id, request.user.id);
       const name = cleanText(request.body.name, 'name', 100);
       const list = await withBoardLock(pool, boardId, async (db) => {
         const { rows } = await db.query<List>(
@@ -92,14 +92,14 @@ export function boardRoutes(app: FastifyInstance, pool: pg.Pool) {
     '/api/lists/:id/cards',
     { schema: { body: stringBody('title') } },
     async (request, reply) => {
-      const boardId = await memberBoardId(pool, 'list', request.params.id, request.user.id);
+      const { id: listId, boardId } = await findAsMember(pool, 'list', request.params.id, request.user.id);
       const title = cleanText(request.body.title, 'title', 200);
       const card = await withBoardLock(pool, boardId, async (db) => {
         const { rows } = await db.query<Card>(
           `INSERT INTO cards (list_id, title, position)
            VALUES ($1, $2, (SELECT count(*) FROM cards WHERE list_id = $1))
            RETURNING ${cardColumns}`,
-          [Number(request.params.id), title],
+          [listId, title],
         );
         return rows[0]!;
       });
@@ -108,8 +108,8 @@ export function boardRoutes(app: FastifyInstance, pool: pg.Pool) {
   );
 
   app.post<ById & { Body: MoveBody }>('/api/cards/:id/move', { schema: { body: moveBody } }, async (request) => {
-    const boardId = await memberBoardId(pool, 'card', request.params.id, request.user.id);
-    return withBoardLock(pool, boardId, (db) => moveCard(db, boardId, Number(request.params.id), request.body));
+    const { id: cardId, boardId } = await findAsMember(pool, 'card', request.params.id, request.user.id);
+    return withBoardLock(pool, boardId, (db) => moveCard(db, boardId, cardId, request.body));
   });
 }
 

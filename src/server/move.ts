@@ -1,6 +1,7 @@
 import type pg from 'pg';
 import type { Card, MoveBody } from '../shared/api.js';
 import { parseId } from './access.js';
+import { cardColumns } from './columns.js';
 import { HttpError } from './errors.js';
 
 /**
@@ -42,7 +43,7 @@ export async function moveCard(db: pg.PoolClient, boardId: number, cardId: numbe
   ]);
   const { rows } = await db.query<Card>(
     `UPDATE cards SET list_id = $2, position = $3 WHERE id = $1
-     RETURNING id, list_id AS "listId", title, position`,
+     RETURNING ${cardColumns}`,
     [cardId, listId, to],
   );
   return rows[0]!;

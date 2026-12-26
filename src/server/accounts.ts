@@ -1,10 +1,11 @@
 import type { FastifyInstance } from 'fastify';
 import pg from 'pg';
 import type { SignupBody, User } from '../shared/api.js';
+import { transaction } from './db.js';
 import { HttpError } from './errors.js';
 import { cleanText, stringBody } from './input.js';
 import { hashPassword } from './passwords.js';
-import { requireSession, startSession } from './sessions.js';
+import { createSession, requireSession, setSessionCookie } from './sessions.js';
 
 const signupSchema = stringBody('name', 'email', 'password');
 // Schema lengths count characters, not UTF-16 units.
@@ -17,15 +18,19 @@ export function accountRoutes(app: FastifyInstance, db: pg.Pool) {
     if (!/^[^\s@]+@[^\s@]+$/.test(email)) throw new HttpError(400, 'email is not an email address');
     const passwordHash = await hashPassword(request.body.password);
 
-    const user = await insertUser(db, name, email, passwordHash);
-    await startSession(db, user.id, request, reply);
+    // Without a transaction, a failure can leave a user whose email is then taken.
+    const { user, token } = await transaction(db, async (client) => {
+      const user = await insertUser(client, name, email, passwordHash);
+      return { user, token: await createSession(client, user.id) };
+    });
+    setSessionCookie(token, request, reply);
     return reply.code(201).send(user);
   });
 
   app.get('/api/me', { onRequest: requireSession(db) }, async (request) => request.user);
 }
 
-async function insertUser(db: pg.Pool, name: string, email: string, passwordHash: string) {
+async function insertUser(db: pg.PoolClient, name: string, email: string, passwordHash: string) {
   try {
     const { rows } = await db.query<User>(
       'INSERT INTO users (name, email, password_hash) VALUES ($1, $2, $3) RETURNING id, name, email',

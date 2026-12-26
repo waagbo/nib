@@ -4,7 +4,7 @@ import { useServer } from './harness.js';
 const server = useServer();
 
 describe('boards', () => {
-  it('has no lists when it is new, and its creator is the owner and a member', async () => {
+  it('has no lists when it is new, and the user who makes it is the owner and a member', async () => {
     const ada = await server.signedUp('Ada');
 
     const created = await ada.request('POST', '/api/boards', { name: 'Launch' });
