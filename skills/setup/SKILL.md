@@ -38,7 +38,7 @@ Look at the current repository to understand its starting state. Read whatever e
 
 ### 2. Present one proposal
 
-Put everything to the user in one message, so that a single "yes" accepts it all:
+Put everything to the user in one message that ends your turn, so that a single "yes" accepts it all:
 
 1. What's present and what's missing, in a few lines.
 2. The choices of sections A to F as a numbered list, each with your recommended answer. Give a one-line explainer only when the choice genuinely branches, and leave out a choice that exploration already settled.
