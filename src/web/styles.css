@@ -1,0 +1,100 @@
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  font: 16px/1.4 system-ui, sans-serif;
+  color: #1d2430;
+  background: #f4f5f7;
+}
+header {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.75rem 1rem;
+  background: #fff;
+  border-bottom: 1px solid #dde0e6;
+}
+main {
+  padding: 0 1rem 1rem;
+}
+input,
+button {
+  font: inherit;
+  padding: 0.4rem 0.6rem;
+}
+.stack {
+  display: grid;
+  gap: 0.75rem;
+  max-width: 20rem;
+}
+.stack label {
+  display: grid;
+}
+.add {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.add input {
+  flex: 1 1 8rem;
+  min-width: 0;
+}
+.add p {
+  flex-basis: 100%;
+  margin: 0;
+}
+.error {
+  color: #a4161a;
+  overflow-wrap: anywhere;
+}
+.lists {
+  display: flex;
+  align-items: flex-start;
+  gap: 1rem;
+  overflow-x: auto;
+  padding-bottom: 1rem;
+}
+.list,
+.new-list {
+  flex: 0 0 min(17rem, 60vw);
+  min-width: 0;
+  padding: 0.75rem;
+  background: #e9ebf0;
+  border-radius: 0.5rem;
+}
+.list h2 {
+  margin: 0 0 0.5rem;
+  font-size: 1rem;
+  overflow-wrap: anywhere;
+}
+.list ul {
+  list-style: none;
+  margin: 0 0 0.5rem;
+  padding: 0;
+  display: grid;
+  gap: 0.5rem;
+}
+.card {
+  padding: 0.5rem 0.75rem;
+  background: #fff;
+  border: 1px solid #d5d9e0;
+  border-radius: 0.4rem;
+  cursor: grab;
+  overflow-wrap: anywhere;
+  user-select: none;
+  -webkit-touch-callout: none;
+  touch-action: manipulation;
+}
+.list li {
+  position: relative;
+}
+.list li:has(.dragging) {
+  z-index: 1;
+}
+.card.dragging {
+  box-shadow: 0 6px 16px rgb(0 0 0 / 0.2);
+}
+.empty {
+  color: #5b6475;
+}

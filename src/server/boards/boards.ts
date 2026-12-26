@@ -1,0 +1,70 @@
+import type { FastifyInstance } from "fastify";
+import type { Board, BoardDetails, Card, List, User } from "../../shared/types.js";
+import { requireSession } from "../accounts/sessions.js";
+import type { Database } from "../db.js";
+import { body, text } from "../schema.js";
+import { requireMember } from "./access.js";
+import { boardColumns, cardColumns } from "./queries.js";
+
+export function boardRoutes(app: FastifyInstance, database: Database): void {
+  const onRequest = requireSession(database);
+
+  app.get("/api/boards", { onRequest }, (request) =>
+    database.transaction(async (db) => {
+      const result = await db.query<Board>(
+        `SELECT ${boardColumns} FROM boards
+         WHERE id IN (SELECT board_id FROM board_members WHERE user_id = $1)
+         ORDER BY id`,
+        [request.user.id],
+      );
+      return result.rows;
+    }),
+  );
+
+  app.post<{ Body: { name: string } }>(
+    "/api/boards",
+    { onRequest, schema: body(["name"], { name: text }) },
+    async (request, reply) => {
+      const board = await database.transaction(async (db) => {
+        const result = await db.query<Board>(
+          `INSERT INTO boards (name, owner_id) VALUES ($1, $2) RETURNING ${boardColumns}`,
+          [request.body.name.trim(), request.user.id],
+        );
+        const board = result.rows[0]!;
+        await db.query("INSERT INTO board_members (board_id, user_id) VALUES ($1, $2)", [
+          board.id,
+          request.user.id,
+        ]);
+        return board;
+      });
+      return reply.code(201).send(board);
+    },
+  );
+
+  app.get<{ Params: { id: string } }>("/api/boards/:id", { onRequest }, (request) =>
+    // One snapshot, so that a move in progress cannot show a card twice.
+    database.transaction(async (db): Promise<BoardDetails> => {
+      const boardId = await requireMember(db, request.user.id, "board", request.params.id);
+      const board = await db.query<Board>(`SELECT ${boardColumns} FROM boards WHERE id = $1`, [boardId]);
+      const members = await db.query<User>(
+        `SELECT u.id, u.name, u.email FROM board_members m JOIN users u ON u.id = m.user_id
+         WHERE m.board_id = $1 ORDER BY u.id`,
+        [boardId],
+      );
+      const lists = await db.query<List>(
+        "SELECT id, name, position FROM lists WHERE board_id = $1 ORDER BY position",
+        [boardId],
+      );
+      const cards = await db.query<Card>(
+        `SELECT ${cardColumns} FROM cards
+         WHERE list_id IN (SELECT id FROM lists WHERE board_id = $1) ORDER BY position`,
+        [boardId],
+      );
+      return {
+        ...board.rows[0]!,
+        members: members.rows,
+        lists: lists.rows.map((list) => ({ ...list, cards: cards.rows.filter((card) => card.listId === list.id) })),
+      };
+    }, "ISOLATION LEVEL REPEATABLE READ READ ONLY"),
+  );
+}

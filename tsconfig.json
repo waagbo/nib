@@ -1,0 +1,5 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": { "module": "nodenext", "types": ["node"], "lib": ["es2023", "dom", "dom.iterable"], "noEmit": true },
+  "include": ["src/server", "src/shared", "test", "*.config.ts"]
+}

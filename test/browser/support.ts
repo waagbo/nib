@@ -1,0 +1,71 @@
+import { randomUUID } from "node:crypto";
+import { expect, test as base, type Locator, type Page } from "@playwright/test";
+
+/** Every test also fails on a script error or a blocked resource. */
+export const test = base.extend<{ noPageErrors: void }>({
+  noPageErrors: [
+    async ({ page }, use) => {
+      const errors: string[] = [];
+      page.on("pageerror", (error) => errors.push(error.message));
+      page.on("console", (message) => {
+        if (/content security policy|warning:/i.test(message.text())) errors.push(message.text());
+      });
+      await use();
+      expect(errors).toEqual([]);
+    },
+    { auto: true },
+  ],
+});
+export { expect };
+
+export const newEmail = () => `${randomUUID()}@example.com`;
+
+export async function signUp(page: Page, email = newEmail()) {
+  await page.goto("/");
+  await page.getByLabel("Name").fill("Ada");
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Password").fill("correct horse");
+  await page.getByRole("button", { name: "Sign up" }).click();
+  await expect(page.getByRole("heading", { name: "My boards" })).toBeVisible();
+}
+
+/** Signs up and opens a new board that holds these lists and cards. */
+export async function openBoard(page: Page, lists: Record<string, string[]>) {
+  await signUp(page);
+  const post = async (path: string, data: object) => (await page.request.post(path, { data })).json();
+  const board = await post("/api/boards", { name: "Project" });
+  for (const [name, titles] of Object.entries(lists)) {
+    const list = await post(`/api/boards/${board.id}/lists`, { name });
+    for (const title of titles) await post(`/api/lists/${list.id}/cards`, { title });
+  }
+  await page.goto(`/boards/${board.id}`);
+  await expect(page.getByRole("heading", { name: "Project" })).toBeVisible();
+  return board.id as number;
+}
+
+export const list = (page: Page, name: string) => page.getByRole("region", { name, exact: true });
+export const cards = (page: Page, name: string) => list(page, name).getByRole("listitem");
+export const card = (page: Page, title: string) => page.getByRole("listitem").filter({ hasText: title });
+
+/** The part of a card that is dragged and focused. */
+export const handle = (page: Page, title: string) => card(page, title).getByRole("button");
+
+export const moveAnswered = (page: Page) => page.waitForResponse((r) => r.url().endsWith("/move"));
+
+/** A point in `target` that is well inside the screen, away from where it scrolls by itself. */
+export async function pointIn(page: Page, target: Locator) {
+  const box = (await target.boundingBox())!;
+  const x = Math.min(box.x + box.width / 2, page.viewportSize()!.width * 0.75);
+  return { x, y: box.y + box.height / 2 };
+}
+
+export async function drag(page: Page, from: Locator, to: Locator) {
+  // As a user would swipe first, so that both ends of the drag are on the screen.
+  await from.evaluate((element) => element.closest(".lists")?.scrollTo(0, 0));
+  const start = await pointIn(page, from);
+  const end = await pointIn(page, to);
+  await page.mouse.move(start.x, start.y);
+  await page.mouse.down();
+  await page.mouse.move(end.x, end.y, { steps: 15 });
+  await page.mouse.up();
+}

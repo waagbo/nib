@@ -1,0 +1,191 @@
+import pg from "pg";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { signUp, startApp, waitUntilReady, type Client } from "../support/app.js";
+import { createBoard, readLayout } from "../support/board.js";
+import { createDatabase } from "../support/database.js";
+import { startProxy } from "../support/proxy.js";
+
+const timeoutMs = 500;
+const unavailable = { status: 503, body: { error: "The database is not available. Try again shortly." } };
+
+let database: Awaited<ReturnType<typeof createDatabase>>;
+let proxy: Awaited<ReturnType<typeof startProxy>>;
+let server: Awaited<ReturnType<typeof startApp>>;
+
+beforeEach(async () => {
+  database = await createDatabase();
+  proxy = await startProxy(database.url);
+});
+
+afterEach(async () => {
+  await server.close();
+  await proxy.close();
+  await database.drop();
+});
+
+async function start() {
+  server = await startApp({ databaseUrl: proxy.url, dbTimeoutMs: timeoutMs });
+  await waitUntilReady(server.client());
+}
+
+/** A logged-in user with one board, on a healthy server. */
+async function setUp() {
+  await start();
+  const client = server.client();
+  await signUp(client);
+  const board = await createBoard(client, { "To do": ["a", "b"], Done: ["c"] });
+  return { client, board };
+}
+
+const layout = { "To do": ["a", "b"], Done: ["c"] };
+
+/** The first request after a failure may still meet a dead connection. */
+async function works(client: Client) {
+  await vi.waitFor(async () => expect((await client.get("/api/boards")).status).toBe(200), {
+    timeout: 5000,
+    interval: 100,
+  });
+}
+
+describe("a database that is down at start", () => {
+  test("the server starts, answers 503, and works once the database is reachable", async () => {
+    await proxy.down();
+    server = await startApp({ databaseUrl: proxy.url, dbTimeoutMs: timeoutMs });
+    const client = server.client();
+
+    expect(await client.get("/api/me")).toMatchObject(unavailable);
+    expect(await client.post("/api/signup", { name: "A", email: "a@b.c", password: "12345678" })).toMatchObject(
+      unavailable,
+    );
+
+    await proxy.up();
+    await waitUntilReady(client);
+    await signUp(client);
+    expect((await client.post("/api/boards", { name: "Project" })).status).toBe(201);
+  });
+
+  test("the same holds for a database that does not answer", async () => {
+    proxy.stall();
+    server = await startApp({ databaseUrl: proxy.url, dbTimeoutMs: timeoutMs });
+
+    expect(await server.client().get("/api/me")).toMatchObject(unavailable);
+
+    proxy.resume();
+    await waitUntilReady(server.client());
+    await signUp(server.client());
+  });
+});
+
+test("a second start changes nothing", async () => {
+  const { client, board } = await setUp();
+  await server.close();
+
+  await start();
+  const again = server.client();
+  const response = await again.request("GET", `/api/boards/${board.id}`, undefined, { cookie: client.cookie() });
+
+  expect(response.status).toBe(200);
+  expect(response.body.lists.map((list: { name: string }) => list.name)).toEqual(["To do", "Done"]);
+});
+
+test("two servers that start at once both become ready", async () => {
+  server = await startApp({ databaseUrl: proxy.url });
+  const second = await startApp({ databaseUrl: proxy.url });
+  await Promise.all([waitUntilReady(server.client()), waitUntilReady(second.client())]);
+  await signUp(second.client());
+  await second.close();
+});
+
+describe.each(["cut", "stall"] as const)("a database connection that fails by %s during a request", (action) => {
+  test("sign-up: 503, no half-made user, and it works on the next try", async () => {
+    await start();
+    const body = { name: "Ada", email: "ada@example.com", password: "12345678" };
+    proxy.on("INSERT INTO sessions", action); // the user is inserted by now
+
+    expect(await server.client().post("/api/signup", body)).toMatchObject(unavailable);
+
+    expect(proxy.sprung()).toBe(true);
+    await vi.waitFor(async () => expect((await server.client().post("/api/signup", body)).status).toBe(201), {
+      timeout: 5000,
+      interval: 200,
+    });
+  });
+
+  test("new board: 503 and no board without its member", async () => {
+    const { client } = await setUp();
+    proxy.on("INSERT INTO board_members", action);
+
+    expect(await client.post("/api/boards", { name: "Half" })).toMatchObject(unavailable);
+    expect(proxy.sprung()).toBe(true);
+
+    await works(client);
+    expect((await client.get("/api/boards")).body).toHaveLength(1);
+  });
+
+  test("move: 503, the cards stay as they were, and it works on the next try", async () => {
+    const { client, board } = await setUp();
+    // The gap in the old list is closed by now.
+    proxy.on("UPDATE cards SET list_id", action);
+    const move = () => client.post(`/api/cards/${board.cardIds.a}/move`, { listId: board.listIds.Done, position: 0 });
+
+    expect(await move()).toMatchObject(unavailable);
+
+    expect(proxy.sprung()).toBe(true);
+    await works(client);
+    expect(await readLayout(client, board.id)).toEqual(layout);
+    // The board's lock must be free again.
+    await vi.waitFor(async () => expect((await move()).status).toBe(200), { timeout: 5000, interval: 200 });
+    expect(await readLayout(client, board.id)).toEqual({ "To do": ["b"], Done: ["a", "c"] });
+  });
+
+  test("reading a board and creating a card: 503, and it works afterwards", async () => {
+    const { client, board } = await setUp();
+
+    proxy.on("FROM cards", action);
+    expect(await client.get(`/api/boards/${board.id}`)).toMatchObject(unavailable);
+    expect(proxy.sprung()).toBe(true);
+    await works(client);
+
+    proxy.on("INSERT INTO cards", action);
+    expect(await client.post(`/api/lists/${board.listIds.Done}/cards`, { title: "d" })).toMatchObject(unavailable);
+    expect(proxy.sprung()).toBe(true);
+    await works(client);
+    expect(await readLayout(client, board.id)).toEqual(layout);
+  });
+});
+
+test("a database that goes away and comes back needs no restart", async () => {
+  const { client, board } = await setUp();
+
+  await proxy.down();
+  expect(await client.get(`/api/boards/${board.id}`)).toMatchObject(unavailable);
+  await proxy.up();
+
+  await works(client);
+  expect(await readLayout(client, board.id)).toEqual(layout);
+});
+
+test("a database that stops answering gives 503 within the time limit", async () => {
+  const { client, board } = await setUp();
+  proxy.stall();
+
+  const started = Date.now();
+  expect(await client.get(`/api/boards/${board.id}`)).toMatchObject(unavailable);
+  expect(Date.now() - started).toBeLessThan(timeoutMs + 1500);
+
+  proxy.resume();
+  await works(client);
+});
+
+test("a board that another transaction holds locked gives 503, and works once released", async () => {
+  const { client, board } = await setUp();
+  const holder = new pg.Client({ connectionString: database.url });
+  await holder.connect();
+  await holder.query("BEGIN");
+  await holder.query("SELECT * FROM boards FOR UPDATE");
+
+  expect(await client.post(`/api/boards/${board.id}/lists`, { name: "x" })).toMatchObject(unavailable);
+
+  await holder.end();
+  expect((await client.post(`/api/boards/${board.id}/lists`, { name: "x" })).status).toBe(201);
+});
