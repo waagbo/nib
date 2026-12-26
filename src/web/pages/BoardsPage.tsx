@@ -11,6 +11,7 @@ export function BoardsPage({ notice, session }: { notice: string; session: numbe
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
+    setError('');
     api<Board[]>('GET', '/boards').then(setBoards, (failure) => setError(messageOf(failure)));
   }, [session]);
 

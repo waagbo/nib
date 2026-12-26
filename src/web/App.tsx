@@ -25,6 +25,11 @@ export function App() {
     });
   }, []);
 
+  // A notice belongs to the list of boards, and is over once the person moves on.
+  useEffect(() => {
+    if (path !== '/') setNotice('');
+  }, [path]);
+
   const leave = useCallback((message: string) => {
     setNotice(message);
     navigate('/');

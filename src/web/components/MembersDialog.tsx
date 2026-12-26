@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { LIMITS, type FullBoard, type User } from '../../shared/types';
-import { api, messageOf } from '../api';
+import { api } from '../api';
 import type { Change } from '../useBoard';
 import { Modal } from './Modal';
 import styles from './MembersDialog.module.css';
@@ -43,7 +43,8 @@ export function MembersDialog({ board, user, change, onClose, onLeft }: Props) {
       await api('DELETE', `/boards/${board.id}/members/${user.id}`);
       onLeft();
     } catch (failure) {
-      setError(messageOf(failure));
+      const problem = await change({ request: () => Promise.reject(failure) });
+      if (problem) setError(problem);
     }
   }
 

@@ -274,3 +274,99 @@ test('logging out ends the login', async ({ page }) => {
   await page.getByRole('button', { name: 'Log in' }).click();
   await expect(page.getByRole('heading', { name: 'My boards' })).toBeVisible();
 });
+
+test('a member who is removed while their card is open leaves no unsaved change', async ({ page, browser }) => {
+  await signup(page, 'Owner');
+  const bo = await otherPerson(browser, 'Bo');
+  const board = await makeBoard(page, { 'To do': ['One'] });
+  const invited = await page.request.post(`/api/boards/${board.id}/members`, { data: { email: bo.email } });
+  const { id } = await invited.json();
+  await page.request.patch(`/api/cards/${board.ids.One}`, { data: { assigneeId: id } });
+  await page.reload();
+  await card(page, 'One').click();
+
+  // Removed elsewhere. A save that fails makes the board load again.
+  await page.request.delete(`/api/boards/${board.id}/members/${id}`);
+  await page.getByLabel('Title').fill(' ');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByLabel('Assigned to')).toHaveValue('');
+  await page.getByLabel('Title').fill('One');
+
+  const questions: string[] = [];
+  page.on('dialog', (dialog) => {
+    questions.push(dialog.message());
+    void dialog.dismiss();
+  });
+  await page.getByRole('button', { name: 'Close' }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  expect(questions).toEqual([]);
+  await bo.context.close();
+});
+
+test('a slow save does not close the card opened after it', async ({ page }) => {
+  await signup(page);
+  await makeBoard(page, { 'To do': ['One', 'Two'] });
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route('**/api/cards/*', async (route) => {
+    await held;
+    await route.continue();
+  });
+
+  await card(page, 'One').click();
+  await page.getByLabel('Title').fill('Renamed');
+  await page.getByRole('button', { name: 'Save' }).click();
+  page.once('dialog', (dialog) => dialog.accept());
+  await page.getByRole('button', { name: 'Close' }).click();
+  await card(page, 'Two').click();
+  await page.getByLabel('Description').fill('Still typing');
+
+  release();
+  await settled(page);
+  await expect(card(page, 'Renamed')).toBeVisible();
+  await expect(page.getByLabel('Description')).toHaveValue('Still typing');
+});
+
+test('leaving or deleting a board that is already gone says so', async ({ page, browser }) => {
+  await signup(page, 'Owner');
+  const bo = await otherPerson(browser, 'Bo');
+  const board = await makeBoard(page, {});
+  await page.request.post(`/api/boards/${board.id}/members`, { data: { email: bo.email } });
+  await bo.page.goto(`/boards/${board.id}`);
+  await bo.page.getByRole('button', { name: 'Members (2)' }).click();
+  await page.request.delete(`/api/boards/${board.id}`);
+
+  bo.page.once('dialog', (dialog) => dialog.accept());
+  await bo.page.getByRole('button', { name: 'Leave board' }).click();
+  await expect(bo.page.getByRole('status')).toContainText('That board was deleted');
+  page.once('dialog', (dialog) => dialog.accept());
+  await page.getByRole('button', { name: 'Delete board' }).click();
+  await expect(page.getByRole('status')).toContainText('That board was deleted');
+  await bo.context.close();
+});
+
+test('messages do not linger after what they were about', async ({ page, context }) => {
+  const me = await signup(page);
+  const board = await makeBoard(page, {});
+  await page.request.delete(`/api/boards/${board.id}`);
+  await page.reload();
+  await expect(page.getByRole('status')).toContainText('That board was deleted');
+  await page.getByLabel('Name of the new board').fill('Next');
+  await page.getByRole('button', { name: 'Create board' }).click();
+  await expect(page.getByRole('heading', { name: 'Next' })).toBeVisible();
+  await page.goBack();
+  await expect(page.getByRole('link', { name: 'Next' })).toBeVisible();
+  await expect(page.getByText('That board was deleted')).toHaveCount(0);
+
+  // The list of boards is asked for without a login, and again after logging in.
+  await page.getByRole('link', { name: 'Next' }).click();
+  await expect(page.getByRole('heading', { name: 'Next' })).toBeVisible();
+  await context.clearCookies();
+  await page.goBack();
+  const login = page.getByRole('dialog', { name: 'Log in again' });
+  await login.getByLabel('Email').fill(me.email);
+  await login.getByLabel('Password').fill('password123');
+  await login.getByRole('button', { name: 'Log in' }).click();
+  await expect(page.getByRole('link', { name: 'Next' })).toBeVisible();
+  await expect(page.getByText('Log in first')).toHaveCount(0);
+});

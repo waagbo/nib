@@ -15,10 +15,10 @@ The tests need PostgreSQL 16 in `TEST_DATABASE_URL`, or else `DATABASE_URL`, wit
 
 | Part | API | Browser | By hand | Not covered |
 | ---- | --- | ------- | ------- | ----------- |
-| Accounts | sign-up, login, logout, 30-day expiry, cookie flags, hashing, both limits | sign-up, wrong password, logout, expired login | cookie on the real host | two sign-ups with one email at once, `TRUST_PROXY` itself |
+| Accounts | sign-up, login, logout, 30-day expiry, cookie flags, hashing, both limits, other spellings of an email | sign-up, wrong password, logout, expired login | cookie on the real host | two sign-ups with one email at once, `TRUST_PROXY` itself |
 | Board access | 401, 404, 403, what members may do | owner buttons hidden from members | | |
 | Boards API | boards, members, lists, cards, limits on text and dates, moves, changes at the same time, JSON only | | | a database that stops answering |
-| Web app | | drag with mouse, keyboard and touch, editing, confirmations, unsaved text, overdue, deleted by someone else, narrow header | a real phone | Firefox and Safari, a server that cannot be reached, several quick changes in a row, midnight passing on an open page, screen readers, someone else logging in after an expired login |
+| Web app | | drag with mouse, keyboard and touch, editing, confirmations, unsaved text, overdue, deleted by someone else (also when leaving or deleting a board), a member removed while their card is open, a save that finishes late, old messages cleared, narrow header | a real phone | Firefox and Safari, a server that cannot be reached, several quick changes in a row, midnight passing on an open page, screen readers, someone else logging in after an expired login |
 | PostgreSQL | tables made on an empty schema, and left alone the second time | | | upgrading a database that has data, two servers starting at once |
 
 ## Manual checks

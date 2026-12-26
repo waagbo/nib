@@ -40,14 +40,17 @@ export async function authRoutes(app: FastifyInstance, { db, now }: { db: Db; no
     const body = input.object(request.body);
     const email = input.email(body.email);
     const password = input.password(body.password);
-    const attempt = failedLogins.take(`${request.ip} ${email.toLowerCase()}`);
-    if (!attempt) throw new HttpError(429, 'Too many failed logins. Try again in a while');
-
-    const { rows } = await db.query<User & { hash: string }>(
-      'SELECT id, name, email, password_hash AS hash FROM users WHERE lower(email) = lower($1)',
+    // The database says which spellings are one email, so it also names the count.
+    // JavaScript lowercases some letters differently.
+    const { rows } = await db.query<User & { key: string; hash: string }>(
+      `SELECT lower($1) AS key, u.id, u.name, u.email, u.password_hash AS hash
+       FROM (VALUES (1)) AS one LEFT JOIN users u ON lower(u.email) = lower($1)`,
       [email],
     );
-    const user = rows[0];
+    const attempt = failedLogins.take(`${request.ip} ${rows[0].key}`);
+    if (!attempt) throw new HttpError(429, 'Too many failed logins. Try again in a while');
+
+    const user = rows[0].id === null ? undefined : rows[0];
     const matches = await verifyPassword(password, user?.hash ?? noAccount);
     if (!user || !matches) throw new HttpError(401, 'Wrong email or password');
     attempt();

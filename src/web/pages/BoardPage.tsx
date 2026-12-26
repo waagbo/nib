@@ -13,7 +13,7 @@ import {
 import { sortableKeyboardCoordinates } from '@dnd-kit/sortable';
 import { useState, type FormEvent } from 'react';
 import { LIMITS, type FullBoard, type User } from '../../shared/types';
-import { api, messageOf } from '../api';
+import { api } from '../api';
 import { CardDialog } from '../components/CardDialog';
 import { CardFace } from '../components/CardTile';
 import cardStyles from '../components/CardTile.module.css';
@@ -145,7 +145,7 @@ export function BoardPage({ boardId, user, session, onGone }: Props) {
       onGone('');
     } catch (failure) {
       // Sends it through the queue, which shows the message and reloads.
-      void change({ request: () => Promise.reject(new Error(messageOf(failure))) });
+      void change({ request: () => Promise.reject(failure) });
     }
   }
 
@@ -240,7 +240,8 @@ export function BoardPage({ boardId, user, session, onGone }: Props) {
           card={opened}
           members={board.members}
           change={change}
-          onClose={() => setOpenCard(null)}
+          // A save can finish after another card has been opened.
+          onClose={() => setOpenCard((current) => (current === opened.id ? null : current))}
         />
       )}
       {showMembers && (

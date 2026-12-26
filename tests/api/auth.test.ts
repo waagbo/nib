@@ -120,6 +120,15 @@ describe('log in and out', () => {
     expect((await attempt('password123')).status).toBe(200);
   });
 
+  it('counts every spelling that reaches the same account together', async () => {
+    await post('/api/signup', { ...account, email: 'iris@example.com' });
+    const address = newAddress();
+    const attempt = (email: string, password: string) => post('/api/login', { email, password }, address);
+    for (let i = 0; i < 10; i++) await attempt('iris@example.com', 'wrong-password');
+    // The database reads a dotted capital I as an i. JavaScript does not.
+    expect((await attempt('\u0130ris@example.com', 'password123')).status).toBe(429);
+  });
+
   it('holds the limit when the attempts arrive together', async () => {
     const address = newAddress();
     const responses = await Promise.all(

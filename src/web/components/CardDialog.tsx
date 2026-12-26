@@ -21,22 +21,17 @@ export function CardDialog({ card, members, change, onClose }: Props) {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
-  const changed = FIELDS.filter((field) => draft[field] !== opened[field]);
+  // Someone who has left the board is no longer assigned, whoever picked them.
+  const present = (id: number | null) => (members.some((m) => m.id === id) ? id : null);
+  const edited = { ...draft, assigneeId: present(draft.assigneeId) };
+  const before = { ...opened, assigneeId: present(opened.assigneeId) };
+  const changed = FIELDS.filter((field) => edited[field] !== before[field]);
   const dirty = changed.length > 0;
 
   useEffect(() => {
     setUnsaved(dirty);
     return () => setUnsaved(false);
   }, [dirty]);
-
-  // Someone picked here may have left the board since.
-  useEffect(() => {
-    setDraft((current) =>
-      current.assigneeId !== null && !members.some((m) => m.id === current.assigneeId)
-        ? { ...current, assigneeId: null }
-        : current,
-    );
-  }, [members]);
 
   const set = (part: Partial<Card>) => setDraft((current) => ({ ...current, ...part }));
 
@@ -49,7 +44,7 @@ export function CardDialog({ card, members, change, onClose }: Props) {
     if (!dirty) return onClose();
     setBusy(true);
     setError('');
-    const body = Object.fromEntries(changed.map((field) => [field, draft[field]]));
+    const body = Object.fromEntries(changed.map((field) => [field, edited[field]]));
     const problem = await change({ request: () => api('PATCH', `/cards/${card.id}`, body) });
     setBusy(false);
     if (problem) setError(problem);
@@ -97,7 +92,7 @@ export function CardDialog({ card, members, change, onClose }: Props) {
         <label>
           Assigned to
           <select
-            value={draft.assigneeId ?? ''}
+            value={edited.assigneeId ?? ''}
             onChange={(e) => set({ assigneeId: e.target.value ? Number(e.target.value) : null })}
           >
             <option value="">Nobody</option>
