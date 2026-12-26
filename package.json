@@ -1,0 +1,36 @@
+{
+  "name": "taskboard",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "rm -rf dist && tsc -p tsconfig.server.json && cp -r src/server/migrations dist/server/ && vite build",
+    "start": "node dist/server/main.js",
+    "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.web.json",
+    "test": "npm run test:api && npm run test:e2e",
+    "test:api": "vitest run",
+    "test:e2e": "npm run build && playwright test"
+  },
+  "dependencies": {
+    "@fastify/cookie": "^11.1.6",
+    "@fastify/static": "^11.0.0",
+    "@hello-pangea/dnd": "^18.0.1",
+    "@types/node": "^22.20.8",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "fastify": "^5.12.10",
+    "postgres": "^4.3.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1",
+    "vitest": "^5.1.2"
+  }
+}

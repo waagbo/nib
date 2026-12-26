@@ -1,0 +1,5 @@
+.page { display: flex; flex-direction: column; height: 100dvh; }
+.header { display: flex; align-items: baseline; gap: 1.5rem; padding: 0.8rem 1.25rem; background: var(--surface); border-bottom: 1px solid var(--line); }
+.brand { font-weight: 700; }
+.nav { color: var(--accent); text-decoration: none; }
+.nav:hover { text-decoration: underline; }

@@ -1,0 +1,107 @@
+import { DragDropContext, Draggable, Droppable, type DropResult } from '@hello-pangea/dnd';
+import type { BoardContents, Card, List } from '../shared/types.js';
+import { AddForm } from './AddForm.js';
+import { api } from './api.js';
+import styles from './BoardScreen.module.css';
+import { useBoard } from './useBoard.js';
+
+/** The board with the card taken from its list and put at `position` in another, or the same. */
+function moveCard(board: BoardContents, cardId: number, listId: number, position: number): BoardContents {
+  const card = board.lists.flatMap((list) => list.cards).find((c) => c.id === cardId);
+  if (!card) return board;
+  return {
+    ...board,
+    lists: board.lists.map((list) => {
+      const cards = list.cards.filter((c) => c.id !== cardId);
+      if (list.id === listId) cards.splice(position, 0, { ...card, listId });
+      return { ...list, cards };
+    }),
+  };
+}
+
+export function BoardScreen({ boardId, onSignedOut }: { boardId: number; onSignedOut: () => void }) {
+  const { board, missing, error, change } = useBoard(boardId, onSignedOut);
+
+  if (missing) return <p className={styles.message}>This board does not exist, or you are not a member of it.</p>;
+
+  const addList = (name: string) =>
+    change(async () => {
+      const list = await api.post<List>(`/api/boards/${boardId}/lists`, { name });
+      return (current) => ({ ...current, lists: [...current.lists, { ...list, cards: [] }] });
+    });
+
+  const addCard = (listId: number, title: string) =>
+    change(async () => {
+      const card = await api.post<Card>(`/api/lists/${listId}/cards`, { title });
+      return (current) => ({
+        ...current,
+        lists: current.lists.map((list) => (list.id === listId ? { ...list, cards: [...list.cards, card] } : list)),
+      });
+    });
+
+  function drop({ draggableId, source, destination }: DropResult) {
+    if (!destination) return;
+    if (destination.droppableId === source.droppableId && destination.index === source.index) return;
+    const cardId = Number(draggableId);
+    const listId = Number(destination.droppableId);
+    void change(
+      async () => {
+        await api.post(`/api/cards/${cardId}/move`, { listId, position: destination.index });
+      },
+      (current) => moveCard(current, cardId, listId, destination.index),
+    );
+  }
+
+  return (
+    <main className={styles.screen}>
+      {error && (
+        <p role="alert" className={styles.error}>
+          {error}
+        </p>
+      )}
+      {board && (
+        <>
+          <h1 className={styles.title}>{board.name}</h1>
+          <DragDropContext onDragEnd={drop}>
+            <div className={styles.lists}>
+              {board.lists.map((list) => (
+                <section key={list.id} className={styles.list} aria-labelledby={`list-${list.id}`}>
+                  <h2 id={`list-${list.id}`}>{list.name}</h2>
+                  <Droppable droppableId={String(list.id)}>
+                    {(droppable, { isDraggingOver }) => (
+                      <ul
+                        ref={droppable.innerRef}
+                        {...droppable.droppableProps}
+                        className={isDraggingOver ? `${styles.cards} ${styles.over}` : styles.cards}
+                      >
+                        {list.cards.map((card, index) => (
+                          <Draggable key={card.id} draggableId={String(card.id)} index={index}>
+                            {(draggable, { isDragging }) => (
+                              <li ref={draggable.innerRef} {...draggable.draggableProps} className={styles.item}>
+                                <div
+                                  {...draggable.dragHandleProps}
+                                  className={isDragging ? `${styles.card} ${styles.dragging}` : styles.card}
+                                >
+                                  {card.title}
+                                </div>
+                              </li>
+                            )}
+                          </Draggable>
+                        ))}
+                        {droppable.placeholder}
+                      </ul>
+                    )}
+                  </Droppable>
+                  <AddForm label="Card title" button="Add card" onAdd={(title) => addCard(list.id, title)} />
+                </section>
+              ))}
+              <div className={styles.newList}>
+                <AddForm label="List name" button="Add list" onAdd={addList} />
+              </div>
+            </div>
+          </DragDropContext>
+        </>
+      )}
+    </main>
+  );
+}
