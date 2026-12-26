@@ -1,0 +1,96 @@
+# Feature: Taskboard
+
+Status: ready-for-agent
+Category: enhancement
+
+## Problem
+
+A team needs one shared place for its work, where everyone sees what is to do, being done and done, and who has it.
+
+## Solution
+
+The app in `docs/design.md`: boards with lists and cards, which members drag from list to list. The design doc fixes the screens, the API and the data shapes. This outline adds what it left open.
+
+## Decisions
+
+The tech stack is in ADR 0001. The planned structure and security are in `docs/architecture.md`. Terms are in `GLOSSARY.md`.
+
+### Access
+
+- Anyone who can reach the server can sign up. No email verification and no password reset.
+- Passwords have at least 8 characters. Emails are compared without regard to case.
+- Members do everything with lists and cards. Only the owner renames or deletes the board, and invites or removes members.
+- A non-member gets 404 for a board and everything on it. A member who tries an owner-only action gets 403.
+- Inviting adds the user at once. An unknown email gives "no account".
+- Only the owner removes members. The owner cannot be removed, and ownership cannot be transferred.
+- A removed member's cards on that board become unassigned.
+- A card moves only between lists of its own board, and its assignee is a member of that board.
+
+### Login
+
+- A session ends on logout or after 30 days without use.
+- The cookie is HttpOnly and SameSite, and Secure when the request arrives over HTTPS.
+- 10 wrong passwords for one email from one network address within 15 minutes pause login for that pair. The number is an optional setting. The count is held in memory.
+- An optional `TRUST_PROXY` setting makes the server take the visitor's address from the proxy. It is off by default.
+
+### Data and behaviour
+
+- Deletion is permanent, after a confirmation.
+- Simultaneous edits: the last save of a field wins. The browser sends only the fields the user changed.
+- Others' changes appear on reload, after the user's own changes, and on return to the tab.
+- A card is overdue from the day after its due date, in the viewer's time zone.
+- Order stays correct when two members move things at the same time.
+- English and a light theme only.
+
+### Seams and test types
+
+- The HTTP API, tested with Vitest against a real PostgreSQL database: rules, access, order, errors.
+- The browser, tested with Playwright, including a phone-sized screen: screens and dragging.
+
+There is no code yet, so there is no prior art.
+
+## Out of scope
+
+Labels, comments, attachments, notifications, search, live updates, leaving a board, transferring ownership, undo or archive, deleting an account, and deployment to a host.
+
+## Open questions
+
+- What should the app look like? Slice 6.
+- Does press-and-hold dragging with sideways swiping feel right on a phone? Slice 6.
+
+## Slices
+
+- [ ] **1. First path**: a user signs up, creates a board, adds lists and a card, drags it to another list, and finds it there after a reload.
+  - `npm install`, `npm run build` and `npm start` run the app with `DATABASE_URL` and `PORT` (3000 when not set). The server prepares its tables at start, and a second start changes nothing.
+  - Sign-up logs the user in. A used email, a missing field or a password under 8 characters gives a fitting status code and `{ "error": ... }`, and the screen shows it.
+  - My boards lists only the user's boards, and creates one. A board shows its lists side by side, with their cards.
+  - A card can be moved within its list and to another list. The order is the same for every member and survives a reload.
+  - Without a session every board, list and card request gives 401. A non-member gets 404 for each.
+  - Two moves at the same time leave positions counting from 0 with no gap or duplicate.
+  - If PostgreSQL is down at start, the server still starts, answers 503, and prepares its tables and works once the database is reachable.
+  - If the database drops during a request, or does not answer within a time limit, the request gives 503, nothing is half-written, and later requests work without a restart.
+  - Each screen shows a loading state, an empty state and, on a failed request, an error with a way to try again. Typed text survives the failure.
+  - A failed move puts the card back and says so.
+- [ ] **2. Login**: a user logs out and back in.
+  - Logout ends the session on the server. A session unused for 30 days no longer works.
+  - A wrong email and a wrong password give the same message.
+  - After 10 wrong passwords within 15 minutes, login for that email and address gives 429 and the screen says to wait. The number can be set.
+  - With `TRUST_PROXY` on, the pause counts the visitor's address, not the proxy's.
+  - A session that ends while the app is open leads to the login screen.
+- [ ] **3. Boards and lists**: a user renames and deletes a board, and renames, reorders (by dragging) and deletes lists.
+  - Deleting a board or list asks first, waits for saves still in progress, and removes what is on it.
+  - A failed rename keeps the typed text; a failed reorder restores the old order and says so.
+- [ ] **4. Cards**: a user opens a card on top of the board, edits every field except the assignee, and deletes it.
+  - The card window has a Save button. Closing it with unsaved changes asks first. A failed save keeps the text.
+  - A card shows its title and due date, and an overdue one is clearly marked.
+  - A card deleted by someone else gives a message, not a broken window.
+- [ ] **5. Members**: the owner invites and removes members, and cards can be assigned.
+  - Invite and removal follow the Access decisions, including 403 for members and "no account" for an unknown email.
+  - Removal asks first and unassigns that member's cards. The removed user can no longer see the board.
+  - A card shows who has it.
+- [ ] **6. Phone and look**: the app looks tidy and works on a phone.
+  - On a phone-sized screen, lists swipe sideways, and press-and-hold drags a card without blocking scrolling.
+  - Every screen and action works at that size.
+  - The user tries it and settles the visual style and the drag feel (by hand)
+- [ ] **7. Container image**: the app runs as one container.
+  - The image starts with `DATABASE_URL` and `PORT`, and the README says how to build and run it.
