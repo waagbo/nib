@@ -1,0 +1,105 @@
+# Feature: First version
+
+Status: ready-for-agent
+Category: enhancement
+
+## Problem
+
+A team wants to keep its work in one shared place. All members must see the same cards in the same order, and see who does what.
+
+## Solution
+
+A web app with boards, lists and cards, as [the basic design](../../docs/design.md) describes it. A person signs up, creates a board and invites members. Members add cards and drag them from list to list.
+
+## Decisions
+
+The basic design gives the screens and the API. [ADR 0001](../../docs/adr/0001-tech-stack.md) gives the technology. [The architecture](../../docs/architecture.md) gives the parts and the security. The decisions below add to these documents.
+
+### Access
+
+- Each member can change lists and cards.
+- Only the owner can rename or delete the board, and invite or remove members. Other members get 403.
+- A person who is not a member gets 404 for the board and everything on it.
+- A member who is not the owner can leave the board. The owner cannot leave, and nobody can remove the owner.
+- When a member leaves or the owner removes them, their cards stay without an assigned member. A new invitation does not bring back the assignments.
+
+### Accounts and sessions
+
+- Sign-up is open, and the server does not verify email addresses.
+- We accept this risk: a stranger who registers an address first gets the invitations for it.
+- The server compares email addresses without regard to upper or lower case.
+- A sign-up with a registered email fails. An invitation for an existing member also fails.
+- An invitation for an unknown email gives 404 with the error "no user with that email".
+- A password has 8 to 128 characters, with no rules about character types.
+- After 10 failed logins in 15 minutes for one email from one client address, the server refuses more attempts for a time.
+- A session stops after 30 days without use, or at logout. A logout ends only the session on that device.
+- The database keeps only a hash of each session token.
+- The cookie is `HttpOnly` and `SameSite=Lax`. The API accepts only JSON bodies.
+- A proxy or the hosting platform supplies HTTPS. The server speaks HTTP.
+- A new optional variable, `TRUST_PROXY`, makes the server read the client address and the HTTPS state from the proxy. This adds to the basic design.
+- The cookie is `Secure` when the request came over HTTPS.
+
+### Behavior
+
+- A new board has no lists.
+- The browser sends only the changed fields of a card. For the same field, the last save wins.
+- A move puts the card at the requested position, or last if the list is now shorter. The browser then loads the board again.
+- A due date has passed when it is before today on the device of the viewer. This also applies to a card in a list with the name "Done".
+- Deletion is permanent. The browser asks for confirmation before it deletes a board, a list or a card.
+- Names, titles and descriptions have length limits. Names and titles cannot be empty.
+
+### Test seams
+
+| Seam | Test type | Example |
+| --- | --- | --- |
+| HTTP API (the main seam) | Vitest against a real PostgreSQL | A person who is not a member asks for a board and gets 404 |
+| Browser | A few Playwright tests | A person drags a card to another list, reloads, and the card is still there |
+
+## Out of scope
+
+- Labels, comments, attachments, notifications, search and live updates.
+- Email verification, password change, password reset and account deletion.
+- Transfer of ownership.
+- An archive or an undo for deletion.
+- A "completed" state for a card.
+- The selection of a hosting service.
+
+## Open questions
+
+- What layout and drag gestures work well on a phone? Slice 6 answers this.
+- What visual style makes the app tidy and pleasant to use? Slice 6 answers this.
+- How does the database store the order of lists and cards? Slice 1 answers this.
+
+## Slices
+
+- [ ] **1. A card moves on a board**: a person signs up, creates a board, adds two lists and a card, and drags the card to the other list. After a reload, the card is still there.
+  - `npm install`, `npm run build` and `npm start` run the app with `DATABASE_URL` and `PORT`. The server prepares its own tables.
+  - Sign-up logs the person in, and obeys the password and email rules above.
+  - The front page shows only the boards of the user.
+  - A new board has no lists. A new list and a new card go last.
+  - A card moves to a given position in its list or in another list. The order is the same after a reload.
+  - A request without a valid session gets 401. A request for a board by a person who is not a member gets 404.
+  - The session cookie and the stored token obey the rules above.
+  - API tests examine these rules, and one browser test does the drag and the reload.
+  - The README tells how to run the app and the tests.
+- [ ] **2. Log in and log out**: a user logs out and logs in again, also on a public server behind an HTTPS proxy.
+  - Login and logout operate as the basic design describes.
+  - The server refuses login attempts above the limit.
+  - A session stops after 30 days without use.
+  - With `TRUST_PROXY`, the server uses the client address from the proxy, and sets a `Secure` cookie over HTTPS.
+- [ ] **3. Card details**: a member opens a card, changes its title, description and due date, and deletes it.
+  - The card screen shows every field that exists at this time.
+  - The board marks an overdue card clearly.
+  - The browser sends only the changed fields.
+  - The browser asks for confirmation before it deletes the card.
+- [ ] **4. Members**: the owner invites and removes members, a member can leave, and a member assigns a card.
+  - The access rules above apply, with 403 for an owner action by a different member.
+  - The board shows its members and the assigned member of each card.
+  - Only a member of the board can be an assigned member.
+- [ ] **5. Manage boards and lists**: the owner renames and deletes a board. Members rename, reorder and delete lists.
+  - The deletion of a board or a list also deletes its cards, after a confirmation.
+  - A new order of lists is the same after a reload.
+- [ ] **6. Phone and visual style**: the app is pleasant to use, and a person can use the board on a phone.
+  - A member can drag a card with touch and with the keyboard.
+  - The four screens are usable on a narrow screen (by hand).
+  - The app looks tidy (by hand).
