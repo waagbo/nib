@@ -9,7 +9,7 @@ export default defineConfig({
   webServer: {
     // Runs the built app on a schema of its own, and drops the schema at the end.
     command: 'npx tsx e2e/server.ts',
-    env: { PORT: String(port) },
+    env: { PORT: String(port), TRUST_PROXY: 'loopback' },
     url: `http://localhost:${port}`,
     gracefulShutdown: { signal: 'SIGTERM', timeout: 10_000 },
   },

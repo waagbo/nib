@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
 import type { User } from '../shared/api';
+import { AccountPage } from './AccountPage';
 import { api, ApiError, messageOf } from './api';
 import { BoardPage } from './BoardPage';
 import { BoardsPage } from './BoardsPage';
-import { Link, usePath } from './router';
-import { SignUpPage } from './SignUpPage';
+import { Link, navigate, usePath } from './router';
 
 export function App() {
   /** `undefined` while the app does not know, `null` when nobody is logged in. */
@@ -19,15 +19,30 @@ export function App() {
     });
   }, []);
 
+  async function logOut() {
+    try {
+      await api('POST', '/api/logout');
+    } catch (e) {
+      // With 401, the session stopped before this. The person is logged out.
+      if (!(e instanceof ApiError && e.status === 401)) return setError(messageOf(e));
+    }
+    // The next person on this device starts at the front page.
+    navigate('/');
+    setUser(null);
+  }
+
   if (error) return <p role="alert">{error}</p>;
   if (user === undefined) return null;
-  if (user === null) return <SignUpPage onSignUp={setUser} />;
+  if (user === null) return <AccountPage onLogin={setUser} />;
 
   const boardId = /^\/boards\/(\d+)$/.exec(path)?.[1];
   return (
     <>
       <header>
-        <Link to="/">My boards</Link> · {user.name}
+        <Link to="/">My boards</Link> · {user.name}{' '}
+        <button type="button" onClick={logOut}>
+          Log out
+        </button>
       </header>
       {boardId ? <BoardPage key={boardId} boardId={Number(boardId)} /> : <BoardsPage />}
     </>

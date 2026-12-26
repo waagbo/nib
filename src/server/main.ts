@@ -10,6 +10,7 @@ if (!databaseUrl) {
 const app = await buildApp({
   databaseUrl,
   logger: true,
+  trustProxy: process.env.TRUST_PROXY || undefined,
   webRoot: fileURLToPath(new URL('../web', import.meta.url)),
 });
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {

@@ -10,14 +10,29 @@ export interface AppOptions {
   logger?: boolean;
   /** The directory with the built web app. */
   webRoot?: string;
+  /**
+   * The addresses of the HTTPS proxy, such as `loopback` or `10.0.0.0/8`, with
+   * commas between them. Only these can tell the client address and the protocol.
+   */
+  trustProxy?: string;
+  /** The clock for sessions and login limits. */
+  now?: () => Date;
 }
 
-export async function buildApp({ databaseUrl, logger = false, webRoot }: AppOptions) {
-  const app = Fastify({
+export async function buildApp({ databaseUrl, logger = false, webRoot, trustProxy, now = () => new Date() }: AppOptions) {
+  const create = () => Fastify({
     logger,
+    trustProxy: trustProxy ?? false,
     // A wrong type is an error. Do not change it into the correct type.
     ajv: { customOptions: { coerceTypes: false } },
   });
+  let app: ReturnType<typeof create>;
+  try {
+    app = create();
+  } catch (error) {
+    // With no other setting from outside, only TRUST_PROXY can cause this.
+    throw new Error(`TRUST_PROXY must be a list of IP addresses or ranges: ${(error as Error).message}`);
+  }
   // The API accepts only JSON bodies, so a form on another site cannot send one.
   app.removeContentTypeParser('text/plain');
 
@@ -44,8 +59,8 @@ export async function buildApp({ databaseUrl, logger = false, webRoot }: AppOpti
 
   await app.register(cookie);
   if (webRoot) await app.register(fastifyStatic, { root: webRoot });
-  accountRoutes(app, db);
+  accountRoutes(app, db, now);
   // A scope of its own, so that the session hook applies only to these routes.
-  await app.register(async (scope) => boardRoutes(scope, db));
+  await app.register(async (scope) => boardRoutes(scope, db, now));
   return app;
 }

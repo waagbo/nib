@@ -29,8 +29,8 @@ async function withBoardLock<T>(pool: pg.Pool, boardId: number, work: (db: pg.Po
   });
 }
 
-export function boardRoutes(app: FastifyInstance, pool: pg.Pool) {
-  app.addHook('onRequest', requireSession(pool));
+export function boardRoutes(app: FastifyInstance, pool: pg.Pool, now: () => Date) {
+  app.addHook('onRequest', requireSession(pool, now));
 
   app.get('/api/boards', async (request) => {
     const { rows } = await pool.query<Board>(

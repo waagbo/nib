@@ -18,7 +18,8 @@ export async function api<T>(method: 'GET' | 'POST', path: string, body?: object
     const error = (await response.json().catch(() => null)) as ErrorBody | null;
     throw new ApiError(response.status, error?.error ?? 'something went wrong');
   }
-  return (await response.json()) as T;
+  // 204 has no body.
+  return (response.status === 204 ? undefined : await response.json()) as T;
 }
 
 export const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));

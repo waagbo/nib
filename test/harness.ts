@@ -10,10 +10,12 @@ export function useServer() {
   let schema: Awaited<ReturnType<typeof createTestSchema>>;
   let app: Awaited<ReturnType<typeof buildApp>>;
   let db: pg.Pool;
+  /** The time that the server sees. Without it, the server sees the real time. */
+  let time: number | undefined;
 
   beforeAll(async () => {
     schema = await createTestSchema();
-    app = await buildApp({ databaseUrl: schema.url });
+    app = await buildApp({ databaseUrl: schema.url, now: () => new Date(time ?? Date.now()) });
     db = new pg.Pool({ connectionString: schema.url });
   });
 
@@ -58,6 +60,10 @@ export function useServer() {
   return {
     client,
     signedUp,
+    /** Stops the clock of the server at this time, in milliseconds. */
+    setTime(milliseconds: number) {
+      time = milliseconds;
+    },
     get app() {
       return app;
     },

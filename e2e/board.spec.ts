@@ -26,6 +26,7 @@ test('a person drags a card to another list, and it is still there after a reloa
   const cards = (name: string) => list(name).getByRole('listitem');
 
   await page.goto('/');
+  await page.getByRole('button', { name: 'Create an account' }).click();
   await page.getByLabel('Name').fill('Ada');
   await page.getByLabel('Email').fill('ada@example.com');
   await page.getByLabel('Password').fill('correct horse');
