@@ -1,11 +1,18 @@
 .members {
   max-width: 32rem;
   margin: 0.75rem 0;
+  padding: 0.75rem;
+  background: var(--surface);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
 }
 .members ul {
   list-style: none;
   margin: 0 0 0.5rem;
   padding: 0;
+  /* Many members scroll here, so that they do not push the lists off the screen. */
+  max-height: 8.5rem;
+  overflow-y: auto;
 }
 .members li {
   display: flex;
@@ -19,6 +26,9 @@
   min-width: 0;
 }
 .members button {
+  flex-shrink: 0;
+  white-space: nowrap;
+  overflow-wrap: normal;
   padding: 0.25rem 0.4rem;
   font-size: 0.8rem;
 }
@@ -27,9 +37,9 @@
   font-weight: bold;
 }
 .note {
-  color: #5b6576;
+  color: var(--muted);
 }
 .error {
   margin: 0.4rem 0 0;
-  color: #a1180f;
+  color: var(--danger);
 }

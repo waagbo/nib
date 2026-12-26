@@ -1,7 +1,10 @@
 .auth {
-  max-width: 22rem;
-  margin: 0 auto;
-  padding: 1rem;
+  max-width: 24rem;
+  margin: 2rem auto;
+  padding: 1.5rem;
+  background: var(--surface);
+  border-radius: 12px;
+  box-shadow: var(--shadow);
 }
 .auth form,
 .auth label {
@@ -13,5 +16,11 @@
 }
 .auth [role='alert'] {
   margin: 0;
-  color: #a1180f;
+  color: var(--danger);
+}
+@media (max-width: 30rem) {
+  .auth {
+    margin: 1rem 0.75rem;
+    padding: 1.25rem;
+  }
 }

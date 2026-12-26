@@ -1,5 +1,5 @@
 .note {
-  color: #5b6576;
+  color: var(--muted);
 }
 .failure {
   display: flex;
@@ -7,7 +7,7 @@
   gap: 0.75rem;
   align-items: center;
   margin: 0.75rem 0;
-  color: #a1180f;
+  color: var(--danger);
 }
 .add {
   display: flex;
@@ -21,5 +21,5 @@
 .error {
   flex-basis: 100%;
   margin: 0;
-  color: #a1180f;
+  color: var(--danger);
 }

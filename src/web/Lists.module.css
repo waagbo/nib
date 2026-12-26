@@ -8,8 +8,8 @@
 .list {
   flex: 0 0 17rem;
   padding: 0.75rem;
-  background: #e6e9ee;
-  border-radius: 8px;
+  background: var(--column);
+  border-radius: 10px;
 }
 .handle,
 .title {
@@ -20,6 +20,23 @@
   user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none;
+}
+/* Dots to take hold of. Drawn, so that they are no part of the list's name. */
+.handle::before,
+.title::before {
+  content: '';
+  display: inline-block;
+  width: 0.75rem;
+  height: 1rem;
+  margin-right: 0.35rem;
+  vertical-align: -0.15rem;
+  background: radial-gradient(circle, var(--muted) 1.5px, transparent 2px) 0 0 / 0.375rem 0.333rem;
+}
+.handle {
+  border-radius: 4px;
+}
+.handle:hover {
+  background: #1c243012;
 }
 .title {
   margin: 0 0 0.5rem;
@@ -34,9 +51,9 @@
 .card {
   margin-bottom: 0.5rem;
   padding: 0.75rem;
-  background: #fff;
-  border-radius: 6px;
-  box-shadow: 0 1px 2px #0003;
+  background: var(--surface);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
   overflow-wrap: anywhere;
   cursor: grab;
   touch-action: manipulation;
@@ -44,23 +61,26 @@
   -webkit-user-select: none;
   -webkit-touch-callout: none;
 }
+.card[data-card]:hover {
+  box-shadow: 0 0 0 2px var(--accent);
+}
 .due {
   display: block;
   width: fit-content;
   margin-top: 0.4rem;
   font-size: 0.8rem;
-  color: #5b6576;
+  color: var(--muted);
 }
 .assignee {
   display: block;
   margin-top: 0.4rem;
   font-size: 0.8rem;
-  color: #5b6576;
+  color: var(--muted);
 }
 .overdue {
   padding: 0.1rem 0.4rem;
   border-radius: 4px;
-  background: #a1180f;
+  background: var(--danger);
   color: #fff;
   font-weight: bold;
 }
@@ -73,5 +93,5 @@
 }
 .empty {
   margin: 0 0 0.5rem;
-  color: #5b6576;
+  color: var(--muted);
 }

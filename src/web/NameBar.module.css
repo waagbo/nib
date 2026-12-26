@@ -20,11 +20,14 @@
   min-width: 0;
 }
 .bar .action {
-  padding: 0.25rem 0.4rem;
+  padding: 0.2rem 0.45rem;
   font-size: 0.8rem;
+  border-color: transparent;
+  background: transparent;
+  color: var(--muted);
 }
 .error {
   flex-basis: 100%;
   margin: 0;
-  color: #a1180f;
+  color: var(--danger);
 }

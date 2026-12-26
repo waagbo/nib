@@ -120,7 +120,14 @@ export function Lists({ lists, members, onDragging, onMove, onMoveList, onCancel
     const card = under.find((hit) => isCardKey(hit.id));
     if (card) return [card];
     const list = shown.find((l) => under.some((hit) => hit.id === listKey(l.id)));
-    if (!list) return [];
+    if (!list) {
+      // The empty space below a short list is that list's end.
+      const above = shown.find((l) => {
+        const rect = args.droppableRects.get(listKey(l.id));
+        return rect && pointer.x >= rect.left && pointer.x <= rect.right && pointer.y > rect.bottom;
+      });
+      return above ? [{ id: listKey(above.id) }] : [];
+    }
     const last = list.cards.at(-1);
     const lastRect = last && args.droppableRects.get(cardKey(last.id));
     if (!lastRect || pointer.y > lastRect.bottom) return under;

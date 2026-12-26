@@ -1,8 +1,10 @@
 .dialog {
   width: min(40rem, calc(100% - 1rem));
   padding: 1rem;
-  border: 1px solid #d9dde3;
-  border-radius: 8px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  color: var(--text);
+  box-shadow: 0 12px 40px #0005;
 }
 .dialog::backdrop {
   background: #0007;
@@ -35,8 +37,13 @@
 }
 .delete {
   margin-left: auto;
+  color: var(--danger);
 }
 .error {
   margin: 0;
-  color: #a1180f;
+  color: var(--danger);
+}
+/* The dialog takes the focus when it opens; a ring around all of it says nothing. */
+.dialog:focus-visible {
+  outline: none;
 }

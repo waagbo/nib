@@ -1,3 +1,16 @@
+:root {
+  --page: #f3f5f9;
+  --surface: #fff;
+  --column: #e7ebf2;
+  --line: #d5dbe5;
+  --text: #1c2430;
+  --muted: #556074;
+  --accent: #2456c9;
+  --accent-dark: #1b449f;
+  --danger: #a1180f;
+  --radius: 8px;
+  --shadow: 0 1px 2px #1c243026, 0 0 0 1px #1c24300f;
+}
 * {
   box-sizing: border-box;
 }
@@ -5,14 +18,50 @@ body {
   margin: 0;
   font-family: system-ui, sans-serif;
   line-height: 1.4;
-  background: #f4f5f7;
-  color: #1c2430;
+  background: var(--page);
+  color: var(--text);
+}
+h1 {
+  font-size: 1.4rem;
+  line-height: 1.25;
+}
+a {
+  color: var(--accent);
 }
 input,
 button,
-select {
+select,
+textarea {
   font: inherit;
   /* Below 16px, phones zoom in on a focused field. */
   font-size: 1rem;
-  padding: 0.4rem 0.6rem;
+  padding: 0.4rem 0.7rem;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text);
+}
+button {
+  cursor: pointer;
+}
+button:hover:enabled {
+  border-color: var(--accent);
+}
+/* The button that sends a form is the main one. */
+form button:not([type]) {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: #fff;
+  font-weight: 600;
+}
+form button:not([type]):hover:enabled {
+  background: var(--accent-dark);
+}
+button:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+:focus-visible {
+  outline: 3px solid #6f9bff;
+  outline-offset: 1px;
 }
