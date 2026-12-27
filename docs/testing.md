@@ -27,10 +27,10 @@ Before a merge, run `npm test`. The type check, all API tests and all browser te
 
 | Part | API tests | Browser tests | By hand | Not covered |
 | ---- | --------- | ------------- | ------- | ----------- |
-| Browser app | | sign-up, login, logout, a session that ends, tabs in step, boards, lists, cards, drag by mouse, touch and keyboard, loading, empty and error states, unsaved text, unknown save results, long words | layout with long words | browsers other than Chromium, a real phone, screen readers, a server error other than 503 |
+| Browser app | | sign-up, login, logout, a session that ends, tabs in step, boards, lists, cards, rename, delete and reorder, a delete that waits for saves, things that another user deleted, drag by mouse, touch and keyboard, loading, empty and error states, unsaved text, unknown save results, long words | layout with long words | browsers other than Chromium, a real phone, screen readers, a server error other than 503 |
 | Server | security headers, JSON only, size limits, database down, slow, cut or read-only, time limits, two starts, `PORT`, `LOGIN_ATTEMPTS`, `TRUST_PROXY`, `SIGTERM` | built app starts and serves the screens | | `SIGINT`, a stop during a request, many users, a 500 error, a new migration on a database with data |
 | Accounts | sign-up, login, logout, session expiry and renewal, login pause, used email, same email at the same time, input errors, session cookie, only hashes stored, database failures at login and logout | sign-up, login and logout with their errors, the pause message | | equal answer times for a wrong password and an unknown email, the pause after a server restart |
-| Boards | member access, 401 and 404, new boards, lists and cards, card moves, changes at the same time, one snapshot for a read | boards, lists, cards and moves | | a board with many lists or cards |
+| Boards | member access, 401, 403 and 404, access before the body, new boards, lists and cards, rename and delete of boards and lists, list order, card moves, changes at the same time, one snapshot for a read, a database lost during a list reorder or delete | boards, lists, cards, moves, owner actions hidden from members | | a board with many lists or cards, a database lost during a rename or a board delete |
 
 ## Manual checks
 
@@ -42,4 +42,5 @@ When: a change to `src/web/styles.css` or to the structure of a screen.
 2. Click "Sign up", and sign up with a name of more than 60 characters without spaces.
 3. Create a board, a list and a card. Give each a name of the same kind.
 4. Open "My boards" and the board, which show the header, in a wide window, then in a window about 375 pixels wide. You can use the device mode of the browser.
-5. Look at each screen, or at a screenshot of it. The long words must break inside their boxes. No text can overlap or be cut off. The page must not scroll sideways, but the lists on a board can.
+5. On the board, also open the rename form of the board and of a list.
+6. Look at each screen, or at a screenshot of it. The long words must break inside their boxes. No text can overlap or be cut off. The page must not scroll sideways, but the lists on a board can.
