@@ -49,6 +49,11 @@ let users = 0;
 
 export async function signUp(page: Page, name = 'Ada', address = '/') {
   await page.goto(address);
+  return fillSignUp(page, name);
+}
+
+/** Signs up on the sign-up screen that is showing. */
+export async function fillSignUp(page: Page, name = 'Ada') {
   const email = `user${++users}-${process.pid}-${Date.now()}@example.com`;
   await page.getByLabel('Name').fill(name);
   await page.getByLabel('Email').fill(email);

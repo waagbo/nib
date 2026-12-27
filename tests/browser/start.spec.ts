@@ -89,3 +89,21 @@ for (const [name, value] of [
     expect(server.output()).toContain(`${name} must be`);
   });
 }
+
+for (const [value, trusted] of [
+  ['1', true],
+  ['0', false],
+  ['false', false],
+] as const) {
+  test(`with TRUST_PROXY=${value} the proxy is ${trusted ? '' : 'not '}believed`, async () => {
+    const db = await createTestDatabase();
+    const server = await runServer(db.url, { LOGIN_FAILURE_LIMIT: '1', TRUST_PROXY: value });
+    try {
+      expect(await wrongLogin(server.url)).toBe(401);
+      expect(await wrongLogin(server.url, '203.0.113.2')).toBe(trusted ? 401 : 429);
+    } finally {
+      await server.stop();
+      await db.drop();
+    }
+  });
+}

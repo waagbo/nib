@@ -68,6 +68,9 @@ export class BoardStore {
   }
 }
 
-export const boardStores = storesByKey((id) => new BoardStore(id));
+export const boardStores = storesByKey(
+  (id) => new BoardStore(id),
+  (board) => board.forget(),
+);
 
 export const hasUnsavedMoves = () => boardStores.all().some((board) => board.moves.get().unsaved.length > 0);

@@ -1,12 +1,12 @@
 import type { User } from '../../shared/api.js';
 import { request } from '../api.js';
 import { useForm } from '../forms.js';
-import { loggedIn, session } from '../session.js';
+import { startUserSession, session } from '../session.js';
 import { FormError } from '../states.js';
 
 export function SignUp() {
   const form = useForm('signup', async ({ name, email, password }) => {
-    loggedIn(await request<User>('POST', '/api/signup', { name, email, password }));
+    startUserSession(await request<User>('POST', '/api/signup', { name, email, password }));
   });
   return (
     <main>

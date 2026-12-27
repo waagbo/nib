@@ -32,10 +32,10 @@ export function client(baseUrl: string) {
 export type Client = ReturnType<typeof client>;
 
 let users = 0;
-export async function signedUp(baseUrl: string, name = 'Ada') {
+export async function signedUp(baseUrl: string, name = 'Ada', email = `User${++users}-${Date.now()}@Example.com`) {
   const http = client(baseUrl);
-  const email = `user${++users}-${Date.now()}@example.com`;
-  const res = await http.post('/api/signup', { name, email, password: 'correct horse' });
+  const password = 'correct horse';
+  const res = await http.post('/api/signup', { name, email, password });
   if (res.status !== 201) throw new Error(`sign-up failed: ${res.status} ${res.text}`);
-  return http;
+  return { ...http, user: res.body as { id: string; name: string; email: string }, password };
 }

@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { startServer, type RunningServer } from '../../src/server/server.js';
 import { createTestDatabase } from '../database.js';
-import { client } from './client.js';
+import { client, signedUp } from './client.js';
 
 let db: Awaited<ReturnType<typeof createTestDatabase>>;
 let server: RunningServer;
@@ -16,13 +16,10 @@ afterAll(async () => {
   await db.drop();
 });
 
-let users = 0;
-/** A user who has signed up and then left, so that nothing is logged in. */
+/** A user who has signed up. The tests log in with clients of their own. */
 async function user() {
-  const email = `Login${++users}@Example.com`;
-  const res = await client(server.url).post('/api/signup', { name: 'Ada', email, password: 'correct horse' });
-  expect(res.status).toBe(201);
-  return { ...(res.body as { id: string; name: string; email: string }), password: 'correct horse' };
+  const { user, password } = await signedUp(server.url);
+  return { ...user, password };
 }
 
 const login = (email: unknown, password: unknown, http = client(server.url)) =>
@@ -37,6 +34,13 @@ describe('login', () => {
     expect(res.body).toEqual({ id, name: 'Ada', email });
     expect((await http.get('/api/me')).body).toEqual(res.body);
     expect(res.headers.get('set-cookie')).toMatch(/; Max-Age=2592000.*; HttpOnly.*; SameSite=Lax/);
+  });
+
+  test('accepts an email of 254 characters', async () => {
+    const email = `${'a'.repeat(249)}@b.se`;
+    expect(email).toHaveLength(254);
+    await signedUp(server.url, 'Ada', email);
+    expect((await login(email, 'correct horse')).status).toBe(200);
   });
 
   test('gives the same 401 for a wrong email and a wrong password', async () => {
@@ -85,6 +89,26 @@ describe('logout', () => {
     await login(email, 'correct horse', there);
     await here.post('/api/logout');
     expect((await there.get('/api/me')).status).toBe(200);
+  });
+
+  test('for another user than the cookie is of deletes nothing and keeps the cookie', async () => {
+    const [ada, other] = [await user(), await user()];
+    const http = client(server.url);
+    await login(other.email, 'correct horse', http);
+
+    const out = await http.request('POST', '/api/logout', undefined, { 'x-user-id': ada.id });
+    expect(out.status).toBe(204);
+    expect(out.headers.get('set-cookie')).toBeNull();
+    expect((await http.get('/api/me')).body.id).toBe(other.id);
+  });
+
+  test('for the user of the cookie ends that session', async () => {
+    const ada = await user();
+    const http = client(server.url);
+    await login(ada.email, 'correct horse', http);
+    const out = await http.request('POST', '/api/logout', undefined, { 'x-user-id': ada.id });
+    expect(out.headers.get('set-cookie')).toMatch(/^session=;/);
+    expect((await http.get('/api/me')).status).toBe(401);
   });
 
   test('answers 204 without a session, so it can be tried again', async () => {

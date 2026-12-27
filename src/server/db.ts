@@ -13,9 +13,13 @@ pg.types.setTypeParser(pg.types.builtins.DATE, (value) => value);
 
 export type Transaction = Pick<pg.ClientBase, 'query'>;
 
+type RunTransaction = <T>(work: (tx: Transaction) => Promise<T>) => Promise<T>;
+
 export interface Database {
   /** Runs `work` in one transaction: all of it is saved, or none of it. */
-  transaction<T>(work: (tx: Transaction) => Promise<T>): Promise<T>;
+  transaction: RunTransaction;
+  /** For a request that needs several transactions: they share the time one request may take. */
+  forRequest(): RunTransaction;
   close(): Promise<void>;
 }
 
@@ -84,27 +88,37 @@ export function openDatabase(connectionString: string): Database {
     }
   }
 
+  function transactionBefore<T>(expiresAt: number, work: (tx: Transaction) => Promise<T>) {
+    return new Promise<T>((resolve, reject) => {
+      const left = expiresAt - Date.now();
+      if (left <= 0) return reject(new DatabaseUnavailable());
+      let client: pg.PoolClient | undefined;
+      let expired = false;
+      const deadline = setTimeout(() => {
+        expired = true;
+        reject(new DatabaseUnavailable());
+        if (client) cutOff(client);
+      }, left);
+      run(work, (connected) => {
+        if (!expired) client = connected;
+        return !expired;
+      })
+        .then(resolve, reject)
+        .finally(() => {
+          clearTimeout(deadline);
+          client = undefined;
+        });
+    });
+  }
+
+  const forRequest = (): RunTransaction => {
+    const expiresAt = Date.now() + REQUEST_DEADLINE_MS;
+    return (work) => transactionBefore(expiresAt, work);
+  };
+
   return {
-    transaction(work) {
-      return new Promise((resolve, reject) => {
-        let client: pg.PoolClient | undefined;
-        let expired = false;
-        const deadline = setTimeout(() => {
-          expired = true;
-          reject(new DatabaseUnavailable());
-          if (client) cutOff(client);
-        }, REQUEST_DEADLINE_MS);
-        run(work, (connected) => {
-          if (!expired) client = connected;
-          return !expired;
-        })
-          .then(resolve, reject)
-          .finally(() => {
-            clearTimeout(deadline);
-            client = undefined;
-          });
-      });
-    },
+    transaction: (work) => forRequest()(work),
+    forRequest,
     close: () => pool.end(),
   };
 }

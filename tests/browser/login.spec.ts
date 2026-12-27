@@ -9,6 +9,7 @@ import {
   drag,
   expect,
   expectCards,
+  fillSignUp,
   list,
   runServer,
   signUp,
@@ -34,6 +35,8 @@ async function logOut(page: Page) {
   await expect(loginHeading(page)).toBeVisible();
 }
 
+const notSaved = 'Not saved, because you were not logged in. Try again.';
+
 /** Ends the session as logging out in another tab would: this page is not told. */
 async function endSession(page: Page) {
   expect((await page.request.post('/api/logout')).status()).toBe(204);
@@ -55,11 +58,7 @@ async function onLoginScreen(page: Page) {
 /** Signs up another user from the login screen, in the same tab. */
 async function signUpHere(page: Page, name: string) {
   await page.getByRole('button', { name: 'Sign up instead' }).click();
-  await page.getByLabel('Name').fill(name);
-  await page.getByLabel('Email').fill(`${name}-${process.pid}-${Date.now()}@example.com`);
-  await page.getByLabel(/^Password/).fill('correct horse');
-  await page.getByRole('button', { name: 'Sign up' }).click();
-  await expect(page.getByRole('heading', { name: 'My boards' })).toBeVisible();
+  await fillSignUp(page, name);
 }
 
 /** Answers which dialogs the browser shows from now on, and accepts or dismisses them. */
@@ -230,6 +229,49 @@ test.describe('logout', () => {
     await logOut(page);
   });
 
+  test('keeps the login screen calm when a save is refused during it, and says so if it fails', async ({ page }) => {
+    await signUp(page);
+    await createBoard(page);
+    await addList(page, 'To do');
+    dialogs(page, () => true);
+    let save: Route | undefined;
+    let logout: Route | undefined;
+    await page.route('**/api/lists/*/cards', (route) => void (save = route));
+    await page.route('**/api/logout', (route) => void (logout = route));
+    const field = list(page, 'To do').getByLabel('Card title');
+    await field.fill('Held');
+    await field.press('Enter');
+    await expect.poll(() => !!save).toBe(true);
+    await logOutButton(page).click();
+    await expect.poll(() => !!logout).toBe(true);
+
+    await save!.fulfill({ status: 401, json: { error: 'You are not logged in.' } });
+    await expect(list(page, 'To do').getByRole('alert')).toHaveText(notSaved);
+    await expect(loginHeading(page)).toHaveCount(0);
+    await logout!.fulfill({ status: 503, json: { error: 'The database is not available.' } });
+    await expect(page.getByRole('alert').filter({ hasText: 'log out' })).toBeVisible();
+    await expect(field).toHaveValue('Held');
+    await expect(list(page, 'To do').getByRole('alert')).toHaveText(notSaved);
+
+    await page.unrouteAll();
+    await logOut(page);
+    await expect(page.getByText('Your session has ended.')).toHaveCount(0);
+  });
+
+  test('after another tab logged another user in, leaves that user logged in', async ({ page }) => {
+    await signUp(page);
+    const otherTab = await page.context().newPage();
+    await otherTab.goto('/');
+    await logOut(otherTab);
+    await signUpHere(otherTab, 'Grace');
+
+    await logOut(page);
+    await otherTab.reload();
+    await expect(logOutButton(otherTab)).toBeVisible();
+    await expect(otherTab.getByText('Grace')).toBeVisible();
+    await otherTab.close();
+  });
+
   test('with the server gone says so', async ({ page }) => {
     const db = await createTestDatabase();
     const server = await runServer(db.url);
@@ -268,7 +310,7 @@ test.describe('when the session ends while a screen is open', () => {
     await expect(page.getByRole('heading', { name: 'Work' })).toBeVisible();
     await expect(page.getByLabel('List name')).toHaveValue('Later');
     await expect(list(page, 'To do').getByLabel('Card title')).toHaveValue('Unsaved card');
-    await expect(page.getByRole('alert')).toHaveCount(0);
+    await expect(page.getByRole('alert')).toHaveText(notSaved);
     await list(page, 'To do').getByRole('button', { name: 'Add card' }).click();
     await expectCards(page, 'To do', ['Unsaved card']);
   });
@@ -376,6 +418,7 @@ test.describe('when the session ends while a screen is open', () => {
     await page.getByRole('link', { name: 'Work' }).click();
     await expect(list(page, 'To do').getByRole('button', { name: 'Add card' })).toBeEnabled();
     await expect(list(page, 'To do').getByLabel('Card title')).toHaveValue('Held');
+    await expect(list(page, 'To do').getByRole('alert')).toHaveText(notSaved);
     await expect(logOutButton(page)).toBeVisible();
   });
 });

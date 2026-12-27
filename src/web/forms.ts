@@ -50,8 +50,10 @@ export function useForm(key: string, save: (values: Record<string, string>, id: 
       form.set({ saving: false, values, attempt: undefined });
     } catch (error) {
       let message = 'Something went wrong.';
-      // Nothing to say on the form when the login screen is about to show.
-      if (error instanceof RequestFailed) message = error.needsLogin ? '' : error.message;
+      // Said also when the login screen shows: this is read after logging in again.
+      if (error instanceof RequestFailed) {
+        message = error.needsLogin ? 'Not saved, because you were not logged in. Try again.' : error.message;
+      }
       // The id belongs to something else, so the next try needs another.
       const taken = error instanceof RequestFailed && error.status === 409;
       form.set({ saving: false, error: message, ...(taken && { attempt: undefined }) });

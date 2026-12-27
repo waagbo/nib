@@ -5,7 +5,7 @@ import type { User } from '../shared/api.js';
 import type { Database, Transaction } from './db.js';
 import { HttpError } from './errors.js';
 import { field, requiredText } from './input.js';
-import { countAttempt, takeBackAttempt } from './loginLimit.js';
+import { countAttempt, forgetAttempt, markFailed } from './loginLimit.js';
 
 const COOKIE = 'session';
 /** The longest address that mail can be sent to. */
@@ -52,6 +52,12 @@ function setSessionCookie(request: FastifyRequest, reply: FastifyReply, token: s
   reply.setCookie(COOKIE, token, { ...cookieOptions(request), maxAge: SESSION_SECONDS });
 }
 
+/** Whether the request is for this user: it need not say whom it is for. */
+function isFor(request: FastifyRequest, userId: string) {
+  const expectedUserId = request.headers['x-user-id'];
+  return expectedUserId === undefined || expectedUserId === userId;
+}
+
 /**
  * Who is asking. Answers 401 without a live session, and also when the request says it is for
  * another user: tabs share the cookie, so another may have logged someone else in.
@@ -64,8 +70,7 @@ export async function requireUser(tx: Transaction, request: FastifyRequest): Pro
         WHERE sessions.token_hash = $1 AND sessions.expires_at > now()`,
       [hashToken(token)],
     );
-    const meant = request.headers['x-user-id'];
-    if (rows[0] && (meant === undefined || meant === rows[0].id)) return rows[0];
+    if (rows[0] && isFor(request, rows[0].id)) return rows[0];
   }
   throw new HttpError(401, 'You are not logged in.');
 }
@@ -123,7 +128,8 @@ export function accountRoutes(app: FastifyInstance, db: Database, loginFailureLi
     // No user has a longer one.
     if ([...email].length > MAX_EMAIL) throw wrong();
 
-    const { attempt, found } = await db.transaction(async (tx) => {
+    const transaction = db.forRequest();
+    const { attempt, found } = await transaction(async (tx) => {
       const attempt = await countAttempt(tx, email, request.ip, loginFailureLimit);
       const { rows } = await tx.query<User & { passwordHash: string }>(
         'SELECT id, name, email, password_hash AS "passwordHash" FROM users WHERE lower(email) = lower($1)',
@@ -133,11 +139,19 @@ export function accountRoutes(app: FastifyInstance, db: Database, loginFailureLi
     });
     // Hashing takes a while, so it happens while no database connection is held.
     const matches = await passwordMatches(password, found?.passwordHash ?? (await nobodysHash));
-    if (!found || !matches) throw wrong();
+    if (!found || !matches) {
+      await transaction((tx) => markFailed(tx, attempt));
+      throw wrong();
+    }
 
-    const token = await db.transaction(async (tx) => {
-      await takeBackAttempt(tx, attempt);
+    const token = await transaction(async (tx) => {
+      await forgetAttempt(tx, attempt);
       return startSession(tx, found.id);
+    }).catch(async (error) => {
+      // The password was right, so this was no failed login. If this cannot be saved either, the
+      // attempt stops counting by itself.
+      await transaction((tx) => forgetAttempt(tx, attempt)).catch(() => {});
+      throw error;
     });
     setSessionCookie(request, reply, token);
     const user: User = { id: found.id, name: found.name, email: found.email };
@@ -146,10 +160,19 @@ export function accountRoutes(app: FastifyInstance, db: Database, loginFailureLi
 
   app.post('/api/logout', async (request, reply) => {
     const token = request.cookies[COOKIE];
-    if (token) {
-      await db.transaction((tx) => tx.query('DELETE FROM sessions WHERE token_hash = $1', [hashToken(token)]));
-    }
-    reply.clearCookie(COOKIE, cookieOptions(request));
+    const ofAnother =
+      token !== undefined &&
+      (await db.transaction(async (tx) => {
+        const { rows } = await tx.query<{ userId: string }>(
+          'SELECT user_id AS "userId" FROM sessions WHERE token_hash = $1',
+          [hashToken(token)],
+        );
+        // Another tab has logged someone else in since: this logout is not theirs.
+        if (rows[0] && !isFor(request, rows[0].userId)) return true;
+        await tx.query('DELETE FROM sessions WHERE token_hash = $1', [hashToken(token)]);
+        return false;
+      }));
+    if (!ofAnother) reply.clearCookie(COOKIE, cookieOptions(request));
     return reply.code(204).send();
   });
 

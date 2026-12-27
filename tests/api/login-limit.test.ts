@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { startServer, type RunningServer } from '../../src/server/server.js';
 import { createTestDatabase } from '../database.js';
-import { client } from './client.js';
+import { client, signedUp } from './client.js';
 
 let db: Awaited<ReturnType<typeof createTestDatabase>>;
 let server: RunningServer;
@@ -16,13 +16,7 @@ afterAll(async () => {
   await db.drop();
 });
 
-let users = 0;
-async function user() {
-  const email = `limit${++users}@example.com`;
-  const res = await client(server.url).post('/api/signup', { name: 'Ada', email, password: 'correct horse' });
-  expect(res.status).toBe(201);
-  return email;
-}
+const user = async () => (await signedUp(server.url)).user.email;
 
 const login = (email: string, password = 'wrong horse', url = server.url) =>
   client(url).post('/api/login', { email, password });
@@ -72,8 +66,17 @@ describe('after 10 failed logins in 15 minutes', () => {
   ])('a failure %s old: the next answer is %i', async (age, status) => {
     const email = await user();
     await fail(10, email);
-    await db.sql(`UPDATE login_failures SET failed_at = now() - interval '${age}'`);
+    await db.sql(`UPDATE login_failures SET attempted_at = now() - interval '${age}'`);
     expect((await login(email)).status).toBe(status);
+  });
+
+  test('rows that no longer count are removed', async () => {
+    const email = await user();
+    await fail(2, email);
+    await db.sql(`UPDATE login_failures SET attempted_at = now() - interval '15 minutes'`);
+    await fail(1, await user());
+    // Nothing in the API shows the table, so this once the test looks at it.
+    expect((await db.sql('SELECT count(*)::int AS count FROM login_failures')).rows).toEqual([{ count: 1 }]);
   });
 
   test('parallel failed logins cannot get past the limit', async () => {

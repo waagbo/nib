@@ -3,7 +3,7 @@ export class RequestFailed extends Error {
   constructor(
     readonly status: number,
     message: string,
-    /** Refused because there is no session, which the login screen takes care of. */
+    /** Refused because there is no session. */
     readonly needsLogin = false,
   ) {
     super(message);
@@ -13,7 +13,8 @@ export class RequestFailed extends Error {
 /** Longer than the server allows itself, so its own error arrives first. */
 const TIMEOUT_MS = 10_000;
 
-let login = 0;
+/** Which login this is, counted from the page load. */
+let loginNumber = 0;
 let sessionEnded = () => {};
 
 /** Called when the server says that the user is no longer logged in. */
@@ -25,12 +26,12 @@ let userId: string | undefined;
 export const requestsFor = (id: string | undefined) => void (userId = id);
 
 /** A new login: what was asked before it says nothing about it. */
-export const newLogin = () => void login++;
+export const startNewLogin = () => void loginNumber++;
 
 export async function request<T>(method: 'GET' | 'POST', path: string, body?: unknown): Promise<T> {
   const abort = new AbortController();
   const timer = setTimeout(() => abort.abort(), TIMEOUT_MS);
-  const askedDuring = login;
+  const askedInLogin = loginNumber;
   try {
     const response = await fetch(path, {
       method,
@@ -47,7 +48,7 @@ export async function request<T>(method: 'GET' | 'POST', path: string, body?: un
     if (response.ok && json !== undefined) return json as T;
     // For a login, 401 means a wrong email or password.
     const needsLogin = response.status === 401 && path !== '/api/login';
-    if (needsLogin && askedDuring === login) sessionEnded();
+    if (needsLogin && askedInLogin === loginNumber) sessionEnded();
     const message = json?.error ?? 'The server gave an answer that could not be read.';
     throw new RequestFailed(response.status, message, needsLogin);
   } catch (error) {

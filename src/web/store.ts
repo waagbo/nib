@@ -24,9 +24,21 @@ export class Store<S> {
 
 export const useStore = <S>(store: Store<S>) => useSyncExternalStore(store.subscribe, store.get);
 
-/** Stores made on demand, one for each key. */
-export function storesByKey<T>(make: (key: string) => T) {
+const forgetters: (() => void)[] = [];
+
+/** Empties every store made by `storesByKey`, for when what is in them belongs to someone who left. */
+export const forgetAllStores = () => forgetters.forEach((forget) => forget());
+
+/**
+ * Stores made on demand, one for each key. They hold what belongs to the user, so all are emptied
+ * together. `onForget` stops what a store still has under way.
+ */
+export function storesByKey<T>(make: (key: string) => T, onForget?: (store: T) => void) {
   const stores = new Map<string, T>();
+  forgetters.push(() => {
+    if (onForget) stores.forEach(onForget);
+    stores.clear();
+  });
   return {
     get(key: string) {
       let store = stores.get(key);
@@ -35,6 +47,5 @@ export function storesByKey<T>(make: (key: string) => T) {
     },
     all: () => [...stores.values()],
     delete: (key: string) => void stores.delete(key),
-    clear: () => stores.clear(),
   };
 }

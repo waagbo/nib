@@ -1,7 +1,7 @@
 import { afterAll, afterEach, beforeAll, describe, expect, test } from 'vitest';
 import { startServer, type RunningServer } from '../../src/server/server.js';
 import { createTestDatabase } from '../database.js';
-import { client } from './client.js';
+import { client, signedUp } from './client.js';
 import { databaseProxy } from './proxy.js';
 
 let db: Awaited<ReturnType<typeof createTestDatabase>>;
@@ -14,21 +14,29 @@ beforeAll(async () => {
   server = await startServer({ databaseUrl: proxy.url, port: 0, loginFailureLimit: 2 });
   await server.ready;
 });
-afterEach(() => proxy.up());
+afterEach(async () => {
+  proxy.up();
+  await db.sql('DROP TRIGGER IF EXISTS fault ON sessions');
+  await db.sql('DROP TRIGGER IF EXISTS fault ON login_failures');
+});
 afterAll(async () => {
   await server.close();
   await proxy.close();
   await db.drop();
 });
 
-let users = 0;
 async function loggedIn() {
-  const email = `fault${++users}@example.com`;
-  const http = client(server.url);
-  const res = await http.post('/api/signup', { name: 'Ada', email, password: 'correct horse' });
-  expect(res.status).toBe(201);
-  const login = (password = 'correct horse') => client(server.url).post('/api/login', { email, password });
+  const http = await signedUp(server.url);
+  const login = (password = http.password) =>
+    client(server.url).post('/api/login', { email: http.user.email, password });
   return { http, login };
+}
+
+/** Makes every new row of the table run `body` in the database first. */
+async function onInsert(table: 'login_failures' | 'sessions', body: string) {
+  await db.sql(`CREATE OR REPLACE FUNCTION fault_${table}() RETURNS trigger LANGUAGE plpgsql
+    AS $$ BEGIN ${body}; RETURN NEW; END $$`);
+  await db.sql(`CREATE TRIGGER fault BEFORE INSERT ON ${table} FOR EACH ROW EXECUTE FUNCTION fault_${table}()`);
 }
 
 const unavailable = { error: expect.any(String) };
@@ -87,6 +95,41 @@ describe('login when the database fails', () => {
     } finally {
       await db.sql(`ALTER TABLE login_failures DROP CONSTRAINT fault`);
     }
+  });
+});
+
+describe('a right password that could not be logged in', () => {
+  test('is not counted as a failed login', async () => {
+    const { login } = await loggedIn();
+    await onInsert('sessions', `RAISE EXCEPTION 'boom'`);
+    // As many as the limit, which is 2 here, and one more.
+    for (let i = 0; i < 3; i++) expect((await login()).status).toBe(500);
+    await db.sql('DROP TRIGGER fault ON sessions');
+    expect((await login()).status).toBe(200);
+    expect((await login('wrong horse')).status).toBe(401);
+  });
+
+  test('stops counting also when the database was gone and it could not be taken back', async () => {
+    const { http, login } = await loggedIn();
+    for (let i = 0; i < 2; i++) {
+      proxy.cutBefore('INSERT INTO sessions');
+      expect((await login()).status).toBe(503);
+      await recovers(() => http.get('/api/me'));
+    }
+    expect((await login()).status).toBe(200);
+  });
+});
+
+describe('the 5 seconds a login may take of the database', () => {
+  test('are for the whole request, not for each step of it', async () => {
+    const { login } = await loggedIn();
+    await onInsert('login_failures', 'PERFORM pg_sleep(3)');
+    await onInsert('sessions', 'PERFORM pg_sleep(3)');
+    const started = Date.now();
+    const res = await login();
+    expect(Date.now() - started).toBeLessThan(5_800);
+    expect(res.status).toBe(503);
+    expect(res.headers.get('set-cookie')).toBeNull();
   });
 });
 

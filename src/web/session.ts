@@ -4,12 +4,11 @@
  * forgotten on logout or when another user logs in.
  */
 import type { User } from '../shared/api.js';
-import { RequestFailed, newLogin, request, requestsFor, whenSessionEnds } from './api.js';
-import { boardStores } from './boardStore.js';
+import { RequestFailed, startNewLogin, request, requestsFor, whenSessionEnds } from './api.js';
 import { forms } from './forms.js';
-import { Resource, resources } from './resource.js';
+import { Resource } from './resource.js';
 import { navigate } from './router.js';
-import { Store } from './store.js';
+import { Store, forgetAllStores } from './store.js';
 
 export const me = new Resource<User>('/api/me');
 
@@ -30,15 +29,12 @@ whenSessionEnds(() => {
 });
 
 function forgetEverything() {
-  forms.clear();
-  boardStores.all().forEach((board) => board.forget());
-  boardStores.clear();
-  resources.clear();
+  forgetAllStores();
   navigate('/');
 }
 
-export function loggedIn(user: User) {
-  newLogin();
+export function startUserSession(user: User) {
+  startNewLogin();
   const before = me.get().data;
   if (before && before.id !== user.id) forgetEverything();
   forms.delete('signup');
@@ -57,7 +53,7 @@ export async function logOut() {
     return;
   }
   // Answers still on their way belong to the session that is gone.
-  newLogin();
+  startNewLogin();
   forgetEverything();
   me.set({ data: undefined, loading: false, failure: new RequestFailed(401, 'You are not logged in.') });
   session.set({ loggingOut: false, ended: false, entry: 'login' });
