@@ -1,6 +1,7 @@
 // Stop on a signal from the first moment: in a container this process is number 1,
 // which a signal without a handler does not end. So the app is loaded below, not
-// imported above, and there is nothing to close until it listens.
+// imported above. Before it listens, an exit needs no close: no request is served,
+// and PostgreSQL rolls back a migration that is cut off.
 let close = async (): Promise<unknown> => undefined;
 for (const signal of ["SIGINT", "SIGTERM"]) {
   process.once(signal, () => void close().then(() => process.exit(0)));

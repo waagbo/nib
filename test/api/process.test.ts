@@ -32,7 +32,7 @@ function start(env: Record<string, string>, nodeOptions: string[] = []) {
   return { exit, output: () => output };
 }
 
-test("without PORT it listens on 3000, and SIGTERM ends it cleanly", async () => {
+test.each(["SIGTERM", "SIGINT"] as const)("without PORT it listens on 3000, and %s ends it cleanly", async (signal) => {
   const server = start({ DATABASE_URL: database.url });
 
   await vi.waitFor(() => expect(server.output()).toMatch(/Server listening at http:\/\/[\d.]+:3000"/), {
@@ -41,7 +41,7 @@ test("without PORT it listens on 3000, and SIGTERM ends it cleanly", async () =>
   await vi.waitFor(async () => expect((await fetch("http://127.0.0.1:3000/api/me")).status).toBe(401), {
     timeout: 10_000,
   });
-  child!.kill("SIGTERM");
+  child!.kill(signal);
 
   expect(await server.exit).toEqual({ code: 0, signal: null });
 });
