@@ -18,6 +18,8 @@ type RunTransaction = <T>(work: (tx: Transaction) => Promise<T>) => Promise<T>;
 export interface Database {
   /** Runs `work` in one transaction: all of it is saved, or none of it. */
   transaction: RunTransaction;
+  /** A transaction that only reads, and sees everything as it was at one moment. */
+  snapshot: RunTransaction;
   /** For a request that needs several transactions: they share the time one request may take. */
   forRequest(): RunTransaction;
   close(): Promise<void>;
@@ -49,7 +51,7 @@ export function openDatabase(connectionString: string): Database {
   // An idle connection that drops is replaced by the pool. Without a listener it ends the process.
   pool.on('error', () => {});
 
-  async function run<T>(work: (tx: Transaction) => Promise<T>, started: (client: pg.PoolClient) => boolean) {
+  async function run<T>(work: (tx: Transaction) => Promise<T>, started: (client: pg.PoolClient) => boolean, begin: string) {
     let client: pg.PoolClient;
     try {
       client = await pool.connect();
@@ -68,7 +70,7 @@ export function openDatabase(connectionString: string): Database {
     socketOf(client).once('close', lost);
     let broken = false;
     try {
-      await client.query('BEGIN');
+      await client.query(begin);
       const result = await work(client);
       await client.query('COMMIT');
       return result;
@@ -88,7 +90,7 @@ export function openDatabase(connectionString: string): Database {
     }
   }
 
-  function transactionBefore<T>(expiresAt: number, work: (tx: Transaction) => Promise<T>) {
+  function transactionBefore<T>(expiresAt: number, work: (tx: Transaction) => Promise<T>, begin = 'BEGIN') {
     return new Promise<T>((resolve, reject) => {
       const left = expiresAt - Date.now();
       if (left <= 0) return reject(new DatabaseUnavailable());
@@ -102,7 +104,7 @@ export function openDatabase(connectionString: string): Database {
       run(work, (connected) => {
         if (!expired) client = connected;
         return !expired;
-      })
+      }, begin)
         .then(resolve, reject)
         .finally(() => {
           clearTimeout(deadline);
@@ -118,6 +120,8 @@ export function openDatabase(connectionString: string): Database {
 
   return {
     transaction: (work) => forRequest()(work),
+    snapshot: (work) =>
+      transactionBefore(Date.now() + REQUEST_DEADLINE_MS, work, 'BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY'),
     forRequest,
     close: () => pool.end(),
   };

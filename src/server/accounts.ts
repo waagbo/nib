@@ -9,7 +9,7 @@ import { countAttempt, forgetAttempt, markFailed } from './loginLimit.js';
 
 const COOKIE = 'session';
 /** The longest address that mail can be sent to. */
-export const MAX_EMAIL = 254;
+const MAX_EMAIL = 254;
 const SESSION_SECONDS = 30 * 24 * 60 * 60;
 const SCRYPT = { N: 2 ** 14, r: 8, p: 1 };
 
@@ -83,6 +83,15 @@ export async function findUsers(tx: Transaction, ids: string[]): Promise<User[]>
   return rows;
 }
 
+const tooLong = () => new HttpError(400, 'That email is too long.');
+
+/** The email in a request body, trimmed. No user can have a longer one than allowed here. */
+export function readEmail(body: unknown, missing: string, onTooLong: () => HttpError = tooLong) {
+  const email = requiredText(body, 'email', missing);
+  if ([...email].length > MAX_EMAIL) throw onTooLong();
+  return email;
+}
+
 export async function findUserByEmail(tx: Transaction, email: string): Promise<User | undefined> {
   const { rows } = await tx.query<User>('SELECT id, name, email FROM users WHERE lower(email) = lower($1)', [email]);
   return rows[0];
@@ -91,9 +100,8 @@ export async function findUserByEmail(tx: Transaction, email: string): Promise<U
 export function accountRoutes(app: FastifyInstance, db: Database, loginFailureLimit: number) {
   app.post('/api/signup', async (request, reply) => {
     const name = requiredText(request.body, 'name', 'Enter your name.');
-    const email = requiredText(request.body, 'email', 'Enter a valid email address.');
+    const email = readEmail(request.body, 'Enter a valid email address.');
     if (!/^[^\s@]+@[^\s@]+$/.test(email)) throw new HttpError(400, 'Enter a valid email address.');
-    if ([...email].length > MAX_EMAIL) throw new HttpError(400, 'That email is too long.');
     const password = field(request.body, 'password');
     if (typeof password !== 'string' || [...password].length < 8) {
       throw new HttpError(400, 'The password needs at least 8 characters.');
@@ -122,16 +130,12 @@ export function accountRoutes(app: FastifyInstance, db: Database, loginFailureLi
   });
 
   app.post('/api/login', async (request, reply) => {
-    const typedEmail = field(request.body, 'email');
     const password = field(request.body, 'password');
-    const email = typeof typedEmail === 'string' ? typedEmail.trim() : '';
-    // PostgreSQL cannot store a NUL character.
-    if (!email || email.includes('\0') || typeof password !== 'string' || !password) {
-      throw new HttpError(400, 'Enter your email and password.');
-    }
+    const missing = 'Enter your email and password.';
+    if (typeof password !== 'string' || !password) throw new HttpError(400, missing);
     const wrong = () => new HttpError(401, 'Wrong email or password.');
-    // No user has a longer one.
-    if ([...email].length > MAX_EMAIL) throw wrong();
+    // No user has an email that is too long.
+    const email = readEmail(request.body, missing, wrong);
 
     const transaction = db.forRequest();
     const { attempt, found } = await transaction(async (tx) => {

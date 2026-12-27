@@ -18,6 +18,18 @@ afterAll(async () => {
   await db.drop();
 });
 
+/** Resolves when this many statements in the database are waiting for a lock. */
+const waiting = (count: number) =>
+  expect
+    .poll(async () => {
+      const { rows } = await db.sql(
+        `SELECT count(*)::int AS count FROM pg_stat_activity
+          WHERE datname = current_database() AND wait_event_type = 'Lock'`,
+      );
+      return rows[0].count;
+    })
+    .toBe(count);
+
 /** A board of Ada's, and Bob, who is not on it yet. */
 async function setup() {
   const owner = await signedUp(server.url, 'Ada');
@@ -138,9 +150,10 @@ describe('removing a member', () => {
     expect((await bob.get('/api/boards')).body).toEqual([]);
   });
 
-  test('the owner cannot be removed', async () => {
+  test.each(['as it is', 'in capitals'])('the owner cannot be removed, with the id %s', async (how) => {
     const { owner, board, members } = await withBob();
-    const res = await owner.request('DELETE', `${members}/${owner.user.id}`);
+    const id = how === 'in capitals' ? owner.user.id.toUpperCase() : owner.user.id;
+    const res = await owner.request('DELETE', `${members}/${id}`);
     expect([res.status, res.body]).toEqual([409, { error: 'The owner cannot be removed.' }]);
     expect(await names(owner, board.id)).toEqual(['Ada', 'Bob']);
   });
@@ -160,16 +173,6 @@ describe('a change sent while the removal happens', () => {
     }[kind] as [string, unknown];
 
     const holder = await db.session();
-    const waiting = (count: number) =>
-      expect
-        .poll(async () => {
-          const { rows } = await db.sql(
-            `SELECT count(*)::int AS count FROM pg_stat_activity
-              WHERE datname = current_database() AND wait_event_type = 'Lock'`,
-          );
-          return rows[0].count;
-        })
-        .toBe(count);
     try {
       await holder.query('BEGIN');
       await holder.query('SELECT 1 FROM boards WHERE id = $1 FOR UPDATE', [board.id]);
@@ -186,6 +189,32 @@ describe('a change sent while the removal happens', () => {
     }
     const after = await readBoard(owner, board.id);
     expect(after.lists).toEqual(before.lists);
+  });
+});
+
+describe('a board read while the removal happens', () => {
+  test('shows nothing that was added after the removal', async () => {
+    const { owner, bob, board, members } = await setup();
+    await owner.post(members, { email: bob.user.email });
+    const holder = await db.session();
+    try {
+      // Holds the read after its membership check, before it gets to the lists.
+      await holder.query('BEGIN');
+      await holder.query('LOCK TABLE lists IN ACCESS EXCLUSIVE MODE');
+      const read = bob.get(`/api/boards/${board.id}`);
+      await waiting(1);
+      // The API would wait for the same lock, so the removal and what follows it are done here.
+      await holder.query('DELETE FROM board_members WHERE board_id = $1 AND user_id = $2', [board.id, bob.user.id]);
+      await holder.query(`INSERT INTO lists (board_id, name, position) VALUES ($1, 'Secret', 2)`, [board.id]);
+      await holder.query('COMMIT');
+      const res = await read;
+      expect(res.status).toBe(200);
+      expect(res.body.lists.map((list: { name: string }) => list.name)).toEqual(['To do', 'Done']);
+      expect(res.body.members).toHaveLength(2);
+    } finally {
+      await holder.end();
+    }
+    expect((await bob.get(`/api/boards/${board.id}`)).status).toBe(404);
   });
 });
 

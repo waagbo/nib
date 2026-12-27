@@ -6,7 +6,7 @@
  */
 import type { FastifyInstance } from 'fastify';
 import type { Board, BoardContents, Card, List } from '../shared/api.js';
-import { MAX_EMAIL, findUserByEmail, findUsers, requireUser } from './accounts.js';
+import { findUserByEmail, findUsers, readEmail, requireUser } from './accounts.js';
 import type { Database, Transaction } from './db.js';
 import { HttpError, IdTaken } from './errors.js';
 import { field, isId, optionalId, requiredText } from './input.js';
@@ -173,8 +173,9 @@ export function boardRoutes(app: FastifyInstance, db: Database) {
     return reply.code(201).send(board);
   });
 
+  // Several reads: with one snapshot, nothing added after a removal reaches the one removed.
   app.get<ById>('/api/boards/:id', (request) =>
-    db.transaction(async (tx) => {
+    db.snapshot(async (tx) => {
       const user = await requireUser(tx, request);
       return boardContents(tx, await openBoard(tx, user.id, request.params.id));
     }),
@@ -184,8 +185,7 @@ export function boardRoutes(app: FastifyInstance, db: Database) {
     const member = await db.transaction(async (tx) => {
       const user = await requireUser(tx, request);
       const board = await openBoardAsOwner(tx, user.id, request.params.id);
-      const email = requiredText(request.body, 'email', 'Enter an email address.');
-      if ([...email].length > MAX_EMAIL) throw new HttpError(400, 'That email is too long.');
+      const email = readEmail(request.body, 'Enter an email address.');
       const invited = await findUserByEmail(tx, email);
       if (!invited) throw new HttpError(404, 'No user with that email.');
       const added = await tx.query(
