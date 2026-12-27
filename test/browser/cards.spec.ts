@@ -89,6 +89,9 @@ test.describe("opening a card", () => {
     await page.keyboard.press("Enter");
     await expect(page.getByText(/^(Picked up one|one is at place)/)).toBeAttached();
     await expect(dialog(page)).toHaveCount(0);
+    // dnd-kit starts to listen for Escape in a timer of its own, after it has
+    // announced the pick-up. A timer set after that one fires after it.
+    await page.evaluate(() => new Promise((resolve) => setTimeout(resolve)));
     await page.keyboard.press("Escape");
     // The drag library sees to the focus as it ends; move it only after that.
     await expect(page.getByText("Stopped moving one.")).toBeAttached();

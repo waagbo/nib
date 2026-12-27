@@ -13,6 +13,7 @@ import {
   logIn,
   newEmail,
   openBoard,
+  showMembers,
   test,
   unavailable,
 } from "./support.js";
@@ -70,6 +71,7 @@ async function shared(page: Page, browser: Browser, lists: Record<string, string
   const grace = await otherUser(browser);
   await invite(page, id, grace.email);
   await page.reload();
+  await showMembers(page);
   await expect(memberRows(page)).toHaveCount(2);
   return { id, grace };
 }
@@ -87,6 +89,7 @@ test.describe("the members of a board", () => {
     browser,
   }) => {
     const id = await openBoard(page, start);
+    await showMembers(page);
     const grace = await otherUser(browser);
     await expect(memberRows(page)).toHaveCount(1);
     await expect(memberRows(page)).toContainText("Owner");
@@ -102,9 +105,10 @@ test.describe("the members of a board", () => {
     await expect(remove(page, "Ada")).toHaveCount(0);
 
     await grace.page.goto(`/boards/${id}`);
+    await showMembers(grace.page);
     await expect(memberRows(grace.page)).toHaveCount(2);
     await expect(inviteInput(grace.page)).toHaveCount(0);
-    await expect(members(grace.page).getByRole("button")).toHaveCount(0);
+    await expect(members(grace.page).getByRole("button", { name: /Remove|Invite/ })).toHaveCount(0);
     await grace.close();
   });
 
@@ -128,6 +132,7 @@ test.describe("the members of a board", () => {
   test("an invite of one who is a member already shows them", async ({ page, browser }) => {
     const id = await openBoard(page, start);
     const grace = await otherUser(browser);
+    await showMembers(page);
     // Behind the page's back, as from another tab.
     await invite(page, id, grace.email);
     await expect(memberRows(page)).toHaveCount(1);
@@ -142,6 +147,7 @@ test.describe("the members of a board", () => {
 
   test("a board deletion that waits for an invite is not carried out when the invite fails", async ({ page }) => {
     await openBoard(page, start);
+    await showMembers(page);
     const invites = await hold(page, "**/members", "POST");
     const deletes = sent(page, "DELETE");
     await inviteInput(page).fill("nobody@example.com");
@@ -162,6 +168,7 @@ test.describe("the members of a board", () => {
   test("an invite under way cannot be sent twice, and its text counts as unsaved", async ({ page, browser }) => {
     const id = await openBoard(page, start);
     const grace = await otherUser(browser);
+    await showMembers(page);
     const posts = sent(page, "POST");
     const invites = await hold(page, "**/members", "POST");
     await inviteInput(page).fill(grace.email);
@@ -184,6 +191,7 @@ test.describe("the members of a board", () => {
     browser,
   }) => {
     await openBoard(page, start);
+    await showMembers(page);
     const grace = await otherUser(browser);
     await page.route("**/members", loseReply);
     await inviteInput(page).fill(grace.email);
@@ -290,6 +298,7 @@ test.describe("removing a member", () => {
     const { grace } = await shared(page, browser);
     await page.request.patch(`/api/cards/${(await onServer(page, "one")).id}`, { data: { assigneeId: grace.id } });
     await page.reload();
+    await showMembers(page);
     await expect(card(page, "one")).toContainText("Grace");
     let accept = false;
     const asked: string[] = [];
@@ -406,6 +415,7 @@ test.describe("removing a member", () => {
 
     await expect(page.getByRole("alert")).toContainText('Could not remove the member "Grace".');
     await page.getByRole("link", { name: "Project" }).click();
+    await showMembers(page);
     await expect(memberRows(page)).toHaveCount(2);
     await expect(remove(page, "Grace")).toBeEnabled();
     await grace.close();
@@ -568,6 +578,7 @@ test.describe("removing a member", () => {
     await endSession(page);
     await move.continue();
     await logIn(page, email);
+    await showMembers(page);
 
     await expect(page.getByRole("alert")).toContainText('removing the member "Grace"');
     await expect(memberRows(page)).toHaveCount(2);
@@ -581,6 +592,7 @@ test.describe("a removed user's open screen", () => {
   async function removed(page: Page, browser: Browser) {
     const { id, grace } = await shared(page, browser);
     await grace.page.goto(`/boards/${id}`);
+    await showMembers(grace.page);
     await expect(memberRows(grace.page)).toHaveCount(2);
     const removeNow = async () =>
       expect((await page.request.delete(`/api/boards/${id}/members/${grace.id}`)).status()).toBe(204);
@@ -688,6 +700,7 @@ test("long names and emails do not widen the board, the card or a message at 375
   const signup = await context.request.post("/api/signup", { data: { name: long, email, password: "correct horse" } });
   const userId = (await signup.json()).id;
   await context.close();
+  await showMembers(page);
   const fits = async () => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
   };

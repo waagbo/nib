@@ -111,5 +111,12 @@ export async function invite(page: Page, boardId: number, email: string) {
   expect(response.status()).toBe(201);
 }
 
-export const lists = (page: Page) => page.locator(".lists > section");
+/** Opens the member panel, which a window as narrow as a phone folds away. */
+export async function showMembers(page: Page) {
+  await expect(page.getByRole("region", { name: "Members" })).toBeVisible();
+  const toggle = page.getByRole("button", { name: "Members", exact: true });
+  if ((await toggle.isVisible()) && (await toggle.getAttribute("aria-expanded")) === "false") await toggle.click();
+}
+
+export const lists = (page: Page) => page.locator(".lists section");
 export const listNames = (page: Page) => lists(page).getByRole("heading", { level: 2 });

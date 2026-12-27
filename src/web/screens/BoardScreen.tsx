@@ -73,7 +73,7 @@ export function BoardScreen({ id, userId }: { id: number; userId: number }) {
       {!board && !error && <Loading />}
       {/* The card window lies over the board, which takes nothing meanwhile. */}
       <div className="board-area">
-        <div inert={cardOpen}>
+        <div className="fill" inert={cardOpen}>
           {board && (
             <div inert={deleting}>
               <RenamableTitle
@@ -96,7 +96,7 @@ export function BoardScreen({ id, userId }: { id: number; userId: number }) {
             </div>
           )}
           {board && (
-            <div inert={deleting}>
+            <div className="fill" inert={deleting}>
               <Members
                 boardId={id}
                 members={board.members}
@@ -115,29 +115,31 @@ export function BoardScreen({ id, userId }: { id: number; userId: number }) {
               {deletingList && <p role="status">Lists cannot be moved while one is being deleted.</p>}
               {board.lists.length === 0 && <p>No lists yet. Add one, such as "To do".</p>}
               <div className="lists">
-                <Lists
-                  boardId={id}
-                  lists={board.lists}
-                  members={board.members}
-                  pending={pending}
-                  onChange={send}
-                  onDelete={(list) =>
-                    remove({ kind: "deleteList", listId: list.id, name: list.name }, `Delete the list "${list.name}" and its cards?`)
-                  }
-                  onRenamed={state.renameList}
-                  onCardAdded={state.addCard}
-                  onUnsure={reload}
-                />
-                <div className="new-list">
-                  <AddForm
-                    label="New list name"
-                    button="Add list"
-                    path={`/api/boards/${id}/lists`}
-                    field="name"
-                    scope={boardScope}
-                    onSaved={state.addList}
+                <div className="track">
+                  <Lists
+                    boardId={id}
+                    lists={board.lists}
+                    members={board.members}
+                    pending={pending}
+                    onChange={send}
+                    onDelete={(list) =>
+                      remove({ kind: "deleteList", listId: list.id, name: list.name }, `Delete the list "${list.name}" and its cards?`)
+                    }
+                    onRenamed={state.renameList}
+                    onCardAdded={state.addCard}
                     onUnsure={reload}
                   />
+                  <div className="new-list">
+                    <AddForm
+                      label="New list name"
+                      button="Add list"
+                      path={`/api/boards/${id}/lists`}
+                      field="name"
+                      scope={boardScope}
+                      onSaved={state.addList}
+                      onUnsure={reload}
+                    />
+                  </div>
                 </div>
               </div>
             </div>

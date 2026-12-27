@@ -9,8 +9,9 @@ export function App() {
   const { user, notice, loadError, load, signedIn, logOut, loggingOut, logoutError } = useSession();
   const path = usePath();
 
-  if (loadError) return <Failed message={loadError} onRetry={() => void load()} />;
-  if (user === undefined) return <Loading />;
+  if (loadError || user === undefined) {
+    return <main>{loadError ? <Failed message={loadError} onRetry={() => void load()} /> : <Loading />}</main>;
+  }
   if (user === null) return <SignedOut notice={notice} onSignedIn={signedIn} />;
 
   const boardId = /^\/boards\/(\d+)$/.exec(path)?.[1];

@@ -1,5 +1,7 @@
+import { useEffect, useState } from "react";
 import type { User } from "../../shared/types.js";
 import { AddForm } from "../AddForm.js";
+import { useTyped } from "../drafts.js";
 import { memberLabel } from "../memberLabel.js";
 
 interface Props {
@@ -16,8 +18,20 @@ interface Props {
 }
 
 export function Members({ boardId, members, ownerId, owned, removing, onInvited, onRemove, onUnsure }: Props) {
+  const invitePath = `/api/boards/${boardId}/members`;
+  // A narrow window folds the panel away behind a button, to keep the lists in
+  // view. It does not hide an email that is waiting there, or why it failed.
+  const invite = useTyped(invitePath);
+  const [open, setOpen] = useState(() => invite.value.trim() !== "");
+  useEffect(() => {
+    if (invite.error) setOpen(true);
+  }, [invite.error]);
+
   return (
-    <section className="members" aria-label="Members">
+    <section className={open ? "members" : "members folded"} aria-label="Members">
+      <button className="members-toggle" aria-expanded={open} onClick={() => setOpen(!open)}>
+        Members
+      </button>
       <h2>Members</h2>
       <ul>
         {members.map((member) => (
@@ -43,7 +57,7 @@ export function Members({ boardId, members, ownerId, owned, removing, onInvited,
         <AddForm
           label="Invite by email"
           button="Invite"
-          path={`/api/boards/${boardId}/members`}
+          path={invitePath}
           field="email"
           scope={{ boardId, what: "The board" }}
           onSaved={onInvited}

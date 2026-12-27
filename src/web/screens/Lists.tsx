@@ -264,6 +264,18 @@ interface CardProps {
   draggingList: boolean;
 }
 
+/** Who has the card. A long name or email is shortened here, not to make the card tall. */
+function Assigned({ assignee, members }: { assignee: User; members: User[] }) {
+  // The label is the name, followed by the email where the name does not tell.
+  const email = memberLabel(assignee, members).slice(assignee.name.length);
+  return (
+    <span className="assignee">
+      <span>Assigned to {assignee.name}</span>
+      {email && <span>{email}</span>}
+    </span>
+  );
+}
+
 function CardItem({ card, assignee, members, today, onOpen, deleting, draggingList }: CardProps) {
   const { setNodeRef, setActivatorNodeRef, attributes, listeners, transform, transition, isDragging } = useSortable({
     id: cardKey(card.id),
@@ -288,7 +300,7 @@ function CardItem({ card, assignee, members, today, onOpen, deleting, draggingLi
             {overdue && <strong> · Overdue</strong>}
           </span>
         )}
-        {assignee && <span className="assignee">Assigned to {memberLabel(assignee, members)}</span>}
+        {assignee && <Assigned assignee={assignee} members={members} />}
       </div>
       {/* Enter on the card picks it up, so opening has a button of its own. */}
       <button className="open-card" aria-label={`Open card ${card.title}`} data-open-card={card.id} onClick={onOpen} />

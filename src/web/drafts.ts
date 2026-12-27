@@ -85,8 +85,11 @@ export function loseGone(filter: Filter) {
 /** Waits until no save is under way. */
 export const settled = (filter: Filter) => drafts.until(() => !within(filter).some((key) => drafts.get(key).saving));
 
+/** What is in the form that saves to `key`, for what stands around it. */
+export const useTyped = (key: string) => useSyncExternalStore(drafts.subscribe, () => drafts.get(key));
+
 export function useDraft(key: string, save: (value: string) => Promise<unknown>, scope?: Scope) {
-  const draft = useSyncExternalStore(drafts.subscribe, () => drafts.get(key));
+  const draft = useTyped(key);
 
   // Ends a rename. The last outcome stays, so that the numbering goes on and the
   // screen does not take the next save for one it has seen.
