@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import type { User } from '../shared/api.js';
-import { boardStores, hasUnsavedMoves } from './boardStore.js';
+import { boardStores, hasUnsavedChanges } from './boardStore.js';
 import { hasUnsavedText } from './forms.js';
 import { useResource } from './resource.js';
 import { usePath, Link } from './router.js';
@@ -12,7 +12,7 @@ import { logOut, me, session } from './session.js';
 import { Failed, FormError, Loading } from './states.js';
 import { useStore } from './store.js';
 
-const hasUnsaved = () => hasUnsavedText() || hasUnsavedMoves();
+const hasUnsaved = () => hasUnsavedText() || hasUnsavedChanges();
 
 function logOutAsking() {
   if (hasUnsaved() && !window.confirm('You have unsaved changes. Log out and lose them?')) return;

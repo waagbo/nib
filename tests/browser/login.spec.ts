@@ -3,6 +3,7 @@ import { createTestDatabase } from '../database.js';
 import {
   addCard,
   addList,
+  afterDrop,
   boardWithCards,
   card,
   createBoard,
@@ -41,12 +42,6 @@ const notSaved = 'Not saved, because you were not logged in. Try again.';
 async function endSession(page: Page) {
   expect((await page.request.post('/api/logout')).status()).toBe(204);
 }
-
-/**
- * For 50 ms after a drop, dnd-kit clears every text selection, on a timer of its own. Text filled in
- * by a test within that time is lost; a person is never that fast. Needs `page.clock.install()`.
- */
-const afterDrop = (page: Page) => page.clock.runFor(50);
 
 /** A user who has signed up, and a page on the login screen. */
 async function onLoginScreen(page: Page) {

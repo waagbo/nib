@@ -1,4 +1,4 @@
-import type { BoardContents, Card } from '../shared/api.js';
+import type { BoardContents, Card, User } from '../shared/api.js';
 import { RequestFailed, request } from './api.js';
 import { Resource } from './resource.js';
 import { Store, storesByKey } from './store.js';
@@ -30,10 +30,64 @@ export function applyMove<B extends Pick<BoardContents, 'lists'>>(board: B, { ca
 export class BoardStore {
   readonly contents: Resource<BoardContents>;
   readonly moves = new Store<{ unsaved: Move[]; error: string }>({ unsaved: [], error: '' });
+  /** Removals of members: those under way, and why one did not succeed. */
+  readonly removals = new Store<{ pending: string[]; errors: Record<string, string> }>({ pending: [], errors: {} });
+  private readonly path: string;
   private forgotten = false;
 
   constructor(id: string) {
-    this.contents = new Resource<BoardContents>(`/api/boards/${encodeURIComponent(id)}`);
+    this.path = `/api/boards/${encodeURIComponent(id)}`;
+    this.contents = new Resource<BoardContents>(this.path);
+    // An error about someone who turns out to be gone has nothing left to say.
+    this.contents.subscribe(() => {
+      const members = this.contents.get().data?.members;
+      if (!members) return;
+      const { errors } = this.removals.get();
+      const kept = Object.entries(errors).filter(([userId]) => members.some((member) => member.id === userId));
+      if (kept.length < Object.keys(errors).length) this.removals.set({ errors: Object.fromEntries(kept) });
+    });
+  }
+
+  /** Removes the member, once everything this screen is still saving has been answered. */
+  async removeMember(member: User) {
+    const { pending, errors } = this.removals.get();
+    if (pending.includes(member.id)) return;
+    const { [member.id]: _earlier, ...others } = errors;
+    this.removals.set({ pending: [...pending, member.id], errors: others });
+    await this.saved();
+    // Logged out while waiting: the removal is not for whoever comes next.
+    if (this.forgotten) return;
+    let failure: RequestFailed | undefined;
+    try {
+      await request('DELETE', `${this.path}/members/${member.id}`);
+    } catch (error) {
+      failure = error as RequestFailed;
+    }
+    if (this.forgotten) return;
+    this.removals.set({ pending: this.removals.get().pending.filter((id) => id !== member.id) });
+    if (!failure) {
+      this.contents.update((board) => ({ ...board, members: board.members.filter((each) => each.id !== member.id) }));
+      return;
+    }
+    const message = failure.needsLogin
+      ? `${member.name} was not removed, because you were not logged in. Try again.`
+      : `Could not remove ${member.name}. ${failure.message}`;
+    this.removals.set({ errors: { ...this.removals.get().errors, [member.id]: message } });
+    // An unanswered removal may have happened, so ask what is true.
+    if (!failure.needsLogin) void this.contents.load();
+  }
+
+  /** Resolves when no move and nothing new is on its way to the server. */
+  private async saved() {
+    while (this.moves.get().unsaved.length > 0) {
+      await new Promise<void>((resolve) => {
+        const stop = this.moves.subscribe(() => {
+          stop();
+          resolve();
+        });
+      });
+    }
+    await this.contents.settled();
   }
 
   move(move: Move) {
@@ -73,4 +127,6 @@ export const boardStores = storesByKey(
   (board) => board.forget(),
 );
 
-export const hasUnsavedMoves = () => boardStores.all().some((board) => board.moves.get().unsaved.length > 0);
+/** Whether a move or a removal is still on its way. */
+export const hasUnsavedChanges = () =>
+  boardStores.all().some((board) => board.moves.get().unsaved.length > 0 || board.removals.get().pending.length > 0);

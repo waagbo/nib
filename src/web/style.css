@@ -12,6 +12,10 @@ button {
 [role='alert'] {
   color: #a00;
 }
+/* Room for a long word to break in, so that it does not widen the page. */
+.members {
+  max-width: 100%;
+}
 .lists {
   display: flex;
   align-items: flex-start;

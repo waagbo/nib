@@ -13,6 +13,7 @@ interface Loaded<T> {
 export class Resource<T> extends Store<Loaded<T>> {
   private latestLoad = 0;
   private revision = 0;
+  private saving = new Set<Promise<void>>();
 
   constructor(private path: string) {
     super({ loading: true });
@@ -30,7 +31,9 @@ export class Resource<T> extends Store<Loaded<T>> {
       this.set({ data, loading: false });
     } catch (error) {
       if (load !== this.latestLoad) return;
-      this.set({ loading: false, failure: error as RequestFailed });
+      const failure = error as RequestFailed;
+      // What was here is no longer the user's to see.
+      this.set({ loading: false, failure, ...(failure.status === 404 && { data: undefined }) });
     }
   };
 
@@ -42,19 +45,30 @@ export class Resource<T> extends Store<Loaded<T>> {
   }
 
   /**
-   * Saves something new. Unless the server refused it, a failed save may still have happened, so
-   * this reads again.
+   * Saves something new. A failed save may still have happened, and a refusal may mean that what is
+   * shown is out of date (403, 404, 409), so then this reads again.
    */
-  async save<R>(path: string, body: unknown, apply: (data: T, saved: R) => T) {
-    try {
-      const saved = await request<R>('POST', path, body);
-      this.update((data) => apply(data, saved));
-    } catch (error) {
-      const { status } = error as RequestFailed;
-      const refused = status >= 400 && status < 500;
-      if (!refused) void this.load();
-      throw error;
-    }
+  save<R>(path: string, body: unknown, apply: (data: T, saved: R) => T) {
+    const saving = (async () => {
+      try {
+        const saved = await request<R>('POST', path, body);
+        this.update((data) => apply(data, saved));
+      } catch (error) {
+        const { status } = error as RequestFailed;
+        const refused = status >= 400 && status < 500;
+        if (!refused || [403, 404, 409].includes(status)) void this.load();
+        throw error;
+      }
+    })();
+    this.saving.add(saving);
+    const done = () => void this.saving.delete(saving);
+    saving.then(done, done);
+    return saving;
+  }
+
+  /** Resolves when nothing is being saved, however the saves ended. */
+  async settled() {
+    while (this.saving.size) await Promise.allSettled(this.saving);
   }
 }
 

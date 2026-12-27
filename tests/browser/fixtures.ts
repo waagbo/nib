@@ -112,6 +112,13 @@ export async function drag(page: Page, source: Locator, target: Locator) {
   await page.mouse.up();
 }
 
+/**
+ * For 50 ms after a drop, dnd-kit swallows clicks and clears every text selection, on a timer of its
+ * own. A test can click or fill within that time; a person is never that fast. Needs
+ * `page.clock.install()`.
+ */
+export const afterDrop = (page: Page) => page.clock.runFor(50);
+
 /** Runs the action and waits until the server has answered the move. */
 export async function moveSaved(page: Page, action: () => Promise<unknown>) {
   const answered = page.waitForResponse((res) => res.url().endsWith('/move') && res.status() === 200);

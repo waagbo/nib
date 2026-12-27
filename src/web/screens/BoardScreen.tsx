@@ -5,6 +5,7 @@ import { Link } from '../router.js';
 import { Failed, FormError, Loading } from '../states.js';
 import { useStore } from '../store.js';
 import { Lists } from './Lists.js';
+import { Members } from './Members.js';
 
 export function BoardScreen({ board }: { board: BoardStore }) {
   const { data, failure } = useResource(board.contents);
@@ -28,6 +29,7 @@ export function BoardScreen({ board }: { board: BoardStore }) {
         <>
           <h1>{shown.name}</h1>
           {error && <p role="alert">{error}</p>}
+          <Members board={board} contents={shown} />
           {shown.lists.length === 0 && <p>No lists yet.</p>}
           <Lists board={board} lists={shown.lists} />
           <NewList board={board} boardId={shown.id} />
