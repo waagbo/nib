@@ -11,7 +11,7 @@ export interface Move {
 
 /** The board as it looks after the move, the same way the server does it. */
 export function applyMove<B extends Pick<BoardContents, 'lists'>>(board: B, { cardId, listId, position }: Move): B {
-  const card = board.lists.flatMap((list) => list.cards).find((candidate) => candidate.id === cardId);
+  const card = listOf(board, cardId)?.cards.find((candidate) => candidate.id === cardId);
   if (!card || !board.lists.some((list) => list.id === listId)) return board;
   return {
     ...board,
@@ -34,15 +34,23 @@ function prune(store: Store<{ errors: Record<string, string> }>, there: { id: st
  * Moves show at once and are sent one at a time, in the order made. When one fails, it and those
  * made after it are undone.
  */
+/** Removals of one kind: those under way, and why one did not succeed. */
+export interface Removals {
+  pending: string[];
+  errors: Record<string, string>;
+}
+
+/** The list that holds the card. */
+export const listOf = <L extends { cards: Card[] }>(board: { lists: L[] }, cardId: string) =>
+  board.lists.find((list) => list.cards.some((card) => card.id === cardId));
+
 export class BoardStore {
   readonly contents: Resource<BoardContents>;
   readonly moves = new Store<{ unsaved: Move[]; error: string }>({ unsaved: [], error: '' });
-  /** Removals of members: those under way, and why one did not succeed. */
-  readonly removals = new Store<{ pending: string[]; errors: Record<string, string> }>({ pending: [], errors: {} });
-  /** The card window: which card is open, and on which list it was when opened. */
-  readonly window = new Store<{ cardId?: string; listId?: string }>({});
-  /** Deletions of cards: those under way, and why one did not succeed. */
-  readonly deletions = new Store<{ pending: string[]; errors: Record<string, string> }>({ pending: [], errors: {} });
+  readonly removals = new Store<Removals>({ pending: [], errors: {} });
+  /** The card whose window is open, and the list it was on when opened. */
+  readonly openCard = new Store<{ cardId?: string; openedOnListId?: string }>({});
+  readonly deletions = new Store<Removals>({ pending: [], errors: {} });
   private readonly path: string;
   private forgotten = false;
 
@@ -58,63 +66,75 @@ export class BoardStore {
     });
   }
 
-  /** Deletes the card, once what this screen is saving at the time of asking has been answered. */
-  async deleteCard(cardId: string, title: string): Promise<boolean> {
-    const { pending, errors } = this.deletions.get();
-    if (pending.includes(cardId)) return false;
-    const { [cardId]: _earlier, ...others } = errors;
-    this.deletions.set({ pending: [...pending, cardId], errors: others });
-    await this.pendingSaves();
-    // Logged out while waiting: the deletion is not for whoever comes next.
-    if (this.forgotten) return false;
-    let failure: RequestFailed | undefined;
-    try {
-      await this.contents.change('DELETE', `/api/cards/${cardId}`, undefined, (board) => ({
-        ...board,
-        lists: board.lists.map((list) => ({
-          ...list,
-          cards: list.cards.filter((card) => card.id !== cardId).map((card, position) => ({ ...card, position })),
+  /** Deletes the card. True when it is gone. */
+  deleteCard(cardId: string, title: string) {
+    return this.removeAfterSaves(
+      this.deletions,
+      cardId,
+      () =>
+        this.contents.change('DELETE', `/api/cards/${cardId}`, undefined, (board) => ({
+          ...board,
+          lists: board.lists.map((list) => ({
+            ...list,
+            cards: list.cards.filter((card) => card.id !== cardId).map((card, position) => ({ ...card, position })),
+          })),
         })),
-      }));
-    } catch (error) {
-      failure = error as RequestFailed;
-    }
-    if (this.forgotten) return false;
-    this.deletions.set({ pending: this.deletions.get().pending.filter((id) => id !== cardId) });
-    // Not found: someone has deleted it already, this user's earlier try perhaps.
-    if (!failure || failure.status === 404) return true;
-    const message = failure.needsLogin
-      ? `“${title}” was not deleted, because you were not logged in. Try again.`
-      : `Could not delete “${title}”. ${failure.message}`;
-    this.deletions.set({ errors: { ...this.deletions.get().errors, [cardId]: message } });
-    return false;
+      (failure) => {
+        // Not found: someone has deleted it already, this user's earlier try perhaps.
+        if (failure.status === 404) return undefined;
+        if (failure.needsLogin) return `“${title}” was not deleted, because you were not logged in. Try again.`;
+        const refused = failure.status >= 400 && failure.status < 500;
+        return refused
+          ? `Could not delete “${title}”. ${failure.message}`
+          : `Could not confirm that “${title}” was deleted. ${failure.message}`;
+      },
+    );
   }
 
-  /** Removes the member, once what this screen is saving at the time of asking has been answered. */
-  async removeMember(member: User) {
-    const { pending, errors } = this.removals.get();
-    if (pending.includes(member.id)) return;
-    const { [member.id]: _earlier, ...others } = errors;
-    this.removals.set({ pending: [...pending, member.id], errors: others });
+  removeMember(member: User) {
+    return this.removeAfterSaves(
+      this.removals,
+      member.id,
+      () =>
+        this.contents.change('DELETE', `${this.path}/members/${member.id}`, undefined, (board) => ({
+          ...board,
+          members: board.members.filter((each) => each.id !== member.id),
+        })),
+      (failure) =>
+        failure.needsLogin
+          ? `${member.name} was not removed, because you were not logged in. Try again.`
+          : `Could not remove ${member.name}. ${failure.message}`,
+    );
+  }
+
+  /**
+   * Sends a removal, once what this screen is saving at the time of asking has been answered. True
+   * when it succeeded. `explain` gives the error to show, or nothing when the failure is as good.
+   */
+  private async removeAfterSaves(
+    store: Store<Removals>,
+    id: string,
+    send: () => Promise<void>,
+    explain: (failure: RequestFailed) => string | undefined,
+  ): Promise<boolean> {
+    const { pending, errors } = store.get();
+    if (pending.includes(id)) return false;
+    const { [id]: _earlier, ...others } = errors;
+    store.set({ pending: [...pending, id], errors: others });
     await this.pendingSaves();
     // Logged out while waiting: the removal is not for whoever comes next.
-    if (this.forgotten) return;
-    let failure: RequestFailed | undefined;
+    if (this.forgotten) return false;
+    let message: string | undefined;
     try {
-      await this.contents.change('DELETE', `${this.path}/members/${member.id}`, undefined, (board) => ({
-        ...board,
-        members: board.members.filter((each) => each.id !== member.id),
-      }));
+      await send();
     } catch (error) {
-      failure = error as RequestFailed;
+      message = explain(error as RequestFailed);
     }
-    if (this.forgotten) return;
-    this.removals.set({ pending: this.removals.get().pending.filter((id) => id !== member.id) });
-    if (!failure) return;
-    const message = failure.needsLogin
-      ? `${member.name} was not removed, because you were not logged in. Try again.`
-      : `Could not remove ${member.name}. ${failure.message}`;
-    this.removals.set({ errors: { ...this.removals.get().errors, [member.id]: message } });
+    if (this.forgotten) return false;
+    store.set({ pending: store.get().pending.filter((each) => each !== id) });
+    if (message === undefined) return true;
+    store.set({ errors: { ...store.get().errors, [id]: message } });
+    return false;
   }
 
   /**

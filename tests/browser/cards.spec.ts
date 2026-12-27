@@ -54,6 +54,15 @@ async function reloadAsks(page: Page) {
   return dialogs.asked;
 }
 
+/** Tries to reload, stays, and answers what was asked. */
+async function reloadAsksOnly(page: Page) {
+  const dialogs = answerDialogs(page, false);
+  await page.evaluate(() => void setTimeout(() => location.reload()));
+  await expect.poll(() => dialogs.asked.length).toBe(1);
+  dialogs.stop();
+  return dialogs.asked;
+}
+
 const changes = (page: Page) => {
   const sent: { method: string; body: unknown }[] = [];
   page.on('request', (request) => {
@@ -143,8 +152,100 @@ test('a date typed only in part is not saved as no date', async ({ page }) => {
   expect(sent).toEqual([]);
 });
 
+/** Types a month and nothing else into the empty date field. */
+async function typePartOfDate(page: Page) {
+  await field(page, 'Due date').focus();
+  await page.keyboard.type('03');
+}
+
+test.describe('a date typed only in part', () => {
+  test('on a card without a date makes closing and reloading ask, and cannot be saved', async ({ page }) => {
+    await boardWithCards(page);
+    await open(page, 'A');
+    await typePartOfDate(page);
+    const sent = changes(page);
+    await saveButton(page).click();
+    await expect(dialog(page).getByRole('alert')).toHaveText('Enter a whole date, or clear it.');
+    expect(sent).toEqual([]);
+    const no = answerDialogs(page, false);
+    await closeButton(page).click();
+    await expect.poll(() => no.asked).toEqual(['You have unsaved changes to this card. Close and lose them?']);
+    no.stop();
+    expect(await reloadAsks(page)).toEqual(['beforeunload']);
+  });
+
+  test('and cleared again is nothing to ask about', async ({ page }) => {
+    await boardWithCards(page);
+    await open(page, 'A');
+    await typePartOfDate(page);
+    await expect(saveButton(page)).toBeEnabled();
+    await page.keyboard.press('Shift+Tab');
+    await page.keyboard.press('Delete');
+    await expect(saveButton(page)).toBeDisabled();
+    expect(await reloadAsks(page)).toEqual([]);
+  });
+
+  test('never takes the saved date away, also after leaving with Back and returning', async ({ page }) => {
+    await boardWithCards(page);
+    await open(page, 'A');
+    await field(page, 'Due date').fill('2099-03-01');
+    await save(page);
+    await field(page, 'Due date').focus();
+    await page.keyboard.press('Delete');
+    await field(page, 'Title').fill('Apple');
+    await page.goBack();
+    await expect(page.getByRole('heading', { name: 'My boards' })).toBeVisible();
+    await page.getByRole('link', { name: 'Work' }).click();
+    await expect(field(page, 'Title')).toHaveValue('Apple');
+    await expect(field(page, 'Due date')).toHaveValue('2099-03-01');
+    await expect(dialog(page).getByRole('alert')).toHaveText(
+      'The date you had typed only in part was not kept. Check the due date.',
+    );
+    const sent = changes(page);
+    await save(page);
+    expect(sent.map((each) => each.body)).toEqual([{ title: 'Apple' }]);
+  });
+});
+
+test('after a save that was not confirmed, the old value typed back is still sent', async ({ page }) => {
+  await boardWithCards(page);
+  await open(page, 'A');
+  // Saved, the answer lost, and the board cannot be read, so the old title is still shown as saved.
+  await page.route('**/api/cards/*', async (route) => {
+    await route.fetch();
+    await route.fulfill(unavailable);
+  });
+  await page.route('**/api/boards/*', (route) => route.fulfill(unavailable));
+  await field(page, 'Title').fill('Other');
+  await saveButton(page).click();
+  await expect(dialog(page).getByRole('alert').first()).toBeVisible();
+  await expect(saveButton(page)).toHaveText('Save');
+  await field(page, 'Title').fill('A');
+  await page.unroute('**/api/cards/*');
+  await page.unroute('**/api/boards/*');
+  const sent = changes(page);
+  await save(page);
+  expect(sent.map((each) => each.body)).toEqual([{ title: 'A' }]);
+  await page.reload();
+  await expectCards(page, 'To do', ['A', 'B', 'C']);
+});
+
 test.describe('a due date', () => {
   // Far from UTC on both sides: 14 hours ahead and 11 behind.
+  test('is checked again when a tab that slept is looked at', async ({ page }) => {
+    await page.clock.install({ time: new Date('2027-03-01T12:00:00') });
+    await boardWithCards(page);
+    await open(page, 'A');
+    await field(page, 'Due date').fill('2027-03-01');
+    await save(page);
+    await closeButton(page).click();
+    await expect(due(page, 'A')).toHaveText('Due 1 Mar 2027');
+    // The time passes without any timer going off, as in a computer that sleeps.
+    await page.clock.setSystemTime(new Date('2027-03-02T09:00:00'));
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    await expect(due(page, 'A')).toHaveText('Overdue: 1 Mar 2027');
+  });
+
   for (const timezoneId of ['Pacific/Kiritimati', 'Pacific/Pago_Pago']) {
     test.describe(`in ${timezoneId}`, () => {
       test.use({ timezoneId });
@@ -427,6 +528,31 @@ test.describe('a card changed elsewhere in the meantime', () => {
     expect(await reloadAsks(page)).toEqual([]);
   });
 
+  test('deleted while a save is on its way, with the window closed: the board says so', async ({ page }) => {
+    await boardWithCards(page);
+    const other = await elsewhere(page);
+    await open(page, 'A');
+    const held = await holdSaves(page);
+    await field(page, 'Description').fill('Mine');
+    await saveButton(page).click();
+    await expect.poll(held.count).toBe(1);
+    const yes = answerDialogs(page, true);
+    await closeButton(page).click();
+    yes.stop();
+    await deleteCard(other, 'A');
+    await held.release();
+
+    await expect(page.getByRole('alert')).toContainText(
+      'The card “A” has been deleted, so your changes to it were not saved.',
+    );
+    expect(await reloadAsksOnly(page)).toEqual(['beforeunload']);
+    await page.getByRole('button', { name: 'Show my changes' }).click();
+    await expect(dialog(page).getByLabel('Your unsaved description')).toHaveValue('Mine');
+    answerDialogs(page, true);
+    await closeButton(page).click();
+    await expect(page.getByRole('alert')).toHaveCount(0);
+  });
+
   test('deleted: opening it says so', async ({ page }) => {
     await boardWithCards(page);
     await deleteCard(await elsewhere(page), 'A');
@@ -543,6 +669,78 @@ test.describe('deleting a card', () => {
     await expectCards(page, 'To do', ['B', 'C']);
   });
 
+  test('that timed out is not said to have failed', async ({ page }) => {
+    await page.clock.install();
+    await boardWithCards(page);
+    await open(page, 'A');
+    const held = await holdSaves(page);
+    answerDialogs(page, true);
+    await deleteButton(page).click();
+    await expect.poll(held.count).toBe(1);
+    await page.clock.fastForward(10_000);
+    await expect(dialog(page).getByRole('alert')).toHaveText(
+      'Could not confirm that “A” was deleted. The server did not answer in time.',
+    );
+  });
+
+  test('under way makes reload and logout ask', async ({ page }) => {
+    await boardWithCards(page);
+    await open(page, 'A');
+    const held = await holdSaves(page);
+    const yes = answerDialogs(page, true);
+    await deleteButton(page).click();
+    await expect.poll(held.count).toBe(1);
+    await closeButton(page).click();
+    yes.stop();
+    expect(await reloadAsksOnly(page)).toEqual(['beforeunload']);
+    const no = answerDialogs(page, false);
+    await page.getByRole('button', { name: 'Log out' }).click();
+    await expect.poll(() => no.asked).toEqual(['You have unsaved changes. Log out and lose them?']);
+  });
+
+  test('still waiting for a save at logout is never sent', async ({ page }) => {
+    await boardWithCards(page);
+    await open(page, 'A');
+    const held = await holdSaves(page);
+    const sent = changes(page);
+    await field(page, 'Title').fill('Apple');
+    await saveButton(page).click();
+    await expect.poll(held.count).toBe(1);
+    answerDialogs(page, true);
+    await deleteButton(page).click();
+    await expect(deleteButton(page)).toHaveText('Deleting…');
+    await closeButton(page).click();
+    await page.getByRole('button', { name: 'Log out' }).click();
+    await expect(page.getByRole('heading', { name: 'Log in' })).toBeVisible();
+    const answered = page.waitForResponse((res) => res.request().method() === 'PATCH');
+    await held.release();
+    await (await answered).finished();
+    // What waited for that answer has had its turn once the page has drawn twice.
+    await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    expect(sent.map((each) => each.method)).toEqual(['PATCH', 'POST']);
+  });
+
+  test('answered 401 says so after logging in, and can be done then', async ({ page, context }) => {
+    const email = await signUp(page);
+    await createBoard(page);
+    await addList(page, 'To do');
+    await addCard(page, 'To do', 'A');
+    await open(page, 'A');
+    await context.clearCookies();
+    answerDialogs(page, true);
+    await deleteButton(page).click();
+    await expect(page.getByRole('heading', { name: 'Log in' })).toBeVisible();
+    await page.getByLabel('Email').fill(email);
+    await page.getByLabel(/^Password/).fill('correct horse');
+    await page.getByRole('button', { name: 'Log in' }).click();
+    await expect(dialog(page).getByRole('alert')).toHaveText(
+      '“A” was not deleted, because you were not logged in. Try again.',
+    );
+    await deleteButton(page).click();
+    await expect(dialog(page)).toHaveCount(0);
+    await expectCards(page, 'To do', []);
+  });
+
   test('that fails says so, in the window or else on the board', async ({ page }) => {
     await boardWithCards(page);
     await open(page, 'A');
@@ -554,7 +752,7 @@ test.describe('deleting a card', () => {
     await deleteButton(page).click();
     await expect.poll(() => !!fail).toBe(true);
     await fail!();
-    const message = 'Could not delete “A”. The database is not available.';
+    const message = 'Could not confirm that “A” was deleted. The database is not available.';
     await expect(dialog(page).getByRole('alert')).toHaveText(message);
     await closeButton(page).click();
     await expect(page.getByRole('alert')).toHaveText(message);

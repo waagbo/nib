@@ -2,17 +2,23 @@
  * What is typed in the card window and not saved yet, one draft for each card. It is kept until it
  * is saved or given up.
  */
-import type { BoardContents, Card } from '../shared/api.js';
+import type { BoardContents, Card, CardFields } from '../shared/api.js';
 import { RequestFailed } from './api.js';
-import { boardStores, type BoardStore } from './boardStore.js';
+import { boardStores, listOf, type BoardStore } from './boardStore.js';
 import { Store, storesByKey } from './store.js';
 
-export type CardField = 'title' | 'description' | 'dueDate' | 'assigneeId';
+export type CardField = keyof CardFields;
 export type Values = Partial<Record<CardField, string>>;
 
 interface Draft {
   cardId: string;
   boardId: string;
+  /** The title of the card when last typed in, to name it by if it is deleted. */
+  cardTitle: string;
+  /** The date field holds a date typed only in part, which reads as empty. */
+  partialDate: boolean;
+  /** Such a date was lost when the window went away. */
+  lostDate: boolean;
   /** Only the fields that the user has changed, as the form holds them: empty for none. */
   changes: Values;
   saving: boolean;
@@ -22,14 +28,15 @@ interface Draft {
   unsure: CardField[];
 }
 
+const nothingTyped = { changes: {}, saved: false, error: '', unsure: [], partialDate: false, lostDate: false };
+
 export const cardDrafts = storesByKey(
-  (cardId) =>
-    new Store<Draft>({ cardId, boardId: '', changes: {}, saving: false, saved: false, error: '', unsure: [] }),
+  (cardId) => new Store<Draft>({ cardId, boardId: '', cardTitle: '', saving: false, ...nothingTyped }),
 );
 
 export const asTyped = (card: Card, field: CardField) => card[field] ?? '';
 
-export const isChanged = (draft: Draft) => Object.keys(draft.changes).length > 0;
+export const isChanged = (draft: Draft) => draft.partialDate || Object.keys(draft.changes).length > 0;
 
 export function typeInCard(boardId: string, card: Card, field: CardField, value: string) {
   const draft = cardDrafts.get(card.id);
@@ -37,13 +44,30 @@ export function typeInCard(boardId: string, card: Card, field: CardField, value:
   const changes = { ...draft.get().changes, [field]: value };
   // Back to what is saved: nothing to send. Not while what is saved is in doubt.
   if (value === asTyped(card, field) && !saving && !unsure.includes(field)) delete changes[field];
-  draft.set({ boardId, changes, saved: false });
+  draft.set({ boardId, cardTitle: card.title, changes, saved: false, ...(field === 'dueDate' && { lostDate: false }) });
+}
+
+export function notePartialDate(boardId: string, card: Card, partialDate: boolean) {
+  const draft = cardDrafts.get(card.id);
+  if (draft.get().partialDate === partialDate) return;
+  draft.set({ boardId, cardTitle: card.title, partialDate, lostDate: false, saved: false });
+}
+
+/**
+ * The date field is going away, and what was typed into it in part with it. The draft must not be
+ * left holding the empty value that such a date reads as.
+ */
+export function losePartialDate(cardId: string) {
+  const draft = cardDrafts.get(cardId);
+  if (!draft.get().partialDate) return;
+  const { dueDate: _partial, ...changes } = draft.get().changes;
+  draft.set({ changes, partialDate: false, lostDate: true });
 }
 
 /** Gives up what is typed and not saved. A save under way is left to be answered. */
 export function discardDraft(cardId: string) {
   const draft = cardDrafts.get(cardId);
-  if (!draft.get().saving) draft.set({ changes: {}, saved: false, error: '', unsure: [] });
+  if (!draft.get().saving) draft.set(nothingTyped);
 }
 
 /** Sends the changed fields, and no others. */
@@ -91,17 +115,19 @@ function withCards(contents: BoardContents, change: (card: Card, listId: string)
 }
 
 /**
- * Text the user would miss. A card that is known to be gone, with its window closed, is out of
- * reach: its text is kept, but nobody is asked about it.
+ * Text the user would miss. A board that is gone for this user is out of reach, with its cards: the
+ * text is kept, but nobody is asked about it.
  */
 export const hasUnsavedCardText = () =>
-  boardStores.all().some((board) => {
-    const { data, gone } = board.contents.get();
-    const open = board.window.get().cardId;
-    return cardDrafts.all().some((draft) => {
-      const state = draft.get();
-      const { cardId } = state;
-      if (state.boardId !== board.id || gone || !(state.saving || isChanged(state))) return false;
-      return open === cardId || !data || data.lists.some((list) => list.cards.some((card) => card.id === cardId));
-    });
+  cardDrafts.all().some((draft) => {
+    const state = draft.get();
+    if (!state.boardId || boardStores.get(state.boardId).contents.get().gone) return false;
+    return state.saving || isChanged(state);
+  });
+
+/** The drafts of cards of this board that are no longer on it. */
+export const draftsOfDeletedCards = (contents: BoardContents) =>
+  cardDrafts.all().filter((draft) => {
+    const { boardId, cardId } = draft.get();
+    return boardId === contents.id && !listOf(contents, cardId);
   });

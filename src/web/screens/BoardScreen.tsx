@@ -1,5 +1,6 @@
 import type { BoardContents, List } from '../../shared/api.js';
 import { applyMove, type BoardStore } from '../boardStore.js';
+import { draftsOfDeletedCards, isChanged, type cardDrafts } from '../cardDrafts.js';
 import { useAddForm, useResource, withAdded } from '../resource.js';
 import { Link } from '../router.js';
 import { Failed, FormError, Loading } from '../states.js';
@@ -11,7 +12,7 @@ import { Members } from './Members.js';
 export function BoardScreen({ board }: { board: BoardStore }) {
   const { data, failure } = useResource(board.contents);
   const { unsaved, error } = useStore(board.moves);
-  const { cardId: openCard } = useStore(board.window);
+  const { cardId: openCardId } = useStore(board.openCard);
   const { errors: deletionErrors } = useStore(board.deletions);
 
   if (failure?.status === 404) {
@@ -34,16 +35,36 @@ export function BoardScreen({ board }: { board: BoardStore }) {
           {error && <p role="alert">{error}</p>}
           {Object.entries(deletionErrors).map(
             // The open window says its own.
-            ([cardId, message]) => cardId !== openCard && <FormError key={cardId} message={message} />,
+            ([cardId, message]) => cardId !== openCardId && <FormError key={cardId} message={message} />,
           )}
+          {draftsOfDeletedCards(shown).map((draft) => (
+            <DeletedCardNotice key={draft.get().cardId} board={board} draft={draft} />
+          ))}
           <Members board={board} contents={shown} />
           {shown.lists.length === 0 && <p>No lists yet.</p>}
           <Lists board={board} lists={shown.lists} members={shown.members} />
           <NewList board={board} boardId={shown.id} />
-          {openCard && <CardWindow key={openCard} board={board} contents={shown} cardId={openCard} />}
+          {openCardId && <CardWindow key={openCardId} board={board} contents={shown} cardId={openCardId} />}
         </>
       )}
     </>
+  );
+}
+
+/** Text for a card that was deleted while the window was closed, as when a save was on its way. */
+function DeletedCardNotice({ board, draft }: { board: BoardStore; draft: ReturnType<typeof cardDrafts.get> }) {
+  const state = useStore(draft);
+  const { cardId: openCardId } = useStore(board.openCard);
+  const { pending } = useStore(board.deletions);
+  const { cardId } = state;
+  if (state.saving || !isChanged(state) || openCardId === cardId || pending.includes(cardId)) return null;
+  return (
+    <div role="alert">
+      <p>The card “{state.cardTitle}” has been deleted, so your changes to it were not saved.</p>
+      <button type="button" onClick={() => board.openCard.set({ cardId, openedOnListId: undefined })}>
+        Show my changes
+      </button>
+    </div>
   );
 }
 

@@ -5,7 +5,7 @@
  * user's own.
  */
 import type { FastifyInstance } from 'fastify';
-import type { Board, BoardContents, Card, List } from '../shared/api.js';
+import type { Board, BoardContents, Card, CardFields, List } from '../shared/api.js';
 import { findUserByEmail, findUsers, readEmail, requireUser } from './accounts.js';
 import type { Database, Transaction } from './db.js';
 import { HttpError, IdTaken } from './errors.js';
@@ -95,12 +95,13 @@ async function boardContents(tx: Transaction, board: Board): Promise<BoardConten
   };
 }
 
+/** Moves up the cards below the place that this card leaves. */
+const closeGap = (tx: Transaction, card: Card) =>
+  tx.query('UPDATE cards SET position = position - 1 WHERE list_id = $1 AND position > $2', [card.listId, card.position]);
+
 /** Puts the card at `position` of the list, or last when that is past the end. */
 async function moveCard(tx: Transaction, card: Card, listId: string, position: number): Promise<Card> {
-  await tx.query('UPDATE cards SET position = position - 1 WHERE list_id = $1 AND position > $2', [
-    card.listId,
-    card.position,
-  ]);
+  await closeGap(tx, card);
   const others = await tx.query<{ count: number }>(
     'SELECT count(*)::int AS count FROM cards WHERE list_id = $1 AND id <> $2',
     [listId, card.id],
@@ -136,14 +137,25 @@ async function insertLast<T extends List | Card>(
   return rows[0] as T | undefined;
 }
 
-/** The fields of a card that its members set, and the column of each. */
-const CARD_COLUMNS = { title: 'title', description: 'description', dueDate: 'due_date', assigneeId: 'assignee_id' };
-type CardFields = Partial<Pick<Card, keyof typeof CARD_COLUMNS>>;
+/** The column of each field that the members set. */
+const CARD_COLUMNS: Record<keyof CardFields, string> = {
+  title: 'title',
+  description: 'description',
+  dueDate: 'due_date',
+  assigneeId: 'assignee_id',
+};
 
-/** Those of the fields that were sent. Whether an assignee is a member is checked when saving. */
-function readCardFields(body: unknown): CardFields {
-  const fields: CardFields = {};
-  if (field(body, 'title') !== undefined) fields.title = requiredText(body, 'title', 'Enter a title for the card.');
+const readTitle = (body: unknown) => requiredText(body, 'title', 'Enter a title for the card.');
+
+/** Those of the fields that were sent. */
+function readCardFields(body: unknown): Partial<CardFields> {
+  const fields: Partial<CardFields> = field(body, 'title') === undefined ? {} : { title: readTitle(body) };
+  return Object.assign(fields, readOptionalFields(body));
+}
+
+/** Those of the fields besides the title that were sent. Whether an assignee is a member is checked when saving. */
+function readOptionalFields(body: unknown): Partial<CardFields> {
+  const fields: Partial<CardFields> = {};
   const description = field(body, 'description');
   if (description !== undefined) {
     // PostgreSQL cannot store a NUL character.
@@ -163,7 +175,7 @@ function readCardFields(body: unknown): CardFields {
 }
 
 /** Saves the fields given, and only those. The board must be locked, so that no removal gets between. */
-async function updateCard(tx: Transaction, boardId: string, card: Card, fields: CardFields): Promise<Card> {
+async function updateCard(tx: Transaction, boardId: string, card: Card, fields: Partial<CardFields>): Promise<Card> {
   if (fields.assigneeId && !(await isMember(tx, fields.assigneeId, boardId))) {
     throw new HttpError(409, 'That user is not a member of this board.');
   }
@@ -283,9 +295,9 @@ export function boardRoutes(app: FastifyInstance, db: Database) {
     const card = await db.transaction(async (tx) => {
       const user = await requireUser(tx, request);
       const board = await openBoardOfList(tx, user.id, request.params.id);
-      const title = requiredText(request.body, 'title', 'Enter a title for the card.');
+      const title = readTitle(request.body);
       const id = optionalId(request.body);
-      const { title: _trimmed, ...others } = readCardFields(request.body);
+      const others = readOptionalFields(request.body);
       const added = await insertLast<Card>(
         tx,
         { table: 'cards', parent: 'list_id', text: 'title', returning: CARD },
@@ -341,10 +353,7 @@ export function boardRoutes(app: FastifyInstance, db: Database) {
       const user = await requireUser(tx, request);
       const { card } = await openBoardOfCard(tx, user.id, request.params.id);
       await tx.query('DELETE FROM cards WHERE id = $1', [card.id]);
-      await tx.query('UPDATE cards SET position = position - 1 WHERE list_id = $1 AND position > $2', [
-        card.listId,
-        card.position,
-      ]);
+      await closeGap(tx, card);
     });
     return reply.code(204).send();
   });

@@ -27,6 +27,9 @@ export interface Card {
   position: number;
 }
 
+/** What the members of a board set on a card. */
+export type CardFields = Pick<Card, 'title' | 'description' | 'dueDate' | 'assigneeId'>;
+
 export interface BoardContents extends Board {
   members: User[];
   lists: (List & { cards: Card[] })[];

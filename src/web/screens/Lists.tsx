@@ -56,15 +56,16 @@ export function Lists({ board, lists, members }: { board: BoardStore; lists: Lis
   );
   const shown = drag?.lists ?? lists;
   const cards = shown.flatMap((list) => list.cards);
-  const listOf = (from: ListsData, id: UniqueIdentifier) =>
+  /** The list with this id, or holding the card with it. */
+  const listAt = (from: ListsData, id: UniqueIdentifier) =>
     from.find((list) => list.id === id || list.cards.some((card) => card.id === id));
   const title = (id: UniqueIdentifier) => cards.find((card) => card.id === id)?.title ?? 'card';
-  const where = (id: UniqueIdentifier) => listOf(shown, id)?.name ?? 'no list';
+  const where = (id: UniqueIdentifier) => listAt(shown, id)?.name ?? 'no list';
 
   function dragOver({ active, over }: DragOverEvent) {
     if (!drag || !over) return;
-    const from = listOf(drag.lists, active.id);
-    const to = listOf(drag.lists, over.id);
+    const from = listAt(drag.lists, active.id);
+    const to = listAt(drag.lists, over.id);
     if (!from || !to || from.id === to.id) return;
     const overIndex = to.cards.findIndex((card) => card.id === over.id);
     const rect = active.rect.current.translated;
@@ -77,13 +78,13 @@ export function Lists({ board, lists, members }: { board: BoardStore; lists: Lis
   function dragEnd({ active, over }: DragEndEvent) {
     setDrag(undefined);
     if (!drag || !over) return;
-    const to = listOf(drag.lists, active.id);
+    const to = listAt(drag.lists, active.id);
     if (!to) return;
     const ids = to.cards.map((card) => card.id);
     const at = ids.indexOf(drag.cardId);
     const overAt = ids.indexOf(String(over.id));
     const position = arrayMove(ids, at, overAt < 0 ? at : overAt).indexOf(drag.cardId);
-    const before = listOf(lists, drag.cardId);
+    const before = listAt(lists, drag.cardId);
     if (before?.id === to.id && before.cards.findIndex((card) => card.id === drag.cardId) === position) return;
     board.move({ cardId: drag.cardId, listId: to.id, position });
   }
@@ -134,7 +135,7 @@ function BoardList({ board, list, members }: { board: BoardStore; list: ListsDat
               key={card.id}
               card={card}
               assignee={members.find((member) => member.id === card.assigneeId)?.name}
-              open={() => board.window.set({ cardId: card.id, listId: list.id })}
+              open={() => board.openCard.set({ cardId: card.id, openedOnListId: list.id })}
             />
           ))}
         </ul>
