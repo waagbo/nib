@@ -98,7 +98,7 @@ Labels, comments, attachments, notifications, search, live updates, leaving a bo
   - A card shows its title and due date, and one is overdue from the day after that date in the viewer's time zone, clearly marked.
   - Deleting a card asks first, waits for saves and moves of that card still in progress, is not carried out when one of them fails, and leaves positions without a gap.
   - A card or its list deleted by someone else gives a message, not a broken window, and the typed text can still be copied.
-- [ ] **5. Members**: the owner invites and removes members, and cards can be assigned.
+- [x] **5. Members**: the owner invites and removes members, and cards can be assigned.
   - The board shows its members to every member. Only the owner is offered invite and remove.
   - `POST` and `DELETE` for members follow the Access decisions: 403 for a member, 404 for a non-member, "no account" for an unknown email (compared without regard to case), and the owner cannot be removed. Inviting someone who is already a member changes nothing and says so. Access is checked before the body.
   - Removal asks first, waits for saves still in progress that assign that member, is not carried out when one of them fails, and unassigns that member's cards on this board only.
@@ -106,8 +106,9 @@ Labels, comments, attachments, notifications, search, live updates, leaving a bo
   - A card is assigned in the card window, with the Save button like every other field. `assigneeId` must be a member, also when the removal happens at the same time.
   - A card shows who has it. A member removed while a card window is open is no longer offered, and a save that names them says why it failed.
 - [ ] **6. Phone and look**: the app looks tidy and works on a phone.
-  - On a phone-sized screen, lists swipe sideways, and press-and-hold drags a card without blocking scrolling.
-  - Every screen and action works at that size.
-  - The user tries it and settles the visual style and the drag feel (by hand)
+  - On a phone-sized screen, lists swipe sideways, and press-and-hold drags a card or a list without blocking scrolling.
+  - Every screen and action works at that size, and no page or card window is wider than the window.
+  - The member panel leaves the lists in view on a phone. Today it pushes them far down, and long names and emails make it and the cards very tall.
+  - The user tries it on a real phone and settles the visual style and the drag feel (by hand). To settle: the 250 ms press, the list width, the ⠿ bar that drags a list, the ✎ button that opens a card, and the plain buttons.
 - [ ] **7. Container image**: the app runs as one container.
-  - The image starts with `DATABASE_URL` and `PORT`, and the README says how to build and run it.
+  - The image starts with `DATABASE_URL` and `PORT`, and takes the optional `LOGIN_ATTEMPTS` and `TRUST_PROXY`. The README says how to build and run it.
