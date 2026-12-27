@@ -237,3 +237,18 @@ button {
 .actions .delete {
   margin-left: auto;
 }
+/* A short board still fills the window, so the shade behind a card reaches its foot. */
+#root,
+#root > div {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+}
+main.board {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+.board-area {
+  flex: 1;
+}

@@ -1,4 +1,4 @@
-import { expect, newEmail, test, unavailable } from "./support.js";
+import { expect, newEmail, test, unavailable, openBoard } from "./support.js";
 
 const long = "Pneumonoultramicroscopicsilicovolcanoconiosis_without_any_place_to_break_it";
 
@@ -80,4 +80,14 @@ test("a card with long words and a long description fits 375px, open and closed"
   await page.getByRole("link", { name: "Back to my boards" }).click();
   await expect(page.getByRole("alert")).toContainText("not saved");
   await fits();
+});
+
+test("the shade behind a card reaches the foot of the window", async ({ page }) => {
+  await openBoard(page, { "To do": ["one"] });
+  await page.getByRole("button", { name: "Open card one" }).click();
+
+  const gap = () =>
+    page.locator(".card-overlay").evaluate((shade) => window.innerHeight - shade.getBoundingClientRect().bottom);
+  // What is left is the padding of the page.
+  await expect.poll(gap).toBeLessThanOrEqual(16);
 });
