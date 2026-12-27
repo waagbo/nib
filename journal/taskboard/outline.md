@@ -34,6 +34,9 @@ Structure and security: `docs/architecture.md`. Terms: `GLOSSARY.md`. Stack: ADR
 - A login has one 5 s database budget for all of its steps.
 - Invite answers 404 "No user with that email.", or 409 for a current member. Removing the owner answers 409. The owner is marked "(owner)".
 - A removal waits for the changes this screen had not yet saved at the click, not for later ones. A board is read in one snapshot. Typed text of a board that is gone for this user no longer triggers leave warnings.
+- `GET /api/cards/:id` reads one card. A card saves with one Save button. An assignee who is not a member answers 409.
+- Enter opens a card, and Space picks it up to drag it.
+- Going back to another screen keeps unsaved card text and reopens the card on return, without asking. Closing, reloading and logging out ask. A date typed only in part cannot be kept when the window goes away, and the screen says so.
 
 **Data**
 - Deletion is permanent. Removing a member unassigns their cards on that board.
@@ -93,19 +96,25 @@ Labels, comments, attachments, notifications, search, live updates, password res
   - A removed member gets 404 for the board and everything on it, also for a change sent while the removal happens. An open tab of theirs says the board is not found on its next request.
   - Removal asks for confirmation. The owner cannot be removed. Removing a user who is not a member answers 404.
   - A retried invite or removal after a lost answer does no harm, and the screen shows what the server holds.
-- [ ] **4. Card window**: a user opens a card on top of the board, edits every field and deletes it.
+- [x] **4. Card window**: a user opens a card on top of the board, edits every field and deletes it.
   - A card opens on top of the board and shows title, description, due date and assignee. It closes without losing what is saved.
   - Each field saves through `PATCH /api/cards/:id`, which changes only the fields sent. The board shows title, due date and assignee name. All of it is there after a reload.
   - A title is trimmed and not empty. A due date is a real date or empty. A description may be empty. `POST` of a card accepts the same optional fields.
   - A card due yesterday, in the viewer's time, is clearly marked. A card due today is not.
   - A non-member cannot be assigned, also when their removal happens at the same time. Removing a member unassigns their cards.
   - A non-member gets 404 on read, change and delete of a card. No session gets 401.
-  - A failed or unanswered save keeps the text and says so. Closing, leaving or logging out with unsaved text asks first. A card deleted or moved elsewhere in the meantime is handled with a message.
+  - A failed or unanswered save keeps the text and says so. Closing, reloading or logging out with unsaved text asks first. A card deleted or moved elsewhere in the meantime is handled with a message.
   - Delete asks first, waits for saves and moves not yet done, and leaves positions without gaps. A repeated delete does no harm.
 - [ ] **5. Manage boards and lists**: rename and delete boards; rename, reorder and delete lists.
-  - Only the owner can delete a board (403 for other members).
-  - Deleting a board or list asks first, waits for saves in progress, and removes what is on it.
-  - List order is the same after a reload.
+  - Every member can rename the board and add, rename, reorder and delete its lists. A non-member gets 404, no session 401.
+  - Only the owner can delete a board: 403 for other members, and they see no control for it.
+  - A name is trimmed and not empty. A failed or unanswered rename keeps the typed name and says so.
+  - `PATCH /api/lists/:id` takes `name`, `position` or both. A position past the end means last. Positions stay 0, 1, 2… also when reorders, additions and deletions arrive together.
+  - List order is the same after a reload. A failed reorder puts the list back and shows an error.
+  - Deleting a board or list asks first, waits for saves and moves not yet done, and removes what is on it. A repeated delete does no harm. A delete without an answer says it could not be confirmed, also for removing a member.
+  - A card moved out of a list before its deletion was asked for stays.
+  - Deleting a list with an open or unsaved card on it says so. Text that can no longer be reached does not keep warning.
+  - After a board is deleted, its owner lands on My boards without it, and another member's open tab says the board is not found.
 - [ ] **6. Phone and look**: the app is tidy, pleasant and usable on a phone.
   - At 375 px wide, every action works and lists scroll sideways.
   - Press-and-hold drags a card, and a swipe scrolls. (by hand)
