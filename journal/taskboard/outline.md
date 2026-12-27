@@ -27,7 +27,11 @@ Structure and security: `docs/architecture.md`. Terms: `GLOSSARY.md`. Stack: ADR
 - A session lasts 30 days or until logout. The database holds only a hash of the session token.
 - Cookie: HttpOnly, SameSite=Lax, Secure when served over HTTPS. Requests with a body must be JSON.
 - After 10 failed logins in 15 minutes for one email and address, login answers 429. The count is in PostgreSQL. `LOGIN_FAILURE_LIMIT` sets the number.
-- `TRUST_PROXY` (off by default) takes the client address and HTTPS from a reverse proxy.
+- `TRUST_PROXY` (off by default) takes the client address and HTTPS from a reverse proxy, trusting exactly one.
+- Only a wrong email or password counts as a failed login. A right login does not reset the count, and a refused one (429) does not add to it.
+- The web app names its user in an `x-user-id` header. If the cookie belongs to another user (a second tab), the request answers 401, and logout leaves that other session alone.
+- A save answered 401 says it was not saved, and keeps the text. Logout asks first when something is unsaved. Another user who logs in on the same tab starts empty.
+- A login has one 5 s database budget for all of its steps.
 
 **Data**
 - Deletion is permanent. Removing a member unassigns their cards on that board.
@@ -71,7 +75,7 @@ Labels, comments, attachments, notifications, search, live updates, password res
   - If PostgreSQL drops during a request, is slow (more than 5 seconds) or answers an error, the request gets an error with `{ "error": ... }`, nothing is half written, the server keeps running and recovers by itself.
   - Each screen shows a loading state, an empty state and a failed state. A failed or unanswered request (timeout) says so, and typed text stays.
   - A failed move puts the card back and shows an error.
-- [ ] **2. Log in and out**: a user logs out and logs in again.
+- [x] **2. Log in and out**: a user logs out and logs in again.
   - Wrong email and wrong password give the same 401.
   - A person without a session can switch between log in and sign up. Email case is ignored at login, and a right login answers 200 with the user.
   - Logout ends the session on the server. The next user in the same tab sees none of the previous user's boards or typed text.
@@ -80,10 +84,13 @@ Labels, comments, attachments, notifications, search, live updates, password res
   - When a session ends while a screen is open, the screen asks for login and keeps unsaved text. After the same user logs in, the text is there. Another user does not see it.
   - The login screen has a loading and a failed state, and typed text stays.
 - [ ] **3. Members**: the owner invites a user by email and removes them again.
-  - The board shows its members. The invited user sees the board on My boards.
-  - A member can change lists and cards, and gets 403 on invite and remove.
-  - A removed member gets 404. Removal asks for confirmation.
-  - The owner cannot be removed. Inviting a current member says so and adds nothing.
+  - The board shows its members by name. Only the owner sees how to invite and remove.
+  - Inviting by email, ignoring case, answers 201 with the user. The invited user sees the board on My boards. An unknown email answers "no user with that email", and the typed email stays.
+  - Inviting a current member (also the owner) answers 409, says so and adds nothing, also when two invites arrive together.
+  - A member can add lists and cards and move cards, and gets 403 on invite and remove. A user who is not a member gets 404 on both.
+  - A removed member gets 404 for the board and everything on it, also for a change sent while the removal happens. An open tab of theirs says the board is not found on its next request.
+  - Removal asks for confirmation. The owner cannot be removed. Removing a user who is not a member answers 404.
+  - A retried invite or removal after a lost answer does no harm, and the screen shows what the server holds.
 - [ ] **4. Card window**: a user opens a card on top of the board, edits every field and deletes it.
   - Title, description, due date and assignee save, and show on the board where the design says.
   - An overdue card is clearly marked.

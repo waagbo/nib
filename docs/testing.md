@@ -20,9 +20,9 @@ To run one API file, use `npx vitest run tests/api/boards.test.ts`. To run one b
 
 | Part | API | Browser | By hand | Not covered |
 | ---- | --- | ------- | ------- | ----------- |
-| Accounts | sign-up rules, limits of name and email, session cookie, session end | sign-up screen states | | `Secure` cookie over HTTPS |
+| Accounts | sign-up, login and logout, limit of failed logins, session, proxy headers, database failures during login | sign-up and login screens, ended session, second tab, kept text | | a real HTTPS proxy |
 | Boards | access (404, 401), lists and cards, moves at the same time, retried creates | make a board, drag and drop, failed move, typed text | | touch drag, phone width |
-| Server | database down, slow, dropped or with errors, time limits, bad paths | start without `PORT` or `DATABASE_URL` | install and start | |
+| Server | database down, slow, dropped or with errors, time limits, bad paths | start without `PORT` or `DATABASE_URL`, settings for login limit and proxy | install and start | |
 | Web app | | loading, empty and failed states, time limit, warning before the page closes | layout with long words | browsers other than Chromium |
 
 ## Manual checks
