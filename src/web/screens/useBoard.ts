@@ -1,29 +1,69 @@
-import { useCallback, useEffect, useSyncExternalStore } from "react";
-import type { BoardDetails, Card, List } from "../../shared/types.js";
+import { useCallback, useEffect, useRef, useSyncExternalStore } from "react";
+import type { Board, BoardDetails, Card, List } from "../../shared/types.js";
+import { loseGone } from "../drafts.js";
+import { dismissLost, lostOf, subscribe as subscribeLost } from "../lost.js";
+import { navigate } from "../router.js";
 import { useResource } from "../useResource.js";
-import { dismissError, movesOf, sendMove, subscribe, watch } from "./moveQueue.js";
-import { applyMove, type Move } from "./moves.js";
+import { dismissError, movesOf, sendChange, subscribe, watch } from "./moveQueue.js";
+import { applyPending, applySaved, type Change } from "./moves.js";
 
 export function useBoard(id: number) {
   const { data, error, reload, change } = useResource<BoardDetails>(`/api/boards/${id}`);
   const moves = useSyncExternalStore(subscribe, () => movesOf(id));
+  const lost = useSyncExternalStore(subscribeLost, () => lostOf(id));
 
   useEffect(
     () =>
       watch(id, (saved) => {
-        if (saved) change((board) => applyMove(board, saved));
+        if (saved?.kind === "deleteBoard") return navigate("/");
+        if (saved) change((board) => applySaved(board, saved));
         void reload();
       }),
     [id, change, reload],
   );
 
-  const move = useCallback((next: Move, title: string) => sendMove(id, next, title), [id]);
+  // Something turned out to be gone: show what there is now.
+  const seen = useRef(lost.count);
+  useEffect(() => {
+    if (lost.count === seen.current) return;
+    seen.current = lost.count;
+    void reload();
+  }, [lost.count, reload]);
+
+  const gone = error?.status === 404;
+  useEffect(() => {
+    if (gone) return loseGone((scope) => scope.boardId === id);
+    if (!data) return;
+    const lists = new Set(data.lists.map((list) => list.id));
+    loseGone((scope) => scope.boardId === id && scope.listId !== undefined && !lists.has(scope.listId));
+  }, [id, data, gone]);
+
+  const send = useCallback((next: Change) => sendChange(id, next), [id]);
+
+  const renameBoard = useCallback(
+    (saved: Board) => {
+      change((board) => ({ ...board, name: saved.name }));
+      void reload();
+    },
+    [change, reload],
+  );
 
   const addList = useCallback(
     (list: List) => {
       change((board) => ({
         ...board,
         lists: [...board.lists.filter((l) => l.id !== list.id), { ...list, cards: [] }],
+      }));
+      void reload();
+    },
+    [change, reload],
+  );
+
+  const renameList = useCallback(
+    (saved: List) => {
+      change((board) => ({
+        ...board,
+        lists: board.lists.map((list) => (list.id === saved.id ? { ...list, name: saved.name } : list)),
       }));
       void reload();
     },
@@ -43,15 +83,19 @@ export function useBoard(id: number) {
     [change, reload],
   );
 
-  const board = data && moves.pending.reduce(applyMove, data);
   return {
-    board,
+    board: data && moves.pending.reduce(applyPending, data),
     error,
     reload,
-    move,
+    send,
+    pending: moves.pending,
     moveError: moves.error,
     dismissMoveError: () => dismissError(id),
+    lost: lost.messages,
+    dismissLost: () => dismissLost(id),
+    renameBoard,
     addList,
+    renameList,
     addCard,
   };
 }

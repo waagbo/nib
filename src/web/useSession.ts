@@ -121,7 +121,7 @@ export function useSession() {
   }
 
   async function logOut() {
-    const question = "Log out? Text you typed and moves that are not yet saved will be lost.";
+    const question = "Log out? Text you typed and changes that are not yet saved will be lost.";
     if (hasUnsaved() && !confirm(question)) return;
     setLoggingOut(true);
     setLogoutError("");

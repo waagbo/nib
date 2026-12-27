@@ -4,9 +4,34 @@ export interface Move extends MoveCardBody {
   cardId: number;
 }
 
-/** The board as the server will have it after the move. */
-export function applyMove(board: BoardDetails, move: Move): BoardDetails {
-  return { ...board, lists: moveInLists(board.lists, move) };
+export type Change =
+  | ({ kind: "card"; title: string } & Move)
+  | { kind: "list"; listId: number; position: number; name: string }
+  | { kind: "deleteList"; listId: number; name: string }
+  | { kind: "deleteBoard"; name: string };
+
+/** The board as it is shown before the server has answered. A deletion waits for the answer. */
+export function applyPending(board: BoardDetails, change: Change): BoardDetails {
+  if (change.kind === "card") return { ...board, lists: moveInLists(board.lists, change) };
+  if (change.kind === "list") return { ...board, lists: moveList(board.lists, change.listId, change.position) };
+  return board;
+}
+
+/** The board as the server has it after the change. */
+export function applySaved(board: BoardDetails, change: Change): BoardDetails {
+  if (change.kind !== "deleteList") return applyPending(board, change);
+  return { ...board, lists: numbered(board.lists.filter((list) => list.id !== change.listId)) };
+}
+
+const numbered = <Item extends { position: number }>(items: Item[]) =>
+  items.map((item, position) => ({ ...item, position }));
+
+function moveList(lists: ListWithCards[], listId: number, position: number) {
+  const list = lists.find((l) => l.id === listId);
+  if (!list) return lists;
+  const others = lists.filter((l) => l.id !== listId);
+  others.splice(position, 0, list);
+  return numbered(others);
 }
 
 export function moveInLists(lists: ListWithCards[], { cardId, listId, position }: Move): ListWithCards[] {

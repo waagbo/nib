@@ -6,7 +6,6 @@ import {
   MouseSensor,
   pointerWithin,
   TouchSensor,
-  useDroppable,
   useSensor,
   useSensors,
   type CollisionDetection,
@@ -14,21 +13,33 @@ import {
   type DragOverEvent,
   type UniqueIdentifier,
 } from "@dnd-kit/core";
-import { SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
+import {
+  horizontalListSortingStrategy,
+  SortableContext,
+  sortableKeyboardCoordinates,
+  useSortable,
+  verticalListSortingStrategy,
+} from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { useState } from "react";
-import type { Card, ListWithCards } from "../../shared/types.js";
+import type { Card, List, ListWithCards } from "../../shared/types.js";
 import { AddForm } from "../AddForm.js";
-import { moveInLists, type Move } from "./moves.js";
+import { RenamableTitle } from "../RenamableTitle.js";
+import { moveInLists, type Change } from "./moves.js";
 
 const cardKey = (id: number) => `card-${id}`;
 const isCardKey = (key: UniqueIdentifier) => String(key).startsWith("card-");
 const listKey = (id: number) => `list-${id}`;
+const isListKey = (key: UniqueIdentifier) => String(key).startsWith("list-");
 
 // The card under the pointer. In the gaps of a list, the nearest card, so that
 // a drop between two cards does not send it to the end. The keyboard has no
 // pointer, so then the nearest of all.
 const collisions: CollisionDetection = (args) => {
+  // A dragged list only changes places with lists.
+  if (isListKey(args.active.id)) {
+    return closestCenter({ ...args, droppableContainers: args.droppableContainers.filter((c) => isListKey(c.id)) });
+  }
   const under = pointerWithin(args);
   const card = under.find((hit) => isCardKey(hit.id));
   if (card) return [card];
@@ -50,15 +61,22 @@ function locate(lists: ListWithCards[], key: UniqueIdentifier) {
 }
 
 interface Props {
+  boardId: number;
   lists: ListWithCards[];
-  onMove: (move: Move, title: string) => void;
+  pending: Change[];
+  onChange: (change: Change) => void;
+  onDelete: (list: List) => void;
+  onRenamed: (list: List) => void;
   onCardAdded: (card: Card) => void;
   onUnsure: () => void;
 }
 
-export function Lists({ lists, onMove, onCardAdded, onUnsure }: Props) {
+export function Lists(props: Props) {
+  const { lists, pending, onChange } = props;
   // While a card is dragged: the lists as they would be if it were dropped now.
   const [preview, setPreview] = useState<ListWithCards[]>();
+  // While a list is dragged, cards are no places to drop it, so they step aside.
+  const [draggingList, setDraggingList] = useState(false);
   const shown = preview ?? lists;
   const sensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 4 } }),
@@ -68,11 +86,13 @@ export function Lists({ lists, onMove, onCardAdded, onUnsure }: Props) {
   );
 
   const card = (key: UniqueIdentifier) => lists.flatMap((l) => l.cards).find((c) => cardKey(c.id) === key);
-  const cardTitle = (key: UniqueIdentifier) => card(key)?.title ?? "card";
+  const nameOf = (key: UniqueIdentifier) =>
+    lists.find((l) => listKey(l.id) === key)?.name ?? card(key)?.title ?? "card";
   /** Where the card would be if it were dropped on `over`. */
   function describePlace(active: UniqueIdentifier, over: UniqueIdentifier | undefined) {
     const to = over === undefined ? undefined : locate(shown, over);
     if (!to) return "outside the lists";
+    if (isListKey(active)) return `at place ${shown.indexOf(to.list) + 1} of ${shown.length}`;
     const others = to.list.cards.filter((c) => cardKey(c.id) !== active).length;
     return `at place ${Math.min(to.index, others) + 1} of ${others + 1} in ${to.list.name}`;
   }
@@ -92,49 +112,103 @@ export function Lists({ lists, onMove, onCardAdded, onUnsure }: Props) {
 
   function dragEnd({ active, over }: DragEndEvent) {
     setPreview(undefined);
+    setDraggingList(false);
+    if (isListKey(active.id)) {
+      const from = lists.findIndex((l) => listKey(l.id) === active.id);
+      const to = lists.findIndex((l) => listKey(l.id) === over?.id);
+      const list = lists[from];
+      if (list && to >= 0 && to !== from) onChange({ kind: "list", listId: list.id, position: to, name: list.name });
+      return;
+    }
     const moving = card(active.id);
     const before = locate(lists, active.id);
     const to = over && locate(shown, over.id);
     if (!moving || !before || !to) return;
     const position = Math.min(to.index, to.list.cards.filter((c) => c.id !== moving.id).length);
     if (to.list.id === before.list.id && position === before.index) return;
-    onMove({ cardId: moving.id, listId: to.list.id, position }, moving.title);
+    onChange({ kind: "card", cardId: moving.id, listId: to.list.id, position, title: moving.title });
   }
 
   return (
     <DndContext
       sensors={sensors}
       collisionDetection={collisions}
+      onDragStart={({ active }) => setDraggingList(isListKey(active.id))}
       onDragOver={dragOver}
       onDragEnd={dragEnd}
-      onDragCancel={() => setPreview(undefined)}
+      onDragCancel={() => {
+        setPreview(undefined);
+        setDraggingList(false);
+      }}
       accessibility={{
         announcements: {
-          onDragStart: ({ active }) => `Picked up ${cardTitle(active.id)}.`,
-          onDragOver: ({ active, over }) => `${cardTitle(active.id)} is ${describePlace(active.id, over?.id)}.`,
-          onDragEnd: ({ active, over }) => `Dropped ${cardTitle(active.id)} ${describePlace(active.id, over?.id)}.`,
-          onDragCancel: ({ active }) => `Stopped moving ${cardTitle(active.id)}.`,
+          onDragStart: ({ active }) => `Picked up ${nameOf(active.id)}.`,
+          onDragOver: ({ active, over }) => `${nameOf(active.id)} is ${describePlace(active.id, over?.id)}.`,
+          onDragEnd: ({ active, over }) => `Dropped ${nameOf(active.id)} ${describePlace(active.id, over?.id)}.`,
+          onDragCancel: ({ active }) => `Stopped moving ${nameOf(active.id)}.`,
         },
       }}
     >
-      {shown.map((list) => (
-        <ListPanel key={list.id} list={list} onCardAdded={onCardAdded} onUnsure={onUnsure} />
-      ))}
+      <SortableContext items={shown.map((list) => listKey(list.id))} strategy={horizontalListSortingStrategy}>
+        {shown.map((list) => (
+          <ListPanel
+            key={list.id}
+            {...props}
+            list={list}
+            deleting={pending.some((change) => change.kind === "deleteList" && change.listId === list.id)}
+            // A list's place cannot be told while another is about to go.
+            fixed={pending.some((change) => change.kind === "deleteList")}
+            draggingList={draggingList}
+          />
+        ))}
+      </SortableContext>
     </DndContext>
   );
 }
 
-type PanelProps = { list: ListWithCards } & Pick<Props, "onCardAdded" | "onUnsure">;
+type PanelProps = Props & { list: ListWithCards; deleting: boolean; fixed: boolean; draggingList: boolean };
 
-function ListPanel({ list, onCardAdded, onUnsure }: PanelProps) {
-  const { setNodeRef } = useDroppable({ id: listKey(list.id) });
+function ListPanel({ boardId, list, deleting, fixed, draggingList, onDelete, onRenamed, onCardAdded, onUnsure }: PanelProps) {
+  const { setNodeRef, setActivatorNodeRef, attributes, listeners, transform, transition, isDragging } = useSortable({
+    id: listKey(list.id),
+    disabled: { draggable: fixed, droppable: deleting },
+  });
+  const scope = { boardId, listId: list.id, what: `The list "${list.name}"` };
   return (
-    <section className="list" aria-label={list.name} ref={setNodeRef}>
-      <h2>{list.name}</h2>
+    <section
+      className={isDragging ? "list dragging-list" : "list"}
+      aria-label={list.name}
+      ref={setNodeRef}
+      style={{ transform: CSS.Translate.toString(transform), transition }}
+      inert={deleting}
+    >
+      <button
+        ref={setActivatorNodeRef}
+        className="handle"
+        {...attributes}
+        {...listeners}
+        aria-label={`Move list ${list.name}`}
+      >
+        ⠿
+      </button>
+      <RenamableTitle
+        heading="h2"
+        kind="list"
+        name={list.name}
+        path={`/api/lists/${list.id}`}
+        scope={scope}
+        onSaved={onRenamed}
+        onUnsure={onUnsure}
+      >
+        <button aria-label="Delete list" onClick={() => onDelete(list)}>
+          Delete
+        </button>
+      </RenamableTitle>
+      {deleting && <p role="status">Deleting…</p>}
       <SortableContext id={listKey(list.id)} items={list.cards.map((card) => cardKey(card.id))} strategy={verticalListSortingStrategy}>
         <ul>
           {list.cards.map((card) => (
-            <CardItem key={card.id} card={card} />
+            <CardItem key={card.id} card={card} deleting={deleting} draggingList={draggingList} />
           ))}
         </ul>
       </SortableContext>
@@ -144,6 +218,7 @@ function ListPanel({ list, onCardAdded, onUnsure }: PanelProps) {
         button="Add card"
         path={`/api/lists/${list.id}/cards`}
         field="title"
+        scope={scope}
         onSaved={onCardAdded}
         onUnsure={onUnsure}
       />
@@ -151,9 +226,10 @@ function ListPanel({ list, onCardAdded, onUnsure }: PanelProps) {
   );
 }
 
-function CardItem({ card }: { card: Card }) {
+function CardItem({ card, deleting, draggingList }: { card: Card; deleting: boolean; draggingList: boolean }) {
   const { setNodeRef, setActivatorNodeRef, attributes, listeners, transform, transition, isDragging } = useSortable({
     id: cardKey(card.id),
+    disabled: { draggable: deleting, droppable: deleting || draggingList },
   });
   return (
     <li ref={setNodeRef} style={{ transform: CSS.Translate.toString(transform), transition }}>

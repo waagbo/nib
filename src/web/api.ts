@@ -24,7 +24,7 @@ export function onSessionEnd(listener: () => void) {
   return () => void (reportSessionEnd = () => {});
 }
 
-export async function api<Result>(method: "GET" | "POST", path: string, body?: unknown): Promise<Result> {
+export async function api<Result>(method: "GET" | "POST" | "PATCH" | "DELETE", path: string, body?: unknown): Promise<Result> {
   const changes = method !== "GET";
   const changesBefore = sessionChanges;
   const abort = new AbortController();

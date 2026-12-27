@@ -1,24 +1,26 @@
 import { api, type ApiError } from "../api.js";
+import { discard, settled, type Scope } from "../drafts.js";
 import { createKeyedStore } from "../keyedStore.js";
+import { reportGone } from "../lost.js";
 import { holdUnsaved } from "../unsaved.js";
 import type { MoveCardBody } from "../../shared/types.js";
-import type { Move } from "./moves.js";
-
-type QueuedMove = Move & { title: string };
+import type { Change } from "./moves.js";
 
 /**
- * The card moves that are not yet saved, for each board. They live outside the
- * screens, so that a failure is still reported to a user who has left the board.
+ * The moves and deletions of each board that are not yet saved. They are sent
+ * one at a time, so that a deletion waits for the moves before it. They live
+ * outside the screens, so that a failure is still reported to a user who has
+ * left the board.
  */
 export interface Moves {
-  /** Shown, but not yet saved. The first one is being sent. */
-  pending: QueuedMove[];
+  /** Not yet saved. The first one is being sent. */
+  pending: Change[];
   error: string;
 }
 
 const boards = createKeyedStore<number, Moves>({ pending: [], error: "" });
-/** The screen that shows a board now, told when a move has been answered. */
-const screens = new Map<number, (saved?: Move) => void>();
+/** The screen that shows a board now, told when a change has been answered. */
+const screens = new Map<number, (saved?: Change) => void>();
 const sending = new Set<number>();
 
 holdUnsaved({
@@ -29,20 +31,29 @@ holdUnsaved({
 export const { subscribe } = boards;
 export const movesOf = boards.get;
 
+/** The boards that are being deleted, as one value that can be compared. */
+export const boardsBeingDeleted = () =>
+  boards
+    .keys()
+    .filter((id) => movesOf(id).pending.some((change) => change.kind === "deleteBoard"))
+    .join();
+
+const isDelete = (change: Change) => change.kind === "deleteList" || change.kind === "deleteBoard";
+
 /**
- * Sends nothing more, because the session these moves were made in is over. The
- * one under way may still have been saved.
+ * Sends nothing more, because the session these changes were made in is over.
+ * The one under way may still have been saved.
  */
 export function haltMoves() {
   for (const boardId of boards.keys()) {
     const [first, ...rest] = movesOf(boardId).pending;
     if (!first) continue;
-    const failure = { message: "Not logged in", maybeSaved: true };
+    const failure = { status: 401, message: "Not logged in", maybeSaved: true };
     boards.update(boardId, { pending: [], error: describe(failure, first, rest) });
   }
 }
 
-export function watch(boardId: number, answered: (saved?: Move) => void) {
+export function watch(boardId: number, answered: (saved?: Change) => void) {
   screens.set(boardId, answered);
   return () => void screens.delete(boardId);
 }
@@ -51,41 +62,112 @@ export function dismissError(boardId: number) {
   boards.update(boardId, { error: "" });
 }
 
-export function sendMove(boardId: number, move: Move, title: string) {
-  boards.update(boardId, { pending: [...movesOf(boardId).pending, { ...move, title }], error: "" });
+export function sendChange(boardId: number, change: Change) {
+  const { pending } = movesOf(boardId);
+  // One request to delete a thing is enough.
+  const same = (other: Change) =>
+    other.kind === change.kind &&
+    (other.kind !== "deleteList" || other.listId === (change as typeof other).listId);
+  if (isDelete(change) && pending.some(same)) return;
+  boards.update(boardId, { pending: [...pending, change], error: "" });
   if (!sending.has(boardId)) void send(boardId);
 }
 
-/** Sends the moves of one board one at a time, in the order they were made. */
+/** The text that a deletion takes with it. */
+export const scopeOf = (boardId: number, change: Change) => (scope: Scope) =>
+  scope.boardId === boardId && (change.kind !== "deleteList" || scope.listId === change.listId);
+
+function request(boardId: number, change: Change) {
+  switch (change.kind) {
+    case "card": {
+      const body: MoveCardBody = { listId: change.listId, position: change.position };
+      return api("POST", `/api/cards/${change.cardId}/move`, body);
+    }
+    case "list":
+      return api("PATCH", `/api/lists/${change.listId}`, { position: change.position });
+    case "deleteList":
+      return api("DELETE", `/api/lists/${change.listId}`);
+    case "deleteBoard":
+      return api("DELETE", `/api/boards/${boardId}`);
+  }
+}
+
+/** Sends the changes of one board one at a time, in the order they were made. */
 async function send(boardId: number) {
   sending.add(boardId);
-  let move: QueuedMove | undefined;
-  while ((move = movesOf(boardId).pending[0])) {
-    const body: MoveCardBody = { listId: move.listId, position: move.position };
+  let change: Change | undefined;
+  while ((change = movesOf(boardId).pending[0])) {
     try {
-      await api("POST", `/api/cards/${move.cardId}/move`, body);
+      if (isDelete(change)) {
+        // Cards and lists still being added are deleted too, not left to fail.
+        const saved = await settled(scopeOf(boardId, change));
+        if (movesOf(boardId).pending[0] !== change) continue;
+        if (!saved) {
+          fail(boardId, change, `Did not delete ${subject(change)}, because a change there was not saved.`);
+          continue;
+        }
+      }
+      await request(boardId, change);
       // Dropped meanwhile, by a logout: there is nothing left to report to.
-      if (movesOf(boardId).pending[0] !== move) continue;
-      // In one go, so that the screen never shows the card in its old place.
-      screens.get(boardId)?.(move);
+      if (movesOf(boardId).pending[0] !== change) continue;
+      if (isDelete(change)) discard(scopeOf(boardId, change));
+      // In one go, so that the screen never shows the old state.
+      screens.get(boardId)?.(change);
       boards.update(boardId, { pending: movesOf(boardId).pending.slice(1) });
     } catch (failure) {
-      if (movesOf(boardId).pending[0] !== move) continue;
+      if (movesOf(boardId).pending[0] !== change) continue;
+      const { status } = failure as ApiError;
       // The later moves were placed as if this one had worked, so they go too.
-      const error = describe(failure as ApiError, move, movesOf(boardId).pending.slice(1));
-      screens.get(boardId)?.();
-      boards.update(boardId, { pending: [], error });
+      // Nothing depends on a deletion.
+      const dropped = isDelete(change) ? [] : movesOf(boardId).pending.slice(1);
+      fail(boardId, change, describe(failure as ApiError, change, dropped), dropped.length);
+      if (status === 404) reportGone(boardId);
     }
   }
   sending.delete(boardId);
 }
 
-function describe({ message, maybeSaved }: Pick<ApiError, "message" | "maybeSaved">, failed: QueuedMove, dropped: QueuedMove[]) {
-  const first = maybeSaved
-    ? `The move of "${failed.title}" may or may not have been saved. ${message}`
-    : `Could not move "${failed.title}", so it is back where it was. ${message}`;
+/** Takes the first change, and as many after it as depended on it, off the queue. */
+function fail(boardId: number, change: Change, message: string, dependents = 0) {
+  const { pending, error } = movesOf(boardId);
+  screens.get(boardId)?.();
+  boards.update(boardId, {
+    pending: pending.slice(1 + dependents),
+    error: [error, message].filter(Boolean).join(" "),
+  });
+}
+
+/** The thing that a change is about, as a message names it. */
+function subject(change: Change) {
+  switch (change.kind) {
+    case "card":
+      return `"${change.title}"`;
+    case "deleteBoard":
+      return `the board "${change.name}"`;
+    default:
+      return `the list "${change.name}"`;
+  }
+}
+
+function describe(
+  { status, message, maybeSaved }: Pick<ApiError, "status" | "message" | "maybeSaved">,
+  failed: Change,
+  dropped: Change[],
+) {
+  const what = subject(failed);
+  const sentence = what[0]!.toUpperCase() + what.slice(1);
+  let first: string;
+  if (isDelete(failed)) {
+    if (maybeSaved) first = `${sentence} may or may not have been deleted. ${message}`;
+    else if (status === 404) first = `${sentence} was already deleted.`;
+    else first = `Could not delete ${what}. ${message}`;
+  } else if (maybeSaved) first = `The move of ${what} may or may not have been saved. ${message}`;
+  else if (status === 404 || status === 400) first = `Could not move ${what}, because something there was deleted.`;
+  else first = `Could not move ${what}, so it is back where it was. ${message}`;
   if (dropped.length === 0) return first;
-  const titles = [...new Set(dropped.map((move) => `"${move.title}"`))].join(", ");
-  // After an unknown outcome, only the reload tells where the cards are.
-  return `${first} Also not sent: ${titles}.${maybeSaved ? "" : " Those cards are back too."}`;
+  const names = dropped.map((change) => (isDelete(change) ? `deleting ${subject(change)}` : subject(change)));
+  const moves = dropped.filter((change) => !isDelete(change));
+  // After an unknown outcome, only the reload tells where things are.
+  const back = maybeSaved || moves.length === 0 ? "" : moves.every((m) => m.kind === "card") ? " Those cards are back too." : " Those moves are undone too.";
+  return `${first} Also not sent: ${[...new Set(names)].join(", ")}.${back}`;
 }

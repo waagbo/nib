@@ -10,6 +10,9 @@ export function createKeyedStore<Key, Value>(empty: Value) {
       items.set(key, { ...get(key), ...change });
       changed();
     },
+    delete(key: Key) {
+      if (items.delete(key)) changed();
+    },
     clear() {
       items.clear();
       changed();

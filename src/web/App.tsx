@@ -29,7 +29,7 @@ export function App() {
           {logoutError}
         </p>
       )}
-      {boardId ? <BoardScreen key={boardId} id={Number(boardId)} /> : <MyBoards />}
+      {boardId ? <BoardScreen key={boardId} id={Number(boardId)} userId={user.id} /> : <MyBoards />}
     </div>
   );
 }

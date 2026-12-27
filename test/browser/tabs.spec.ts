@@ -1,7 +1,6 @@
 import type { Page, Route } from "@playwright/test";
-import pg from "pg";
-import { adminUrl } from "../support/database-url.mjs";
 import {
+  addMember,
   afterDrag,
   card,
   cards,
@@ -235,16 +234,6 @@ test("a move that succeeds after logout is saved, and reports nothing", async ({
   await expect(cards(page, "Done")).toHaveText(["one"]);
   await expect(page.getByRole("alert")).toHaveCount(0);
 });
-
-/** There is no request for this until invitations exist. */
-async function addMember(boardId: number, userId: number) {
-  const url = new URL(adminUrl);
-  url.pathname = "/taskboard_browser";
-  const client = new pg.Client({ connectionString: url.toString() });
-  await client.connect();
-  await client.query("INSERT INTO board_members (board_id, user_id) VALUES ($1, $2)", [boardId, userId]);
-  await client.end();
-}
 
 test("another user after an ended session starts at their boards, and no queued move is sent", async ({ page, request }) => {
   await page.clock.install();

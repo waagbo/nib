@@ -1,6 +1,6 @@
-import { useEffect, useRef } from "react";
 import { api } from "./api.js";
-import { useDraft } from "./drafts.js";
+import { useDraft, type Scope } from "./drafts.js";
+import { useSavedOutcome } from "./useSavedOutcome.js";
 
 interface Props<Result> {
   label: string;
@@ -8,22 +8,15 @@ interface Props<Result> {
   /** The API path that takes `{ [field]: text }`. */
   path: string;
   field: "name" | "title";
+  scope?: Scope;
   onSaved: (result: Result) => void;
   /** Reloads the screen: it may or may not have been saved. */
   onUnsure: () => void;
 }
 
-export function AddForm<Result>({ label, button, path, field, onSaved, onUnsure }: Props<Result>) {
-  const draft = useDraft(path, (value) => api<Result>("POST", path, { [field]: value }));
-  const seen = useRef(draft.outcome?.number ?? 0);
-
-  useEffect(() => {
-    const { outcome } = draft;
-    if (!outcome || outcome.number <= seen.current) return;
-    seen.current = outcome.number;
-    if (outcome.maybeSaved) onUnsure();
-    else onSaved(outcome.result as Result);
-  }, [draft.outcome, onSaved, onUnsure]);
+export function AddForm<Result>({ label, button, path, field, scope, onSaved, onUnsure }: Props<Result>) {
+  const draft = useDraft(path, (value) => api<Result>("POST", path, { [field]: value }), scope);
+  useSavedOutcome(draft.outcome, onSaved, onUnsure);
 
   return (
     <form

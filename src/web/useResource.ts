@@ -12,10 +12,13 @@ export function useResource<Data>(path: string) {
 
   const reload = useCallback(async () => {
     const request = ++latest.current;
-    setError(undefined);
+    // That something is gone stays said until an answer says otherwise.
+    setError((current) => (current?.status === 404 ? current : undefined));
     try {
       const result = await api<Data>("GET", path);
-      if (request === latest.current) setData(result);
+      if (request !== latest.current) return;
+      setData(result);
+      setError(undefined);
     } catch (failure) {
       if (request === latest.current) setError(failure as ApiError);
     }

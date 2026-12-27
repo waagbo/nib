@@ -1,5 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { expect, test as base, type Locator, type Page, type Route } from "@playwright/test";
+import pg from "pg";
+import { adminUrl } from "../support/database-url.mjs";
 
 /** Every test also fails on a script error or a blocked resource. */
 export const test = base.extend<{ noPageErrors: void }>({
@@ -104,3 +106,16 @@ export async function logIn(page: Page, email: string, password = "correct horse
  * `page.clock.install()`.
  */
 export const afterDrag = (page: Page) => page.clock.runFor(50);
+
+/** There is no request for this until invitations exist. */
+export async function addMember(boardId: number, userId: number) {
+  const url = new URL(adminUrl);
+  url.pathname = "/taskboard_browser";
+  const client = new pg.Client({ connectionString: url.toString() });
+  await client.connect();
+  await client.query("INSERT INTO board_members (board_id, user_id) VALUES ($1, $2)", [boardId, userId]);
+  await client.end();
+}
+
+export const lists = (page: Page) => page.locator(".lists > section");
+export const listNames = (page: Page) => lists(page).getByRole("heading", { level: 2 });

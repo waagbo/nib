@@ -1,16 +1,36 @@
-import { Link } from "../router.js";
 import { AddForm } from "../AddForm.js";
-import { Failed, Loading } from "../status.js";
+import { hasTyped } from "../drafts.js";
+import { RenamableTitle } from "../RenamableTitle.js";
+import { Link } from "../router.js";
+import { Failed, Loading, Notice } from "../status.js";
 import { Lists } from "./Lists.js";
+import { scopeOf } from "./moveQueue.js";
+import type { Change } from "./moves.js";
 import { useBoard } from "./useBoard.js";
 
-export function BoardScreen({ id }: { id: number }) {
-  const { board, error, reload, move, moveError, dismissMoveError, addList, addCard } = useBoard(id);
+export function BoardScreen({ id, userId }: { id: number; userId: number }) {
+  const state = useBoard(id);
+  const { board, error, reload, send, pending, moveError, lost } = state;
+  const deleting = pending.some((change) => change.kind === "deleteBoard");
+
+  /** Asks first, then queues the deletion behind what is still being saved. */
+  function remove(change: Change, question: string) {
+    const warning = hasTyped(scopeOf(id, change)) ? " Text you typed there will be lost too." : "";
+    if (confirm(`${question} This cannot be undone.${warning}`)) send(change);
+  }
+
+  const messages = (
+    <>
+      {moveError && <Notice messages={[moveError]} onDismiss={state.dismissMoveError} />}
+      {lost.length > 0 && <Notice messages={lost} onDismiss={state.dismissLost} />}
+    </>
+  );
 
   if (error?.status === 404) {
     return (
       <main>
         <p role="alert">Board not found.</p>
+        {messages}
         <Link to="/">Back to my boards</Link>
       </main>
     );
@@ -18,25 +38,60 @@ export function BoardScreen({ id }: { id: number }) {
 
   return (
     <main className="board">
-      {board && <h1>{board.name}</h1>}
-      {error && <Failed message={error.message} onRetry={() => void reload()} />}
-      {moveError && (
-        <div role="alert" className="error">
-          <p>{moveError}</p>
-          <button onClick={dismissMoveError}>Dismiss</button>
+      {board && (
+        <div inert={deleting}>
+          <RenamableTitle
+            heading="h1"
+            kind="board"
+            name={board.name}
+            path={`/api/boards/${id}`}
+            scope={{ boardId: id, what: "The board" }}
+            allowed={board.ownerId === userId}
+            onSaved={state.renameBoard}
+            onUnsure={reload}
+          >
+            <button
+              aria-label="Delete board"
+              onClick={() => remove({ kind: "deleteBoard", name: board.name }, `Delete the board "${board.name}" with all its lists and cards?`)}
+            >
+              Delete
+            </button>
+          </RenamableTitle>
         </div>
       )}
+      {deleting && <p role="status">Deleting…</p>}
+      {error && <Failed message={error.message} onRetry={() => void reload()} />}
+      {messages}
       {!board && !error && <Loading />}
       {board && (
-        <>
+        <div inert={deleting}>
           {board.lists.length === 0 && <p>No lists yet. Add one, such as "To do".</p>}
           <div className="lists">
-            <Lists lists={board.lists} onMove={move} onCardAdded={addCard} onUnsure={reload} />
+            <Lists
+              boardId={id}
+              lists={board.lists}
+              pending={pending}
+              onChange={send}
+              onDelete={(list) =>
+                remove({ kind: "deleteList", listId: list.id, name: list.name }, `Delete the list "${list.name}" and its cards?`)
+              }
+              onRenamed={state.renameList}
+              onCardAdded={state.addCard}
+              onUnsure={reload}
+            />
             <div className="new-list">
-              <AddForm label="New list name" button="Add list" path={`/api/boards/${id}/lists`} field="name" onSaved={addList} onUnsure={reload} />
+              <AddForm
+                label="New list name"
+                button="Add list"
+                path={`/api/boards/${id}/lists`}
+                field="name"
+                scope={{ boardId: id, what: "The board" }}
+                onSaved={state.addList}
+                onUnsure={reload}
+              />
             </div>
           </div>
-        </>
+        </div>
       )}
     </main>
   );

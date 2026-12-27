@@ -6,6 +6,8 @@ const returnToTab = (page: Page) => page.evaluate(() => window.dispatchEvent(new
 test("sign-up shows why it failed and keeps what was typed", async ({ page }) => {
   const email = newEmail();
   await signUp(page, email);
+  // An answer still under way would renew the cookie after it is cleared.
+  await expect(page.getByText("No boards yet")).toBeVisible();
   await page.context().clearCookies();
   await page.goto("/signup");
 
