@@ -45,6 +45,9 @@ The tech stack is in ADR 0001. The planned structure and security are in `docs/a
 - A failed move also drops the moves of that board still waiting behind it, and says which.
 - A delete is not carried out when a save inside what it would remove fails or is unconfirmed, and the screen says why.
 - English and a light theme only.
+- The look is the plain light style, tidied: no component library.
+- The member panel folds behind a "Members" button in a window up to 640px wide, or up to 480px high on a touch screen. It opens when an invite email waits in it or an invite fails.
+- A card shows a long assignee cut short with "…". The card window shows it in full.
 
 ### Seams and test types
 
@@ -59,7 +62,7 @@ Labels, comments, attachments, notifications, search, live updates, leaving a bo
 
 ## Open questions
 
-- What should the app look like? Slice 6.
+- Does the tidied look suit the user? Slice 6, on a real phone.
 - Does press-and-hold dragging with sideways swiping feel right on a phone? Slice 6.
 
 ## Slices
@@ -106,6 +109,7 @@ Labels, comments, attachments, notifications, search, live updates, leaving a bo
   - A card is assigned in the card window, with the Save button like every other field. `assigneeId` must be a member, also when the removal happens at the same time.
   - A card shows who has it. A member removed while a card window is open is no longer offered, and a save that names them says why it failed.
 - [ ] **6. Phone and look**: the app looks tidy and works on a phone.
+  - Built and proven by tests, except the last criterion.
   - On a phone-sized screen, lists swipe sideways, and press-and-hold drags a card or a list without blocking scrolling.
   - Every screen and action works at that size, and no page or card window is wider than the window.
   - The member panel leaves the lists in view on a phone. Today it pushes them far down, and long names and emails make it and the cards very tall.
