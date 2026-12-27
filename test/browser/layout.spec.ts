@@ -1,6 +1,4 @@
-import { expect, newEmail, test, unavailable, openBoard } from "./support.js";
-
-const long = "Pneumonoultramicroscopicsilicovolcanoconiosis_without_any_place_to_break_it";
+import { expect, long, newEmail, openBoard, test, unavailable } from "./support.js";
 
 test("long words do not make a page wider than the window", async ({ page }) => {
   const post = async (path: string, data: object) => (await page.request.post(path, { data })).json();

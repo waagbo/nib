@@ -416,8 +416,8 @@ main.board {
 .members-toggle {
   display: none;
 }
-/* A phone, or a window as narrow as one. */
-@media (max-width: 40rem) {
+/* A phone, upright or sideways, or a window as narrow as one. */
+@media (max-width: 40rem), (pointer: coarse) and (max-height: 30rem) {
   .members-toggle {
     display: block;
     margin-bottom: var(--gap);

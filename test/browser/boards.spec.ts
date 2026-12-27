@@ -6,6 +6,7 @@ import {
   drag,
   endSession,
   expect,
+  grip,
   handle,
   hold,
   invite,
@@ -16,13 +17,13 @@ import {
   openBoard,
   pointIn,
   test,
+  touchSender,
   unavailable,
 } from "./support.js";
 
 const start = { "To do": ["one", "two"], Doing: [], Done: [] };
 const order = ["To do", "Doing", "Done"];
 
-const grip = (page: Page, name: string) => page.getByRole("button", { name: `Move list ${name}`, exact: true });
 const returnToTab = (page: Page) => page.evaluate(() => window.dispatchEvent(new Event("focus")));
 const boardId = (page: Page) => Number(page.url().split("/").pop());
 /** The server does what is asked, and the browser never hears. */
@@ -224,9 +225,7 @@ test.describe("reordering lists", () => {
     await openBoard(page, start);
     const from = await pointIn(page, grip(page, "Doing"));
     const to = await pointIn(page, grip(page, "To do"));
-    const touch = await page.context().newCDPSession(page);
-    const send = (type: "touchStart" | "touchMove" | "touchEnd", points: object[]) =>
-      touch.send("Input.dispatchTouchEvent", { type, touchPoints: points as [] });
+    const send = await touchSender(page);
 
     await send("touchStart", [from]);
     // The hold that tells a drag from a swipe.

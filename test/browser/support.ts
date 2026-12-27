@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { expect, test as base, type Locator, type Page, type Route } from "@playwright/test";
+import { expect, test as base, type Browser, type Locator, type Page, type Route } from "@playwright/test";
 
 /** Every test also fails on a script error or a blocked resource. */
 export const test = base.extend<{ noPageErrors: void }>({
@@ -19,6 +19,18 @@ export const test = base.extend<{ noPageErrors: void }>({
 export { expect };
 
 export const newEmail = () => `${randomUUID()}@example.com`;
+
+/** A word too long for any line. */
+export const long = "Pneumonoultramicroscopicsilicovolcanoconiosis_without_any_place_to_break_it";
+
+/** Another user, logged in on a page of their own. */
+export async function otherUser(browser: Browser, name = "Grace", email = newEmail()) {
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  const response = await page.request.post("/api/signup", { data: { name, email, password: "correct horse" } });
+  expect(response.status()).toBe(201);
+  return { page, email, id: (await response.json()).id as number, close: () => context.close() };
+}
 
 export async function signUp(page: Page, email = newEmail()) {
   await page.goto("/signup");
@@ -45,6 +57,10 @@ export async function openBoard(page: Page, lists: Record<string, string[]>) {
 
 export const list = (page: Page, name: string) => page.getByRole("region", { name, exact: true });
 export const cards = (page: Page, name: string) => list(page, name).getByRole("listitem");
+export const grip = (page: Page, name: string) => page.getByRole("button", { name: `Move list ${name}`, exact: true });
+export const members = (page: Page) => page.getByRole("region", { name: "Members" });
+export const membersToggle = (page: Page) => page.getByRole("button", { name: "Members", exact: true });
+export const inviteInput = (page: Page) => page.getByLabel("Invite by email");
 export const card = (page: Page, title: string) => page.locator(".lists").getByRole("listitem").filter({ hasText: title });
 
 /** The part of a card that is dragged and focused. */
@@ -68,6 +84,13 @@ export async function drag(page: Page, from: Locator, to: Locator) {
   await page.mouse.down();
   await page.mouse.move(end.x, end.y, { steps: 15 });
   await page.mouse.up();
+}
+
+/** Sends touch events as a finger on the screen would. */
+export async function touchSender(page: Page) {
+  const session = await page.context().newCDPSession(page);
+  return (type: "touchStart" | "touchMove" | "touchEnd", points: { x: number; y: number }[]) =>
+    session.send("Input.dispatchTouchEvent", { type, touchPoints: points });
 }
 
 export const unavailable = { status: 503, json: { error: "The database is not available. Try again shortly." } };
@@ -113,8 +136,8 @@ export async function invite(page: Page, boardId: number, email: string) {
 
 /** Opens the member panel, which a window as narrow as a phone folds away. */
 export async function showMembers(page: Page) {
-  await expect(page.getByRole("region", { name: "Members" })).toBeVisible();
-  const toggle = page.getByRole("button", { name: "Members", exact: true });
+  await expect(members(page)).toBeVisible();
+  const toggle = membersToggle(page);
   if ((await toggle.isVisible()) && (await toggle.getAttribute("aria-expanded")) === "false") await toggle.click();
 }
 

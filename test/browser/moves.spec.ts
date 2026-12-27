@@ -1,5 +1,18 @@
 import type { Page } from "@playwright/test";
-import { card, cards, drag, expect, handle, hold, list, openBoard, pointIn, test, unavailable } from "./support.js";
+import {
+  card,
+  cards,
+  drag,
+  expect,
+  handle,
+  hold,
+  list,
+  openBoard,
+  pointIn,
+  test,
+  touchSender,
+  unavailable,
+} from "./support.js";
 
 const start = { "To do": ["one", "two"], Done: [] };
 
@@ -178,9 +191,7 @@ test.describe("touch", () => {
     await openBoard(page, start);
     const box = (await card(page, "one").boundingBox())!;
     const at = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
-    const session = await page.context().newCDPSession(page);
-    const send = (type: "touchStart" | "touchMove" | "touchEnd", points: { x: number; y: number }[]) =>
-      session.send("Input.dispatchTouchEvent", { type, touchPoints: points });
+    const send = await touchSender(page);
     // From here on, time passes only when the test says so.
     await page.clock.pauseAt(Date.now() + 60_000);
     return { at, send };

@@ -19,8 +19,9 @@ interface Props {
 
 export function Members({ boardId, members, ownerId, owned, removing, onInvited, onRemove, onUnsure }: Props) {
   const invitePath = `/api/boards/${boardId}/members`;
-  // A narrow window folds the panel away behind a button, to keep the lists in
-  // view. It does not hide an email that is waiting there, or why it failed.
+  // A phone, or a narrow window, folds the panel away behind a button, to keep
+  // the lists in view. It starts open when an email is waiting in it, and opens
+  // when an invite fails. The user can still fold it at any time.
   const invite = useTyped(invitePath);
   const [open, setOpen] = useState(() => invite.value.trim() !== "");
   useEffect(() => {

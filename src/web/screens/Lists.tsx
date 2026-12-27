@@ -26,7 +26,7 @@ import type { Card, List, ListWithCards, User } from "../../shared/types.js";
 import { AddForm } from "../AddForm.js";
 import { openCard } from "../cardDrafts.js";
 import { showDate, useToday } from "../dates.js";
-import { memberLabel } from "../memberLabel.js";
+import { memberParts } from "../memberLabel.js";
 import { RenamableTitle } from "../RenamableTitle.js";
 import { moveInLists, type Change } from "./changes.js";
 
@@ -266,12 +266,11 @@ interface CardProps {
 
 /** Who has the card. A long name or email is shortened here, not to make the card tall. */
 function Assigned({ assignee, members }: { assignee: User; members: User[] }) {
-  // The label is the name, followed by the email where the name does not tell.
-  const email = memberLabel(assignee, members).slice(assignee.name.length);
+  const { name, email } = memberParts(assignee, members);
   return (
     <span className="assignee">
-      <span>Assigned to {assignee.name}</span>
-      {email && <span>{email}</span>}
+      <span>Assigned to {name}</span>
+      {email && <span> ({email})</span>}
     </span>
   );
 }

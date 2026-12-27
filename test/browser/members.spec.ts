@@ -9,10 +9,14 @@ import {
   handle,
   hold,
   invite,
+  inviteInput,
   list,
   logIn,
+  long,
+  members,
   newEmail,
   openBoard,
+  otherUser,
   showMembers,
   test,
   unavailable,
@@ -20,7 +24,6 @@ import {
 
 const start = { "To do": ["one", "two"], Doing: [] };
 
-const members = (page: Page) => page.getByRole("region", { name: "Members" });
 const memberRows = (page: Page) => members(page).getByRole("listitem");
 const dialog = (page: Page) => page.getByRole("dialog");
 const assignee = (page: Page) => dialog(page).getByLabel("Assignee", { exact: true });
@@ -31,7 +34,6 @@ const open = async (page: Page, title: string) => {
   await expect(dialog(page)).toBeVisible();
 };
 const remove = (page: Page, name: string) => members(page).getByRole("button", { name: `Remove ${name}` });
-const inviteInput = (page: Page) => page.getByLabel("Invite by email");
 const inviteButton = (page: Page) => members(page).getByRole("button", { name: /^(Invite|Saving…)$/ });
 const returnToTab = (page: Page) => page.evaluate(() => window.dispatchEvent(new Event("focus")));
 const boardId = (page: Page) => Number(page.url().split("/").pop());
@@ -54,15 +56,6 @@ function sent(page: Page, method: string) {
   const urls: string[] = [];
   page.on("request", (request) => void (request.method() === method && urls.push(request.url())));
   return urls;
-}
-
-/** Another user, logged in on a page of their own. */
-async function otherUser(browser: Browser, name = "Grace") {
-  const context = await browser.newContext();
-  const page = await context.newPage();
-  const email = newEmail();
-  const response = await page.request.post("/api/signup", { data: { name, email, password: "correct horse" } });
-  return { page, email, id: (await response.json()).id as number, close: () => context.close() };
 }
 
 /** A board of the page's user with Grace as a member. */
@@ -693,13 +686,11 @@ test("a removal of the assignee that was typed for a board now gone is quoted", 
 
 test("long names and emails do not widen the board, the card or a message at 375px", async ({ page, browser }) => {
   await page.setViewportSize({ width: 375, height: 700 });
-  const long = "Pneumonoultramicroscopicsilicovolcanoconiosis_without_any_place_to_break_it";
   const id = await openBoard(page, start);
-  const context = await browser.newContext();
   const email = `${long}.${newEmail()}`;
-  const signup = await context.request.post("/api/signup", { data: { name: long, email, password: "correct horse" } });
-  const userId = (await signup.json()).id;
-  await context.close();
+  const other = await otherUser(browser, long, email);
+  const userId = other.id;
+  await other.close();
   await showMembers(page);
   const fits = async () => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);

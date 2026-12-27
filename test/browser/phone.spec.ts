@@ -3,47 +3,46 @@ import {
   card,
   cards,
   expect,
+  grip,
   handle,
   invite,
+  inviteInput,
   list,
   listNames,
+  long,
+  members,
+  membersToggle,
   moveAnswered,
   newEmail,
   openBoard,
+  otherUser,
   test,
+  touchSender,
   unavailable,
 } from "./support.js";
 
-const long = "Pneumonoultramicroscopicsilicovolcanoconiosis_without_any_place_to_break_it";
-
-/** Another account, made without logging the page's user out. */
-async function otherAccount(page: Page, name = "Grace", email = newEmail()) {
-  const context = await page.context().browser()!.newContext({ baseURL: new URL(page.url()).origin });
-  const response = await context.request.post("/api/signup", { data: { name, email, password: "correct horse" } });
-  expect(response.status()).toBe(201);
-  await context.close();
-  return email;
+/** Another account, whose user does nothing more. */
+async function otherAccount(page: Page, name?: string, email?: string) {
+  const user = await otherUser(page.context().browser()!, name, email);
+  await user.close();
+  return user.email;
 }
-
-const members = (page: Page) => page.getByRole("region", { name: "Members" });
-const toggle = (page: Page) => page.getByRole("button", { name: "Members", exact: true });
-const inviteInput = (page: Page) => page.getByLabel("Invite by email");
 
 test.describe("the member panel on a phone", () => {
   test.skip(({ isMobile }) => !isMobile, "a wide window shows the panel");
 
   test("is folded behind a Members button, which opens and folds it", async ({ page }) => {
     await openBoard(page, { "To do": ["one"] });
-    await expect(toggle(page)).toHaveAttribute("aria-expanded", "false");
+    await expect(membersToggle(page)).toHaveAttribute("aria-expanded", "false");
     await expect(members(page).getByRole("listitem")).toHaveCount(0);
     await expect(inviteInput(page)).toBeHidden();
 
-    await toggle(page).tap();
-    await expect(toggle(page)).toHaveAttribute("aria-expanded", "true");
+    await membersToggle(page).tap();
+    await expect(membersToggle(page)).toHaveAttribute("aria-expanded", "true");
     await expect(members(page).getByRole("listitem")).toHaveCount(1);
     await expect(inviteInput(page)).toBeVisible();
 
-    await toggle(page).tap();
+    await membersToggle(page).tap();
     await expect(inviteInput(page)).toBeHidden();
   });
 
@@ -51,7 +50,7 @@ test.describe("the member panel on a phone", () => {
     const id = await openBoard(page, { "To do": ["one"] });
     for (const n of [1, 2, 3]) await invite(page, id, await otherAccount(page, long, `${n}.${long}.${newEmail()}`));
     await page.reload();
-    await expect(toggle(page)).toBeVisible();
+    await expect(membersToggle(page)).toBeVisible();
 
     const first = (await list(page, "To do").boundingBox())!;
     expect(first.y).toBeLessThan(page.viewportSize()!.height / 3);
@@ -59,7 +58,7 @@ test.describe("the member panel on a phone", () => {
 
   test("shows the email typed for an invite on return to the board", async ({ page }) => {
     await openBoard(page, {});
-    await toggle(page).tap();
+    await membersToggle(page).tap();
     await inviteInput(page).fill("grace@example");
     await page.getByRole("link", { name: "My boards" }).tap();
     await page.getByRole("link", { name: "Project" }).tap();
@@ -69,11 +68,11 @@ test.describe("the member panel on a phone", () => {
 
   test("opens to say that an invite failed, when it was folded meanwhile", async ({ page }) => {
     await openBoard(page, {});
-    await toggle(page).tap();
+    await membersToggle(page).tap();
     await inviteInput(page).fill(newEmail());
     await page.getByRole("button", { name: "Invite", exact: true }).tap();
     await expect(members(page).getByRole("alert")).toContainText(/no account/i);
-    await toggle(page).tap();
+    await membersToggle(page).tap();
 
     // The second failure, with the panel folded while it is on its way.
     let answer = () => {};
@@ -82,22 +81,174 @@ test.describe("the member panel on a phone", () => {
       await held;
       await route.continue();
     });
-    await toggle(page).tap();
+    await membersToggle(page).tap();
     await page.getByRole("button", { name: "Invite", exact: true }).tap();
-    await toggle(page).tap();
+    await membersToggle(page).tap();
     await expect(inviteInput(page)).toBeHidden();
     answer();
 
     await expect(members(page).getByRole("alert")).toContainText(/no account/i);
-    await expect(toggle(page)).toHaveAttribute("aria-expanded", "true");
+    await expect(membersToggle(page)).toHaveAttribute("aria-expanded", "true");
   });
+
+  test("stays folded on return when only spaces were typed for an invite", async ({ page }) => {
+    await openBoard(page, {});
+    await membersToggle(page).tap();
+    await inviteInput(page).fill("   ");
+    await page.getByRole("link", { name: "My boards" }).tap();
+    await page.getByRole("link", { name: "Project" }).tap();
+
+    await expect(membersToggle(page)).toHaveAttribute("aria-expanded", "false");
+    await membersToggle(page).tap();
+    // An email field gives the app no spaces, so none are waiting in it.
+    await expect(inviteInput(page)).toHaveValue("");
+  });
+
+  test("stays folded when folded again after a failed invite", async ({ page }) => {
+    const id = await openBoard(page, {});
+    await membersToggle(page).tap();
+    await inviteInput(page).fill(newEmail());
+    await page.getByRole("button", { name: "Invite", exact: true }).tap();
+    await expect(members(page).getByRole("alert")).toContainText(/no account/i);
+    await membersToggle(page).tap();
+
+    // The board is read again, and drawn with what another did.
+    await page.request.patch(`/api/boards/${id}`, { data: { name: "Renamed" } });
+    await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Renamed");
+
+    await expect(membersToggle(page)).toHaveAttribute("aria-expanded", "false");
+    await expect(inviteInput(page)).toBeHidden();
+  });
+
+  test("is open on return when an invite failed while the user was away", async ({ page }) => {
+    await openBoard(page, {});
+    let answer = () => {};
+    const held = new Promise<void>((resolve) => (answer = resolve));
+    await page.route("**/members", async (route) => {
+      await held;
+      await route.continue();
+    });
+    await membersToggle(page).tap();
+    await inviteInput(page).fill("nobody@example.com");
+    await page.getByRole("button", { name: "Invite", exact: true }).tap();
+    await page.getByRole("link", { name: "My boards" }).tap();
+    await expect(page.getByRole("heading", { name: "My boards" })).toBeVisible();
+    const answered = page.waitForResponse((r) => r.url().endsWith("/members"));
+    answer();
+    await answered;
+
+    await page.getByRole("link", { name: "Project" }).tap();
+
+    await expect(members(page).getByRole("alert")).toContainText(/no account/i);
+    await expect(inviteInput(page)).toHaveValue("nobody@example.com");
+    await expect(membersToggle(page)).toHaveAttribute("aria-expanded", "true");
+  });
+
+  test("is folded on a phone held sideways, and leaves the lists in view", async ({ page }) => {
+    const id = await openBoard(page, { "To do": ["one"] });
+    for (const n of [1, 2, 3]) await invite(page, id, await otherAccount(page, long, `${n}.${long}.${newEmail()}`));
+    await page.setViewportSize({ width: 915, height: 412 });
+    await page.reload();
+
+    await expect(membersToggle(page)).toHaveAttribute("aria-expanded", "false");
+    await expect(inviteInput(page)).toBeHidden();
+    // The top of the list and its first card are on the screen.
+    const first = (await card(page, "one").boundingBox())!;
+    expect(first.y + first.height).toBeLessThan(412);
+  });
+
+  // 30rem of height, under a finger.
+  for (const [height, folded] of [
+    [480, true],
+    [481, false],
+  ] as const) {
+    test(`in a wide window ${height} pixels high it is ${folded ? "folded" : "open"}`, async ({ page }) => {
+      await page.setViewportSize({ width: 915, height });
+      await openBoard(page, {});
+
+      await expect(members(page)).toBeVisible();
+      await expect(membersToggle(page)).toHaveCount(folded ? 1 : 0);
+      await expect(inviteInput(page)).toBeVisible({ visible: !folded });
+    });
+  }
 });
+
+// 40rem of width, whatever the pointer.
+for (const [width, folded] of [
+  [640, true],
+  [641, false],
+] as const) {
+  test(`in a window ${width} pixels wide the member panel is ${folded ? "folded" : "open"}`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 700 });
+    await openBoard(page, {});
+
+    await expect(members(page)).toBeVisible();
+    await expect(membersToggle(page)).toHaveCount(folded ? 1 : 0);
+    await expect(inviteInput(page)).toBeVisible({ visible: !folded });
+  });
+}
+
+test("a short window of a desktop shows the member panel", async ({ page, isMobile }) => {
+  test.skip(isMobile, "needs a mouse");
+  await page.setViewportSize({ width: 915, height: 412 });
+  await openBoard(page, {});
+
+  await expect(inviteInput(page)).toBeVisible();
+  await expect(membersToggle(page)).toHaveCount(0);
+});
+
+test("controls are taller under a finger, but for the one that opens a card", async ({ page, hasTouch }) => {
+  await openBoard(page, { "To do": ["one"] });
+  const height = async (target: Locator) => (await target.boundingBox())!.height;
+  const [control, small] = hasTouch ? [44, 36] : [40, 32];
+  const section = list(page, "To do");
+
+  expect(await height(section.getByRole("button", { name: "Add card" }))).toBe(control);
+  expect(await height(section.getByLabel("New card in To do"))).toBe(control);
+  expect(await height(section.getByRole("button", { name: "Rename list" }))).toBe(small);
+  expect(await height(page.getByRole("button", { name: "Move list To do" }))).toBe(small);
+  const opener = page.getByRole("button", { name: "Open card one" });
+  expect(await height(opener)).toBe(32);
+  await opener.click();
+  const dialog = page.getByRole("dialog");
+  expect(await height(dialog.getByLabel("Assignee", { exact: true }))).toBe(control);
+  expect(await height(dialog.getByRole("button", { name: "Save" }))).toBe(control);
+});
+
+// Two of these do not fit on one line of a card, so each takes a line of its own.
+const word = "M".repeat(11);
+for (const [what, name, lines, cut] of [
+  ["a name of two lines stays whole", word, 2, false],
+  ["a name's third line is cut", `${word} ${word}`, 2, true],
+] as const) {
+  test(`on a card, ${what}, and the email stops at one line`, async ({ page }) => {
+    const id = await openBoard(page, { "To do": ["one"] });
+    // Two of one name, so that the card shows the email too.
+    const email = `${long}.${newEmail()}`;
+    await invite(page, id, await otherAccount(page, name, email));
+    await invite(page, id, await otherAccount(page, name));
+    const board = await (await page.request.get(`/api/boards/${id}`)).json();
+    const member = board.members.find((m: { email: string }) => m.email === email);
+    await page.request.patch(`/api/cards/${board.lists[0].cards[0].id}`, { data: { assigneeId: member.id } });
+    await page.reload();
+
+    const measure = (target: Locator) =>
+      target.evaluate((element) => ({
+        lines: Math.round(element.clientHeight / parseFloat(getComputedStyle(element).lineHeight)),
+        cut: element.scrollHeight > element.clientHeight,
+      }));
+    const item = list(page, "To do").getByRole("listitem");
+    expect(await measure(item.getByText(`Assigned to ${name}`))).toEqual({ lines, cut });
+    expect(await measure(item.getByText(`(${email})`))).toEqual({ lines: 1, cut: true });
+  });
+}
 
 test("a wide window shows the member panel without a button", async ({ page, isMobile }) => {
   test.skip(isMobile, "needs a wide window");
   await openBoard(page, {});
   await expect(members(page).getByRole("listitem")).toHaveCount(1);
-  await expect(toggle(page)).toHaveCount(0);
+  await expect(membersToggle(page)).toHaveCount(0);
 });
 
 test("a long assignee does not make a card tall", async ({ page }) => {
@@ -126,27 +277,26 @@ test.describe("touch on a phone", () => {
     const box = (await target.boundingBox())!;
     return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
   }
-  const grip = (page: Page, name: string) => page.getByRole("button", { name: `Move list ${name}`, exact: true });
   const scrolled = (page: Page) =>
     page.evaluate(() => ({ lists: document.querySelector(".lists")!.scrollLeft, page: window.scrollY }));
 
   /** A finger that stays down, to be moved step by step. */
   async function finger(page: Page) {
-    const session = await page.context().newCDPSession(page);
+    const send = await touchSender(page);
     let at = { x: 0, y: 0 };
     return {
       async down(point: typeof at) {
         at = point;
-        await session.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [at] });
+        await send("touchStart", [at]);
       },
       async move(to: typeof at) {
         const from = at;
         for (let step = 1; step <= 10; step++) {
           at = { x: from.x + ((to.x - from.x) * step) / 10, y: from.y + ((to.y - from.y) * step) / 10 };
-          await session.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [at] });
+          await send("touchMove", [at]);
         }
       },
-      up: () => session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] }),
+      up: () => send("touchEnd", []),
     };
   }
 

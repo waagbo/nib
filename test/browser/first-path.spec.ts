@@ -1,4 +1,17 @@
-import { card, cards, drag, expect, handle, list, moveAnswered, newEmail, openBoard, pointIn, test } from "./support.js";
+import {
+  card,
+  cards,
+  drag,
+  expect,
+  handle,
+  list,
+  moveAnswered,
+  newEmail,
+  openBoard,
+  pointIn,
+  test,
+  touchSender,
+} from "./support.js";
 
 test("a user signs up, creates a board, adds lists and a card, drags it, and finds it after a reload", async ({
   page,
@@ -108,9 +121,7 @@ test("on a phone, press and hold drags a card", async ({ page, isMobile }) => {
   };
   const from = await centre("one");
   const to = await centre("two");
-  const touch = await page.context().newCDPSession(page);
-  const send = (type: string, points: object[]) =>
-    touch.send("Input.dispatchTouchEvent", { type: type as "touchStart", touchPoints: points as [] });
+  const send = await touchSender(page);
 
   await send("touchStart", [from]);
   // The hold that tells a drag from a swipe.
