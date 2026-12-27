@@ -3,6 +3,7 @@ import { api, type ApiError } from "./api.js";
 import { saveFailed, type Scope } from "./drafts.js";
 import { createKeyedStore } from "./keyedStore.js";
 import { reportGone } from "./lost.js";
+import { noLongerExists, saveFailure } from "./messages.js";
 import { holdUnsaved } from "./unsaved.js";
 
 /** What the card window edits, as its inputs hold it. */
@@ -25,14 +26,21 @@ export interface Editing {
   saving: boolean;
   error: string;
   /** The card turned out to be deleted. */
-  gone: boolean;
-  /** Its board is gone too, with no screen for it, and a save is still under way. */
-  boardGone?: boolean;
+  deleted: boolean;
+  /** Its board is deleted too, with no screen for it, and a save is still under way. */
+  boardDeleted?: boolean;
+  /**
+   * A due date of which only a part is typed, which no value holds: in the
+   * input now, or lost with the input when the user left the board.
+   */
+  partDate?: "typing" | "lost";
+  /** The save failed with no board screen to show it, so "My boards" does. */
+  failedElsewhere?: boolean;
   /** Stands for the save under way. A late answer to another one says nothing. */
   request?: object;
 }
 
-const boards = createKeyedStore<number, Editing>({ edits: {}, saving: false, error: "", gone: false });
+const boards = createKeyedStore<number, Editing>({ edits: {}, saving: false, error: "", deleted: false });
 
 export const { subscribe } = boards;
 export const editingOf = boards.get;
@@ -55,10 +63,11 @@ export function changed({ card, edits }: Editing): Partial<Fields> {
   );
 }
 
-export const isChanged = (editing: Editing) => Object.keys(changed(editing)).length > 0;
+export const isUnsaved = (editing: Editing) =>
+  editing.partDate !== undefined || Object.keys(changed(editing)).length > 0;
 
 holdUnsaved({
-  has: () => boards.values().some((editing) => editing.saving || (!editing.gone && isChanged(editing))),
+  has: () => boards.values().some((editing) => editing.saving || (!editing.deleted && isUnsaved(editing))),
   drop: boards.clear,
 });
 
@@ -73,7 +82,21 @@ export const closeCard = boards.delete;
 export function closeIfClean(boardId: number) {
   const editing = editingOf(boardId);
   const { card, saving, error } = editing;
-  if (card && !saving && !error && !isChanged(editing) && !beingDeleted(boardId, card.id)) closeCard(boardId);
+  if (card && !saving && !error && !isUnsaved(editing) && !beingDeleted(boardId, card.id)) return closeCard(boardId);
+  // The input goes with the screen, and no other can be given what it held.
+  if (editing.partDate === "typing") {
+    // The saved date stays, rather than the empty one that a part reads as.
+    const { dueDate: _, ...edits } = editing.edits;
+    boards.update(boardId, { partDate: "lost", edits });
+  }
+}
+
+/** Told what the date input holds after a key or a change. */
+export function noteDate(boardId: number, partly: boolean, changedValue: boolean) {
+  const { partDate } = editingOf(boardId);
+  // Keys that change nothing do not bring back what was lost.
+  const next = partly ? "typing" : partDate === "lost" && !changedValue ? "lost" : undefined;
+  if (next !== partDate) boards.update(boardId, { partDate: next });
 }
 
 export function edit(boardId: number, field: keyof Fields, value: string) {
@@ -94,29 +117,26 @@ export const refuse = (boardId: number, error: string) => boards.update(boardId,
 export function follow(boardId: number, cardId: number, card: Card | undefined) {
   if (editingOf(boardId).card?.id !== cardId) return;
   if (card) boards.update(boardId, { card });
-  else boards.update(boardId, { gone: true, error: "" });
+  else boards.update(boardId, { deleted: true, error: "" });
 }
 
 /** Says what was typed for a board that has no screen left, and lets go of it. */
 function lose(boardId: number) {
   const editing = editingOf(boardId);
-  const typed = Object.values(changed(editing))
-    .filter((value) => value.trim() !== "")
-    .map((value) => `"${value.trim()}"`);
+  const typed = Object.values(changed(editing)).filter((value) => value.trim() !== "");
+  if (editing.partDate) typed.push("part of a due date");
   closeCard(boardId);
-  if (typed.length > 0) {
-    reportGone(boardId, `The card "${editing.card!.title}" no longer exists, so this was not saved: ${typed.join(", ")}`);
-  }
+  if (typed.length > 0) reportGone(boardId, noLongerExists(`The card "${editing.card!.title}"`, typed));
 }
 
-export function loseCardsOfGoneBoards(isGone: (boardId: number) => boolean) {
-  for (const boardId of boards.keys().filter(isGone)) {
-    if (editingOf(boardId).saving) boards.update(boardId, { boardGone: true });
+export function loseCardsOfDeletedBoards(isDeleted: (boardId: number) => boolean) {
+  for (const boardId of boards.keys().filter(isDeleted)) {
+    if (editingOf(boardId).saving) boards.update(boardId, { boardDeleted: true });
     else lose(boardId);
   }
 }
 
-const scopeOfCard = (boardId: number, { id, listId, title }: Card): Scope => ({
+export const scopeOfCard = (boardId: number, { id, listId, title }: Card): Scope => ({
   boardId,
   listId,
   cardId: id,
@@ -124,43 +144,50 @@ const scopeOfCard = (boardId: number, { id, listId, title }: Card): Scope => ({
 });
 
 /** Waits until no save of a card in scope is under way. */
-export function cardSettled(filter: (scope: Scope) => boolean): Promise<void> {
-  return new Promise((resolve) => {
-    const check = () => {
-      const busy = boards.keys().some((id) => {
-        const { card, saving } = editingOf(id);
-        return saving && filter(scopeOfCard(id, card!));
-      });
-      if (busy) return;
-      unsubscribe();
-      resolve();
-    };
-    const unsubscribe = boards.subscribe(check);
-    check();
+export const cardSettled = (filter: (scope: Scope) => boolean) =>
+  boards.until(() =>
+    boards.keys().every((id) => {
+      const { card, saving } = editingOf(id);
+      return !saving || !filter(scopeOfCard(id, card!));
+    }),
+  );
+
+/** The failed saves that no board screen has shown. */
+export const failedSaves = () =>
+  boards.keys().flatMap((boardId) => {
+    const { card, error, deleted, failedElsewhere } = editingOf(boardId);
+    if (!failedElsewhere) return [];
+    const what = `The card "${card!.title}"`;
+    const message = deleted ? `${what} no longer exists, so your changes are not saved.` : `${what}: ${error}`;
+    return [{ boardId, message }];
   });
-}
+
+export const dismissFailedSave = (boardId: number) => boards.update(boardId, { failedElsewhere: false });
 
 /** The screen that shows a board now, told what a save did. */
 const screens = new Map<number, (saved?: Card) => void>();
 
 export function watchCard(boardId: number, answered: (saved?: Card) => void) {
   screens.set(boardId, answered);
+  // The window shows the failure now.
+  if (editingOf(boardId).failedElsewhere) dismissFailedSave(boardId);
   return () => void screens.delete(boardId);
 }
 
 /** Whether a deletion of the card is waiting, which the change queue knows. */
 let beingDeleted: (boardId: number, cardId: number) => boolean = () => false;
-export const askWhetherBeingDeleted = (ask: typeof beingDeleted) => void (beingDeleted = ask);
+export const setBeingDeletedCheck = (ask: typeof beingDeleted) => void (beingDeleted = ask);
 
 export async function saveCard(boardId: number) {
   const editing = editingOf(boardId);
-  const { card, edits, saving, gone } = editing;
-  if (!card || saving || gone) return;
+  const { card, edits, saving, deleted } = editing;
+  if (!card || saving || deleted) return;
   const { dueDate, ...texts } = changed(editing);
   const body = { ...texts, ...(dueDate !== undefined && { dueDate: dueDate || null }) };
+  // A part that was lost has been said, and Save goes on without it.
   if (Object.keys(body).length === 0) return closeCard(boardId);
   const request = {};
-  boards.update(boardId, { saving: true, error: "", request });
+  boards.update(boardId, { saving: true, error: "", request, partDate: undefined, failedElsewhere: false });
   try {
     const saved = await api<Card>("PATCH", `/api/cards/${card.id}`, body);
     if (editingOf(boardId).request !== request) return;
@@ -172,13 +199,14 @@ export async function saveCard(boardId: number) {
     const next = { ...editingOf(boardId), card: saved, edits: later, saving: false };
     screens.get(boardId)?.(saved);
     // While a deletion waits, the window stays to show it.
-    if (isChanged(next) || beingDeleted(boardId, card.id)) boards.update(boardId, next);
+    if (isUnsaved(next) || beingDeleted(boardId, card.id)) boards.update(boardId, next);
     else closeCard(boardId);
   } catch (failure) {
     if (editingOf(boardId).request !== request) return;
     const { status, message, maybeSaved } = failure as ApiError;
+    const failedElsewhere = !screens.has(boardId);
     if (status === 404) {
-      boards.update(boardId, { saving: false, gone: true });
+      boards.update(boardId, { saving: false, deleted: true, failedElsewhere });
       // The screen reloads, to show what there is now.
       reportGone(boardId);
     } else {
@@ -186,12 +214,11 @@ export async function saveCard(boardId: number) {
       saveFailed(scopeOfCard(boardId, card), maybeSaved);
       boards.update(boardId, {
         saving: false,
-        error: maybeSaved
-          ? `It may have been saved. Check before you try again. ${message}`
-          : `Not saved: ${message}`,
+        error: saveFailure(message, maybeSaved),
+        failedElsewhere,
       });
       if (maybeSaved) screens.get(boardId)?.();
     }
-    if (editingOf(boardId).boardGone) lose(boardId);
+    if (editingOf(boardId).boardDeleted) lose(boardId);
   }
 }

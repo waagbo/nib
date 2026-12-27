@@ -1,7 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from "react";
 import type { Board } from "../../shared/types.js";
 import { AddForm } from "../AddForm.js";
-import { loseCardsOfGoneBoards } from "../cardDrafts.js";
+import {
+  dismissFailedSave,
+  failedSaves,
+  loseCardsOfDeletedBoards,
+  subscribe as subscribeCards,
+} from "../cardDrafts.js";
 import { loseGone } from "../drafts.js";
 import { subscribe as subscribeLost, timesGone, useLostElsewhere } from "../lost.js";
 import { Link, navigate } from "../router.js";
@@ -36,16 +41,20 @@ export function MyBoards() {
   useEffect(() => {
     if (!here) return;
     loseGone((scope) => !here.has(scope.boardId));
-    loseCardsOfGoneBoards((boardId) => !here.has(boardId));
+    loseCardsOfDeletedBoards((boardId) => !here.has(boardId));
   }, [here]);
   const lost = useLostElsewhere(here);
   const errors = JSON.parse(
     useSyncExternalStore(subscribeChanges, () => JSON.stringify(errorsForMyBoards(here))),
   ) as ReturnType<typeof errorsForMyBoards>;
-  const messages = [...errors.map(({ error }) => error), ...lost.messages];
+  const saves = JSON.parse(useSyncExternalStore(subscribeCards, () => JSON.stringify(failedSaves()))) as ReturnType<
+    typeof failedSaves
+  >;
+  const messages = [...errors.map(({ error }) => error), ...saves.map(({ message }) => message), ...lost.messages];
 
   function dismiss() {
     errors.forEach(({ boardId }) => dismissError(boardId));
+    saves.forEach(({ boardId }) => dismissFailedSave(boardId));
     lost.dismiss();
   }
 

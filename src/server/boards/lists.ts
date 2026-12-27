@@ -6,6 +6,7 @@ import type { Database, Queryable } from "../db.js";
 import { HttpError } from "../errors.js";
 import { body, text } from "../schema.js";
 import { requireAccess, requireMember } from "./access.js";
+import { closeGap } from "./order.js";
 
 export function listRoutes(app: FastifyInstance, database: Database): void {
   const onRequest = requireSession(database);
@@ -51,13 +52,10 @@ export function listRoutes(app: FastifyInstance, database: Database): void {
     await database.transaction(async (db) => {
       const boardId = await requireMember(db, request.user.id, "list", request.params.id, { lock: true });
       // Takes its cards with it.
-      const gone = await db.query<{ position: number }>("DELETE FROM lists WHERE id = $1 RETURNING position", [
+      const deleted = await db.query<{ position: number }>("DELETE FROM lists WHERE id = $1 RETURNING position", [
         Number(request.params.id),
       ]);
-      await db.query("UPDATE lists SET position = position - 1 WHERE board_id = $1 AND position > $2", [
-        boardId,
-        gone.rows[0]!.position,
-      ]);
+      await closeGap(db, "lists", boardId, deleted.rows[0]!.position);
     });
     return reply.code(204).send();
   });

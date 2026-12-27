@@ -4,7 +4,8 @@ import {
   edit,
   editingOf,
   fieldsOf,
-  isChanged,
+  isUnsaved,
+  noteDate,
   refuse,
   saveCard,
   subscribe,
@@ -21,50 +22,60 @@ interface Props {
 /** The open card, on top of the board. */
 export function CardWindow({ boardId, deleting, onDelete }: Props) {
   const editing = useSyncExternalStore(subscribe, () => editingOf(boardId));
-  const window_ = useRef<HTMLDivElement>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
   const date = useRef<HTMLInputElement>(null);
   const id = editing.card?.id;
-  useEffect(() => window_.current?.focus(), [id]);
+  useEffect(() => dialogRef.current?.focus(), [id]);
+  // A button that is disabled while it works drops the focus, and with it the
+  // Escape key.
+  const working = editing.saving || deleting;
+  useEffect(() => {
+    const focused = document.activeElement;
+    if (focused === document.body || focused?.matches(":disabled")) dialogRef.current?.focus();
+  }, [working]);
 
-  const { card, saving, error, gone } = editing;
+  const { card, saving, error, deleted, partDate } = editing;
   if (!card) return null;
   const values = { ...fieldsOf(card), ...editing.edits };
   const busy = saving || deleting;
-  const locked = gone || deleting;
+  const locked = deleted || deleting;
   /** A date that is only partly typed reads as no date at all. */
-  const halfDate = () => date.current?.validity.badInput === true;
+  const tellDate = (changedValue: boolean) => noteDate(boardId, date.current!.validity.badInput, changedValue);
 
   function close() {
     if (busy) return;
-    const unsaved = isChanged(editing) || halfDate();
-    if (unsaved && !confirm("Close the card? What you changed is not saved and will be lost.")) return;
+    if (isUnsaved(editing) && !confirm("Close the card? What you changed is not saved and will be lost.")) return;
     closeCard(boardId);
   }
 
   function remove() {
-    const warning = isChanged(editing) ? " Text you typed there will be lost too." : "";
+    const warning = isUnsaved(editing) ? " Text you typed there will be lost too." : "";
     if (confirm(`Delete the card "${card!.title}"? This cannot be undone.${warning}`)) {
       onDelete({ kind: "deleteCard", cardId: card!.id, listId: card!.listId, title: card!.title });
     }
   }
 
   return (
-    <div className="card-overlay">
+    // A press beside the window does not take the focus from it.
+    <div
+      className="card-overlay"
+      onMouseDown={(event) => event.target === event.currentTarget && event.preventDefault()}
+    >
       <div
         className="card-window"
         role="dialog"
         aria-labelledby="card-heading"
         tabIndex={-1}
-        ref={window_}
+        ref={dialogRef}
         onKeyDown={(event) => {
           if (event.key === "Escape" && !event.nativeEvent.isComposing) close();
         }}
       >
         <h2 id="card-heading">Card</h2>
-        {gone && (
+        {deleted && (
           <p role="alert" className="error">
             This card no longer exists
-            {isChanged(editing) ? ", so your changes are not saved. You can still copy what you typed." : "."}
+            {isUnsaved(editing) ? ", so your changes are not saved. You can still copy what you typed." : "."}
           </p>
         )}
         <form
@@ -72,7 +83,7 @@ export function CardWindow({ boardId, deleting, onDelete }: Props) {
           onSubmit={(event) => {
             event.preventDefault();
             if (deleting) return;
-            if (halfDate()) return refuse(boardId, "Not saved: the due date is not complete");
+            if (partDate === "typing") return refuse(boardId, "Not saved: the due date is not complete");
             void saveCard(boardId);
           }}
         >
@@ -99,8 +110,19 @@ export function CardWindow({ boardId, deleting, onDelete }: Props) {
             ref={date}
             value={values.dueDate}
             readOnly={locked}
-            onChange={(event) => edit(boardId, "dueDate", event.target.value)}
+            onChange={(event) => {
+              edit(boardId, "dueDate", event.target.value);
+              tellDate(true);
+            }}
+            // A partly typed date makes no change event.
+            onKeyUp={() => tellDate(false)}
+            onBlur={() => tellDate(false)}
           />
+          {partDate === "lost" && (
+            <p role="alert" className="error">
+              The due date you had partly typed was not kept.
+            </p>
+          )}
           {error && (
             <p role="alert" className="error">
               {error}
@@ -108,7 +130,7 @@ export function CardWindow({ boardId, deleting, onDelete }: Props) {
           )}
           {deleting && <p role="status">Deleting…</p>}
           <div className="actions">
-            <button disabled={busy || gone}>{saving ? "Saving…" : "Save"}</button>
+            <button disabled={busy || deleted}>{saving ? "Saving…" : "Save"}</button>
             <button type="button" disabled={busy} onClick={close}>
               Close
             </button>

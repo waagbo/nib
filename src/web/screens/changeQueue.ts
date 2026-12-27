@@ -1,5 +1,5 @@
 import { api, type ApiError } from "../api.js";
-import { askWhetherBeingDeleted, cardSettled, closeCard, editingOf } from "../cardDrafts.js";
+import { cardSettled, closeCard, editingOf, scopeOfCard, setBeingDeletedCheck } from "../cardDrafts.js";
 import { discard, onSaveFailed, settled, type Scope } from "../drafts.js";
 import { createKeyedStore } from "../keyedStore.js";
 import { reportGone } from "../lost.js";
@@ -17,11 +17,11 @@ export interface Changes {
   /** Not yet saved. The first one is being sent. */
   pending: Change[];
   error: string;
-  /** The error tells of a board deletion, so "My boards" shows it too. */
-  ofBoardDeletion: boolean;
+  /** The error tells of the deletion of a board or a card, so "My boards" shows it too. */
+  forMyBoards: boolean;
 }
 
-const boards = createKeyedStore<number, Changes>({ pending: [], error: "", ofBoardDeletion: false });
+const boards = createKeyedStore<number, Changes>({ pending: [], error: "", forMyBoards: false });
 /** The deletions whose request has gone out. */
 const sent = new WeakSet<Change>();
 /** The deletions that a save has stood in the way of since they were asked for. */
@@ -49,11 +49,14 @@ onSaveFailed((scope, unknown) => {
   }
 });
 
-/** The errors that "My boards" shows: of board deletions, and of boards that are not on it. */
+/** Whether "My boards" shows what became of this change. */
+const toldOnMyBoards = (change: Change) => change.kind === "deleteBoard" || change.kind === "deleteCard";
+
+/** The errors that "My boards" shows: of those deletions, and of boards that are not on it. */
 export const errorsForMyBoards = (here: Set<number> | undefined) =>
   boards
     .keys()
-    .filter((id) => changesOf(id).error && (changesOf(id).ofBoardDeletion || (here && !here.has(id))))
+    .filter((id) => changesOf(id).error && (changesOf(id).forMyBoards || (here && !here.has(id))))
     .map((id) => ({ boardId: id, error: changesOf(id).error }));
 
 /** The boards that are being deleted, as one value that can be compared. */
@@ -79,7 +82,7 @@ export function haltChanges() {
     boards.update(boardId, {
       pending: [],
       error: describe(failure, first, rest),
-      ofBoardDeletion: [first, ...rest].some((change) => change.kind === "deleteBoard"),
+      forMyBoards: [first, ...rest].some(toldOnMyBoards),
     });
   }
 }
@@ -90,12 +93,12 @@ export function watch(boardId: number, answered: (saved?: Change) => void) {
 }
 
 export function dismissError(boardId: number) {
-  boards.update(boardId, { error: "", ofBoardDeletion: false });
+  boards.update(boardId, { error: "", forMyBoards: false });
 }
 
 export function sendChange(boardId: number, change: Change) {
   const { pending } = changesOf(boardId);
-  boards.update(boardId, { pending: [...pending, change], error: "", ofBoardDeletion: false });
+  boards.update(boardId, { pending: [...pending, change], error: "", forMyBoards: false });
   if (!sending.has(boardId)) void send(boardId);
 }
 
@@ -105,7 +108,7 @@ export const scopeOf = (boardId: number, change: Change) => (scope: Scope) =>
   (change.kind !== "deleteList" || scope.listId === change.listId) &&
   (change.kind !== "deleteCard" || scope.cardId === change.cardId);
 
-askWhetherBeingDeleted((boardId, cardId) =>
+setBeingDeletedCheck((boardId, cardId) =>
   changesOf(boardId).pending.some((change) => change.kind === "deleteCard" && change.cardId === cardId),
 );
 
@@ -113,8 +116,7 @@ askWhetherBeingDeleted((boardId, cardId) =>
 function closeDeleted(boardId: number, change: Change) {
   const { card } = editingOf(boardId);
   if (!card) return;
-  const scope = { boardId, listId: card.listId, cardId: card.id, what: "" };
-  if (isDelete(change) && scopeOf(boardId, change)(scope)) closeCard(boardId);
+  if (isDelete(change) && scopeOf(boardId, change)(scopeOfCard(boardId, card))) closeCard(boardId);
 }
 
 function request(boardId: number, change: Change) {
@@ -180,13 +182,13 @@ async function send(boardId: number) {
 
 /** Takes the first change, and as many after it as depended on it, off the queue. */
 function fail(boardId: number, change: Change, message: string, dependents = 0) {
-  const { pending, error, ofBoardDeletion } = changesOf(boardId);
+  const { pending, error, forMyBoards } = changesOf(boardId);
   screens.get(boardId)?.();
   boards.update(boardId, {
     pending: pending.slice(1 + dependents),
     error: [error, message].filter(Boolean).join(" "),
-    ofBoardDeletion:
-      ofBoardDeletion || pending.slice(0, 1 + dependents).some((other) => other.kind === "deleteBoard"),
+    forMyBoards:
+      forMyBoards || pending.slice(0, 1 + dependents).some(toldOnMyBoards),
   });
 }
 

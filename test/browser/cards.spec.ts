@@ -18,13 +18,13 @@ import {
 
 const start = { "To do": ["one", "two", "three"], Doing: [] };
 
-const window_ = (page: Page) => page.getByRole("dialog");
-const field = (page: Page, name: "Title" | "Description" | "Due date") => window_(page).getByLabel(name, { exact: true });
-const button = (page: Page, name: string) => window_(page).getByRole("button", { name, exact: true });
+const dialog = (page: Page) => page.getByRole("dialog");
+const field = (page: Page, name: "Title" | "Description" | "Due date") => dialog(page).getByLabel(name, { exact: true });
+const button = (page: Page, name: string) => dialog(page).getByRole("button", { name, exact: true });
 const opener = (page: Page, title: string) => page.getByRole("button", { name: `Open card ${title}`, exact: true });
 async function open(page: Page, title: string) {
   await handle(page, title).click();
-  await expect(window_(page)).toBeVisible();
+  await expect(dialog(page)).toBeVisible();
 }
 const returnToTab = (page: Page) => page.evaluate(() => window.dispatchEvent(new Event("focus")));
 /** Whether the browser would ask before the page closes. */
@@ -73,12 +73,12 @@ test.describe("opening a card", () => {
     if (hasTouch) await handle(page, "two").tap();
     else await handle(page, "two").click();
 
-    await expect(window_(page)).toBeVisible();
+    await expect(dialog(page)).toBeVisible();
     await expect(field(page, "Title")).toHaveValue("two");
     await expect(field(page, "Description")).toHaveValue("");
     await expect(field(page, "Due date")).toHaveValue("");
     await button(page, "Close").click();
-    await expect(window_(page)).toHaveCount(0);
+    await expect(dialog(page)).toHaveCount(0);
     expect(asked).toEqual([]);
   });
 
@@ -88,17 +88,17 @@ test.describe("opening a card", () => {
     await handle(page, "one").focus();
     await page.keyboard.press("Enter");
     await expect(page.getByText(/^(Picked up one|one is at place)/)).toBeAttached();
-    await expect(window_(page)).toHaveCount(0);
+    await expect(dialog(page)).toHaveCount(0);
     await page.keyboard.press("Escape");
     // The drag library sees to the focus as it ends; move it only after that.
     await expect(page.getByText("Stopped moving one.")).toBeAttached();
 
     await opener(page, "one").focus();
     await page.keyboard.press("Enter");
-    await expect(window_(page)).toBeFocused();
+    await expect(dialog(page)).toBeFocused();
     await page.keyboard.press("Escape");
 
-    await expect(window_(page)).toHaveCount(0);
+    await expect(dialog(page)).toHaveCount(0);
     await expect(opener(page, "one")).toBeFocused();
   });
 
@@ -109,7 +109,7 @@ test.describe("opening a card", () => {
     await moved;
 
     await expect(cards(page, "Doing")).toHaveText(["one"]);
-    await expect(window_(page)).toHaveCount(0);
+    await expect(dialog(page)).toHaveCount(0);
   });
 });
 
@@ -124,7 +124,7 @@ test.describe("editing", () => {
 
     await button(page, "Save").click();
 
-    await expect(window_(page)).toHaveCount(0);
+    await expect(dialog(page)).toHaveCount(0);
     await expect(card(page, "Write it")).toContainText("Due 1 Mar 2099");
     expect(patches).toEqual([{ title: "Write it", description: "first\nsecond", dueDate: "2099-03-01" }]);
     await page.reload();
@@ -151,7 +151,7 @@ test.describe("editing", () => {
 
     await button(page, "Save").click();
 
-    await expect(window_(page)).toHaveCount(0);
+    await expect(dialog(page)).toHaveCount(0);
     expect(patches).toEqual([{ title: "mine" }]);
     expect(await onServer(page, "mine")).toMatchObject({ description: "theirs" });
   });
@@ -165,7 +165,7 @@ test.describe("editing", () => {
 
     await button(page, "Save").click();
 
-    await expect(window_(page)).toHaveCount(0);
+    await expect(dialog(page)).toHaveCount(0);
     expect(patches).toEqual([]);
   });
 
@@ -187,7 +187,7 @@ test.describe("editing", () => {
 
     accept = true;
     await button(page, "Close").click();
-    await expect(window_(page)).toHaveCount(0);
+    await expect(dialog(page)).toHaveCount(0);
     expect(await asksBeforeClosing(page)).toBe(false);
     await open(page, "two");
     await expect(field(page, "Description")).toHaveValue("");
@@ -212,7 +212,7 @@ test.describe("editing", () => {
     await open(page, "two");
     await field(page, "Title").fill("half");
     await page.getByRole("link", { name: "My boards" }).click();
-    await expect(window_(page)).toHaveCount(0);
+    await expect(dialog(page)).toHaveCount(0);
     expect(await asksBeforeClosing(page)).toBe(true);
 
     await page.getByRole("link", { name: "Project" }).click();
@@ -227,7 +227,7 @@ test.describe("editing", () => {
     await page.getByRole("link", { name: "Project" }).click();
 
     await expect(cards(page, "To do")).toHaveText(["one", "two", "three"]);
-    await expect(window_(page)).toHaveCount(0);
+    await expect(dialog(page)).toHaveCount(0);
   });
 
   test("a due date that is only partly typed is neither saved nor dropped unasked", async ({ page }) => {
@@ -239,11 +239,11 @@ test.describe("editing", () => {
 
     await button(page, "Save").click();
 
-    await expect(window_(page).getByRole("alert")).toHaveText("Not saved: the due date is not complete");
+    await expect(dialog(page).getByRole("alert")).toHaveText("Not saved: the due date is not complete");
     const asked = dialogs(page, false);
     await button(page, "Close").click();
     expect(asked).toHaveLength(1);
-    await expect(window_(page)).toBeVisible();
+    await expect(dialog(page)).toBeVisible();
     expect(patches).toEqual([]);
   });
 
@@ -253,13 +253,13 @@ test.describe("editing", () => {
     await field(page, "Title").fill(" ");
     await field(page, "Description").fill("keep");
     await button(page, "Save").click();
-    await expect(window_(page).getByRole("alert")).toHaveText("Not saved: title is required");
+    await expect(dialog(page).getByRole("alert")).toHaveText("Not saved: title is required");
 
     await field(page, "Title").fill("new");
     await page.route("**/api/cards/*", (route) => route.fulfill(unavailable));
     await button(page, "Save").click();
 
-    await expect(window_(page).getByRole("alert")).toContainText("Not saved: The database is not available");
+    await expect(dialog(page).getByRole("alert")).toContainText("Not saved: The database is not available");
     await expect(field(page, "Title")).toHaveValue("new");
     await expect(field(page, "Description")).toHaveValue("keep");
   });
@@ -272,7 +272,7 @@ test.describe("editing", () => {
 
     await button(page, "Save").click();
 
-    await expect(window_(page).getByRole("alert")).toContainText("It may have been saved.");
+    await expect(dialog(page).getByRole("alert")).toContainText("It may have been saved.");
     await expect(field(page, "Title")).toHaveValue("maybe");
     await expect(cards(page, "To do")).toHaveText(["one", "maybe", "three"]);
   });
@@ -299,7 +299,7 @@ test.describe("editing", () => {
     expect(patches).toHaveLength(1);
     await patch.release();
     await button(page, "Save").click();
-    await expect(window_(page)).toHaveCount(0);
+    await expect(dialog(page)).toHaveCount(0);
     await expect(cards(page, "To do")).toHaveText(["one", "two", "three"]);
   });
 
@@ -316,7 +316,7 @@ test.describe("editing", () => {
 
     await request.fulfill(unavailable);
 
-    await expect(window_(page).getByRole("alert")).toContainText("Not saved:");
+    await expect(dialog(page).getByRole("alert")).toContainText("Not saved:");
     await expect(field(page, "Title")).toHaveValue("later");
   });
 
@@ -333,7 +333,7 @@ test.describe("editing", () => {
 
     await expect(field(page, "Description")).toHaveValue("keep me");
     await button(page, "Save").click();
-    await expect(window_(page)).toHaveCount(0);
+    await expect(dialog(page)).toHaveCount(0);
     expect(await onServer(page, "two")).toMatchObject({ description: "keep me" });
   });
 
@@ -351,7 +351,7 @@ test.describe("editing", () => {
 
     await expect(page).toHaveURL(url);
     await expect(cards(page, "To do")).toHaveText(["one", "two", "three"]);
-    await expect(window_(page)).toHaveCount(0);
+    await expect(dialog(page)).toHaveCount(0);
     expect(await asksBeforeClosing(page)).toBe(false);
   });
 });
@@ -421,7 +421,7 @@ test.describe("deleting", () => {
     accept = true;
     await button(page, "Delete card").click();
 
-    await expect(window_(page)).toHaveCount(0);
+    await expect(dialog(page)).toHaveCount(0);
     await expect(cards(page, "To do")).toHaveText(["one", "three"]);
     expect(await onServer(page, "three")).toMatchObject({ position: 1 });
     expect(await asksBeforeClosing(page)).toBe(false);
@@ -448,7 +448,7 @@ test.describe("deleting", () => {
     const deletes = sent(page, "DELETE");
     const { move, save } = await busy(page);
     await button(page, "Delete card").click();
-    await expect(window_(page).getByRole("status")).toHaveText("Deleting…");
+    await expect(dialog(page).getByRole("status")).toHaveText("Deleting…");
     await expect(button(page, "Delete card")).toBeDisabled();
     await expect(button(page, "Close")).toBeDisabled();
 
@@ -457,7 +457,7 @@ test.describe("deleting", () => {
     expect(deletes).toEqual([]);
     await save.continue();
 
-    await expect(window_(page)).toHaveCount(0);
+    await expect(dialog(page)).toHaveCount(0);
     await expect(cards(page, "Doing")).toHaveCount(0);
     await expect(page.getByRole("alert")).toHaveCount(0);
   });
@@ -472,7 +472,7 @@ test.describe("deleting", () => {
       await button(page, "Delete card").click();
       // The save fails while the deletion is still behind the move.
       await answer(save);
-      await expect(window_(page).getByRole("alert")).toBeVisible();
+      await expect(dialog(page).getByRole("alert")).toBeVisible();
 
       await move.continue();
 
@@ -507,7 +507,7 @@ test.describe("deleting", () => {
     await saved;
     // The window stays, to show the deletion that still waits.
     await expect(button(page, "Save")).toBeDisabled();
-    await expect(window_(page).getByRole("status")).toHaveText("Deleting…");
+    await expect(dialog(page).getByRole("status")).toHaveText("Deleting…");
 
     await move.fulfill(unavailable);
 
@@ -548,9 +548,9 @@ test.describe("deleting", () => {
     await page.getByRole("link", { name: "My boards" }).click();
     await page.getByRole("link", { name: "Project" }).click();
 
-    await expect(window_(page).getByRole("status")).toHaveText("Deleting…");
+    await expect(dialog(page).getByRole("status")).toHaveText("Deleting…");
     await move.continue();
-    await expect(window_(page)).toHaveCount(0);
+    await expect(dialog(page)).toHaveCount(0);
     await expect(cards(page, "To do")).toHaveText(["one", "three"]);
   });
 
@@ -563,7 +563,7 @@ test.describe("deleting", () => {
     await button(page, "Delete card").click();
 
     await expect(page.getByRole("alert")).toContainText('Could not delete the card "two".');
-    await expect(window_(page)).toBeVisible();
+    await expect(dialog(page)).toBeVisible();
     await expect(button(page, "Delete card")).toBeEnabled();
   });
 
@@ -580,7 +580,7 @@ test.describe("deleting", () => {
       'The card "two" may or may not have been deleted.',
     );
     await expect(cards(page, "To do")).toHaveText(["one", "three"]);
-    await expect(window_(page)).toContainText("This card no longer exists");
+    await expect(dialog(page)).toContainText("This card no longer exists");
     await expect(field(page, "Title")).toHaveValue("edited");
   });
 });
@@ -594,7 +594,7 @@ test.describe("a card that someone else has deleted", () => {
     return { id, two };
   }
   async function stillThere(page: Page) {
-    await expect(window_(page)).toContainText("This card no longer exists, so your changes are not saved.");
+    await expect(dialog(page)).toContainText("This card no longer exists, so your changes are not saved.");
     await expect(field(page, "Description")).toHaveValue("orphan text");
     await expect(field(page, "Description")).not.toBeEditable();
     await expect(field(page, "Description")).toBeEnabled();
@@ -626,7 +626,7 @@ test.describe("a card that someone else has deleted", () => {
       await stillThere(page);
       const asked = dialogs(page);
       await button(page, "Close").click();
-      await expect(window_(page)).toHaveCount(0);
+      await expect(dialog(page)).toHaveCount(0);
       expect(asked).toHaveLength(1);
     });
   }
@@ -639,7 +639,7 @@ test.describe("a card that someone else has deleted", () => {
     await button(page, "Delete card").click();
 
     await expect(page.getByRole("alert")).toContainText('The card "two" was already deleted.');
-    await expect(window_(page)).toHaveCount(0);
+    await expect(dialog(page)).toHaveCount(0);
   });
 
   test("with its board: the message and the text stay, then follow to my boards", async ({ page }) => {
@@ -701,4 +701,225 @@ test("an email that signs up does not see another's card text", async ({ page })
 
   await expect(page.getByRole("heading", { name: "My boards" })).toBeVisible();
   expect(await asksBeforeClosing(page)).toBe(false);
+});
+
+test.describe("a partly typed due date", () => {
+  const notKept = "The due date you had partly typed was not kept.";
+  async function typeHalf(page: Page) {
+    await field(page, "Due date").focus();
+    await page.keyboard.type("12");
+  }
+
+  test("counts as unsaved for logout and closing the page", async ({ page }) => {
+    await openBoard(page, start);
+    await open(page, "two");
+    expect(await asksBeforeClosing(page)).toBe(false);
+    await typeHalf(page);
+
+    expect(await asksBeforeClosing(page)).toBe(true);
+    const asked = dialogs(page, false);
+    await page.getByRole("button", { name: "Log out" }).click();
+    expect(asked[0]).toContain("will be lost");
+    await expect(dialog(page)).toBeVisible();
+  });
+
+  test("that leaving the board cannot keep is said on return, and still counts", async ({ page }) => {
+    await openBoard(page, start);
+    await open(page, "two");
+    await typeHalf(page);
+    await page.getByRole("link", { name: "My boards" }).click();
+    expect(await asksBeforeClosing(page)).toBe(true);
+
+    await page.getByRole("link", { name: "Project" }).click();
+
+    await expect(dialog(page).getByRole("alert")).toHaveText(notKept);
+    await field(page, "Due date").press("Tab");
+    await expect(dialog(page).getByRole("alert")).toHaveText(notKept);
+    const asked = dialogs(page, false);
+    await button(page, "Close").click();
+    expect(asked).toHaveLength(1);
+    expect(await asksBeforeClosing(page)).toBe(true);
+    await field(page, "Due date").fill("2099-01-02");
+    await expect(dialog(page).getByText(notKept)).toHaveCount(0);
+  });
+
+  test("in place of a date brings the saved date back, rather than clearing it", async ({ page }) => {
+    await openBoard(page, start);
+    await patchCard(page, (await onServer(page, "two")).id, { dueDate: "2099-03-01" });
+    await returnToTab(page);
+    await expect(card(page, "two")).toContainText("Due 1 Mar 2099");
+    await open(page, "two");
+    await field(page, "Due date").focus();
+    await page.keyboard.press("Delete");
+    await page.getByRole("link", { name: "My boards" }).click();
+    await page.getByRole("link", { name: "Project" }).click();
+
+    await expect(field(page, "Due date")).toHaveValue("2099-03-01");
+    await expect(dialog(page).getByRole("alert")).toHaveText(notKept);
+  });
+});
+
+test.describe("focus stays in the card window", () => {
+  for (const action of ["Save", "Delete card"]) {
+    test(`after "${action}" fails, so Escape still closes`, async ({ page }) => {
+      await openBoard(page, start);
+      await open(page, "two");
+      await field(page, "Title").fill("edited");
+      const request = await hold(page, "**/api/cards/*", action === "Save" ? "PATCH" : "DELETE");
+      const asked = dialogs(page);
+      await button(page, action).click();
+      await (await request.next()).fulfill(unavailable);
+      await expect(page.getByRole("alert")).toBeVisible();
+      await expect(button(page, "Close")).toBeEnabled();
+      asked.length = 0;
+
+      await page.keyboard.press("Escape");
+
+      await expect(dialog(page)).toHaveCount(0);
+      expect(asked).toHaveLength(1);
+    });
+  }
+
+  test("after a click beside it", async ({ page }) => {
+    await openBoard(page, start);
+    await open(page, "two");
+    await field(page, "Title").focus();
+    await page.locator(".card-overlay").click({ position: { x: 2, y: 2 } });
+
+    await page.keyboard.press("Escape");
+
+    await expect(dialog(page)).toHaveCount(0);
+  });
+});
+
+test("Escape that ends an input method's composition does not close the card", async ({ page }) => {
+  await openBoard(page, start);
+  await open(page, "two");
+  await field(page, "Title").evaluate((input) =>
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", isComposing: true, bubbles: true })),
+  );
+
+  await expect(dialog(page)).toBeVisible();
+});
+
+test.describe("a failure while the user is on my boards", () => {
+  /** A save or deletion of "two" under way, and the user gone to My boards. */
+  async function leave(page: Page, method: "PATCH" | "DELETE") {
+    await openBoard(page, start);
+    await open(page, "two");
+    await field(page, "Title").fill("edited");
+    const held = await hold(page, "**/api/cards/*", method);
+    dialogs(page);
+    await button(page, method === "PATCH" ? "Save" : "Delete card").click();
+    const request = await held.next();
+    await page.getByRole("link", { name: "My boards" }).click();
+    await expect(page.getByRole("link", { name: "Project" })).toBeVisible();
+    return request;
+  }
+
+  for (const [method, how, answer, message] of [
+    ["PATCH", "fails", (r: Route) => r.fulfill(unavailable), 'The card "two": Not saved: The database is not available'],
+    ["PATCH", "is unconfirmed", loseReply, 'The card "two": It may have been saved.'],
+    ["DELETE", "fails", (r: Route) => r.fulfill(unavailable), 'Could not delete the card "two".'],
+    ["DELETE", "is unconfirmed", loseReply, 'The card "two" may or may not have been deleted.'],
+  ] as const) {
+    test(`a card ${method === "PATCH" ? "save" : "deletion"} that ${how} is said there`, async ({ page }) => {
+      await answer(await leave(page, method));
+
+      await expect(page.getByRole("alert")).toContainText(message);
+      await page.getByRole("button", { name: "Dismiss" }).click();
+      await expect(page.getByRole("alert")).toHaveCount(0);
+    });
+  }
+
+  test("a save for a card that is gone is said there", async ({ page }) => {
+    const request = await leave(page, "PATCH");
+
+    await request.fulfill({ status: 404, json: { error: "Card not found" } });
+
+    await expect(page.getByRole("alert")).toContainText('The card "two" no longer exists, so your changes are not saved.');
+  });
+
+  test("a failure that was seen on the board is not said again", async ({ page }) => {
+    await openBoard(page, start);
+    await open(page, "two");
+    await field(page, "Title").fill("edited");
+    await page.route("**/api/cards/*", (route) => route.fulfill(unavailable));
+    await button(page, "Save").click();
+    await expect(dialog(page).getByRole("alert")).toBeVisible();
+
+    await page.getByRole("link", { name: "My boards" }).click();
+
+    await expect(page.getByRole("link", { name: "Project" })).toBeVisible();
+    await expect(page.getByRole("alert")).toHaveCount(0);
+  });
+});
+
+test("a move of another card that fails drops a deletion behind it, and says so", async ({ page }) => {
+  await page.clock.install();
+  await openBoard(page, start);
+  const deletes = sent(page, "DELETE");
+  const moves = await hold(page, "**/api/cards/*/move", "POST");
+  await drag(page, handle(page, "one"), list(page, "Doing"));
+  const move = await moves.next();
+  await afterDrag(page);
+  await open(page, "two");
+  dialogs(page);
+  await button(page, "Delete card").click();
+
+  await move.fulfill(unavailable);
+
+  await expect(page.getByRole("alert")).toContainText('Could not move "one"');
+  await expect(page.getByRole("alert")).toContainText('Also not sent: deleting the card "two".');
+  await expect(button(page, "Delete card")).toBeEnabled();
+  await expect(cards(page, "To do")).toHaveText(["one", "two", "three"]);
+  expect(deletes).toEqual([]);
+});
+
+test.describe("another tab during a card save", () => {
+  async function saving(page: Page) {
+    await openBoard(page, start);
+    const { email } = await (await page.request.get("/api/me")).json();
+    await open(page, "two");
+    await field(page, "Description").fill("typed");
+    const patch = await hold(page, "**/api/cards/*", "PATCH");
+    await button(page, "Save").click();
+    const request = await patch.next();
+    const other = await page.context().newPage();
+    await other.goto("/");
+    await other.getByRole("button", { name: "Log out" }).click();
+    await expect(other.getByRole("heading", { name: "Log in" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Log in" })).toBeVisible();
+    const ended = { status: 401, json: { error: "Not logged in" } };
+    return { email: email as string, other, answer: () => request.fulfill(ended) };
+  }
+
+  test("that logs out: the text is there when the same user logs in again", async ({ page }) => {
+    const { email, answer } = await saving(page);
+    expect(await asksBeforeClosing(page)).toBe(true);
+    await answer();
+
+    await logIn(page, email);
+
+    await expect(field(page, "Description")).toHaveValue("typed");
+    await expect(dialog(page).getByRole("alert")).toContainText("Not saved: Not logged in");
+  });
+
+  test("that logs in as someone else: this tab waits, and that user sees none of the text", async ({ page }) => {
+    const { other, answer } = await saving(page);
+    const email = newEmail();
+    const signedUp = await other.request.post("/api/signup", {
+      data: { name: "Eve", email, password: "correct horse" },
+    });
+    expect(signedUp.status()).toBe(201);
+    await answer();
+    await expect(page.getByRole("heading", { name: "Log in" })).toBeVisible();
+
+    await logIn(page, email);
+
+    await expect(page.getByRole("heading", { name: "My boards" })).toBeVisible();
+    await expect(page.getByRole("alert")).toHaveCount(0);
+    await expect(dialog(page)).toHaveCount(0);
+    expect(await asksBeforeClosing(page)).toBe(false);
+  });
 });

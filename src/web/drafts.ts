@@ -2,6 +2,7 @@ import { useSyncExternalStore } from "react";
 import type { ApiError } from "./api.js";
 import { createKeyedStore } from "./keyedStore.js";
 import { reportGone } from "./lost.js";
+import { noLongerExists, saveFailure } from "./messages.js";
 import { holdUnsaved } from "./unsaved.js";
 
 /** What the text is for: a board, or one list of it. */
@@ -67,7 +68,7 @@ function lose(key: string) {
   const draft = drafts.get(key);
   const { boardId, what } = draft.scope!;
   drafts.delete(key);
-  reportGone(boardId, typed(draft) ? `${what} no longer exists, so this was not saved: "${draft.value.trim()}"` : undefined);
+  reportGone(boardId, typed(draft) ? noLongerExists(what, [draft.value]) : undefined);
 }
 
 /** Loses the text for things that are gone. A save under way does so when it ends. */
@@ -80,17 +81,7 @@ export function loseGone(filter: Filter) {
 }
 
 /** Waits until no save is under way. */
-export function settled(filter: Filter): Promise<void> {
-  return new Promise((resolve) => {
-    const check = () => {
-      if (within(filter).some((key) => drafts.get(key).saving)) return;
-      unsubscribe();
-      resolve();
-    };
-    const unsubscribe = drafts.subscribe(check);
-    check();
-  });
-}
+export const settled = (filter: Filter) => drafts.until(() => !within(filter).some((key) => drafts.get(key).saving));
 
 export function useDraft(key: string, save: (value: string) => Promise<unknown>, scope?: Scope) {
   const draft = useSyncExternalStore(drafts.subscribe, () => drafts.get(key));
@@ -130,9 +121,7 @@ export function useDraft(key: string, save: (value: string) => Promise<unknown>,
       if (scope && (status === 404 || drafts.get(key).gone)) return lose(key);
       drafts.update(key, {
         saving: false,
-        error: maybeSaved
-          ? `It may have been saved. Check before you try again. ${message}`
-          : `Not saved: ${message}`,
+        error: saveFailure(message, maybeSaved),
         ...(maybeSaved && { outcome: { number, maybeSaved } }),
       });
     }

@@ -6,8 +6,9 @@ import type { Database, Queryable } from "../db.js";
 import { HttpError } from "../errors.js";
 import { body, text } from "../schema.js";
 import { requireAccess, requireMember } from "./access.js";
+import { closeGap } from "./order.js";
 
-interface NewCard {
+interface CardFields {
   title: string;
   description?: string;
   dueDate?: string | null;
@@ -21,7 +22,7 @@ const fields = {
   dueDate: { type: ["string", "null"], format: "date" },
   assigneeId: { type: ["integer", "null"] },
 };
-const columns: Record<keyof NewCard, string> = {
+const columns: Record<keyof CardFields, string> = {
   title: "title",
   description: "description",
   dueDate: "due_date",
@@ -31,7 +32,7 @@ const columns: Record<keyof NewCard, string> = {
 export function cardRoutes(app: FastifyInstance, database: Database): void {
   const onRequest = requireSession(database);
 
-  app.post<{ Params: { id: string }; Body: NewCard }>(
+  app.post<{ Params: { id: string }; Body: CardFields }>(
     "/api/lists/:id/cards",
     {
       onRequest: [onRequest, requireAccess(database, "list")],
@@ -54,14 +55,14 @@ export function cardRoutes(app: FastifyInstance, database: Database): void {
     },
   );
 
-  app.patch<{ Params: { id: string }; Body: Partial<NewCard> }>(
+  app.patch<{ Params: { id: string }; Body: Partial<CardFields> }>(
     "/api/cards/:id",
     { onRequest: [onRequest, requireAccess(database, "card")], schema: body([], fields) },
     (request) =>
       database.transaction(async (db) => {
         const boardId = await requireMember(db, request.user.id, "card", request.params.id, { lock: true });
         // Only the fields that were sent change, so another's save of the rest stays.
-        const sent = (Object.keys(columns) as (keyof NewCard)[]).filter((field) => request.body[field] !== undefined);
+        const sent = (Object.keys(columns) as (keyof CardFields)[]).filter((field) => request.body[field] !== undefined);
         if (sent.length === 0) throw new HttpError(400, "title, description, dueDate or assigneeId is required");
         if (typeof request.body.assigneeId === "number") await requireAssignee(db, boardId, request.body.assigneeId);
         const values = sent.map((field) => (field === "title" ? request.body.title!.trim() : request.body[field]));
@@ -80,15 +81,12 @@ export function cardRoutes(app: FastifyInstance, database: Database): void {
     async (request, reply) => {
       await database.transaction(async (db) => {
         await requireMember(db, request.user.id, "card", request.params.id, { lock: true });
-        const gone = await db.query<{ listId: number; position: number }>(
+        const deleted = await db.query<{ listId: number; position: number }>(
           `DELETE FROM cards WHERE id = $1 RETURNING list_id AS "listId", position`,
           [Number(request.params.id)],
         );
-        const { listId, position } = gone.rows[0]!;
-        await db.query("UPDATE cards SET position = position - 1 WHERE list_id = $1 AND position > $2", [
-          listId,
-          position,
-        ]);
+        const { listId, position } = deleted.rows[0]!;
+        await closeGap(db, "cards", listId, position);
       });
       return reply.code(204).send();
     },
@@ -131,10 +129,7 @@ async function moveCard(db: Queryable, boardId: number, cardId: number, listId: 
   );
   const from = current.rows[0]!;
   // Close the gap that the card leaves, then make room where it goes.
-  await db.query("UPDATE cards SET position = position - 1 WHERE list_id = $1 AND position > $2", [
-    from.listId,
-    from.position,
-  ]);
+  await closeGap(db, "cards", from.listId, from.position);
   const others = await db.query<{ count: number }>(
     "SELECT count(*)::integer AS count FROM cards WHERE list_id = $1 AND id <> $2",
     [listId, cardId],
