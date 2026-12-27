@@ -59,6 +59,7 @@ Structure and security: `docs/architecture.md`. Terms: `GLOSSARY.md`. Stack: ADR
 - At 600 px and below, a list takes 85% of the width, the next one shows, and a swipe snaps to a list. "Add list" follows the lists and the members come last, also in reading and tab order. A wider window keeps the members on top.
 - The list buttons stay visible, not in a menu.
 - A card is picked up after 250 ms of holding with at most 5 px of movement. Lists do not snap while a card is dragged.
+- A card held at the edge scrolls the lists at about one list a second, so that the user can stop at a list.
 
 **Seams**
 - HTTP API: Vitest against a real PostgreSQL (ADR 0001). Access, ordering, database failures.
@@ -117,10 +118,10 @@ Labels, comments, attachments, notifications, search, live updates, password res
   - A card moved out of a list before its deletion was asked for stays.
   - Deleting a list with an open or unsaved card on it says so. Text that can no longer be reached does not keep warning.
   - After a board is deleted, its owner lands on My boards without it, and another member's open tab says the board is not found.
-- [ ] **6. Phone and look**: the app is tidy, pleasant and usable on a phone.
+- [x] **6. Phone and look**: the app is tidy, pleasant and usable on a phone.
   - Before the build, the user settles the look and the phone layout. Settled, see Decisions.
   - At 375 px wide, every action works and lists scroll sideways: sign up, log in and out, boards, lists and their arrows, rename, delete, members, cards and the card window.
   - A long word never widens the page, at 375 and 1280 px. The existing browser tests stay green.
   - Press-and-hold drags a card, and a swipe scrolls. Today only mouse and keyboard can drag.
-  - On a real phone, press-and-hold and swipe feel right. (by hand)
-  - The user approves the look and the phone layout. (by hand)
+  - On a real phone, press-and-hold and swipe feel right. (by hand) **No real phone was tried.** The user checked on an emulated phone (390 px, touch) and accepted that in its place.
+  - The user approves the look and the phone layout. (by hand) Approved, on the computer and on the phone layout.

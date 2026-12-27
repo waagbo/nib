@@ -103,6 +103,9 @@ export function Lists({ board, lists, members }: { board: BoardStore; lists: Lis
   return (
     <DndContext
       sensors={sensors}
+      // About 3 px every 10 ms, a list a second on a phone, so that one can stop at a list.
+      // The library's own speed is over three times that.
+      autoScroll={{ acceleration: 3, interval: 10 }}
       collisionDetection={collisions}
       onDragStart={({ active }) => setDrag({ cardId: String(active.id), lists })}
       onDragOver={dragOver}

@@ -350,3 +350,44 @@ test('a long word never widens a screen, on a phone or a computer', async ({ pag
     .poll(() => cardWindow.evaluate((element) => element.scrollWidth - element.clientWidth))
     .toBeLessThanOrEqual(0);
 });
+
+test.describe('a card held at the edge of the screen', () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  /** Five lists, a card picked up in the first and held at the right edge, with time standing still. */
+  async function heldAtTheEdge(page: Page) {
+    await page.clock.install();
+    await signUp(page);
+    await createBoard(page);
+    for (const name of ['One', 'Two', 'Three', 'Four', 'Five']) await addList(page, name);
+    await addCard(page, 'One', 'A');
+    await lists(page).evaluate((element) => element.scrollTo({ left: 0 }));
+    await lists(page).scrollIntoViewIfNeeded();
+    await page.clock.pauseAt(Date.now() + 60_000);
+    const touch = await finger(page);
+    await touch.down(card(page, 'A'));
+    await page.clock.runFor(250);
+    await expect(card(page, 'A').first()).toHaveClass(/dragging/);
+    const y = (await card(page, 'A').first().boundingBox())!.y + 10;
+    await touch.move(385, y);
+    return { touch, y };
+  }
+
+  test('scrolls the lists slowly enough to stop at one', async ({ page }) => {
+    await heldAtTheEdge(page);
+    await page.clock.runFor(1000);
+    // About one list a second: a list and its gap are 316 px here.
+    expect(await scrolled(page)).toBeGreaterThan(200);
+    expect(await scrolled(page)).toBeLessThan(450);
+  });
+
+  test('can be dropped on a list in the middle', async ({ page }) => {
+    const { touch, y } = await heldAtTheEdge(page);
+    await page.clock.runFor(800);
+    // Back from the edge, onto the list that has come into view.
+    await touch.move((await left(list(page, 'Two'))) + 100, y);
+    await page.clock.runFor(100);
+    await moveSaved(page, () => touch.up());
+    await expectCards(page, 'Two', ['A']);
+  });
+});
