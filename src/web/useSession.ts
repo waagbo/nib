@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { User } from "../shared/types.js";
 import { api, noteSessionChange, onSessionEnd, type ApiError } from "./api.js";
 import { navigate } from "./router.js";
-import { haltMoves } from "./screens/moveQueue.js";
+import { haltChanges } from "./screens/changeQueue.js";
 import { dropUnsaved, hasUnsaved } from "./unsaved.js";
 
 /** Tells the other tabs, which share the cookie, who is logged in now. */
@@ -78,7 +78,7 @@ export function useSession() {
       noteSessionChange();
       loads.current++;
       if (shown.current !== null) {
-        if (shown.current !== undefined) haltMoves();
+        if (shown.current !== undefined) haltChanges();
         signOut(shown.current === undefined ? "" : sessionEnded);
       }
       // Follow a login, but not of another user while this tab holds someone's

@@ -228,3 +228,25 @@ test.each([
 });
 
 type B = Awaited<ReturnType<typeof createBoard>>;
+
+test.each([
+  ["PATCH", (b: B) => `/api/boards/${b.id}`, 403],
+  ["PATCH", (b: B) => `/api/lists/${b.listIds["To do"]}`, 200],
+  ["POST", (b: B) => `/api/boards/${b.id}/lists`, 200],
+  ["POST", (b: B) => `/api/lists/${b.listIds["To do"]}/cards`, 200],
+  ["POST", (b: B) => `/api/cards/${b.cardIds.a}/move`, 200],
+  ["DELETE", (b: B) => `/api/boards/${b.id}`, 403],
+  ["DELETE", (b: B) => `/api/lists/${b.listIds["To do"]}`, 200],
+])("%s with a bad body says who may not send it before what is wrong with it", async (method, path, forMember) => {
+  const board = await shared();
+
+  for (const body of [{ name: 3, title: 3, listId: "x", position: -1 }, "{not json"]) {
+    expect((await stranger.request(method, path(board), body)).status).toBe(404);
+    expect((await server.client().request(method, path(board), body)).status).toBe(401);
+    // A member who may do it is told what is wrong.
+    if (method !== "DELETE" || forMember === 403) {
+      expect((await member.request(method, path(board), body)).status).toBe(forMember === 403 ? 403 : 400);
+    }
+  }
+  expect(await readLayout(owner, board.id)).toEqual({ "To do": ["a", "b"], Doing: ["c"], Done: [] });
+});

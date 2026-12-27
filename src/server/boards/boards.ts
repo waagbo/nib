@@ -4,10 +4,11 @@ import { requireSession } from "../accounts/sessions.js";
 import { boardColumns, cardColumns, listColumns, userColumns } from "../columns.js";
 import type { Database } from "../db.js";
 import { body, text } from "../schema.js";
-import { requireMember } from "./access.js";
+import { requireAccess, requireMember } from "./access.js";
 
 export function boardRoutes(app: FastifyInstance, database: Database): void {
   const onRequest = requireSession(database);
+  const forOwner = [onRequest, requireAccess(database, "board", { owner: true })];
 
   app.get("/api/boards", { onRequest }, (request) =>
     database.transaction(async (db) => {
@@ -43,7 +44,7 @@ export function boardRoutes(app: FastifyInstance, database: Database): void {
 
   app.patch<{ Params: { id: string }; Body: { name: string } }>(
     "/api/boards/:id",
-    { onRequest, schema: body(["name"], { name: text }) },
+    { onRequest: forOwner, schema: body(["name"], { name: text }) },
     (request) =>
       database.transaction(async (db) => {
         const boardId = await requireMember(db, request.user.id, "board", request.params.id, {
@@ -58,7 +59,7 @@ export function boardRoutes(app: FastifyInstance, database: Database): void {
       }),
   );
 
-  app.delete<{ Params: { id: string } }>("/api/boards/:id", { onRequest }, async (request, reply) => {
+  app.delete<{ Params: { id: string } }>("/api/boards/:id", { onRequest: forOwner }, async (request, reply) => {
     await database.transaction(async (db) => {
       const boardId = await requireMember(db, request.user.id, "board", request.params.id, {
         lock: true,

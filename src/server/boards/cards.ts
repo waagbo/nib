@@ -5,7 +5,7 @@ import { cardColumns } from "../columns.js";
 import type { Database, Queryable } from "../db.js";
 import { HttpError } from "../errors.js";
 import { body, text } from "../schema.js";
-import { requireMember } from "./access.js";
+import { requireAccess, requireMember } from "./access.js";
 
 interface NewCard {
   title: string;
@@ -20,7 +20,7 @@ export function cardRoutes(app: FastifyInstance, database: Database): void {
   app.post<{ Params: { id: string }; Body: NewCard }>(
     "/api/lists/:id/cards",
     {
-      onRequest,
+      onRequest: [onRequest, requireAccess(database, "list")],
       schema: body(["title"], {
         title: text,
         description: { type: "string" },
@@ -48,7 +48,7 @@ export function cardRoutes(app: FastifyInstance, database: Database): void {
   app.post<{ Params: { id: string }; Body: MoveCardBody }>(
     "/api/cards/:id/move",
     {
-      onRequest,
+      onRequest: [onRequest, requireAccess(database, "card")],
       schema: body(["listId", "position"], {
         listId: { type: "integer" },
         position: { type: "integer", minimum: 0 },

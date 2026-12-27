@@ -5,11 +5,13 @@ import {
   card,
   cards,
   drag,
+  endSession,
   expect,
   handle,
   hold,
   list,
   listNames,
+  logIn,
   newEmail,
   openBoard,
   pointIn,
@@ -407,13 +409,15 @@ test.describe("deleting", () => {
   });
 
   test("logging out while a deletion waits asks first, and the deletion is not sent", async ({ page }) => {
+    await page.clock.install();
     await openBoard(page, start);
     const deletes = sent(page, "DELETE");
     const moves = await hold(page, "**/api/cards/*/move", "POST");
-    await drag(page, card(page, "one"), list(page, "Done"));
+    await drag(page, card(page, "one"), list(page, "Doing"));
     const move = await moves.next();
+    await afterDrag(page);
     const asked = dialogs(page);
-    await deleteList(page, "Doing");
+    await deleteList(page, "Done");
 
     await page.getByRole("button", { name: "Log out" }).click();
 
@@ -498,7 +502,6 @@ test.describe("things that someone else has deleted", () => {
     await page.getByLabel("New card in Doing").fill("orphan");
     await removeElsewhere(page, `/api/boards/${id}`);
 
-    await page.getByRole("button", { name: "Add list" }).click();
     await page.getByLabel("New list name").fill("Later");
     await page.getByRole("button", { name: "Add list" }).click();
 
@@ -523,6 +526,271 @@ test.describe("things that someone else has deleted", () => {
     await expect(page.getByRole("alert")).toContainText('this was not saved: "orphan"');
     await page.getByRole("button", { name: "Dismiss" }).click();
     await expect(page.getByRole("alert")).toHaveCount(0);
+  });
+});
+
+test.describe("a deletion that waits", () => {
+  const cannotSave = { status: 503, json: { error: "The database did not confirm the change.", maybeSaved: true } };
+
+  /** A move and a new card under way, both held, and Doing asked to go behind them. */
+  async function queueDeletion(page: Page, what: "list" | "board" = "list") {
+    await page.clock.install();
+    await openBoard(page, start);
+    const moves = await hold(page, "**/api/cards/*/move", "POST");
+    const adding = await hold(page, "**/api/lists/*/cards", "POST");
+    await drag(page, card(page, "one"), list(page, "Doing"));
+    const move = await moves.next();
+    await afterDrag(page);
+    await page.getByLabel("New card in Doing").fill("three");
+    await page.getByLabel("New card in Doing").press("Enter");
+    const add = await adding.next();
+    dialogs(page);
+    if (what === "list") await deleteList(page, "Doing");
+    else await page.getByRole("button", { name: "Delete board" }).click();
+    return { move, add };
+  }
+  const alert = (page: Page) => page.getByRole("alert").filter({ hasText: "Did not delete" });
+
+  for (const what of ["list", "board"] as const) {
+    test(`a ${what}: a save that fails before its turn stops it`, async ({ page }) => {
+      const deletes = sent(page, "DELETE");
+      const { move, add } = await queueDeletion(page, what);
+      await add.fulfill(unavailable);
+      await expect(page.getByText("Not saved:")).toBeVisible();
+
+      await move.continue();
+
+      await expect(alert(page)).toContainText("because a change there was not saved.");
+      await expect(page.getByLabel("New card in Doing")).toHaveValue("three");
+      expect(deletes).toEqual([]);
+    });
+  }
+
+  test("a save with an unknown outcome stops it, and says that it may have been saved", async ({ page }) => {
+    const deletes = sent(page, "DELETE");
+    const { move, add } = await queueDeletion(page);
+    await add.fulfill(cannotSave);
+    await move.continue();
+
+    await expect(alert(page)).toContainText("because a change there may have been saved.");
+    await expect(alert(page)).not.toContainText("not saved");
+    expect(deletes).toEqual([]);
+  });
+
+  test("a session ended in another tab: it is not said that the deletion may have happened", async ({ page }) => {
+    const deletes = sent(page, "DELETE");
+    const { move, add } = await queueDeletion(page);
+    const { email } = await (await page.request.get("/api/me")).json();
+    const moved = page.waitForResponse((r) => r.url().endsWith("/move"));
+    await move.continue();
+    await moved;
+    const other = await page.context().newPage();
+    await other.goto("/");
+    await other.getByRole("button", { name: "Log out" }).click();
+    await expect(page.getByRole("heading", { name: "Log in" })).toBeVisible();
+    await add.fulfill(unavailable);
+
+    // The same user again, on this tab, which keeps the message.
+    await logIn(page, email);
+    await expect(page.getByRole("alert").filter({ hasText: "delete" })).toContainText(
+      'Could not delete the list "Doing". Not logged in',
+    );
+    await expect(page.getByText("may or may not have been deleted")).toHaveCount(0);
+    await expect(page.getByLabel("New card in Doing")).toHaveValue("three");
+    expect(deletes).toEqual([]);
+  });
+
+  test("says why lists cannot be moved meanwhile", async ({ page }) => {
+    const { move, add } = await queueDeletion(page);
+
+    await expect(page.getByText("Lists cannot be moved while one is being deleted.")).toBeVisible();
+    await expect(grip(page, "To do")).toHaveAttribute("aria-disabled", "true");
+    await add.continue();
+    await move.continue();
+    await expect(page.getByText("Lists cannot be moved")).toHaveCount(0);
+    await expect(grip(page, "To do")).toHaveAttribute("aria-disabled", "false");
+  });
+});
+
+test.describe("on my boards", () => {
+  async function deleteAndLeave(page: Page) {
+    const id = await openBoard(page, start);
+    const deletion = await hold(page, `**/api/boards/${id}`, "DELETE");
+    dialogs(page);
+    await page.getByRole("button", { name: "Delete board" }).click();
+    const request = await deletion.next();
+    await page.getByRole("link", { name: "My boards" }).click();
+    await expect(page.getByRole("link", { name: "Project" })).toBeVisible();
+    return request;
+  }
+
+  test("a board deletion that ends takes the board off the list", async ({ page }) => {
+    await (await deleteAndLeave(page)).continue();
+
+    await expect(page.getByText("No boards yet")).toBeVisible();
+    await expect(page.getByRole("alert")).toHaveCount(0);
+  });
+
+  test("a board deletion that fails is said", async ({ page }) => {
+    await (await deleteAndLeave(page)).fulfill(unavailable);
+
+    await expect(page.getByRole("alert")).toContainText('Could not delete the board "Project".');
+    await page.getByRole("button", { name: "Dismiss" }).click();
+    await expect(page.getByRole("alert")).toHaveCount(0);
+  });
+
+  test("an unconfirmed board deletion is said", async ({ page }) => {
+    await loseReply(await deleteAndLeave(page));
+
+    await expect(page.getByRole("alert")).toContainText('The board "Project" may or may not have been deleted.');
+    await expect(page.getByText("No boards yet")).toBeVisible();
+  });
+
+  test("a move that fails because the board is gone is said", async ({ page }) => {
+    await page.clock.install();
+    const id = await openBoard(page, start);
+    const moves = await hold(page, "**/api/cards/*/move", "POST");
+    await drag(page, card(page, "one"), list(page, "Doing"));
+    const move = await moves.next();
+    await afterDrag(page);
+    await page.getByRole("link", { name: "My boards" }).click();
+    await expect(page.getByRole("link", { name: "Project" })).toBeVisible();
+    await removeElsewhere(page, `/api/boards/${id}`);
+
+    await move.continue();
+
+    await expect(page.getByRole("alert")).toContainText('Could not move "one"');
+    await expect(page.getByText("No boards yet")).toBeVisible();
+  });
+});
+
+test("an add under way to a list that someone deletes leaves no unseen text when it fails", async ({ page }) => {
+  await openBoard(page, start);
+  const adding = await hold(page, "**/api/lists/*/cards", "POST");
+  await page.getByLabel("New card in Doing").fill("orphan");
+  await page.getByLabel("New card in Doing").press("Enter");
+  const add = await adding.next();
+  await removeElsewhere(page, `/api/lists/${await listId(page, "Doing")}`);
+  await returnToTab(page);
+  await expect(listNames(page)).toHaveText(["To do", "Done"]);
+  // Still under way, so nothing is said yet.
+  await expect(page.getByRole("alert")).toHaveCount(0);
+
+  await add.fulfill(unavailable);
+
+  await expect(page.getByRole("alert")).toContainText('The list "Doing" no longer exists, so this was not saved: "orphan"');
+  const asked = dialogs(page);
+  await page.getByRole("button", { name: "Log out" }).click();
+  await expect(page.getByRole("heading", { name: "Log in" })).toBeVisible();
+  expect(asked).toEqual([]);
+});
+
+test.describe("around a deletion", () => {
+  /** A new card in `name`, sent and held. */
+  async function addHeld(page: Page, name: string) {
+    const adding = await hold(page, "**/api/lists/*/cards", "POST");
+    await page.getByLabel(`New card in ${name}`).fill("three");
+    await page.getByLabel(`New card in ${name}`).press("Enter");
+    return adding.next();
+  }
+
+  test("a board is deleted once a save that was under way has worked", async ({ page }) => {
+    await openBoard(page, start);
+    const deletes = sent(page, "DELETE");
+    const add = await addHeld(page, "Doing");
+    dialogs(page);
+    await page.getByRole("button", { name: "Delete board" }).click();
+    await expect(page.getByRole("status").filter({ hasText: "Deleting…" })).toBeVisible();
+    expect(deletes).toEqual([]);
+
+    await add.continue();
+
+    await expect(page.getByText("No boards yet")).toBeVisible();
+    await expect(page.getByRole("alert")).toHaveCount(0);
+  });
+
+  test("a list does not wait for a save in another list, nor stop if it fails", async ({ page }) => {
+    await openBoard(page, start);
+    const add = await addHeld(page, "To do");
+    dialogs(page);
+
+    await deleteList(page, "Doing");
+
+    await expect(listNames(page)).toHaveText(["To do", "Done"]);
+    await add.fulfill(unavailable);
+    await expect(page.getByLabel("New card in To do")).toHaveValue("three");
+  });
+
+  test("a list's confirmation warns of text typed in it, and not of text in another", async ({ page }) => {
+    await openBoard(page, start);
+    await page.getByLabel("New card in Doing").fill("half");
+    const asked = dialogs(page, false);
+
+    await deleteList(page, "Done");
+    await deleteList(page, "Doing");
+
+    expect(asked).toEqual([
+      'Delete the list "Done" and its cards? This cannot be undone.',
+      'Delete the list "Doing" and its cards? This cannot be undone. Text you typed there will be lost too.',
+    ]);
+  });
+
+  test("a list reorder behind a move that fails is dropped and said", async ({ page }) => {
+    await page.clock.install();
+    await openBoard(page, start);
+    const patches = sent(page, "PATCH");
+    const moves = await hold(page, "**/api/cards/*/move", "POST");
+    await drag(page, card(page, "one"), list(page, "Doing"));
+    const move = await moves.next();
+    await afterDrag(page);
+    await drag(page, grip(page, "Doing"), grip(page, "To do"));
+    await expect(listNames(page)).toHaveText(["Doing", "To do", "Done"]);
+
+    await move.fulfill(unavailable);
+
+    await expect(page.getByRole("alert")).toContainText('Also not sent: the list "Doing". Those moves are undone too.');
+    await expect(listNames(page)).toHaveText(order);
+    expect(patches).toEqual([]);
+  });
+
+  test("a session that ends with a deletion behind a move drops it", async ({ page }) => {
+    await page.clock.install();
+    await openBoard(page, start);
+    const { email } = await (await page.request.get("/api/me")).json();
+    const deletes = sent(page, "DELETE");
+    const moves = await hold(page, "**/api/cards/*/move", "POST");
+    await drag(page, card(page, "one"), list(page, "Doing"));
+    const move = await moves.next();
+    await afterDrag(page);
+    dialogs(page);
+    await deleteList(page, "Done");
+
+    await endSession(page);
+    await move.continue();
+    await expect(page.getByRole("heading", { name: "Log in" })).toBeVisible();
+    await logIn(page, email);
+
+    await expect(page.getByRole("alert")).toContainText('Also not sent: deleting the list "Done".');
+    await expect(listNames(page)).toHaveText(order);
+    expect(deletes).toEqual([]);
+  });
+
+  test("what is typed during a rename save stays, and Escape does not give up on the save", async ({ page }) => {
+    await openBoard(page, start);
+    const patch = await hold(page, "**/api/lists/*", "PATCH");
+    await rename(page, "Doing", "Now");
+    await save(page);
+    const request = await patch.next();
+    const field = page.getByLabel("List name", { exact: true });
+
+    await field.press("Escape");
+    await expect(field).toHaveValue("Now");
+    await field.fill("Later");
+    await request.continue();
+
+    await expect(page.getByRole("button", { name: "Save" })).toBeEnabled();
+    await expect(page.getByRole("region", { name: "Now", exact: true })).toBeVisible();
+    await expect(field).toHaveValue("Later");
   });
 });
 

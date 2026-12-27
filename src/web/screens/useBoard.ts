@@ -4,12 +4,12 @@ import { loseGone } from "../drafts.js";
 import { dismissLost, lostOf, subscribe as subscribeLost } from "../lost.js";
 import { navigate } from "../router.js";
 import { useResource } from "../useResource.js";
-import { dismissError, movesOf, sendChange, subscribe, watch } from "./moveQueue.js";
-import { applyPending, applySaved, type Change } from "./moves.js";
+import { dismissError, changesOf, sendChange, subscribe, watch } from "./changeQueue.js";
+import { applyPending, applySaved, type Change } from "./changes.js";
 
 export function useBoard(id: number) {
   const { data, error, reload, change } = useResource<BoardDetails>(`/api/boards/${id}`);
-  const moves = useSyncExternalStore(subscribe, () => movesOf(id));
+  const changes = useSyncExternalStore(subscribe, () => changesOf(id));
   const lost = useSyncExternalStore(subscribeLost, () => lostOf(id));
 
   useEffect(
@@ -84,13 +84,13 @@ export function useBoard(id: number) {
   );
 
   return {
-    board: data && moves.pending.reduce(applyPending, data),
+    board: data && changes.pending.reduce(applyPending, data),
     error,
     reload,
     send,
-    pending: moves.pending,
-    moveError: moves.error,
-    dismissMoveError: () => dismissError(id),
+    pending: changes.pending,
+    changeError: changes.error,
+    dismissChangeError: () => dismissError(id),
     lost: lost.messages,
     dismissLost: () => dismissLost(id),
     renameBoard,

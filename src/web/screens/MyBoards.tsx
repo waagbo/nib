@@ -1,12 +1,12 @@
-import { useCallback, useEffect, useRef, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from "react";
 import type { Board } from "../../shared/types.js";
 import { AddForm } from "../AddForm.js";
 import { loseGone } from "../drafts.js";
-import { dismissLost, lostBoards, lostOf, subscribe } from "../lost.js";
+import { subscribe as subscribeLost, timesGone, useLostElsewhere } from "../lost.js";
 import { Link, navigate } from "../router.js";
 import { Failed, Loading, Notice } from "../status.js";
 import { useResource } from "../useResource.js";
-import { boardsBeingDeleted, subscribe as subscribeMoves } from "./moveQueue.js";
+import { boardsBeingDeleted, dismissError, errorsForMyBoards, subscribe as subscribeChanges } from "./changeQueue.js";
 
 export function MyBoards() {
   const { data: boards, error, reload, change } = useResource<Board[]>("/api/boards");
@@ -19,35 +19,37 @@ export function MyBoards() {
     [change],
   );
 
-  // A deletion that ends while this screen is open changes the list.
-  const deleting = useSyncExternalStore(subscribeMoves, boardsBeingDeleted);
-  const seen = useRef(deleting);
+  // A deletion that ends, or something found to be gone, changes the list.
+  const deleting = useSyncExternalStore(subscribeChanges, boardsBeingDeleted);
+  const gone = useSyncExternalStore(subscribeLost, timesGone);
+  const news = `${deleting}/${gone}`;
+  const seen = useRef(news);
   useEffect(() => {
-    if (seen.current === deleting) return;
-    seen.current = deleting;
+    if (seen.current === news) return;
+    seen.current = news;
     void reload();
-  }, [deleting, reload]);
+  }, [news, reload]);
 
   // Text for a board that is no longer here is not unsaved work.
+  const here = useMemo(() => boards && new Set(boards.map((board) => board.id)), [boards]);
   useEffect(() => {
-    if (!boards) return;
-    const here = new Set(boards.map((board) => board.id));
-    loseGone((scope) => !here.has(scope.boardId));
-  }, [boards]);
-  // A string, so that an unchanged answer does not render the screen again.
-  const goneMessages = useSyncExternalStore(subscribe, () =>
-    JSON.stringify(
-      lostBoards()
-        .filter((id) => boards && !boards.some((board) => board.id === id))
-        .flatMap((id) => lostOf(id).messages),
-    ),
-  );
-  const lost = JSON.parse(goneMessages) as string[];
+    if (here) loseGone((scope) => !here.has(scope.boardId));
+  }, [here]);
+  const lost = useLostElsewhere(here);
+  const errors = JSON.parse(
+    useSyncExternalStore(subscribeChanges, () => JSON.stringify(errorsForMyBoards(here))),
+  ) as ReturnType<typeof errorsForMyBoards>;
+  const messages = [...errors.map(({ error }) => error), ...lost.messages];
+
+  function dismiss() {
+    errors.forEach(({ boardId }) => dismissError(boardId));
+    lost.dismiss();
+  }
 
   return (
     <main>
       <h1>My boards</h1>
-      {lost.length > 0 && <Notice messages={lost} onDismiss={() => lostBoards().forEach(dismissLost)} />}
+      {messages.length > 0 && <Notice messages={messages} onDismiss={dismiss} />}
       {error && <Failed message={error.message} onRetry={() => void reload()} />}
       {!boards && !error && <Loading />}
       {boards?.length === 0 && <p>No boards yet. Create your first one below.</p>}

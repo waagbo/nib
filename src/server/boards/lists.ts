@@ -5,14 +5,15 @@ import { listColumns } from "../columns.js";
 import type { Database, Queryable } from "../db.js";
 import { HttpError } from "../errors.js";
 import { body, text } from "../schema.js";
-import { requireMember } from "./access.js";
+import { requireAccess, requireMember } from "./access.js";
 
 export function listRoutes(app: FastifyInstance, database: Database): void {
   const onRequest = requireSession(database);
+  const forList = [onRequest, requireAccess(database, "list")];
 
   app.post<{ Params: { id: string }; Body: { name: string } }>(
     "/api/boards/:id/lists",
-    { onRequest, schema: body(["name"], { name: text }) },
+    { onRequest: [onRequest, requireAccess(database, "board")], schema: body(["name"], { name: text }) },
     async (request, reply) => {
       const list = await database.transaction(async (db) => {
         const boardId = await requireMember(db, request.user.id, "board", request.params.id, { lock: true });
@@ -30,7 +31,7 @@ export function listRoutes(app: FastifyInstance, database: Database): void {
 
   app.patch<{ Params: { id: string }; Body: { name?: string; position?: number } }>(
     "/api/lists/:id",
-    { onRequest, schema: body([], { name: text, position: { type: "integer", minimum: 0 } }) },
+    { onRequest: forList, schema: body([], { name: text, position: { type: "integer", minimum: 0 } }) },
     (request) =>
       database.transaction(async (db) => {
         const boardId = await requireMember(db, request.user.id, "list", request.params.id, { lock: true });
@@ -46,7 +47,7 @@ export function listRoutes(app: FastifyInstance, database: Database): void {
       }),
   );
 
-  app.delete<{ Params: { id: string } }>("/api/lists/:id", { onRequest }, async (request, reply) => {
+  app.delete<{ Params: { id: string } }>("/api/lists/:id", { onRequest: forList }, async (request, reply) => {
     await database.transaction(async (db) => {
       const boardId = await requireMember(db, request.user.id, "list", request.params.id, { lock: true });
       // Takes its cards with it.

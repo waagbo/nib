@@ -25,7 +25,7 @@ import { useState } from "react";
 import type { Card, List, ListWithCards } from "../../shared/types.js";
 import { AddForm } from "../AddForm.js";
 import { RenamableTitle } from "../RenamableTitle.js";
-import { moveInLists, type Change } from "./moves.js";
+import { moveInLists, type Change } from "./changes.js";
 
 const cardKey = (id: number) => `card-${id}`;
 const isCardKey = (key: UniqueIdentifier) => String(key).startsWith("card-");
@@ -153,7 +153,11 @@ export function Lists(props: Props) {
         {shown.map((list) => (
           <ListPanel
             key={list.id}
-            {...props}
+            boardId={props.boardId}
+            onDelete={props.onDelete}
+            onRenamed={props.onRenamed}
+            onCardAdded={props.onCardAdded}
+            onUnsure={props.onUnsure}
             list={list}
             deleting={pending.some((change) => change.kind === "deleteList" && change.listId === list.id)}
             // A list's place cannot be told while another is about to go.
@@ -166,7 +170,13 @@ export function Lists(props: Props) {
   );
 }
 
-type PanelProps = Props & { list: ListWithCards; deleting: boolean; fixed: boolean; draggingList: boolean };
+type PanelProps = Pick<Props, "boardId" | "onDelete" | "onRenamed" | "onCardAdded" | "onUnsure"> & {
+  list: ListWithCards;
+  deleting: boolean;
+  /** Cannot be dragged. */
+  fixed: boolean;
+  draggingList: boolean;
+};
 
 function ListPanel({ boardId, list, deleting, fixed, draggingList, onDelete, onRenamed, onCardAdded, onUnsure }: PanelProps) {
   const { setNodeRef, setActivatorNodeRef, attributes, listeners, transform, transition, isDragging } = useSortable({

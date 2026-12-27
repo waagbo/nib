@@ -23,6 +23,8 @@ export interface Draft {
   /** Set while renaming: the name that the text started from. */
   original?: string;
   scope?: Scope;
+  /** Its board or list turned out to be gone while it was being saved. */
+  gone?: boolean;
   /** Stands for the save under way. A late answer to another one says nothing. */
   request?: object;
   /**
@@ -40,6 +42,10 @@ holdUnsaved({
   has: () => drafts.values().some(typed),
   drop: drafts.clear,
 });
+
+/** Told of each save that fails, with whether it may have been made all the same. */
+const failureListeners: ((scope: Scope, unknown: boolean) => void)[] = [];
+export const onSaveFailed = (listener: (typeof failureListeners)[number]) => void failureListeners.push(listener);
 
 type Filter = (scope: Scope) => boolean;
 const within = (filter: Filter) => drafts.keys().filter((key) => {
@@ -60,23 +66,22 @@ function lose(key: string) {
   reportGone(boardId, typed(draft) ? `${what} no longer exists, so this was not saved: "${draft.value.trim()}"` : undefined);
 }
 
-/** Loses the text for things that are gone. A save under way speaks for itself. */
+/** Loses the text for things that are gone. A save under way does so when it ends. */
 export function loseGone(filter: Filter) {
-  within(filter)
-    .filter((key) => !drafts.get(key).saving)
-    .forEach(lose);
+  for (const key of within(filter)) {
+    const { saving, gone } = drafts.get(key);
+    if (!saving) lose(key);
+    else if (!gone) drafts.update(key, { gone: true });
+  }
 }
 
-/** Waits for the saves under way, and tells whether all of them worked. */
-export function settled(filter: Filter): Promise<boolean> {
+/** Waits until no save is under way. */
+export function settled(filter: Filter): Promise<void> {
   return new Promise((resolve) => {
-    const waited = new Set<string>();
     const check = () => {
-      const saving = within(filter).filter((key) => drafts.get(key).saving);
-      saving.forEach((key) => waited.add(key));
-      if (saving.length > 0) return;
+      if (within(filter).some((key) => drafts.get(key).saving)) return;
       unsubscribe();
-      resolve(![...waited].some((key) => drafts.get(key).error));
+      resolve();
     };
     const unsubscribe = drafts.subscribe(check);
     check();
@@ -112,10 +117,13 @@ export function useDraft(key: string, save: (value: string) => Promise<unknown>,
         original: original === undefined || unchanged ? undefined : value.trim(),
         outcome: { number, maybeSaved: false, result },
       });
+      if (drafts.get(key).gone) lose(key);
     } catch (failure) {
       if (drafts.get(key).request !== request) return;
       const { status, message, maybeSaved } = failure as ApiError;
-      if (status === 404 && scope) return lose(key);
+      // Before the state changes, which may let a waiting deletion go ahead.
+      if (scope) failureListeners.forEach((listener) => listener(scope, maybeSaved));
+      if (scope && (status === 404 || drafts.get(key).gone)) return lose(key);
       drafts.update(key, {
         saving: false,
         error: maybeSaved

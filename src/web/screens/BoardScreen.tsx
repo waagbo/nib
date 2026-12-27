@@ -4,14 +4,16 @@ import { RenamableTitle } from "../RenamableTitle.js";
 import { Link } from "../router.js";
 import { Failed, Loading, Notice } from "../status.js";
 import { Lists } from "./Lists.js";
-import { scopeOf } from "./moveQueue.js";
-import type { Change } from "./moves.js";
+import { scopeOf } from "./changeQueue.js";
+import type { Change } from "./changes.js";
 import { useBoard } from "./useBoard.js";
 
 export function BoardScreen({ id, userId }: { id: number; userId: number }) {
   const state = useBoard(id);
-  const { board, error, reload, send, pending, moveError, lost } = state;
+  const { board, error, reload, send, pending, changeError, lost } = state;
   const deleting = pending.some((change) => change.kind === "deleteBoard");
+  const deletingList = pending.some((change) => change.kind === "deleteList");
+  const boardScope = { boardId: id, what: "The board" };
 
   /** Asks first, then queues the deletion behind what is still being saved. */
   function remove(change: Change, question: string) {
@@ -21,7 +23,7 @@ export function BoardScreen({ id, userId }: { id: number; userId: number }) {
 
   const messages = (
     <>
-      {moveError && <Notice messages={[moveError]} onDismiss={state.dismissMoveError} />}
+      {changeError && <Notice messages={[changeError]} onDismiss={state.dismissChangeError} />}
       {lost.length > 0 && <Notice messages={lost} onDismiss={state.dismissLost} />}
     </>
   );
@@ -45,7 +47,7 @@ export function BoardScreen({ id, userId }: { id: number; userId: number }) {
             kind="board"
             name={board.name}
             path={`/api/boards/${id}`}
-            scope={{ boardId: id, what: "The board" }}
+            scope={boardScope}
             allowed={board.ownerId === userId}
             onSaved={state.renameBoard}
             onUnsure={reload}
@@ -65,6 +67,7 @@ export function BoardScreen({ id, userId }: { id: number; userId: number }) {
       {!board && !error && <Loading />}
       {board && (
         <div inert={deleting}>
+          {deletingList && <p role="status">Lists cannot be moved while one is being deleted.</p>}
           {board.lists.length === 0 && <p>No lists yet. Add one, such as "To do".</p>}
           <div className="lists">
             <Lists
@@ -85,7 +88,7 @@ export function BoardScreen({ id, userId }: { id: number; userId: number }) {
                 button="Add list"
                 path={`/api/boards/${id}/lists`}
                 field="name"
-                scope={{ boardId: id, what: "The board" }}
+                scope={boardScope}
                 onSaved={state.addList}
                 onUnsure={reload}
               />

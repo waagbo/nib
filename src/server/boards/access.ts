@@ -1,4 +1,5 @@
-import type { Queryable } from "../db.js";
+import type { FastifyRequest } from "fastify";
+import type { Database, Queryable } from "../db.js";
 import { HttpError } from "../errors.js";
 
 export type Item = "board" | "list" | "card";
@@ -46,3 +47,14 @@ export async function requireMember(
   if (owner && board.ownerId !== userId) throw new HttpError(403, "Only the owner of the board can do this");
   return board.id;
 }
+
+/**
+ * Answers 404 or 403 before the body is read, so that only one who may send a
+ * request learns what is wrong with it. It takes no lock: the handler asks again.
+ */
+export const requireAccess =
+  (database: Database, item: Item, options: { owner?: boolean } = {}) =>
+  async (request: FastifyRequest): Promise<void> => {
+    const { id } = request.params as { id: string };
+    await database.transaction((db) => requireMember(db, request.user.id, item, id, options), "READ ONLY");
+  };
