@@ -18,14 +18,15 @@ import { arrayMove, SortableContext, sortableKeyboardCoordinates, useSortable, v
 import { CSS } from '@dnd-kit/utilities';
 import { useLayoutEffect, useRef, useState } from 'react';
 import type { BoardContents, Card, User } from '../../shared/api.js';
-import { applyMove, listOf, type BoardStore } from '../boardStore.js';
-import { cardDrafts, discardDraft, isChanged } from '../cardDrafts.js';
+import { applyMove, type BoardStore } from '../boardStore.js';
+import { cardDrafts, deleteListAndDrafts, isChanged } from '../cardDrafts.js';
 import { showDate, useToday } from '../dates.js';
-import { forms } from '../forms.js';
-import { giveUpRename, isRenamed, renames } from '../renames.js';
+import { formKeys, forms } from '../forms.js';
+import { giveUpRename } from '../renames.js';
 import { useAddForm, withAdded } from '../resource.js';
 import { FormError } from '../states.js';
 import { useStore } from '../store.js';
+import { hasUnsavedOnList, unsavedCardsOn } from '../unsaved.js';
 import { Rename } from './Rename.js';
 
 type ListsData = BoardContents['lists'];
@@ -147,7 +148,7 @@ interface ListProps {
   cannotMove: boolean;
 }
 
-function BoardList({ board, list, members, deleting, ...place }: ListProps) {
+function BoardList({ board, list, members, deleting, ...controls }: ListProps) {
   const { setNodeRef } = useDroppable({
     id: list.id,
     data: { isList: true, cardIds: list.cards.map((card) => card.id) },
@@ -155,7 +156,7 @@ function BoardList({ board, list, members, deleting, ...place }: ListProps) {
   return (
     <section className="list" ref={setNodeRef} aria-label={list.name}>
       <h2>{list.name}</h2>
-      <ListControls board={board} list={list} deleting={deleting} {...place} />
+      <ListControls board={board} list={list} deleting={deleting} {...controls} />
       {/* What is done to a list on its way out would be lost with it. */}
       <div inert={deleting}>
         <SortableContext items={list.cards.map((card) => card.id)} strategy={verticalListSortingStrategy}>
@@ -209,22 +210,10 @@ function ListControls({ board, list, index, last, deleting, cannotMove }: Omit<L
   async function remove() {
     const count = list.cards.length;
     const cards = count === 0 ? '' : count === 1 ? ' and its card' : ` and its ${count} cards`;
-    const contents = board.contents.get().data;
-    const unsavedCards = list.cards.filter((card) => {
-      const draft = cardDrafts.get(card.id).get();
-      return draft.saving || isChanged(draft);
-    });
-    const unsaved =
-      unsavedCards.length > 0 ||
-      !!forms.get(`new-card:${list.id}`).get().values.title ||
-      isRenamed(contents, renames.get(list.id).get());
-    const andChanges = unsaved ? ' Your unsaved changes on this list will be lost.' : '';
+    const andChanges = hasUnsavedOnList(board, list) ? ' Your unsaved changes on this list will be lost.' : '';
     if (!window.confirm(`Delete the list “${list.name}”${cards}? This cannot be undone.${andChanges}`)) return;
-    if (!(await board.deleteList(list.id, list.name))) return;
-    // Not for a card that turns out to be elsewhere.
-    const after = board.contents.get().data;
-    for (const card of unsavedCards) if (after && !listOf(after, card.id)) discardDraft(card.id);
-    forms.delete(`new-card:${list.id}`);
+    if (!(await deleteListAndDrafts(board, list.id, list.name, unsavedCardsOn(list)))) return;
+    forms.delete(formKeys.newCard(list.id));
     giveUpRename(list.id);
   }
 
@@ -279,7 +268,7 @@ function ListCard({ card, assignee, disabled, open }: { card: Card; assignee?: s
 
 function NewCard({ board, listId }: { board: BoardStore; listId: string }) {
   const form = useAddForm<BoardContents, Card>(
-    `new-card:${listId}`,
+    formKeys.newCard(listId),
     board.contents,
     `/api/lists/${listId}/cards`,
     // A card saved by an earlier try may have been moved since, so it goes where it says it is.

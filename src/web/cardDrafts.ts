@@ -3,7 +3,7 @@
  * is saved or given up.
  */
 import type { BoardContents, Card, CardFields } from '../shared/api.js';
-import { RequestFailed } from './api.js';
+import { RequestFailed, request } from './api.js';
 import { boardStores, listOf, type BoardStore } from './boardStore.js';
 import { Store, storesByKey } from './store.js';
 
@@ -24,6 +24,8 @@ interface Draft {
   saving: boolean;
   saved: boolean;
   error: string;
+  /** The card's list is being deleted: until it is known whether the card went too, say nothing. */
+  checking?: boolean;
   /** Fields of a save that failed, which the server may hold all the same. */
   unsure: CardField[];
 }
@@ -70,6 +72,33 @@ export function discardDraft(cardId: string) {
   if (!draft.get().saving) draft.set(nothingTyped);
 }
 
+/**
+ * Deletes a list and gives up the drafts of the cards that went with it. The screen may be out of
+ * date, so the server is asked about each: one that was moved off the list keeps its draft.
+ */
+export async function deleteListAndDrafts(board: BoardStore, listId: string, name: string, cardIds: string[]) {
+  const drafts = cardIds.map((cardId) => cardDrafts.get(cardId));
+  drafts.forEach((draft) => draft.set({ checking: true }));
+  const deleted = await board.deleteList(listId, name);
+  if (deleted) {
+    let survived = false;
+    await Promise.all(
+      cardIds.map(async (cardId) => {
+        try {
+          await request('GET', `/api/cards/${cardId}`);
+          survived = true;
+        } catch (error) {
+          // Without an answer the text is kept.
+          if ((error as RequestFailed).status === 404) discardDraft(cardId);
+        }
+      }),
+    );
+    if (survived) void board.contents.load();
+  }
+  drafts.forEach((draft) => draft.set({ checking: false }));
+  return deleted;
+}
+
 /** Sends the changed fields, and no others. */
 export async function saveCard(board: BoardStore, cardId: string) {
   const draft = cardDrafts.get(cardId);
@@ -93,11 +122,10 @@ export async function saveCard(board: BoardStore, cardId: string) {
     });
   } catch (error) {
     const failure = error as RequestFailed;
-    const refused = failure.status >= 400 && failure.status < 500;
     const message = failure.needsLogin
       ? 'Not saved, because you were not logged in. Try again.'
-      : `${refused ? 'Not saved.' : 'Could not confirm that this was saved.'} ${failure.message}`;
-    draft.set({ saving: false, error: message, unsure: refused ? draft.get().unsure : fields });
+      : `${failure.refused ? 'Not saved.' : 'Could not confirm that this was saved.'} ${failure.message}`;
+    draft.set({ saving: false, error: message, unsure: failure.refused ? draft.get().unsure : fields });
     return;
   }
   // Keep what was typed since.

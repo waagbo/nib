@@ -11,6 +11,7 @@ import {
   expect,
   expectCards,
   list,
+  moveSaved,
   runServer,
   signUp,
   test,
@@ -76,6 +77,30 @@ function changes(page: Page) {
     if (request.method() !== 'GET') sent.push(`${request.method()} ${new URL(request.url()).pathname.split('/')[2]}`);
   });
   return sent;
+}
+
+/** Types a new title for the card and leaves it unsaved: closed while being saved, and the save fails. */
+async function leaveUnsaved(page: Page, title: string) {
+  const saves = await hold(page, '**/api/cards/*', 'PATCH');
+  const window = page.getByRole('dialog');
+  await card(page, title).click();
+  await window.getByLabel('Title', { exact: true }).fill('Unsaved');
+  await window.getByRole('button', { name: 'Save' }).click();
+  await expect.poll(() => saves.length).toBe(1);
+  // The question about closing is answered by whoever called.
+  await window.getByRole('button', { name: 'Close' }).click();
+  await saves[0]!.fulfill(unavailable);
+  await expect(card(page, title)).toContainText('Changes not saved');
+  await page.unroute('**/api/cards/*');
+}
+
+/** Loads the board afresh without reloading the page, which would lose what is typed. */
+async function leaveAndReturn(page: Page) {
+  await page.getByRole('link', { name: 'My boards', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'My boards' })).toBeVisible();
+  await page.goBack();
+  await expect(page.getByText('Loading…')).toHaveCount(0);
+  await expect(page.locator('section.list').first()).toBeVisible();
 }
 
 /** Ada's board with the lists "To do" and "Done", and Bob's tab open on it. */
@@ -232,6 +257,93 @@ test.describe('a rename', () => {
     await expect(boardName(page)).toHaveValue('Kept');
     await expect(alerts(page)).toHaveText('Not saved, because you were not logged in. Try again.');
   });
+});
+
+test.describe('saving a name that is unchanged', () => {
+  test('sends nothing', async ({ page }) => {
+    await boardWithCards(page);
+    const sent = changes(page);
+    await button(page, 'Rename board').click();
+    await button(page, 'Save name').click();
+    await inList(page, 'To do', 'Rename list').click();
+    await button(page, 'Save name').click();
+    await expect(button(page, 'Save name')).toHaveCount(0);
+    expect(sent).toEqual([]);
+  });
+
+  test('sends it again after a failure', async ({ page }) => {
+    await boardWithCards(page);
+    // The server saves it, and the page is told it failed.
+    await page.route('**/api/lists/*', async (route) => {
+      await route.fetch();
+      await route.fulfill(unavailable);
+    });
+    await inList(page, 'To do', 'Rename list').click();
+    await listName(page).fill('Doing');
+    await button(page, 'Save name').click();
+    await expect(headings(page)).toHaveText(['Doing', 'Done']);
+    await expect(listName(page)).toHaveValue('Doing');
+    await page.unroute('**/api/lists/*');
+    const sent = changes(page);
+    await button(page, 'Save name').click();
+    await expect(listName(page)).toHaveCount(0);
+    expect(sent).toEqual(['PATCH lists']);
+  });
+
+  test('that another member has changed meanwhile shows theirs, warns of nothing and sends nothing', async ({
+    page,
+    browser,
+  }) => {
+    const bob = await sharedBoard(page, browser);
+    await button(bob, 'Rename board').click();
+    await button(page, 'Rename board').click();
+    await boardName(page).fill('Plans');
+    await button(page, 'Save name').click();
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Plans');
+
+    await leaveAndReturn(bob);
+    await expect(boardName(bob)).toHaveValue('Plans');
+    expect(await warns(bob)).toBe(false);
+    const sent = changes(bob);
+    await button(bob, 'Save name').click();
+    await expect(boardName(bob)).toHaveCount(0);
+    await expect(bob.getByRole('heading', { level: 1 })).toHaveText('Plans');
+    expect(sent).toEqual([]);
+  });
+});
+
+test.describe('a change refused because the session ended says so after logging in again', () => {
+  const cases = {
+    'a reorder': {
+      act: (page: Page) => inList(page, 'Done', 'Move list left').click(),
+      message: 'The list “Done” was not moved, because you were not logged in. Try again.',
+    },
+    'a list deletion': {
+      act: (page: Page) => inList(page, 'To do', 'Delete list').click(),
+      message: '“To do” was not deleted, because you were not logged in. Try again.',
+    },
+    'a board deletion': {
+      act: (page: Page) => button(page, 'Delete board').click(),
+      message: '“Work” was not deleted, because you were not logged in. Try again.',
+    },
+  };
+  for (const [what, { act, message }] of Object.entries(cases)) {
+    test(what, async ({ page, context }) => {
+      const email = await signUp(page);
+      await createBoard(page);
+      await addList(page, 'To do');
+      await addList(page, 'Done');
+      await context.clearCookies();
+      answerDialogs(page);
+      await act(page);
+      await expect(page.getByRole('heading', { name: 'Log in' })).toBeVisible();
+      await page.getByLabel('Email').fill(email);
+      await page.getByLabel(/^Password/).fill('correct horse');
+      await button(page, 'Log in').click();
+      await expect(alerts(page)).toHaveText(message);
+      await expect(headings(page)).toHaveText(['To do', 'Done']);
+    });
+  }
 });
 
 test.describe('reordering lists', () => {
@@ -406,16 +518,7 @@ test.describe('deleting a list', () => {
   test('with an unsaved card on it says so, and then no longer warns about it', async ({ page }) => {
     await boardWithCards(page);
     const asked = answerDialogs(page);
-    // Closed while being saved, and then the save fails: the card keeps the text.
-    const saves = await hold(page, '**/api/cards/*', 'PATCH');
-    const window = page.getByRole('dialog');
-    await card(page, 'A').click();
-    await window.getByLabel('Title', { exact: true }).fill('Unsaved');
-    await window.getByRole('button', { name: 'Save' }).click();
-    await expect.poll(() => saves.length).toBe(1);
-    await window.getByRole('button', { name: 'Close' }).click();
-    await saves[0]!.fulfill(unavailable);
-    await expect(card(page, 'A')).toContainText('Changes not saved');
+    await leaveUnsaved(page, 'A');
     expect(await warns(page)).toBe(true);
 
     await inList(page, 'To do', 'Delete list').click();
@@ -501,6 +604,110 @@ test.describe('deleting a list', () => {
     await window.getByRole('button', { name: 'Save' }).click();
     await expect(window.getByText('This card has been deleted.')).toBeVisible();
     await expect(window.getByLabel('Your unsaved title')).toHaveValue('Half typed');
+  });
+
+  test('with one card says so', async ({ page }) => {
+    await boardWithCards(page);
+    await addCard(page, 'Done', 'D');
+    const asked = answerDialogs(page, false);
+    await inList(page, 'Done', 'Delete list').click();
+    expect(asked).toEqual(['Delete the list “Done” and its card? This cannot be undone.']);
+  });
+
+  test('keeps the unsaved text of a card that another member has moved off it', async ({ page, browser }) => {
+    const bob = await sharedBoard(page, browser);
+    await addCard(page, 'To do', 'A');
+    answerDialogs(page);
+    await leaveUnsaved(page, 'A');
+    await bob.reload();
+    await moveSaved(bob, () => drag(bob, card(bob, 'A'), list(bob, 'Done').locator('ul')));
+
+    // This tab still shows the card on the list.
+    await expectCards(page, 'To do', ['AChanges not saved']);
+    await inList(page, 'To do', 'Delete list').click();
+    await expect(headings(page)).toHaveText(['Done']);
+    await expect(card(page, 'A')).toContainText('Changes not saved');
+    await expect(alerts(page)).toHaveCount(0);
+    expect(await warns(page)).toBe(true);
+    await card(page, 'A').click();
+    await expect(page.getByRole('dialog').getByLabel('Title', { exact: true })).toHaveValue('Unsaved');
+  });
+
+  test('whose answer is lost says it could not be confirmed, although the list is gone', async ({ page }) => {
+    await boardWithCards(page);
+    await page.route('**/api/lists/*', async (route) => {
+      await route.fetch();
+      await route.abort();
+    });
+    answerDialogs(page);
+    await inList(page, 'To do', 'Delete list').click();
+    await expect(headings(page)).toHaveText(['Done']);
+    await expect(alerts(page)).toContainText('Could not confirm that “To do” was deleted. Could not reach the server.');
+    await button(page, 'Dismiss').click();
+    await expect(alerts(page)).toHaveCount(0);
+  });
+
+  for (const [how, typed] of [['emptied', ''], ['of spaces only', '   ']] as const) {
+    test(`elsewhere leaves nothing to warn about for a new name ${how}`, async ({ page, browser }) => {
+      const bob = await sharedBoard(page, browser);
+      await inList(bob, 'To do', 'Rename list').click();
+      await listName(bob).fill(typed);
+      answerDialogs(page);
+      await inList(page, 'To do', 'Delete list').click();
+      await expect(headings(page)).toHaveText(['Done']);
+
+      await leaveAndReturn(bob);
+      await expect(headings(bob)).toHaveText(['Done']);
+      await expect(alerts(bob)).toHaveCount(0);
+      expect(await warns(bob)).toBe(false);
+    });
+  }
+
+  /** "To do" (A, B, C), "Done" (D) and an empty "Later", with card moves held back. */
+  async function movesHeld(page: Page) {
+    await page.clock.install();
+    await boardWithCards(page);
+    await addList(page, 'Later');
+    await addCard(page, 'Done', 'D');
+    const moves = await hold(page, '**/api/cards/*/move', 'POST');
+    const move = async (title: string, to: string) => {
+      await drag(page, card(page, title), list(page, to).locator('ul'));
+      await afterDrop(page);
+    };
+    answerDialogs(page);
+    return { moves, move };
+  }
+  const refused = '“To do” was not deleted, because a card could not be moved first. Check the cards and try again.';
+
+  test('goes on when a move that does not involve it fails', async ({ page }) => {
+    const { moves, move } = await movesHeld(page);
+    await move('D', 'Later');
+    await expect.poll(() => moves.length).toBe(1);
+    await inList(page, 'To do', 'Delete list').click();
+    await moves[0]!.fulfill(unavailable);
+    await expect(headings(page)).toHaveText(['Done', 'Later']);
+  });
+
+  test('is not sent when a move onto it fails', async ({ page }) => {
+    const { moves, move } = await movesHeld(page);
+    await move('D', 'To do');
+    await expect.poll(() => moves.length).toBe(1);
+    await inList(page, 'To do', 'Delete list').click();
+    await moves[0]!.fulfill(unavailable);
+    await expect(list(page, 'To do').getByRole('alert')).toHaveText(refused);
+    await expectCards(page, 'Done', ['D']);
+  });
+
+  test('is not sent when another failed move undoes a later move off it', async ({ page }) => {
+    const { moves, move } = await movesHeld(page);
+    await move('D', 'Later');
+    await expect.poll(() => moves.length).toBe(1);
+    await move('A', 'Done');
+    await expectCards(page, 'Done', ['A']);
+    await inList(page, 'To do', 'Delete list').click();
+    await moves[0]!.fulfill(unavailable);
+    await expect(list(page, 'To do').getByRole('alert')).toHaveText(refused);
+    await expectCards(page, 'To do', ['A', 'B', 'C']);
   });
 
   test('already deleted elsewhere does no harm', async ({ page, browser }) => {
@@ -622,6 +829,28 @@ test.describe('deleting a board', () => {
       'Board not found.',
     ]);
   });
+
+  const unsavedOnly = {
+    'a new name of a list': async (page: Page) => {
+      await inList(page, 'Done', 'Rename list').click();
+      await listName(page).fill('Half');
+    },
+    'the text of a card': async (page: Page) => {
+      page.once('dialog', (dialog) => void dialog.accept());
+      await leaveUnsaved(page, 'A');
+    },
+  };
+  for (const [what, type] of Object.entries(unsavedOnly)) {
+    test(`says that unsaved text goes with it, when that is only ${what}`, async ({ page }) => {
+      await boardWithCards(page);
+      await type(page);
+      const asked = answerDialogs(page, false);
+      await button(page, 'Delete board').click();
+      expect(asked).toEqual([
+        'Delete the board “Work” with all its lists and cards? This cannot be undone. Your unsaved changes on it will be lost.',
+      ]);
+    });
+  }
 
   test('that another tab has deleted already does no harm', async ({ page }) => {
     await boardWithCards(page);

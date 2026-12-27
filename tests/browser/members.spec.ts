@@ -174,6 +174,10 @@ test.describe('when a request about members fails', () => {
     page.once('dialog', (dialog) => void dialog.accept());
     await removeButton(page, 'Bob').click();
     await expect(members(page).getByRole('listitem')).toHaveText(['Ada (owner)']);
+    await expect(members(page).getByRole('alert')).toContainText(
+      'Could not confirm that Bob was removed. Could not reach the server.',
+    );
+    await members(page).getByRole('button', { name: 'Dismiss' }).click();
     await expect(members(page).getByRole('alert')).toHaveCount(0);
   });
 

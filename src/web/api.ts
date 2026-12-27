@@ -8,6 +8,11 @@ export class RequestFailed extends Error {
   ) {
     super(message);
   }
+
+  /** The server turned it down. Otherwise it may have been done, whatever went wrong. */
+  get refused() {
+    return this.status >= 400 && this.status < 500;
+  }
 }
 
 /** The requests that change something. */

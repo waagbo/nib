@@ -1,14 +1,16 @@
 import type { BoardContents, List } from '../../shared/api.js';
 import { applyListMove, applyMove, type BoardStore } from '../boardStore.js';
-import { cardDrafts, draftsOfDeletedCards, isChanged } from '../cardDrafts.js';
-import { forms } from '../forms.js';
-import { giveUpRename, isRenamed, renames } from '../renames.js';
+import { draftsOfDeletedCards, isChanged, type cardDrafts } from '../cardDrafts.js';
+import { formKeys, forms } from '../forms.js';
+import { giveUpRename, lostName, renames } from '../renames.js';
 import { useAddForm, useResource, withAdded } from '../resource.js';
 import { Link } from '../router.js';
 import { Failed, FormError, Loading } from '../states.js';
 import { me } from '../session.js';
 import { useStore } from '../store.js';
+import { hasUnsavedOnBoard } from '../unsaved.js';
 import { CardWindow } from './CardWindow.js';
+import { UnconfirmedRemovals } from './UnconfirmedRemovals.js';
 import { Lists } from './Lists.js';
 import { Members } from './Members.js';
 import { Rename } from './Rename.js';
@@ -38,7 +40,7 @@ export function BoardScreen({ board }: { board: BoardStore }) {
   const shown = moved && reordering ? applyListMove(moved, reordering.listId, reordering.position) : moved;
 
   function deleteBoard(name: string) {
-    const andChanges = hasTextOn(board) ? ' Your unsaved changes on it will be lost.' : '';
+    const andChanges = hasUnsavedOnBoard(board) ? ' Your unsaved changes on it will be lost.' : '';
     if (!window.confirm(`Delete the board “${name}” with all its lists and cards? This cannot be undone.${andChanges}`)) {
       return;
     }
@@ -75,6 +77,7 @@ export function BoardScreen({ board }: { board: BoardStore }) {
               .map(([listId, name]) => (
                 <DeletedListNotice key={listId} board={board} listId={listId} name={name} />
               ))}
+            <UnconfirmedRemovals store={board.listDeletions} there={shown.lists} />
             <Members board={board} contents={shown} />
             {shown.lists.length === 0 && <p>No lists yet.</p>}
             <Lists board={board} lists={shown.lists} members={shown.members} />
@@ -87,25 +90,14 @@ export function BoardScreen({ board }: { board: BoardStore }) {
   );
 }
 
-/** Whether something is typed on the board and not saved. */
-function hasTextOn(board: BoardStore) {
-  const contents = board.contents.get().data;
-  const keys = [`new-list:${board.id}`, `invite:${board.id}`, ...[...board.knownLists.keys()].map((id) => `new-card:${id}`)];
-  return (
-    keys.some((key) => Object.values(forms.get(key).get().values).some((value) => value !== '')) ||
-    [board.id, ...board.knownLists.keys()].some((id) => isRenamed(contents, renames.get(id).get())) ||
-    cardDrafts.all().some((draft) => draft.get().boardId === board.id && isChanged(draft.get()))
-  );
-}
-
 /** What was typed for a list that has been deleted, so that it is not lost without a word. */
 function DeletedListNotice({ board, listId, name }: { board: BoardStore; listId: string; name: string }) {
-  const form = forms.get(`new-card:${listId}`);
+  const form = forms.get(formKeys.newCard(listId));
   const { values, saving } = useStore(form);
   const rename = useStore(renames.get(listId));
   const { pending } = useStore(board.listDeletions);
   const title = values.title ?? '';
-  const newName = rename.typed !== undefined && rename.typed.trim() !== rename.name ? rename.typed : '';
+  const newName = lostName(rename);
   if (saving || rename.saving || pending.includes(listId) || (!title && !newName)) return null;
   return (
     <div role="alert">
@@ -131,7 +123,7 @@ function DeletedCardNotice({ board, draft }: { board: BoardStore; draft: ReturnT
   const { cardId: openCardId } = useStore(board.openCard);
   const { pending } = useStore(board.deletions);
   const { cardId } = state;
-  if (state.saving || !isChanged(state) || openCardId === cardId || pending.includes(cardId)) return null;
+  if (state.saving || state.checking || !isChanged(state) || openCardId === cardId || pending.includes(cardId)) return null;
   return (
     <div role="alert">
       <p>The card “{state.cardTitle}” has been deleted, so your changes to it were not saved.</p>
@@ -144,7 +136,7 @@ function DeletedCardNotice({ board, draft }: { board: BoardStore; draft: ReturnT
 
 function NewList({ board, boardId }: { board: BoardStore; boardId: string }) {
   const form = useAddForm<BoardContents, List>(
-    `new-list:${boardId}`,
+    formKeys.newList(boardId),
     board.contents,
     `/api/boards/${boardId}/lists`,
     (contents, list) => ({

@@ -33,6 +33,27 @@ const waiting = (count: number) =>
     })
     .toBe(count);
 
+/**
+ * Holds the board locked while the requests are sent one by one, each waiting behind those before
+ * it. Then lets them go, in that order, and answers what each got.
+ */
+async function whileBoardLocked(boardId: string, ...requests: (() => Promise<{ status: number }>)[]) {
+  const holder = await db.session();
+  try {
+    await holder.query('BEGIN');
+    await holder.query('SELECT 1 FROM boards WHERE id = $1 FOR UPDATE', [boardId]);
+    const answers: Promise<{ status: number }>[] = [];
+    for (const request of requests) {
+      answers.push(request());
+      await waiting(answers.length);
+    }
+    await holder.query('COMMIT');
+    return (await Promise.all(answers)).map((res) => res.status);
+  } finally {
+    await holder.end();
+  }
+}
+
 /** Ada's board with lists A, B, C, with Bob as a member and Eve not. */
 async function setup(baseUrl = server.url) {
   const owner = await signedUp(baseUrl, 'Ada');
@@ -104,20 +125,12 @@ describe('deleting a board', () => {
 
   test('while a card is being added: the card gets 404', async () => {
     const { owner, bob, board, path, a } = await setup();
-    const holder = await db.session();
-    try {
-      await holder.query('BEGIN');
-      await holder.query('SELECT 1 FROM boards WHERE id = $1 FOR UPDATE', [board.id]);
-      const deletion = remove(owner, path);
-      await waiting(1);
-      const change = bob.post(`${a.path}/cards`, { title: 'Late' });
-      await waiting(2);
-      await holder.query('COMMIT');
-      expect((await deletion).status).toBe(204);
-      expect((await change).status).toBe(404);
-    } finally {
-      await holder.end();
-    }
+    const statuses = await whileBoardLocked(
+      board.id,
+      () => remove(owner, path),
+      () => bob.post(`${a.path}/cards`, { title: 'Late' }),
+    );
+    expect(statuses).toEqual([204, 404]);
   });
 });
 
@@ -217,40 +230,22 @@ describe('reorders, additions, deletions and renames at once', () => {
 
   test.each(['reorder', 'rename', 'deletion'])('a %s waiting behind the deletion of the list gets 404', async (kind) => {
     const { owner, bob, board, a } = await setup();
-    const holder = await db.session();
-    try {
-      await holder.query('BEGIN');
-      await holder.query('SELECT 1 FROM boards WHERE id = $1 FOR UPDATE', [board.id]);
-      const deletion = remove(owner, a.path);
-      await waiting(1);
-      const late =
-        kind === 'deletion' ? remove(bob, a.path) : patch(bob, a.path, kind === 'rename' ? { name: 'x' } : { position: 2 });
-      await waiting(2);
-      await holder.query('COMMIT');
-      expect((await deletion).status).toBe(204);
-      expect((await late).status).toBe(404);
-    } finally {
-      await holder.end();
-    }
+    const late = () =>
+      kind === 'deletion' ? remove(bob, a.path) : patch(bob, a.path, kind === 'rename' ? { name: 'x' } : { position: 2 });
+    expect(await whileBoardLocked(board.id, () => remove(owner, a.path), late)).toEqual([204, 404]);
     expect(await lists(owner, board.id)).toEqual(['B 0', 'C 1']);
   });
 
   test('a member removed while their change waits gets 404 and changes nothing', async () => {
     const { owner, bob, board, path, a } = await setup();
-    const holder = await db.session();
-    try {
-      await holder.query('BEGIN');
-      await holder.query('SELECT 1 FROM boards WHERE id = $1 FOR UPDATE', [board.id]);
-      const removal = remove(owner, `${path}/members/${bob.user.id}`);
-      await waiting(1);
-      const changes = [patch(bob, path, { name: 'x' }), patch(bob, a.path, { position: 2 }), remove(bob, a.path)];
-      await waiting(4);
-      await holder.query('COMMIT');
-      expect((await removal).status).toBe(204);
-      expect((await Promise.all(changes)).map((res) => res.status)).toEqual([404, 404, 404]);
-    } finally {
-      await holder.end();
-    }
+    const statuses = await whileBoardLocked(
+      board.id,
+      () => remove(owner, `${path}/members/${bob.user.id}`),
+      () => patch(bob, path, { name: 'x' }),
+      () => patch(bob, a.path, { position: 2 }),
+      () => remove(bob, a.path),
+    );
+    expect(statuses).toEqual([204, 404, 404, 404]);
     expect((await readBoard(owner, board.id)).name).toBe('Work');
     expect(await lists(owner, board.id)).toEqual(['A 0', 'B 1', 'C 2']);
   });

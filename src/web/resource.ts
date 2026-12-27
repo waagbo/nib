@@ -64,8 +64,7 @@ export class Resource<T> extends Store<Loaded<T>> {
         const answer = await request<R>(method, path, body);
         this.update((data) => apply(data, answer));
       } catch (error) {
-        const { status } = error as RequestFailed;
-        const refused = status >= 400 && status < 500;
+        const { refused, status } = error as RequestFailed;
         if (!refused || [403, 404, 409].includes(status)) void this.load();
         throw error;
       }

@@ -17,6 +17,13 @@ class Form extends Store<FormState> {
 
 export const forms = storesByKey(() => new Form({ values: {}, saving: false, error: '' }));
 
+/** The keys of the forms on a board, under which their text is kept. */
+export const formKeys = {
+  newList: (boardId: string) => `new-list:${boardId}`,
+  invite: (boardId: string) => `invite:${boardId}`,
+  newCard: (listId: string) => `new-card:${listId}`,
+};
+
 /** A random UUID. `crypto.randomUUID` exists only on HTTPS and localhost. */
 function newId() {
   const bytes = crypto.getRandomValues(new Uint8Array(16));

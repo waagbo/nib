@@ -1,6 +1,6 @@
 import { useEffect, useRef, type FormEvent } from 'react';
 import type { BoardStore } from '../boardStore.js';
-import { giveUpRename, isRenamed, renames, saveName, startRename } from '../renames.js';
+import { giveUpRename, isRenamed, renames, saveName, startRename, typeName } from '../renames.js';
 import { FormError } from '../states.js';
 import { useStore } from '../store.js';
 
@@ -74,8 +74,8 @@ export function Rename({
         <input
           ref={input}
           disabled={disabled}
-          value={draft.typed}
-          onChange={(event) => renames.get(id).set({ typed: event.target.value })}
+          value={draft.touched ? draft.typed : name}
+          onChange={(event) => typeName(id, event.target.value)}
         />
       </label>{' '}
       <button disabled={draft.saving || disabled}>{draft.saving ? 'Saving…' : 'Save name'}</button>{' '}

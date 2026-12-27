@@ -16,6 +16,8 @@ interface Rename {
   name: string;
   /** Set while the form is open. */
   typed?: string;
+  /** The user has typed in the field. Until then it shows the current name, and holds nothing. */
+  touched?: boolean;
   saving: boolean;
   error: string;
 }
@@ -24,7 +26,9 @@ interface Rename {
 export const renames = storesByKey(() => new Store<Rename>({ boardId: '', name: '', saving: false, error: '' }));
 
 export const startRename = (boardId: string, listId: string | undefined, name: string) =>
-  renames.get(listId ?? boardId).set({ boardId, listId, name, typed: name, error: '' });
+  renames.get(listId ?? boardId).set({ boardId, listId, name, typed: name, touched: false, error: '' });
+
+export const typeName = (id: string, typed: string) => renames.get(id).set({ typed, touched: true });
 
 export const giveUpRename = (id: string) => {
   if (!renames.get(id).get().saving) renames.get(id).set({ typed: undefined, error: '' });
@@ -35,7 +39,11 @@ const currentName = (contents: BoardContents | undefined, { listId, name }: Rena
   (listId ? contents?.lists.find((list) => list.id === listId)?.name : contents?.name) ?? name;
 
 export const isRenamed = (contents: BoardContents | undefined, rename: Rename) =>
-  rename.typed !== undefined && rename.typed.trim() !== currentName(contents, rename);
+  !!rename.touched && rename.typed !== undefined && rename.typed.trim() !== currentName(contents, rename);
+
+/** A new name for a list that is gone, when there is something in it to lose. */
+export const lostName = (rename: Rename) =>
+  rename.touched && rename.typed?.trim() && rename.typed.trim() !== rename.name ? rename.typed : '';
 
 export async function saveName(board: BoardStore, id: string) {
   const draft = renames.get(id);
@@ -61,10 +69,9 @@ export async function saveName(board: BoardStore, id: string) {
     }
   } catch (caught) {
     const failure = caught as RequestFailed;
-    const refused = failure.status >= 400 && failure.status < 500;
     const message = failure.needsLogin
       ? 'Not saved, because you were not logged in. Try again.'
-      : `${refused ? 'Not saved.' : 'Could not confirm that this was saved.'} ${failure.message}`;
+      : `${failure.refused ? 'Not saved.' : 'Could not confirm that this was saved.'} ${failure.message}`;
     draft.set({ saving: false, error: message });
     return;
   }
@@ -77,6 +84,8 @@ export const hasUnsavedNames = () =>
   renames.all().some((draft) => {
     const rename = draft.get();
     if (rename.typed === undefined) return false;
-    const contents = boardStores.get(rename.boardId).contents.get();
-    return !contents.gone && (rename.saving || isRenamed(contents.data, rename));
+    const { gone, data } = boardStores.get(rename.boardId).contents.get();
+    if (gone) return false;
+    const listGone = !!data && !!rename.listId && !data.lists.some((list) => list.id === rename.listId);
+    return rename.saving || (listGone ? !!lostName(rename) : isRenamed(data, rename));
   });

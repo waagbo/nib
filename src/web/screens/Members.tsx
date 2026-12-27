@@ -1,9 +1,11 @@
 import type { BoardContents, User } from '../../shared/api.js';
 import type { BoardStore } from '../boardStore.js';
+import { formKeys } from '../forms.js';
 import { useAddForm, withAdded } from '../resource.js';
 import { me } from '../session.js';
 import { FormError } from '../states.js';
 import { useStore } from '../store.js';
+import { UnconfirmedRemovals } from './UnconfirmedRemovals.js';
 
 export function Members({ board, contents }: { board: BoardStore; contents: BoardContents }) {
   const isOwner = useStore(me).data?.id === contents.ownerId;
@@ -36,6 +38,7 @@ export function Members({ board, contents }: { board: BoardStore; contents: Boar
           </li>
         ))}
       </ul>
+      <UnconfirmedRemovals store={board.removals} there={contents.members} />
       {isOwner && <Invite board={board} boardId={contents.id} />}
     </section>
   );
@@ -46,7 +49,7 @@ const byName = (a: User, b: User) => a.name.toLowerCase().localeCompare(b.name.t
 
 function Invite({ board, boardId }: { board: BoardStore; boardId: string }) {
   const form = useAddForm<BoardContents, User>(
-    `invite:${boardId}`,
+    formKeys.invite(boardId),
     board.contents,
     `/api/boards/${boardId}/members`,
     (contents, user) => ({ ...contents, members: withAdded(contents.members, user).sort(byName) }),
