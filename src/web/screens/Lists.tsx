@@ -22,10 +22,11 @@ import {
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { useState } from "react";
-import type { Card, List, ListWithCards } from "../../shared/types.js";
+import type { Card, List, ListWithCards, User } from "../../shared/types.js";
 import { AddForm } from "../AddForm.js";
 import { openCard } from "../cardDrafts.js";
 import { showDate, useToday } from "../dates.js";
+import { memberLabel } from "../memberLabel.js";
 import { RenamableTitle } from "../RenamableTitle.js";
 import { moveInLists, type Change } from "./changes.js";
 
@@ -65,6 +66,7 @@ function locate(lists: ListWithCards[], key: UniqueIdentifier) {
 interface Props {
   boardId: number;
   lists: ListWithCards[];
+  members: User[];
   pending: Change[];
   onChange: (change: Change) => void;
   onDelete: (list: List) => void;
@@ -162,6 +164,7 @@ export function Lists(props: Props) {
             onCardAdded={props.onCardAdded}
             onUnsure={props.onUnsure}
             list={list}
+            members={props.members}
             deleting={pending.some((change) => change.kind === "deleteList" && change.listId === list.id)}
             // A list's place cannot be told while another is about to go.
             fixed={pending.some((change) => change.kind === "deleteList")}
@@ -176,6 +179,7 @@ export function Lists(props: Props) {
 
 type PanelProps = Pick<Props, "boardId" | "onDelete" | "onRenamed" | "onCardAdded" | "onUnsure"> & {
   list: ListWithCards;
+  members: User[];
   deleting: boolean;
   /** Cannot be dragged. */
   fixed: boolean;
@@ -183,7 +187,7 @@ type PanelProps = Pick<Props, "boardId" | "onDelete" | "onRenamed" | "onCardAdde
   today: string;
 };
 
-function ListPanel({ boardId, list, deleting, fixed, draggingList, today, onDelete, onRenamed, onCardAdded, onUnsure }: PanelProps) {
+function ListPanel({ boardId, list, members, deleting, fixed, draggingList, today, onDelete, onRenamed, onCardAdded, onUnsure }: PanelProps) {
   const { setNodeRef, setActivatorNodeRef, attributes, listeners, transform, transition, isDragging } = useSortable({
     id: listKey(list.id),
     disabled: { draggable: fixed, droppable: deleting },
@@ -226,6 +230,8 @@ function ListPanel({ boardId, list, deleting, fixed, draggingList, today, onDele
             <CardItem
               key={card.id}
               card={card}
+              assignee={members.find((member) => member.id === card.assigneeId)}
+              members={members}
               today={today}
               onOpen={() => openCard(boardId, card)}
               deleting={deleting}
@@ -250,13 +256,15 @@ function ListPanel({ boardId, list, deleting, fixed, draggingList, today, onDele
 
 interface CardProps {
   card: Card;
+  assignee?: User;
+  members: User[];
   today: string;
   onOpen: () => void;
   deleting: boolean;
   draggingList: boolean;
 }
 
-function CardItem({ card, today, onOpen, deleting, draggingList }: CardProps) {
+function CardItem({ card, assignee, members, today, onOpen, deleting, draggingList }: CardProps) {
   const { setNodeRef, setActivatorNodeRef, attributes, listeners, transform, transition, isDragging } = useSortable({
     id: cardKey(card.id),
     disabled: { draggable: deleting, droppable: deleting || draggingList },
@@ -280,6 +288,7 @@ function CardItem({ card, today, onOpen, deleting, draggingList }: CardProps) {
             {overdue && <strong> · Overdue</strong>}
           </span>
         )}
+        {assignee && <span className="assignee">Assigned to {memberLabel(assignee, members)}</span>}
       </div>
       {/* Enter on the card picks it up, so opening has a button of its own. */}
       <button className="open-card" aria-label={`Open card ${card.title}`} data-open-card={card.id} onClick={onOpen} />

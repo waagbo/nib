@@ -5,7 +5,7 @@ test("a user signs up, creates a board, adds lists and a card, drags it, and fin
 }) => {
   await page.goto("/signup");
   await page.getByLabel("Name").fill("Ada");
-  await page.getByLabel("Email").fill(newEmail());
+  await page.getByLabel("Email", { exact: true }).fill(newEmail());
   await page.getByLabel("Password").fill("correct horse");
   await page.getByRole("button", { name: "Sign up" }).click();
 

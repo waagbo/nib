@@ -1,12 +1,12 @@
 import type { Page, Route } from "@playwright/test";
 import {
-  addMember,
   afterDrag,
   card,
   cards,
   drag,
   endSession,
   expect,
+  invite,
   hold,
   list,
   logIn,
@@ -33,7 +33,7 @@ async function openTab(page: Page) {
 async function signUpHere(page: Page, email = newEmail()) {
   await page.getByRole("link", { name: "Sign up" }).click();
   await page.getByLabel("Name").fill("Bob");
-  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Email", { exact: true }).fill(email);
   await page.getByLabel("Password").fill("correct horse");
   await page.getByRole("button", { name: "Sign up" }).click();
   await expect(myBoards(page)).toBeVisible();
@@ -270,9 +270,9 @@ test("another user after an ended session starts at their boards, and no queued 
 test("another user after an ended session does not see the first one's failed move", async ({ page, request }) => {
   await page.clock.install();
   const bob = newEmail();
-  const signedUp = await request.post("/api/signup", { data: { name: "Bob", email: bob, password: "correct horse" } });
+  await request.post("/api/signup", { data: { name: "Bob", email: bob, password: "correct horse" } });
   const boardId = await openBoard(page, { "To do": ["one"], Done: [] });
-  await addMember(boardId, (await signedUp.json()).id);
+  await invite(page, boardId, bob);
   await endSession(page);
   await drag(page, card(page, "one"), list(page, "Done"));
   await expect(loginHeading(page)).toBeVisible();

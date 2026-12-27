@@ -252,3 +252,52 @@ main.board {
 .board-area {
   flex: 1;
 }
+.members h2 {
+  font-size: 1rem;
+  margin: 0 0 0.5rem;
+}
+.members ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  list-style: none;
+  margin: 0 0 0.5rem;
+  padding: 0;
+}
+.members li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.5rem;
+  min-width: 0;
+  max-width: 100%;
+  padding: 0.25rem 0.5rem;
+  background: #e9ebf0;
+  border-radius: 0.4rem;
+}
+.members li > span {
+  min-width: 0;
+}
+.members li button {
+  white-space: nowrap;
+  font-size: 0.875rem;
+  padding: 0.15rem 0.5rem;
+}
+.members .email,
+.assignee {
+  color: #5b6475;
+}
+.members .add {
+  max-width: 24rem;
+  margin-bottom: 0.75rem;
+}
+.assignee {
+  display: block;
+  font-size: 0.875rem;
+}
+.card-window select {
+  width: 100%;
+  min-width: 0;
+  font: inherit;
+  padding: 0.4rem 0.6rem;
+}

@@ -5,6 +5,7 @@ import { RenamableTitle } from "../RenamableTitle.js";
 import { Link } from "../router.js";
 import { Failed, Loading, Notice } from "../status.js";
 import { CardWindow } from "./CardWindow.js";
+import { Members } from "./Members.js";
 import { Lists } from "./Lists.js";
 import { scopeOf } from "./changeQueue.js";
 import type { Change } from "./changes.js";
@@ -34,7 +35,15 @@ export function BoardScreen({ id, userId }: { id: number; userId: number }) {
     wasOpen.current = openId;
   }, [openId]);
 
-  const cardWindow = <CardWindow boardId={id} deleting={deletingCard} onDelete={send} />;
+  const cardWindow = (
+    <CardWindow
+      boardId={id}
+      members={board?.members ?? []}
+      shut={error?.status === 404}
+      deleting={deletingCard}
+      onDelete={send}
+    />
+  );
 
   const messages = (
     <>
@@ -47,6 +56,7 @@ export function BoardScreen({ id, userId }: { id: number; userId: number }) {
     return (
       <main>
         <p role="alert">Board not found.</p>
+        <p>It may have been deleted, or you are not a member of it.</p>
         {messages}
         <Link to="/">Back to my boards</Link>
         {cardWindow}
@@ -86,12 +96,27 @@ export function BoardScreen({ id, userId }: { id: number; userId: number }) {
           )}
           {board && (
             <div inert={deleting}>
+              <Members
+                boardId={id}
+                members={board.members}
+                ownerId={board.ownerId}
+                owned={board.ownerId === userId}
+                removing={pending.flatMap((change) => (change.kind === "removeMember" ? [change.userId] : []))}
+                onInvited={state.addMember}
+                onRemove={({ id: userId, name, email }) => {
+                  if (confirm(`Remove ${name} (${email}) from this board? Their cards on it become unassigned.`)) {
+                    send({ kind: "removeMember", userId, name });
+                  }
+                }}
+                onUnsure={reload}
+              />
               {deletingList && <p role="status">Lists cannot be moved while one is being deleted.</p>}
               {board.lists.length === 0 && <p>No lists yet. Add one, such as "To do".</p>}
               <div className="lists">
                 <Lists
                   boardId={id}
                   lists={board.lists}
+                  members={board.members}
                   pending={pending}
                   onChange={send}
                   onDelete={(list) =>

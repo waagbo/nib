@@ -9,7 +9,8 @@ export type Change =
   | { kind: "list"; listId: number; position: number; name: string }
   | { kind: "deleteList"; listId: number; name: string }
   | { kind: "deleteCard"; cardId: number; listId: number; title: string }
-  | { kind: "deleteBoard"; name: string };
+  | { kind: "deleteBoard"; name: string }
+  | { kind: "removeMember"; userId: number; name: string };
 
 /** The board as it is shown before the server has answered. A deletion waits for the answer. */
 export function applyPending(board: BoardDetails, change: Change): BoardDetails {
@@ -26,6 +27,13 @@ export function applySaved(board: BoardDetails, change: Change): BoardDetails {
       cards: numbered(list.cards.filter((card) => card.id !== change.cardId)),
     }));
     return { ...board, lists };
+  }
+  if (change.kind === "removeMember") {
+    const lists = board.lists.map((list) => ({
+      ...list,
+      cards: list.cards.map((card) => (card.assigneeId === change.userId ? { ...card, assigneeId: null } : card)),
+    }));
+    return { ...board, members: board.members.filter((member) => member.id !== change.userId), lists };
   }
   if (change.kind !== "deleteList") return applyPending(board, change);
   return { ...board, lists: numbered(board.lists.filter((list) => list.id !== change.listId)) };

@@ -1,7 +1,5 @@
 import { randomUUID } from "node:crypto";
 import { expect, test as base, type Locator, type Page, type Route } from "@playwright/test";
-import pg from "pg";
-import { adminUrl } from "../support/database-url.mjs";
 
 /** Every test also fails on a script error or a blocked resource. */
 export const test = base.extend<{ noPageErrors: void }>({
@@ -25,7 +23,7 @@ export const newEmail = () => `${randomUUID()}@example.com`;
 export async function signUp(page: Page, email = newEmail()) {
   await page.goto("/signup");
   await page.getByLabel("Name").fill("Ada");
-  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Email", { exact: true }).fill(email);
   await page.getByLabel("Password").fill("correct horse");
   await page.getByRole("button", { name: "Sign up" }).click();
   await expect(page.getByRole("heading", { name: "My boards" })).toBeVisible();
@@ -47,7 +45,7 @@ export async function openBoard(page: Page, lists: Record<string, string[]>) {
 
 export const list = (page: Page, name: string) => page.getByRole("region", { name, exact: true });
 export const cards = (page: Page, name: string) => list(page, name).getByRole("listitem");
-export const card = (page: Page, title: string) => page.getByRole("listitem").filter({ hasText: title });
+export const card = (page: Page, title: string) => page.locator(".lists").getByRole("listitem").filter({ hasText: title });
 
 /** The part of a card that is dragged and focused. */
 export const handle = (page: Page, title: string) => card(page, title).locator("[aria-roledescription=sortable]");
@@ -95,7 +93,7 @@ export async function hold(page: Page, url: string, method: string) {
 export const endSession = (page: Page) => page.request.post("/api/logout");
 
 export async function logIn(page: Page, email: string, password = "correct horse") {
-  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Email", { exact: true }).fill(email);
   await page.getByLabel("Password").fill(password);
   await page.getByRole("button", { name: "Log in" }).click();
 }
@@ -107,14 +105,10 @@ export async function logIn(page: Page, email: string, password = "correct horse
  */
 export const afterDrag = (page: Page) => page.clock.runFor(50);
 
-/** There is no request for this until invitations exist. */
-export async function addMember(boardId: number, userId: number) {
-  const url = new URL(adminUrl);
-  url.pathname = "/taskboard_browser";
-  const client = new pg.Client({ connectionString: url.toString() });
-  await client.connect();
-  await client.query("INSERT INTO board_members (board_id, user_id) VALUES ($1, $2)", [boardId, userId]);
-  await client.end();
+/** Invites as the owner, who is logged in on `page`. */
+export async function invite(page: Page, boardId: number, email: string) {
+  const response = await page.request.post(`/api/boards/${boardId}/members`, { data: { email } });
+  expect(response.status()).toBe(201);
 }
 
 export const lists = (page: Page) => page.locator(".lists > section");

@@ -1,6 +1,5 @@
 import type { Page, Route } from "@playwright/test";
 import {
-  addMember,
   afterDrag,
   card,
   cards,
@@ -9,6 +8,7 @@ import {
   expect,
   handle,
   hold,
+  invite,
   list,
   listNames,
   logIn,
@@ -84,10 +84,9 @@ test.describe("renaming", () => {
     await openBoard(page, start);
     const context = await browser.newContext();
     const other = await context.newPage();
-    const user = await other.request.post("/api/signup", {
-      data: { name: "Grace", email: newEmail(), password: "correct horse" },
-    });
-    await addMember(boardId(page), (await user.json()).id);
+    const email = newEmail();
+    await other.request.post("/api/signup", { data: { name: "Grace", email, password: "correct horse" } });
+    await invite(page, boardId(page), email);
 
     await other.goto(page.url());
 
@@ -489,7 +488,7 @@ test.describe("things that someone else has deleted", () => {
 
     await returnToTab(page);
 
-    await expect(page.getByRole("alert")).toContainText('The list "Doing" no longer exists, so this was not saved: "orphan"');
+    await expect(page.getByRole("alert")).toContainText('The list "Doing" can no longer be found, so this was not saved: "orphan"');
     await expect(listNames(page)).toHaveText(["To do", "Done"]);
     const asked = dialogs(page);
     await page.getByRole("button", { name: "Log out" }).click();
@@ -678,7 +677,7 @@ test("an add under way to a list that someone deletes leaves no unseen text when
 
   await add.fulfill(unavailable);
 
-  await expect(page.getByRole("alert")).toContainText('The list "Doing" no longer exists, so this was not saved: "orphan"');
+  await expect(page.getByRole("alert")).toContainText('The list "Doing" can no longer be found, so this was not saved: "orphan"');
   const asked = dialogs(page);
   await page.getByRole("button", { name: "Log out" }).click();
   await expect(page.getByRole("heading", { name: "Log in" })).toBeVisible();

@@ -35,16 +35,16 @@ function answerDialogs(page: Page, accept: boolean) {
 test("the login and sign-up screens link to each other, keeping what was typed", async ({ page }) => {
   await page.goto("/");
   await expect(loginHeading(page)).toBeVisible();
-  await page.getByLabel("Email").fill("eve@example.com");
+  await page.getByLabel("Email", { exact: true }).fill("eve@example.com");
 
   await page.getByRole("link", { name: "Sign up" }).click();
   await expect(page.getByRole("heading", { name: "Sign up" })).toBeVisible();
-  await expect(page.getByLabel("Email")).toHaveValue("eve@example.com");
+  await expect(page.getByLabel("Email", { exact: true })).toHaveValue("eve@example.com");
   await page.getByLabel("Name").fill("Eve");
 
   await page.getByRole("link", { name: "Log in" }).click();
   await expect(loginHeading(page)).toBeVisible();
-  await expect(page.getByLabel("Email")).toHaveValue("eve@example.com");
+  await expect(page.getByLabel("Email", { exact: true })).toHaveValue("eve@example.com");
   await page.getByRole("link", { name: "Sign up" }).click();
   await expect(page.getByLabel("Name")).toHaveValue("Eve");
 });
@@ -67,7 +67,7 @@ test("a user logs out and back in", async ({ page }) => {
   await expect(loginHeading(page)).toBeVisible();
 
   // With the keyboard alone.
-  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Email", { exact: true }).fill(email);
   await page.getByLabel("Password").fill(password);
   await page.getByLabel("Password").press("Enter");
   await expect(myBoards(page)).toBeVisible();
@@ -80,7 +80,7 @@ test("a wrong email and a wrong password give the same message and keep what was
 
   await logIn(page, email, "not it");
   await expect(page.getByRole("alert")).toHaveText("Wrong email or password");
-  await expect(page.getByLabel("Email")).toHaveValue(email);
+  await expect(page.getByLabel("Email", { exact: true })).toHaveValue(email);
   await expect(page.getByLabel("Password")).toHaveValue("not it");
 
   await logIn(page, newEmail());
@@ -111,7 +111,7 @@ test("login says it is under way, shows a failure and keeps what was typed", asy
   await page.getByRole("button", { name: "Log in" }).click();
   await (await login.next()).abort();
   await expect(page.getByRole("alert")).toHaveText("Cannot reach the server.");
-  await expect(page.getByLabel("Email")).toHaveValue(email);
+  await expect(page.getByLabel("Email", { exact: true })).toHaveValue(email);
   await expect(page.getByLabel("Password")).toHaveValue(password);
 
   await login.release();
@@ -256,7 +256,7 @@ test("after a session ended, another user does not get the first one's text", as
   await logoutButton(page).click();
   await page.getByRole("link", { name: "Sign up" }).click();
   await page.getByLabel("Name").fill("Bob");
-  await page.getByLabel("Email").fill(newEmail());
+  await page.getByLabel("Email", { exact: true }).fill(newEmail());
   await page.getByLabel("Password").fill(password);
   await page.getByRole("button", { name: "Sign up" }).click();
   await page.getByLabel("New board name").fill("Bob's secret");
@@ -300,7 +300,7 @@ test("long words do not widen the login screen or the header at 375px", async ({
 
   await page.getByRole("link", { name: "Sign up" }).click();
   await page.getByLabel("Name").fill(long);
-  await page.getByLabel("Email").fill(newEmail());
+  await page.getByLabel("Email", { exact: true }).fill(newEmail());
   await page.getByLabel("Password").fill(password);
   await page.getByRole("button", { name: "Sign up" }).click();
   await expect(myBoards(page)).toBeVisible();

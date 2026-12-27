@@ -1,4 +1,5 @@
 import { useEffect, useRef, useSyncExternalStore } from "react";
+import type { User } from "../../shared/types.js";
 import {
   closeCard,
   edit,
@@ -10,17 +11,21 @@ import {
   saveCard,
   subscribe,
 } from "../cardDrafts.js";
+import { memberLabel } from "../memberLabel.js";
 import type { Change } from "./changes.js";
 
 interface Props {
   boardId: number;
+  members: User[];
+  /** The board is no longer to be seen: deleted, or the user was removed. */
+  shut: boolean;
   /** Its deletion is waiting or under way. */
   deleting: boolean;
   onDelete: (change: Change) => void;
 }
 
 /** The open card, on top of the board. */
-export function CardWindow({ boardId, deleting, onDelete }: Props) {
+export function CardWindow({ boardId, members, shut, deleting, onDelete }: Props) {
   const editing = useSyncExternalStore(subscribe, () => editingOf(boardId));
   const dialogRef = useRef<HTMLDivElement>(null);
   const date = useRef<HTMLInputElement>(null);
@@ -38,7 +43,7 @@ export function CardWindow({ boardId, deleting, onDelete }: Props) {
   if (!card) return null;
   const values = { ...fieldsOf(card), ...editing.edits };
   const busy = saving || deleting;
-  const locked = deleted || deleting;
+  const locked = deleted || deleting || shut;
   /** A date that is only partly typed reads as no date at all. */
   const tellDate = (changedValue: boolean) => noteDate(boardId, date.current!.validity.badInput, changedValue);
 
@@ -74,7 +79,7 @@ export function CardWindow({ boardId, deleting, onDelete }: Props) {
         <h2 id="card-heading">Card</h2>
         {deleted && (
           <p role="alert" className="error">
-            This card no longer exists
+            This card can no longer be found
             {isUnsaved(editing) ? ", so your changes are not saved. You can still copy what you typed." : "."}
           </p>
         )}
@@ -118,6 +123,29 @@ export function CardWindow({ boardId, deleting, onDelete }: Props) {
             onKeyUp={() => tellDate(false)}
             onBlur={() => tellDate(false)}
           />
+          <label htmlFor="card-assignee">Assignee</label>
+          <select
+            id="card-assignee"
+            value={values.assigneeId}
+            disabled={locked}
+            onChange={(event) => {
+              const member = members.find((m) => String(m.id) === event.target.value);
+              edit(boardId, "assigneeId", event.target.value, member?.name);
+            }}
+          >
+            <option value="">No one</option>
+            {members.map((member) => (
+              <option key={member.id} value={member.id}>
+                {memberLabel(member, members)}
+              </option>
+            ))}
+            {/* Removed since they were picked: shown, so that the window says what Save would send. */}
+            {values.assigneeId && !members.some((member) => String(member.id) === values.assigneeId) && (
+              <option value={values.assigneeId} disabled>
+                {editing.chosen} (no longer a member)
+              </option>
+            )}
+          </select>
           {partDate === "lost" && (
             <p role="alert" className="error">
               The due date you had partly typed was not kept.
@@ -130,7 +158,7 @@ export function CardWindow({ boardId, deleting, onDelete }: Props) {
           )}
           {deleting && <p role="status">Deleting…</p>}
           <div className="actions">
-            <button disabled={busy || deleted}>{saving ? "Saving…" : "Save"}</button>
+            <button disabled={busy || locked}>{saving ? "Saving…" : "Save"}</button>
             <button type="button" disabled={busy} onClick={close}>
               Close
             </button>

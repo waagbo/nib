@@ -11,6 +11,8 @@ export interface Scope {
   listId?: number;
   /** Set for the text of the card window. */
   cardId?: number;
+  /** The member whom the save under way gives the card to. */
+  assigns?: number;
   /** Such as `The list "Done"`, to name it once it is gone. */
   what: string;
 }

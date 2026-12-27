@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useSyncExternalStore } from "react";
-import type { Board, BoardDetails, Card, List } from "../../shared/types.js";
+import type { Board, BoardDetails, Card, List, User } from "../../shared/types.js";
 import * as cardDrafts from "../cardDrafts.js";
 import { loseGone } from "../drafts.js";
 import { dismissLost, lostOf, subscribe as subscribeLost } from "../lost.js";
@@ -78,6 +78,17 @@ export function useBoard(id: number) {
     [change, reload],
   );
 
+  const addMember = useCallback(
+    (user: User) => {
+      change((board) => ({
+        ...board,
+        members: [...board.members.filter((m) => m.id !== user.id), user].sort((a, b) => a.id - b.id),
+      }));
+      void reload();
+    },
+    [change, reload],
+  );
+
   const addList = useCallback(
     (list: List) => {
       change((board) => ({
@@ -124,6 +135,7 @@ export function useBoard(id: number) {
     lost: lost.messages,
     dismissLost: () => dismissLost(id),
     renameBoard,
+    addMember,
     addList,
     renameList,
     addCard,

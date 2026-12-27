@@ -14,7 +14,7 @@ test("sign-up shows why it failed and keeps what was typed", async ({ page }) =>
   await page.getByRole("button", { name: "Sign up" }).click();
   await expect(page.getByRole("alert")).toHaveText("name is required");
   await page.getByLabel("Name").fill("Eve");
-  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Email", { exact: true }).fill(email);
   await page.getByLabel("Password").fill("short");
   await page.getByRole("button", { name: "Sign up" }).click();
   await expect(page.getByRole("alert")).toHaveText("password must have at least 8 characters");
@@ -23,7 +23,7 @@ test("sign-up shows why it failed and keeps what was typed", async ({ page }) =>
   await expect(page.getByRole("alert")).toHaveText("That email is already in use");
 
   await expect(page.getByLabel("Name")).toHaveValue("Eve");
-  await expect(page.getByLabel("Email")).toHaveValue(email);
+  await expect(page.getByLabel("Email", { exact: true })).toHaveValue(email);
   await expect(page.getByLabel("Password")).toHaveValue("long enough");
 });
 

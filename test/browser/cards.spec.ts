@@ -580,7 +580,7 @@ test.describe("deleting", () => {
       'The card "two" may or may not have been deleted.',
     );
     await expect(cards(page, "To do")).toHaveText(["one", "three"]);
-    await expect(dialog(page)).toContainText("This card no longer exists");
+    await expect(dialog(page)).toContainText("This card can no longer be found");
     await expect(field(page, "Title")).toHaveValue("edited");
   });
 });
@@ -594,7 +594,7 @@ test.describe("a card that someone else has deleted", () => {
     return { id, two };
   }
   async function stillThere(page: Page) {
-    await expect(dialog(page)).toContainText("This card no longer exists, so your changes are not saved.");
+    await expect(dialog(page)).toContainText("This card can no longer be found, so your changes are not saved.");
     await expect(field(page, "Description")).toHaveValue("orphan text");
     await expect(field(page, "Description")).not.toBeEditable();
     await expect(field(page, "Description")).toBeEnabled();
@@ -652,7 +652,7 @@ test.describe("a card that someone else has deleted", () => {
     await stillThere(page);
     await page.getByRole("link", { name: "Back to my boards" }).click();
     await expect(page.getByRole("alert")).toContainText(
-      'The card "two" no longer exists, so this was not saved: "orphan text"',
+      'The card "two" can no longer be found, so this was not saved: "orphan text"',
     );
   });
 
@@ -695,7 +695,7 @@ test("an email that signs up does not see another's card text", async ({ page })
   await expect(page.getByRole("heading", { name: "Log in" })).toBeVisible();
   await page.getByRole("link", { name: "Sign up" }).click();
   await page.getByLabel("Name").fill("Eve");
-  await page.getByLabel("Email").fill(newEmail());
+  await page.getByLabel("Email", { exact: true }).fill(newEmail());
   await page.getByLabel("Password").fill("correct horse");
   await page.getByRole("button", { name: "Sign up" }).click();
 
@@ -837,7 +837,7 @@ test.describe("a failure while the user is on my boards", () => {
 
     await request.fulfill({ status: 404, json: { error: "Card not found" } });
 
-    await expect(page.getByRole("alert")).toContainText('The card "two" no longer exists, so your changes are not saved.');
+    await expect(page.getByRole("alert")).toContainText('The card "two" can no longer be found, so your changes are not saved.');
   });
 
   test("a failure that was seen on the board is not said again", async ({ page }) => {

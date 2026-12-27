@@ -4,4 +4,4 @@ export const saveFailure = (message: string, maybeSaved: boolean) =>
 
 /** What is said of text for a thing that is gone, such as `The list "Done"`. */
 export const noLongerExists = (what: string, typed: string[]) =>
-  `${what} no longer exists, so this was not saved: ${typed.map((text) => `"${text.trim()}"`).join(", ")}`;
+  `${what} can no longer be found, so this was not saved: ${typed.map((text) => `"${text.trim()}"`).join(", ")}`;

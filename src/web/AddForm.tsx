@@ -7,7 +7,7 @@ interface Props<Result> {
   button: string;
   /** The API path that takes `{ [field]: text }`. */
   path: string;
-  field: "name" | "title";
+  field: "name" | "title" | "email";
   scope?: Scope;
   onSaved: (result: Result) => void;
   /** Reloads the screen: it may or may not have been saved. */
@@ -27,7 +27,11 @@ export function AddForm<Result>({ label, button, path, field, scope, onSaved, on
         void draft.submit();
       }}
     >
-      <input aria-label={label} placeholder={label} value={draft.value} onChange={(e) => draft.setValue(e.target.value)} />
+      <input
+        type={field === "email" ? "email" : undefined}
+        autoComplete="off"
+        aria-label={label}
+        placeholder={label} value={draft.value} onChange={(e) => draft.setValue(e.target.value)} />
       <button disabled={draft.saving}>{draft.saving ? "Saving…" : button}</button>
       {draft.error && (
         <p role="alert" className="error">
