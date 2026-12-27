@@ -17,26 +17,32 @@ const notFound = (item: Item) =>
  * that holds the item, and answers 404 alike for "no such thing" and "not yours".
  *
  * With `lock`, changes to one board take turns until the transaction ends, which
- * keeps positions without gaps or duplicates.
+ * keeps positions without gaps or duplicates. With `owner`, the other members get
+ * 403.
  */
 export async function requireMember(
   db: Queryable,
   userId: number,
   item: Item,
   param: string,
-  { lock = false } = {},
+  { lock = false, owner = false } = {},
 ): Promise<number> {
   const id = /^[1-9]\d{0,9}$/.test(param) ? Number(param) : undefined;
   // The largest id that an integer column holds.
   if (id === undefined || id > 2_147_483_647) throw notFound(item);
-  const found = await db.query<{ id: number }>(
-    `SELECT b.id FROM boards b
-     JOIN board_members m ON m.board_id = b.id AND m.user_id = $2
-     WHERE b.id = (${boardOf[item]})
-     ${lock ? "FOR UPDATE OF b" : ""}`,
-    [id, userId],
-  );
-  const board = found.rows[0];
+  const find = () =>
+    db.query<{ id: number; ownerId: number }>(
+      `SELECT b.id, b.owner_id AS "ownerId" FROM boards b
+       JOIN board_members m ON m.board_id = b.id AND m.user_id = $2
+       WHERE b.id = (${boardOf[item]})
+       ${lock ? "FOR UPDATE OF b" : ""}`,
+      [id, userId],
+    );
+  let board = (await find()).rows[0];
+  // Another change may have removed the item while this one waited for the
+  // lock. A second statement sees what that change did.
+  if (board && lock) board = (await find()).rows[0];
   if (!board) throw notFound(item);
+  if (owner && board.ownerId !== userId) throw new HttpError(403, "Only the owner of the board can do this");
   return board.id;
 }

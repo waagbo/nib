@@ -6,7 +6,6 @@ import type { Database } from "../db.js";
 import { body, text } from "../schema.js";
 import { requireMember } from "./access.js";
 
-
 export function boardRoutes(app: FastifyInstance, database: Database): void {
   const onRequest = requireSession(database);
 
@@ -41,6 +40,35 @@ export function boardRoutes(app: FastifyInstance, database: Database): void {
       return reply.code(201).send(board);
     },
   );
+
+  app.patch<{ Params: { id: string }; Body: { name: string } }>(
+    "/api/boards/:id",
+    { onRequest, schema: body(["name"], { name: text }) },
+    (request) =>
+      database.transaction(async (db) => {
+        const boardId = await requireMember(db, request.user.id, "board", request.params.id, {
+          lock: true,
+          owner: true,
+        });
+        const result = await db.query<Board>(`UPDATE boards SET name = $1 WHERE id = $2 RETURNING ${boardColumns}`, [
+          request.body.name.trim(),
+          boardId,
+        ]);
+        return result.rows[0]!;
+      }),
+  );
+
+  app.delete<{ Params: { id: string } }>("/api/boards/:id", { onRequest }, async (request, reply) => {
+    await database.transaction(async (db) => {
+      const boardId = await requireMember(db, request.user.id, "board", request.params.id, {
+        lock: true,
+        owner: true,
+      });
+      // Takes its lists, cards and memberships with it.
+      await db.query("DELETE FROM boards WHERE id = $1", [boardId]);
+    });
+    return reply.code(204).send();
+  });
 
   app.get<{ Params: { id: string } }>("/api/boards/:id", { onRequest }, (request) =>
     // One snapshot, so that a move in progress cannot show a card twice.

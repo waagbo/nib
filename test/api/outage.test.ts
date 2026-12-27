@@ -351,3 +351,28 @@ describe("login and logout when the database fails", () => {
     expect((await client.get("/api/boards")).body).toEqual([]);
   });
 });
+
+test("a list reorder or delete that loses the database is not half done, and a lost reply may have been saved", async () => {
+  const { client, board } = await setUp();
+  const list = `/api/lists/${board.listIds["To do"]}`;
+
+  // After the other lists have made room.
+  proxy.on("set position", "cut", { after: "set position" });
+  expect(await client.request("PATCH", list, { position: 1 })).toMatchObject(unavailable);
+  expect(proxy.sprung()).toBe(true);
+  await works(client);
+  expect(Object.entries(await readLayout(client, board.id))).toEqual(Object.entries(layout));
+
+  proxy.on("commit", "lose-reply", { after: "delete from lists" });
+  expect(await client.request("DELETE", list)).toMatchObject({ status: 503, body: { maybeSaved: true } });
+  await works(client);
+  expect(await readLayout(client, board.id)).toEqual({ Done: ["c"] });
+
+  proxy.on("commit", "lose-reply", { after: "delete from boards" });
+  expect(await client.request("DELETE", `/api/boards/${board.id}`)).toMatchObject({
+    status: 503,
+    body: { maybeSaved: true },
+  });
+  await works(client);
+  expect((await client.get(`/api/boards/${board.id}`)).status).toBe(404);
+});
