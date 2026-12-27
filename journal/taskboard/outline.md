@@ -114,5 +114,5 @@ Labels, comments, attachments, notifications, search, live updates, leaving a bo
   - Every screen and action works at that size, and no page or card window is wider than the window.
   - The member panel leaves the lists in view on a phone. Today it pushes them far down, and long names and emails make it and the cards very tall.
   - The user tries it on a real phone and settles the visual style and the drag feel (by hand). To settle: the 250 ms press, the list width, the ⠿ bar that drags a list, the ✎ button that opens a card, and the plain buttons.
-- [ ] **7. Container image**: the app runs as one container.
+- [x] **7. Container image**: the app runs as one container.
   - The image starts with `DATABASE_URL` and `PORT`, and takes the optional `LOGIN_ATTEMPTS` and `TRUST_PROXY`. The README says how to build and run it.

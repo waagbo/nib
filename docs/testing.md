@@ -28,7 +28,7 @@ Before a merge, run `npm test`. The type check, all API tests and all browser te
 | Part | API tests | Browser tests | By hand | Not covered |
 | ---- | --------- | ------------- | ------- | ----------- |
 | Browser app | | sign-up, login, logout, a session that ends, tabs in step, boards, lists, cards, rename, delete and reorder, invite, remove and assign members, the screen of a removed user, the card window, due dates in the viewer's time zone, a delete that waits for saves, things that another user deleted, drag by mouse, touch and keyboard, loading, empty and error states, unsaved text, unknown save results, long words, on a phone: sideways swipe and press-and-hold, scroll at the edges during a drag, taps on each action, no sideways page scroll, member panel that folds (width and height limits), short assignee on a card, control sizes | layout with long words, look and drag on a real phone | browsers other than Chromium (also iOS Safari), the native date and assignee pickers on a phone, screen readers, a server error other than 503 |
-| Server | security headers, JSON only, size limits, database down, slow, cut or read-only, time limits, two starts, `PORT`, `LOGIN_ATTEMPTS`, `TRUST_PROXY`, `SIGTERM` | built app starts and serves the screens | | `SIGINT`, a stop during a request, many users, a 500 error, a new migration on a database with data |
+| Server | security headers, JSON only, size limits, database down, slow, cut or read-only, time limits, two starts, `PORT`, `LOGIN_ATTEMPTS`, `TRUST_PROXY`, `SIGTERM` and `SIGINT` (also while the server loads) | built app starts and serves the screens | container image | a stop during a request, a second signal during a stop, many users, a 500 error, a new migration on a database with data |
 | Accounts | sign-up, login, logout, session expiry and renewal, login pause, used email, same email at the same time, input errors, session cookie, only hashes stored, database failures at login and logout | sign-up, login and logout with their errors, the pause message | | equal answer times for a wrong password and an unknown email, the pause after a server restart |
 | Boards | member access, 401, 403 and 404, access before the body, new boards, lists and cards, invite and remove members, unassigned cards after a removal, rename and delete of boards and lists, edit and delete of cards, assignee must be a member, list order, card moves, changes at the same time, one snapshot for a read, a database lost during a rename, an edit, a delete, a list reorder, an invite or a removal | boards, lists, cards, moves, members and assignees, owner actions hidden from members | | a board with many members, lists or cards |
 
@@ -56,3 +56,16 @@ When: a change to `src/web/styles.css` or to how drag works.
 5. Press and hold the ⠿ bar, then move the list. The list must follow your finger.
 6. Open a card with ✎, set a due date and an assignee, and save.
 7. Look at each screen. The look must be tidy, and the press time and the list width must feel correct.
+
+### Container image
+
+When: a change to `Dockerfile`, `.dockerignore`, `src/server/main.ts` or the dependencies.
+
+1. Run `docker build -t taskboard .`.
+2. Start the image as `README.md` shows, with an empty database, `PORT=8080`, `LOGIN_ATTEMPTS=1` and `TRUST_PROXY=true`.
+3. Open the app and sign up. The screens must show, and the sign-up must work.
+4. Send two wrong logins with the header `X-Forwarded-For: 203.0.113.1`. The second answer must be 429.
+5. Send one wrong login with the header `X-Forwarded-For: 203.0.113.2`. The answer must be 401.
+6. Run `docker exec taskboard id`. The user must not be `root`.
+7. Run `docker stop taskboard`. It must stop in less than 2 seconds, with exit code 0.
+
