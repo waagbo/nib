@@ -217,6 +217,29 @@ test.describe("touch on a phone", () => {
     expect((await saved).status()).toBe(200);
   });
 
+  test("a card held at the bottom edge scrolls down a long list, to be dropped at its end", async ({ page }) => {
+    await openBoard(page, board);
+    const from = await centre(card(page, "card 02"));
+    const furthest = await page.evaluate(() => document.documentElement.scrollHeight - innerHeight);
+    // The last place, measured while nothing is shifted to make room.
+    const last = await centre(card(page, "card 20"));
+    const touch = await finger(page);
+
+    await touch.down(from);
+    await expect(handle(page, "card 02")).toHaveClass(/dragging/);
+    await touch.move({ x: from.x, y: page.viewportSize()!.height - 8 });
+    await expect.poll(async () => (await scrolled(page)).page).toBeGreaterThanOrEqual(furthest - 1);
+    // To the last place, now that it is on the screen.
+    await touch.move({ x: last.x, y: last.y - (await scrolled(page)).page });
+    await expect(page.getByRole("status")).toContainText("card 02 is at place 20 of 20 in To do");
+    const saved = moveAnswered(page);
+    await touch.up();
+    expect((await saved).status()).toBe(200);
+
+    await page.reload();
+    await expect(cards(page, "To do").last()).toContainText("card 02");
+  });
+
   /** How far the lists are scrolled, and how far they can be. */
   const extent = (page: Page) =>
     page.locator(".lists").evaluate((lists) => ({
