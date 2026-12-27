@@ -43,6 +43,7 @@ The tech stack is in ADR 0001. The planned structure and security are in `docs/a
 - When the server or the browser cannot know whether a change was saved, the message says it may have been saved and the screen reloads. A retry can then add a thing twice.
 - A session that ends by itself keeps typed text for when the same user logs in again. A logout clears it. Other open tabs learn of a login or logout at once.
 - A failed move also drops the moves of that board still waiting behind it, and says which.
+- A delete is not carried out when a save inside what it would remove fails or is unconfirmed, and the screen says why.
 - English and a light theme only.
 
 ### Seams and test types
@@ -82,7 +83,7 @@ Labels, comments, attachments, notifications, search, live updates, leaving a bo
   - After 10 wrong passwords within 15 minutes, login for that email and address gives 429 and the screen says to wait. The number can be set.
   - With `TRUST_PROXY` on, the pause counts the visitor's address, not the proxy's.
   - A session that ends while the app is open leads to the login screen, on any request. Today it shows "Not logged in" with a retry.
-- [ ] **3. Boards and lists**: a user renames and deletes a board, and renames, reorders (by dragging) and deletes lists.
+- [x] **3. Boards and lists**: a user renames and deletes a board, and renames, reorders (by dragging) and deletes lists.
   - `PATCH` and `DELETE` on a board answer 403 to a member and 404 to a non-member, and the screen offers them to the owner only.
   - `PATCH /api/lists/:id` takes `name` and `position`. Lists stay counting from 0 with no gap or duplicate, also when two members reorder, add or delete at the same time.
   - Lists are reordered by dragging, with mouse, touch and keyboard, and cards still drag as before.
@@ -92,9 +93,11 @@ Labels, comments, attachments, notifications, search, live updates, leaving a bo
   - A failed rename keeps the typed text; a failed reorder restores the old order and says so; an unconfirmed one says it may have been saved.
 - [ ] **4. Cards**: a user opens a card on top of the board, edits every field except the assignee, and deletes it.
   - A click or tap opens a card without breaking dragging. By keyboard, Enter picks up a card today, so opening needs its own key or control.
-  - The card window has a Save button. Closing it with unsaved changes asks first. A failed save keeps the text.
-  - A card shows its title and due date, and an overdue one is clearly marked.
-  - A card deleted by someone else gives a message, not a broken window.
+  - The card window has a Save button, and sends only the fields the user changed. Closing it with unsaved changes asks first, as do logout and closing the page. A failed save keeps the text; an unconfirmed one says it may have been saved.
+  - `PATCH /api/cards/:id` refuses an empty title and a `dueDate` that is not a real date. Access is checked before the body, as for the other routes.
+  - A card shows its title and due date, and one is overdue from the day after that date in the viewer's time zone, clearly marked.
+  - Deleting a card asks first, waits for saves and moves of that card still in progress, is not carried out when one of them fails, and leaves positions without a gap.
+  - A card or its list deleted by someone else gives a message, not a broken window, and the typed text can still be copied.
 - [ ] **5. Members**: the owner invites and removes members, and cards can be assigned.
   - Invite and removal follow the Access decisions, including 403 for members and "no account" for an unknown email.
   - Removal asks first and unassigns that member's cards. The removed user can no longer see the board.
