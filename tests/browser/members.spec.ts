@@ -328,6 +328,8 @@ test('a removal refused because the session ended says so after logging in again
   page.once('dialog', (dialog) => void dialog.accept());
   await removeButton(page, 'Bob').click();
 
+  // Until the refusal arrives the board is still there, and its "Email of a user" matches "Email" too.
+  await expect(page.getByRole('heading', { name: 'Log in' })).toBeVisible();
   await page.getByLabel('Email').fill(email);
   await page.getByLabel(/^Password/).fill('correct horse');
   await page.getByRole('button', { name: 'Log in' }).click();
