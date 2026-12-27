@@ -26,7 +26,7 @@ Taskboard is a web app for the shared boards of a team. The web app in the brows
 
 ![Security](architecture/security.drawio.svg)
 
-- **Access**: anyone can sign up. A user can make boards. A member can see the board, add lists and cards, and move, edit and delete cards. A member will rename the board and edit its lists (planned). Only the owner can invite members and remove them. Only the owner will delete the board (planned).
+- **Access**: anyone can sign up. A user can make boards. A member can see and rename the board, and change its lists and cards. Only the owner can delete the board, invite members and remove them.
 - **Identity**: a user logs in with an email and a password, and then a session cookie identifies the user. After 10 failed logins in 15 minutes for one email and address, Accounts refuses more.
 - **Sensitive data**: names, emails, board contents, password hashes (scrypt) and session hashes are in PostgreSQL.
 - **Secrets**: the server reads the database password in `DATABASE_URL` from the environment.

@@ -37,6 +37,9 @@ Structure and security: `docs/architecture.md`. Terms: `GLOSSARY.md`. Stack: ADR
 - `GET /api/cards/:id` reads one card. A card saves with one Save button. An assignee who is not a member answers 409.
 - Enter opens a card, and Space picks it up to drag it.
 - Going back to another screen keeps unsaved card text and reopens the card on return, without asking. Closing, reloading and logging out ask. A date typed only in part cannot be kept when the window goes away, and the screen says so.
+- Lists are reordered with "←" and "→" buttons. Boards and lists are renamed in a field with "Save name" and "Cancel".
+- While a list or board is being deleted, nothing can be added to it or moved onto it. A list deletion is not sent when a card move into or out of the list fails first.
+- A list or member deletion with a lost answer says it could not be confirmed. A card deletion whose card turns out to be gone shows it as deleted.
 
 **Data**
 - Deletion is permanent. Removing a member unassigns their cards on that board.
@@ -105,7 +108,7 @@ Labels, comments, attachments, notifications, search, live updates, password res
   - A non-member gets 404 on read, change and delete of a card. No session gets 401.
   - A failed or unanswered save keeps the text and says so. Closing, reloading or logging out with unsaved text asks first. A card deleted or moved elsewhere in the meantime is handled with a message.
   - Delete asks first, waits for saves and moves not yet done, and leaves positions without gaps. A repeated delete does no harm.
-- [ ] **5. Manage boards and lists**: rename and delete boards; rename, reorder and delete lists.
+- [x] **5. Manage boards and lists**: rename and delete boards; rename, reorder and delete lists.
   - Every member can rename the board and add, rename, reorder and delete its lists. A non-member gets 404, no session 401.
   - Only the owner can delete a board: 403 for other members, and they see no control for it.
   - A name is trimmed and not empty. A failed or unanswered rename keeps the typed name and says so.
@@ -116,6 +119,9 @@ Labels, comments, attachments, notifications, search, live updates, password res
   - Deleting a list with an open or unsaved card on it says so. Text that can no longer be reached does not keep warning.
   - After a board is deleted, its owner lands on My boards without it, and another member's open tab says the board is not found.
 - [ ] **6. Phone and look**: the app is tidy, pleasant and usable on a phone.
-  - At 375 px wide, every action works and lists scroll sideways.
-  - Press-and-hold drags a card, and a swipe scrolls. (by hand)
+  - Before the build, the user settles the look and the phone layout (the open questions).
+  - At 375 px wide, every action works and lists scroll sideways: sign up, log in and out, boards, lists and their arrows, rename, delete, members, cards and the card window.
+  - A long word never widens the page, at 375 and 1280 px. The existing browser tests stay green.
+  - Press-and-hold drags a card, and a swipe scrolls. Today only mouse and keyboard can drag.
+  - On a real phone, press-and-hold and swipe feel right. (by hand)
   - The user approves the look and the phone layout. (by hand)
