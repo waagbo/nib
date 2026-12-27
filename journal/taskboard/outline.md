@@ -30,7 +30,7 @@ The tech stack is in ADR 0001. The planned structure and security are in `docs/a
 
 - A session ends on logout or after 30 days without use.
 - The cookie is HttpOnly and SameSite, and Secure when the request arrives over HTTPS.
-- 10 wrong passwords for one email from one network address within 15 minutes pause login for that pair. The number is an optional setting. The count is held in memory.
+- 10 wrong passwords for one email from one network address within 15 minutes pause login for that pair. The number is an optional setting. The count is held in memory. A successful login does not reset it.
 - An optional `TRUST_PROXY` setting makes the server take the visitor's address from the proxy. It is off by default.
 
 ### Data and behaviour
@@ -41,6 +41,7 @@ The tech stack is in ADR 0001. The planned structure and security are in `docs/a
 - A card is overdue from the day after its due date, in the viewer's time zone.
 - Order stays correct when two members move things at the same time.
 - When the server or the browser cannot know whether a change was saved, the message says it may have been saved and the screen reloads. A retry can then add a thing twice.
+- A session that ends by itself keeps typed text for when the same user logs in again. A logout clears it. Other open tabs learn of a login or logout at once.
 - A failed move also drops the moves of that board still waiting behind it, and says which.
 - English and a light theme only.
 
@@ -73,7 +74,7 @@ Labels, comments, attachments, notifications, search, live updates, leaving a bo
   - If the database drops during a request, or does not answer within a time limit, the request gives 503, nothing is half-written, and later requests work without a restart.
   - Each screen shows a loading state, an empty state and, on a failed request, an error with a way to try again. Typed text survives the failure.
   - A failed move puts the card back and says so.
-- [ ] **2. Login**: a user logs out and back in.
+- [x] **2. Login**: a user logs out and back in.
   - Login and sign-up screens link to each other.
   - Logout ends the session on the server, and clears typed text and waiting moves held in the browser. It asks first when there are any.
   - A session unused for 30 days no longer works, and one in use does not end: both the server's record and the cookie are renewed by use.
@@ -82,8 +83,13 @@ Labels, comments, attachments, notifications, search, live updates, leaving a bo
   - With `TRUST_PROXY` on, the pause counts the visitor's address, not the proxy's.
   - A session that ends while the app is open leads to the login screen, on any request. Today it shows "Not logged in" with a retry.
 - [ ] **3. Boards and lists**: a user renames and deletes a board, and renames, reorders (by dragging) and deletes lists.
-  - Deleting a board or list asks first, waits for saves still in progress, and removes what is on it.
-  - A failed rename keeps the typed text; a failed reorder restores the old order and says so.
+  - `PATCH` and `DELETE` on a board answer 403 to a member and 404 to a non-member, and the screen offers them to the owner only.
+  - `PATCH /api/lists/:id` takes `name` and `position`. Lists stay counting from 0 with no gap or duplicate, also when two members reorder, add or delete at the same time.
+  - Lists are reordered by dragging, with mouse, touch and keyboard, and cards still drag as before.
+  - Deleting a board or list asks first, waits for saves still in progress (also moves waiting behind them), and removes what is on it. A card moved out of the list before the delete is not taken along.
+  - Text typed for a list or board that is gone does not block logout or closing the page.
+  - A board or list deleted by someone else gives a message on the next action, not a broken screen.
+  - A failed rename keeps the typed text; a failed reorder restores the old order and says so; an unconfirmed one says it may have been saved.
 - [ ] **4. Cards**: a user opens a card on top of the board, edits every field except the assignee, and deletes it.
   - A click or tap opens a card without breaking dragging. By keyboard, Enter picks up a card today, so opening needs its own key or control.
   - The card window has a Save button. Closing it with unsaved changes asks first. A failed save keeps the text.
