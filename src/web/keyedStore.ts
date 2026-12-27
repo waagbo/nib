@@ -15,6 +15,7 @@ export function createKeyedStore<Key, Value>(empty: Value) {
       changed();
     },
     values: () => [...items.values()],
+    keys: () => [...items.keys()],
     subscribe(listener: () => void) {
       listeners.add(listener);
       return () => void listeners.delete(listener);

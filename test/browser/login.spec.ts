@@ -1,5 +1,6 @@
 import type { Page, Route } from "@playwright/test";
 import {
+  afterDrag,
   card,
   cards,
   drag,
@@ -7,6 +8,7 @@ import {
   expect,
   hold,
   list,
+  logIn,
   newEmail,
   openBoard,
   signUp,
@@ -19,19 +21,6 @@ const logoutButton = (page: Page) => page.getByRole("button", { name: "Log out" 
 const loginHeading = (page: Page) => page.getByRole("heading", { name: "Log in" });
 const myBoards = (page: Page) => page.getByRole("heading", { name: "My boards" });
 const returnToTab = (page: Page) => page.evaluate(() => window.dispatchEvent(new Event("focus")));
-
-async function logIn(page: Page, email: string, secret = password) {
-  await page.getByLabel("Email").fill(email);
-  await page.getByLabel("Password").fill(secret);
-  await page.getByRole("button", { name: "Log in" }).click();
-}
-
-/**
- * For 50 ms after a drag, dnd-kit swallows clicks and clears text selections,
- * which `fill` needs. No user is quick enough to meet that; a test is. Needs
- * `page.clock.install()`.
- */
-const afterDrag = (page: Page) => page.clock.runFor(50);
 
 /** Records the questions the page asks, and answers each. */
 function answerDialogs(page: Page, accept: boolean) {
@@ -192,7 +181,7 @@ test("a logout that fails keeps the user logged in, with their text, and can be 
   await expect(page.getByLabel("New board name")).toHaveValue("Keep me");
   await logoutButton(page).click();
   await (await logout.next()).abort();
-  await expect(page.getByRole("alert")).toContainText("Could not confirm the logout. Cannot reach the server.");
+  await expect(page.getByRole("alert")).toHaveText("Could not confirm the logout. You are still logged in.");
   await logout.release();
   await logoutButton(page).click();
   await expect(loginHeading(page)).toBeVisible();

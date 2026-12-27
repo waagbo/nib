@@ -91,3 +91,16 @@ export async function hold(page: Page, url: string, method: string) {
 
 /** Ends the page's session on the server, as 30 days without use would. */
 export const endSession = (page: Page) => page.request.post("/api/logout");
+
+export async function logIn(page: Page, email: string, password = "correct horse") {
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Password").fill(password);
+  await page.getByRole("button", { name: "Log in" }).click();
+}
+
+/**
+ * For 50 ms after a drag, dnd-kit swallows clicks and clears text selections,
+ * which `fill` needs. No user is quick enough to meet that; a test is. Needs
+ * `page.clock.install()`.
+ */
+export const afterDrag = (page: Page) => page.clock.runFor(50);

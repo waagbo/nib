@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { User } from "../../shared/types.js";
 import { api, type ApiError } from "../api.js";
 import { Link, usePath } from "../router.js";
@@ -8,6 +8,8 @@ const screens = {
     title: "Log in",
     saving: "Logging in…",
     path: "/api/login",
+    // A login that went unanswered saved nothing worth a warning.
+    ifUnsure: "",
     other: { question: "No account yet?", link: "Sign up", to: "/signup" },
     fields: [
       { name: "email", label: "Email", type: "email", autoComplete: "email" },
@@ -18,6 +20,7 @@ const screens = {
     title: "Sign up",
     saving: "Signing up…",
     path: "/api/signup",
+    ifUnsure: "Your account may have been created.",
     other: { question: "Have an account?", link: "Log in", to: "/" },
     fields: [
       { name: "name", label: "Name", type: "text", autoComplete: "name" },
@@ -30,38 +33,30 @@ const screens = {
 const empty = { name: "", email: "", password: "" };
 
 interface Props {
-  /** A session ran out while the app was open. */
-  sessionEnded: boolean;
+  notice: string;
   onSignedIn: (user: User) => void;
 }
 
 /** The login and sign-up screens. What is typed on one is there on the other. */
-export function SignedOut(props: Props) {
-  const [values, setValues] = useState(empty);
+export function SignedOut({ notice, onSignedIn }: Props) {
   const screen = usePath() === "/signup" ? "signUp" : "login";
-  return <AccountForm key={screen} screen={screen} values={values} onChange={setValues} {...props} />;
-}
-
-interface FormProps extends Props {
-  screen: keyof typeof screens;
-  values: typeof empty;
-  onChange: (values: typeof empty) => void;
-}
-
-function AccountForm({ screen, values, onChange, sessionEnded, onSignedIn }: FormProps) {
-  const { title, saving: savingLabel, path, other, fields } = screens[screen];
+  const { title, saving: savingLabel, path, ifUnsure, other, fields } = screens[screen];
+  const [values, setValues] = useState(empty);
+  // Kept for both screens, so that a change of screen during a request neither
+  // loses its failure nor allows a second one.
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
+  useEffect(() => setError(""), [screen]);
 
   async function submit() {
+    if (saving) return;
     setSaving(true);
     setError("");
     try {
       onSignedIn(await api<User>("POST", path, values));
     } catch (failure) {
       const { message, maybeSaved } = failure as ApiError;
-      // A login that went unanswered saved nothing worth a warning.
-      setError(maybeSaved && screen === "signUp" ? `${message} Your account may have been created.` : message);
+      setError(maybeSaved && ifUnsure ? `${message} ${ifUnsure}` : message);
       setSaving(false);
     }
   }
@@ -69,7 +64,7 @@ function AccountForm({ screen, values, onChange, sessionEnded, onSignedIn }: For
   return (
     <main>
       <h1>{title}</h1>
-      {sessionEnded && <p>Your session has ended. Log in again.</p>}
+      {notice && <p>{notice}</p>}
       <form
         className="stack"
         noValidate
@@ -85,7 +80,7 @@ function AccountForm({ screen, values, onChange, sessionEnded, onSignedIn }: For
               type={type}
               autoComplete={autoComplete}
               value={values[name]}
-              onChange={(event) => onChange({ ...values, [name]: event.target.value })}
+              onChange={(event) => setValues({ ...values, [name]: event.target.value })}
             />
           </label>
         ))}
@@ -97,7 +92,7 @@ function AccountForm({ screen, values, onChange, sessionEnded, onSignedIn }: For
         <button disabled={saving}>{saving ? savingLabel : title}</button>
       </form>
       <p>
-        {other.question} <Link to={other.to}>{other.link}</Link>
+        {other.question} {saving ? other.link : <Link to={other.to}>{other.link}</Link>}
       </p>
     </main>
   );

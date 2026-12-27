@@ -29,6 +29,19 @@ holdUnsaved({
 export const { subscribe } = boards;
 export const movesOf = boards.get;
 
+/**
+ * Sends nothing more, because the session these moves were made in is over. The
+ * one under way may still have been saved.
+ */
+export function haltMoves() {
+  for (const boardId of boards.keys()) {
+    const [first, ...rest] = movesOf(boardId).pending;
+    if (!first) continue;
+    const failure = { message: "Not logged in", maybeSaved: true };
+    boards.update(boardId, { pending: [], error: describe(failure, first, rest) });
+  }
+}
+
 export function watch(boardId: number, answered: (saved?: Move) => void) {
   screens.set(boardId, answered);
   return () => void screens.delete(boardId);
@@ -67,7 +80,7 @@ async function send(boardId: number) {
   sending.delete(boardId);
 }
 
-function describe({ message, maybeSaved }: ApiError, failed: QueuedMove, dropped: QueuedMove[]) {
+function describe({ message, maybeSaved }: Pick<ApiError, "message" | "maybeSaved">, failed: QueuedMove, dropped: QueuedMove[]) {
   const first = maybeSaved
     ? `The move of "${failed.title}" may or may not have been saved. ${message}`
     : `Could not move "${failed.title}", so it is back where it was. ${message}`;

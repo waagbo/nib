@@ -6,12 +6,12 @@ import { Failed, Loading } from "./status.js";
 import { useSession } from "./useSession.js";
 
 export function App() {
-  const { user, ended, loadError, load, signedIn, logOut, loggingOut, logoutError } = useSession();
+  const { user, notice, loadError, load, signedIn, logOut, loggingOut, logoutError } = useSession();
   const path = usePath();
 
   if (loadError) return <Failed message={loadError} onRetry={() => void load()} />;
   if (user === undefined) return <Loading />;
-  if (user === null) return <SignedOut sessionEnded={ended} onSignedIn={signedIn} />;
+  if (user === null) return <SignedOut notice={notice} onSignedIn={signedIn} />;
 
   const boardId = /^\/boards\/(\d+)$/.exec(path)?.[1];
   return (
