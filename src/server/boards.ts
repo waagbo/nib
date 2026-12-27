@@ -9,7 +9,7 @@ import type { Board, BoardContents, Card, CardFields, List } from '../shared/api
 import { findUserByEmail, findUsers, readEmail, requireUser } from './accounts.js';
 import type { Database, Transaction } from './db.js';
 import { HttpError, IdTaken } from './errors.js';
-import { dateOrNull, field, isId, optionalId, requiredText } from './input.js';
+import { dateOrNull, field, isId, isPosition, optionalId, requiredText } from './input.js';
 
 const BOARD = 'boards.id, boards.name, boards.owner_id AS "ownerId"';
 const LIST = 'id, name, position';
@@ -49,14 +49,18 @@ async function openBoardAsOwner(tx: Transaction, userId: string, boardId: unknow
   return board;
 }
 
-/** A member of the board that holds the list, or 404 as if there were no such list. */
-async function openBoardOfList(tx: Transaction, userId: string, listId: unknown): Promise<Board> {
+/**
+ * The list, and its board, locked, for a member of it. To anyone else there is no such list. The
+ * list is as it is now that the board is locked.
+ */
+async function openBoardOfList(tx: Transaction, userId: string, listId: unknown) {
   if (!isId(listId)) throw noList();
   const { rows } = await tx.query<{ boardId: string }>('SELECT board_id AS "boardId" FROM lists WHERE id = $1', [listId]);
   const board = await openBoard(tx, userId, rows[0]?.boardId, true).catch(asMissing(noList));
-  // It may have gone while we waited for the lock.
-  if (!(await tx.query('SELECT 1 FROM lists WHERE id = $1', [listId])).rowCount) throw noList();
-  return board;
+  // It may have gone or moved while we waited for the lock.
+  const list = (await tx.query<List>(`SELECT ${LIST} FROM lists WHERE id = $1`, [listId])).rows[0];
+  if (!list) throw noList();
+  return { board, list };
 }
 
 async function openBoardOfCard(tx: Transaction, userId: string, cardId: unknown, toChange = true) {
@@ -119,6 +123,34 @@ async function moveCard(tx: Transaction, card: Card, listId: string, position: n
   return rows[0]!;
 }
 
+/** Moves up the lists to the right of the place that this list leaves. */
+const closeListGap = (tx: Transaction, boardId: string, position: number) =>
+  tx.query('UPDATE lists SET position = position - 1 WHERE board_id = $1 AND position > $2', [boardId, position]);
+
+/** Saves the name and the place given, and only those. A place past the end is the last one. */
+async function updateList(tx: Transaction, boardId: string, list: List, change: { name?: string; position?: number }) {
+  let { position } = list;
+  if (change.position !== undefined) {
+    await closeListGap(tx, boardId, list.position);
+    const others = await tx.query<{ count: number }>(
+      'SELECT count(*)::int AS count FROM lists WHERE board_id = $1 AND id <> $2',
+      [boardId, list.id],
+    );
+    position = Math.min(change.position, others.rows[0]!.count);
+    await tx.query('UPDATE lists SET position = position + 1 WHERE board_id = $1 AND position >= $2 AND id <> $3', [
+      boardId,
+      position,
+      list.id,
+    ]);
+  }
+  const { rows } = await tx.query<List>(`UPDATE lists SET name = $2, position = $3 WHERE id = $1 RETURNING ${LIST}`, [
+    list.id,
+    change.name ?? list.name,
+    position,
+  ]);
+  return rows[0]!;
+}
+
 /**
  * Adds a list or a card after the others. Answers nothing when something already has the id. The
  * board must be locked, so that two cannot get the same position.
@@ -145,6 +177,8 @@ const CARD_COLUMNS: Record<keyof CardFields, string> = {
   assigneeId: 'assignee_id',
 };
 
+const readBoardName = (body: unknown) => requiredText(body, 'name', 'Enter a name for the board.');
+const readListName = (body: unknown) => requiredText(body, 'name', 'Enter a name for the list.');
 const readTitle = (body: unknown) => requiredText(body, 'title', 'Enter a title for the card.');
 
 /** Those of the fields that were sent. */
@@ -207,7 +241,7 @@ export function boardRoutes(app: FastifyInstance, db: Database) {
   app.post('/api/boards', async (request, reply) => {
     const board = await db.transaction(async (tx) => {
       const user = await requireUser(tx, request);
-      const name = requiredText(request.body, 'name', 'Enter a name for the board.');
+      const name = readBoardName(request.body);
       const id = optionalId(request.body);
       const { rows } = await tx.query<Board>(
         `INSERT INTO boards (id, name, owner_id) VALUES (coalesce($1::uuid, gen_random_uuid()), $2, $3)
@@ -233,6 +267,26 @@ export function boardRoutes(app: FastifyInstance, db: Database) {
       return boardContents(tx, await openBoard(tx, user.id, request.params.id));
     }),
   );
+
+  app.patch<ById>('/api/boards/:id', (request) =>
+    db.transaction(async (tx) => {
+      const user = await requireUser(tx, request);
+      const board = await openBoard(tx, user.id, request.params.id, true);
+      const name = readBoardName(request.body);
+      await tx.query('UPDATE boards SET name = $2 WHERE id = $1', [board.id, name]);
+      return { ...board, name };
+    }),
+  );
+
+  // Its members, lists and cards go with it.
+  app.delete<ById>('/api/boards/:id', async (request, reply) => {
+    await db.transaction(async (tx) => {
+      const user = await requireUser(tx, request);
+      const board = await openBoardAsOwner(tx, user.id, request.params.id);
+      await tx.query('DELETE FROM boards WHERE id = $1', [board.id]);
+    });
+    return reply.code(204).send();
+  });
 
   app.post<ById>('/api/boards/:id/members', async (request, reply) => {
     const member = await db.transaction(async (tx) => {
@@ -275,7 +329,7 @@ export function boardRoutes(app: FastifyInstance, db: Database) {
     const list = await db.transaction(async (tx) => {
       const user = await requireUser(tx, request);
       const board = await openBoard(tx, user.id, request.params.id, true);
-      const name = requiredText(request.body, 'name', 'Enter a name for the list.');
+      const name = readListName(request.body);
       const id = optionalId(request.body);
       const added = await insertLast<List>(
         tx,
@@ -291,10 +345,34 @@ export function boardRoutes(app: FastifyInstance, db: Database) {
     return reply.code(201).send(list);
   });
 
+  app.patch<ById>('/api/lists/:id', (request) =>
+    db.transaction(async (tx) => {
+      const user = await requireUser(tx, request);
+      const { board, list } = await openBoardOfList(tx, user.id, request.params.id);
+      const name = field(request.body, 'name') === undefined ? undefined : readListName(request.body);
+      const position = field(request.body, 'position');
+      if (position !== undefined && !isPosition(position)) {
+        throw new HttpError(400, 'A position is a whole number, 0 or more.');
+      }
+      return updateList(tx, board.id, list, { name, position });
+    }),
+  );
+
+  // Its cards go with it.
+  app.delete<ById>('/api/lists/:id', async (request, reply) => {
+    await db.transaction(async (tx) => {
+      const user = await requireUser(tx, request);
+      const { board, list } = await openBoardOfList(tx, user.id, request.params.id);
+      await tx.query('DELETE FROM lists WHERE id = $1', [list.id]);
+      await closeListGap(tx, board.id, list.position);
+    });
+    return reply.code(204).send();
+  });
+
   app.post<ById>('/api/lists/:id/cards', async (request, reply) => {
     const card = await db.transaction(async (tx) => {
       const user = await requireUser(tx, request);
-      const board = await openBoardOfList(tx, user.id, request.params.id);
+      const { board } = await openBoardOfList(tx, user.id, request.params.id);
       const title = readTitle(request.body);
       const id = optionalId(request.body);
       const others = readOptionalFields(request.body);
@@ -322,7 +400,7 @@ export function boardRoutes(app: FastifyInstance, db: Database) {
       const { board, card } = await openBoardOfCard(tx, user.id, request.params.id);
       const listId = field(request.body, 'listId');
       const position = field(request.body, 'position');
-      if (typeof listId !== 'string' || typeof position !== 'number' || !Number.isInteger(position) || position < 0) {
+      if (typeof listId !== 'string' || !isPosition(position)) {
         throw new HttpError(400, 'A move needs a list and a position of 0 or more.');
       }
       // A card moves only within its board.

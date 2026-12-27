@@ -17,6 +17,10 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export const isId = (value: unknown): value is string => typeof value === 'string' && UUID.test(value);
 
+/** A place in a list or a row of lists, counted from 0. */
+export const isPosition = (value: unknown): value is number =>
+  typeof value === 'number' && Number.isInteger(value) && value >= 0;
+
 /** The id the web app gave to something it asks us to create, so that a retry finds it. */
 export function optionalId(body: unknown): string | undefined {
   const id = field(body, 'id');
