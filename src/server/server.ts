@@ -8,6 +8,7 @@ import { accountRoutes } from './accounts.js';
 import { boardRoutes } from './boards.js';
 import { migrate, openDatabase } from './db.js';
 import { DatabaseUnavailable, HttpError } from './errors.js';
+import { DEFAULT_LOGIN_FAILURE_LIMIT } from './loginLimit.js';
 
 const RETRY_MS = 1_000;
 /** How long a request may take to arrive, headers and body. */
@@ -45,11 +46,22 @@ function refuseUnread(error: Error & { code?: string }, socket: Socket) {
   socket.destroy(error);
 }
 
-export async function startServer(options: { databaseUrl: string; port: number }): Promise<RunningServer> {
+export interface ServerOptions {
+  databaseUrl: string;
+  port: number;
+  /** Failed logins allowed in 15 minutes for one email and address. */
+  loginFailureLimit?: number;
+  /** A reverse proxy stands in front: take the client's address and HTTPS from its headers. */
+  trustProxy?: boolean;
+}
+
+export async function startServer(options: ServerOptions): Promise<RunningServer> {
   const db = openDatabase(options.databaseUrl);
   const app = Fastify({
     logger: { level: 'error' },
     forceCloseConnections: true,
+    // Only the proxy itself, the nearest hop, is believed. What a sender claimed before it is not.
+    trustProxy: options.trustProxy ? (_address: string, hop: number) => hop === 0 : false,
     requestTimeout: ARRIVAL_DEADLINE_MS,
     // Node looks for late requests only every 30 seconds unless told otherwise.
     http: { headersTimeout: ARRIVAL_DEADLINE_MS, connectionsCheckingInterval: 1_000 },
@@ -102,7 +114,7 @@ export async function startServer(options: { databaseUrl: string; port: number }
     return reply.code(404).send({ error: 'Not found.' });
   });
 
-  accountRoutes(app, db);
+  accountRoutes(app, db, options.loginFailureLimit ?? DEFAULT_LOGIN_FAILURE_LIMIT);
   boardRoutes(app, db);
 
   await app.listen({ port: options.port, host: '0.0.0.0' });

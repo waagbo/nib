@@ -34,5 +34,7 @@ export function storesByKey<T>(make: (key: string) => T) {
       return store;
     },
     all: () => [...stores.values()],
+    delete: (key: string) => void stores.delete(key),
+    clear: () => stores.clear(),
   };
 }

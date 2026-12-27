@@ -30,6 +30,7 @@ export function applyMove<B extends Pick<BoardContents, 'lists'>>(board: B, { ca
 export class BoardStore {
   readonly contents: Resource<BoardContents>;
   readonly moves = new Store<{ unsaved: Move[]; error: string }>({ unsaved: [], error: '' });
+  private forgotten = false;
 
   constructor(id: string) {
     this.contents = new Resource<BoardContents>(`/api/boards/${encodeURIComponent(id)}`);
@@ -41,6 +42,12 @@ export class BoardStore {
     if (unsaved.length === 0) void this.send();
   }
 
+  /** Moves not yet sent are given up, so that none is sent for whoever logs in next. */
+  forget() {
+    this.forgotten = true;
+    this.moves.set({ unsaved: [], error: '' });
+  }
+
   private async send() {
     let next: Move | undefined;
     while ((next = this.moves.get().unsaved[0])) {
@@ -48,6 +55,7 @@ export class BoardStore {
       try {
         await request('POST', `/api/cards/${cardId}/move`, { listId, position });
       } catch (error) {
+        if (this.forgotten) return;
         const reason = (error as RequestFailed).message;
         this.moves.set({ unsaved: [], error: `The card could not be moved. ${reason}` });
         // An unanswered move may have happened, so ask what is true.

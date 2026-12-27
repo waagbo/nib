@@ -10,7 +10,7 @@ interface FormState {
   attempt?: { id: string; values: Record<string, string> };
 }
 
-const forms = storesByKey(() => new Store<FormState>({ values: {}, saving: false, error: '' }));
+export const forms = storesByKey(() => new Store<FormState>({ values: {}, saving: false, error: '' }));
 
 /** A random UUID. `crypto.randomUUID` exists only on HTTPS and localhost. */
 function newId() {
@@ -49,7 +49,9 @@ export function useForm(key: string, save: (values: Record<string, string>, id: 
       );
       form.set({ saving: false, values, attempt: undefined });
     } catch (error) {
-      const message = error instanceof RequestFailed ? error.message : 'Something went wrong.';
+      let message = 'Something went wrong.';
+      // Nothing to say on the form when the login screen is about to show.
+      if (error instanceof RequestFailed) message = error.needsLogin ? '' : error.message;
       // The id belongs to something else, so the next try needs another.
       const taken = error instanceof RequestFailed && error.status === 409;
       form.set({ saving: false, error: message, ...(taken && { attempt: undefined }) });

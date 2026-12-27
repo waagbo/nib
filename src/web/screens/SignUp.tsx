@@ -1,12 +1,12 @@
 import type { User } from '../../shared/api.js';
 import { request } from '../api.js';
 import { useForm } from '../forms.js';
+import { loggedIn, session } from '../session.js';
 import { FormError } from '../states.js';
 
-export function SignUp({ onSignedUp }: { onSignedUp: () => void }) {
+export function SignUp() {
   const form = useForm('signup', async ({ name, email, password }) => {
-    await request<User>('POST', '/api/signup', { name, email, password });
-    onSignedUp();
+    loggedIn(await request<User>('POST', '/api/signup', { name, email, password }));
   });
   return (
     <main>
@@ -31,6 +31,11 @@ export function SignUp({ onSignedUp }: { onSignedUp: () => void }) {
         <button disabled={form.saving}>{form.saving ? 'Signing up…' : 'Sign up'}</button>
         <FormError message={form.error} />
       </form>
+      <p>
+        <button type="button" disabled={form.saving} onClick={() => session.set({ entry: 'login' })}>
+          Log in instead
+        </button>
+      </p>
     </main>
   );
 }

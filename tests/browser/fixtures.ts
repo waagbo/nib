@@ -4,9 +4,9 @@ import { test as base, expect, type Locator, type Page } from '@playwright/test'
 import { createTestDatabase } from '../database.js';
 
 /** The built server, run the way `npm start` runs it. */
-export async function runServer(databaseUrl: string) {
+export async function runServer(databaseUrl: string, settings: Record<string, string> = {}) {
   const child = spawn(process.execPath, ['dist/server/main.js'], {
-    env: { ...process.env, DATABASE_URL: databaseUrl, PORT: '0' },
+    env: { ...process.env, LOGIN_FAILURE_LIMIT: '', TRUST_PROXY: '', DATABASE_URL: databaseUrl, PORT: '0', ...settings },
     stdio: ['ignore', 'pipe', 'inherit'],
   });
   const url = await new Promise<string>((resolve, reject) => {
@@ -16,6 +16,8 @@ export async function runServer(databaseUrl: string) {
     });
     child.once('exit', (code) => reject(new Error(`The server stopped with code ${code}`)));
   });
+  // It listens before its tables are ready, and answers 503 until they are.
+  await expect.poll(async () => (await fetch(`${url}/api/me`)).status).toBe(401);
   return {
     url,
     async stop() {
@@ -47,11 +49,13 @@ let users = 0;
 
 export async function signUp(page: Page, name = 'Ada', address = '/') {
   await page.goto(address);
+  const email = `user${++users}-${process.pid}-${Date.now()}@example.com`;
   await page.getByLabel('Name').fill(name);
-  await page.getByLabel('Email').fill(`user${++users}-${process.pid}-${Date.now()}@example.com`);
+  await page.getByLabel('Email').fill(email);
   await page.getByLabel(/^Password/).fill('correct horse');
   await page.getByRole('button', { name: 'Sign up' }).click();
   await expect(page.getByRole('heading', { name: 'My boards' })).toBeVisible();
+  return email;
 }
 
 export async function createBoard(page: Page, name = 'Work') {

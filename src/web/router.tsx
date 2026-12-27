@@ -13,13 +13,17 @@ function subscribe(listener: () => void) {
 
 export const usePath = () => useSyncExternalStore(subscribe, () => window.location.pathname);
 
+export function navigate(to: string) {
+  window.history.pushState(null, '', to);
+  listeners.forEach((listener) => listener());
+}
+
 export function Link({ to, children }: { to: string; children: ReactNode }) {
   function follow(event: MouseEvent) {
     // Leave "open in a new tab" to the browser.
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return;
     event.preventDefault();
-    window.history.pushState(null, '', to);
-    listeners.forEach((listener) => listener());
+    navigate(to);
   }
   return (
     <a href={to} onClick={follow}>

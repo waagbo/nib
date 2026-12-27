@@ -2,20 +2,28 @@ import { useEffect } from 'react';
 import type { User } from '../shared/api.js';
 import { boardStores, hasUnsavedMoves } from './boardStore.js';
 import { hasUnsavedText } from './forms.js';
-import { Resource, useResource } from './resource.js';
+import { useResource } from './resource.js';
 import { usePath, Link } from './router.js';
 import { BoardScreen } from './screens/BoardScreen.js';
+import { Login } from './screens/Login.js';
 import { MyBoards } from './screens/MyBoards.js';
 import { SignUp } from './screens/SignUp.js';
-import { Failed, Loading } from './states.js';
+import { logOut, me, session } from './session.js';
+import { Failed, FormError, Loading } from './states.js';
+import { useStore } from './store.js';
 
-const me = new Resource<User>('/api/me');
+const hasUnsaved = () => hasUnsavedText() || hasUnsavedMoves();
+
+function logOutAsking() {
+  if (hasUnsaved() && !window.confirm('You have unsaved changes. Log out and lose them?')) return;
+  void logOut();
+}
 
 /** Reloading or closing the page would lose what is not saved, so the browser asks first. */
 function useWarnBeforeLeaving() {
   useEffect(() => {
     const warn = (event: BeforeUnloadEvent) => {
-      if (hasUnsavedText() || hasUnsavedMoves()) event.preventDefault();
+      if (hasUnsaved()) event.preventDefault();
     };
     window.addEventListener('beforeunload', warn);
     return () => window.removeEventListener('beforeunload', warn);
@@ -26,20 +34,25 @@ export function App() {
   useWarnBeforeLeaving();
   const path = usePath();
   const { data: user, failure } = useResource(me);
+  const { entry, ended, loggingOut, logoutError } = useStore(session);
 
-  if (!user) {
-    if (failure?.status === 401) return <SignUp onSignedUp={() => void me.load()} />;
-    if (failure) return <Failed message={failure.message} retry={me.load} />;
-    return <Loading />;
+  if (!user && failure?.status !== 401) {
+    return failure ? <Failed message={failure.message} retry={me.load} /> : <Loading />;
   }
+  if (!user || ended) return entry === 'login' ? <Login ended={ended} /> : <SignUp />;
 
   const boardId = /^\/boards\/([^/]+)$/.exec(path)?.[1];
   return (
     <>
       <header>
-        <Link to="/">My boards</Link> · {user.name}
+        <Link to="/">My boards</Link> · {user.name}{' '}
+        <button type="button" disabled={loggingOut} onClick={logOutAsking}>
+          {loggingOut ? 'Logging out…' : 'Log out'}
+        </button>
+        <FormError message={logoutError} />
       </header>
-      <main>
+      {/* What is typed while logging out would be thrown away with the rest. */}
+      <main inert={loggingOut}>
         {boardId ? (
           <BoardScreen key={boardId} board={boardStores.get(boardId)} />
         ) : path === '/' ? (

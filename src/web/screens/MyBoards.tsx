@@ -1,11 +1,10 @@
 import type { Board } from '../../shared/api.js';
-import { Resource, useAddForm, useResource, withAdded } from '../resource.js';
+import { resourceAt, useAddForm, useResource, withAdded } from '../resource.js';
 import { Link } from '../router.js';
 import { Failed, FormError, Loading } from '../states.js';
 
-const boards = new Resource<Board[]>('/api/boards');
-
 export function MyBoards() {
+  const boards = resourceAt<Board[]>('/api/boards');
   const { data, failure } = useResource(boards);
   const form = useAddForm<Board[], Board>('new-board', boards, '/api/boards', withAdded);
 

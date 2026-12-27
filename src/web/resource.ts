@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { RequestFailed, request } from './api.js';
 import { useForm } from './forms.js';
-import { Store, useStore } from './store.js';
+import { Store, storesByKey, useStore } from './store.js';
 
 interface Loaded<T> {
   data?: T;
@@ -57,6 +57,10 @@ export class Resource<T> extends Store<Loaded<T>> {
     }
   }
 }
+
+/** Resources that belong to one user, made on demand for each path. */
+export const resources = storesByKey((path) => new Resource<unknown>(path));
+export const resourceAt = <T>(path: string) => resources.get(path) as Resource<T>;
 
 /** The list with this one in it: in the place of its earlier self, or else last. */
 export const withAdded = <T extends { id: string }>(all: T[], added: T) =>
