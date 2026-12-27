@@ -132,6 +132,7 @@ export function BoardScreen({ id, userId }: { id: number; userId: number }) {
                   <div className="new-list">
                     <AddForm
                       label="New list name"
+                      placeholder="New list"
                       button="Add list"
                       path={`/api/boards/${id}/lists`}
                       field="name"

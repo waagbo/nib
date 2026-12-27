@@ -429,6 +429,7 @@ test.describe("touch on a phone", () => {
         await expect(page.locator(held)).toHaveCount(1);
         const { width, height } = page.viewportSize()!;
         await touch.move(edge === "right" ? { x: width - 8, y: start.y } : { x: start.x, y: height - 8 });
+        if (edge === "right") await expect.poll(async () => (await extent(page)).left).toBeGreaterThanOrEqual(before.furthest);
         // Time for the board to run away, if it is going to.
         await page.waitForTimeout(1000);
 
@@ -459,6 +460,29 @@ test.describe("touch on a phone", () => {
 
     await page.reload();
     await expect(cards(page, "Done")).toHaveText(["card 02"]);
+  });
+
+  test("a finger held at the edge scrolls slowly enough to stop at the next list", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await openBoard(page, { "To do": ["card 01"], Two: [], Three: [], Four: [], Five: [], Six: [], Seven: [], Eight: [] });
+    const from = await centre(card(page, "card 01"));
+    const touch = await finger(page);
+
+    await touch.down(from);
+    await expect(handle(page, "card 01")).toHaveClass(/dragging/);
+    await touch.move({ x: page.viewportSize()!.width - 8, y: from.y });
+    // Pixels in a second, measured in the page, over one second.
+    const speed = await page.locator(".lists").evaluate(async (lists) => {
+      const left = lists.scrollLeft;
+      const start = performance.now();
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+      return ((lists.scrollLeft - left) * 1000) / (performance.now() - start);
+    });
+    await touch.up();
+
+    // A list and its gap are 250px here: at most two go by in a second.
+    expect(speed).toBeLessThan(500);
+    expect(speed).toBeGreaterThan(150);
   });
 
   test("a list can be dragged to a place beside the screen", async ({ page }) => {

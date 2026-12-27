@@ -137,6 +137,9 @@ export function Lists(props: Props) {
   return (
     <DndContext
       sensors={sensors}
+      // At most 400px in a second at the very edge. The default, five times that,
+      // runs past the next list before a finger can leave the edge.
+      autoScroll={{ acceleration: 2 }}
       collisionDetection={collisions}
       onDragStart={({ active }) => setDraggingList(isListKey(active.id))}
       onDragOver={dragOver}
@@ -243,6 +246,8 @@ function ListPanel({ boardId, list, members, deleting, fixed, draggingList, toda
       {list.cards.length === 0 && <p className="empty">No cards yet</p>}
       <AddForm
         label={`New card in ${list.name}`}
+        // The heading above names the list, and the whole label does not fit.
+        placeholder="New card"
         button="Add card"
         path={`/api/lists/${list.id}/cards`}
         field="title"

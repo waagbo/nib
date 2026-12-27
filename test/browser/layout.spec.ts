@@ -89,3 +89,24 @@ test("the shade behind a card reaches the foot of the window", async ({ page }) 
   // What is left is the padding of the page.
   await expect.poll(gap).toBeLessThanOrEqual(16);
 });
+
+test("no grey text in a field of a board is cut off", async ({ page }) => {
+  await openBoard(page, { "To do": [], "A list with a rather long name": [] });
+
+  const cut = () =>
+    page.locator("input[placeholder]").evaluateAll((inputs: HTMLInputElement[]) => {
+      const draw = document.createElement("canvas").getContext("2d")!;
+      return inputs
+        .filter((input) => input.checkVisibility())
+        .filter((input) => {
+          const style = getComputedStyle(input);
+          draw.font = style.font;
+          const room = input.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+          return draw.measureText(input.placeholder).width > room;
+        })
+        .map((input) => input.placeholder);
+    });
+  await expect(page.getByLabel("New card in To do")).toBeVisible();
+  expect(await cut()).toEqual([]);
+});
+
