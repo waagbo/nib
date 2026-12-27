@@ -9,7 +9,7 @@ import type { Board, BoardContents, Card, List } from '../shared/api.js';
 import { findUserByEmail, findUsers, readEmail, requireUser } from './accounts.js';
 import type { Database, Transaction } from './db.js';
 import { HttpError, IdTaken } from './errors.js';
-import { field, isId, optionalId, requiredText } from './input.js';
+import { dateOrNull, field, isId, optionalId, requiredText } from './input.js';
 
 const BOARD = 'boards.id, boards.name, boards.owner_id AS "ownerId"';
 const LIST = 'id, name, position';
@@ -59,13 +59,13 @@ async function openBoardOfList(tx: Transaction, userId: string, listId: unknown)
   return board;
 }
 
-async function openBoardOfCard(tx: Transaction, userId: string, cardId: unknown) {
+async function openBoardOfCard(tx: Transaction, userId: string, cardId: unknown, toChange = true) {
   if (!isId(cardId)) throw noCard();
   const { rows } = await tx.query<{ boardId: string }>(
     'SELECT lists.board_id AS "boardId" FROM cards JOIN lists ON lists.id = cards.list_id WHERE cards.id = $1',
     [cardId],
   );
-  const board = await openBoard(tx, userId, rows[0]?.boardId, true).catch(asMissing(noCard));
+  const board = await openBoard(tx, userId, rows[0]?.boardId, toChange).catch(asMissing(noCard));
   // Read again: another request may have moved it while we waited for the lock.
   const card = (await tx.query<Card>(`SELECT ${CARD} FROM cards WHERE id = $1`, [cardId])).rows[0];
   if (!card) throw noCard();
@@ -134,6 +134,47 @@ async function insertLast<T extends List | Card>(
     [row.id ?? null, row.parentId, row.text],
   );
   return rows[0] as T | undefined;
+}
+
+/** The fields of a card that its members set, and the column of each. */
+const CARD_COLUMNS = { title: 'title', description: 'description', dueDate: 'due_date', assigneeId: 'assignee_id' };
+type CardFields = Partial<Pick<Card, keyof typeof CARD_COLUMNS>>;
+
+/** Those of the fields that were sent. Whether an assignee is a member is checked when saving. */
+function readCardFields(body: unknown): CardFields {
+  const fields: CardFields = {};
+  if (field(body, 'title') !== undefined) fields.title = requiredText(body, 'title', 'Enter a title for the card.');
+  const description = field(body, 'description');
+  if (description !== undefined) {
+    // PostgreSQL cannot store a NUL character.
+    if (typeof description !== 'string' || description.includes('\0')) {
+      throw new HttpError(400, 'The description must be text.');
+    }
+    fields.description = description;
+  }
+  const dueDate = field(body, 'dueDate');
+  if (dueDate !== undefined) fields.dueDate = dateOrNull(dueDate, 'Enter a real date, or leave it empty.');
+  const assigneeId = field(body, 'assigneeId');
+  if (assigneeId !== undefined) {
+    if (assigneeId !== null && !isId(assigneeId)) throw new HttpError(400, 'The assignee must be a member or nobody.');
+    fields.assigneeId = assigneeId;
+  }
+  return fields;
+}
+
+/** Saves the fields given, and only those. The board must be locked, so that no removal gets between. */
+async function updateCard(tx: Transaction, boardId: string, card: Card, fields: CardFields): Promise<Card> {
+  if (fields.assigneeId && !(await isMember(tx, fields.assigneeId, boardId))) {
+    throw new HttpError(409, 'That user is not a member of this board.');
+  }
+  const names = Object.keys(fields) as (keyof CardFields)[];
+  if (!names.length) return card;
+  const changes = names.map((name, index) => `${CARD_COLUMNS[name]} = $${index + 2}`);
+  const { rows } = await tx.query<Card>(`UPDATE cards SET ${changes.join(', ')} WHERE id = $1 RETURNING ${CARD}`, [
+    card.id,
+    ...names.map((name) => fields[name]),
+  ]);
+  return rows[0]!;
 }
 
 type ById = { Params: { id: string } };
@@ -244,12 +285,14 @@ export function boardRoutes(app: FastifyInstance, db: Database) {
       const board = await openBoardOfList(tx, user.id, request.params.id);
       const title = requiredText(request.body, 'title', 'Enter a title for the card.');
       const id = optionalId(request.body);
+      const { title: _trimmed, ...others } = readCardFields(request.body);
       const added = await insertLast<Card>(
         tx,
         { table: 'cards', parent: 'list_id', text: 'title', returning: CARD },
         { id, parentId: request.params.id, text: title },
       );
-      if (added) return added;
+      // Only for a new card: a retry must find it, whatever has happened since.
+      if (added) return updateCard(tx, board.id, added, others);
       // A retry: the card is there already, if it is on this board. It may have been moved since.
       const earlier = await tx.query<Card>(
         `SELECT ${CARD} FROM cards JOIN lists ON lists.id = cards.list_id WHERE cards.id = $1 AND lists.board_id = $2`,
@@ -277,4 +320,32 @@ export function boardRoutes(app: FastifyInstance, db: Database) {
       return moveCard(tx, card, listId, position);
     }),
   );
+
+  app.get<ById>('/api/cards/:id', (request) =>
+    db.snapshot(async (tx) => {
+      const user = await requireUser(tx, request);
+      return (await openBoardOfCard(tx, user.id, request.params.id, false)).card;
+    }),
+  );
+
+  app.patch<ById>('/api/cards/:id', (request) =>
+    db.transaction(async (tx) => {
+      const user = await requireUser(tx, request);
+      const { board, card } = await openBoardOfCard(tx, user.id, request.params.id);
+      return updateCard(tx, board.id, card, readCardFields(request.body));
+    }),
+  );
+
+  app.delete<ById>('/api/cards/:id', async (request, reply) => {
+    await db.transaction(async (tx) => {
+      const user = await requireUser(tx, request);
+      const { card } = await openBoardOfCard(tx, user.id, request.params.id);
+      await tx.query('DELETE FROM cards WHERE id = $1', [card.id]);
+      await tx.query('UPDATE cards SET position = position - 1 WHERE list_id = $1 AND position > $2', [
+        card.listId,
+        card.position,
+      ]);
+    });
+    return reply.code(204).send();
+  });
 }

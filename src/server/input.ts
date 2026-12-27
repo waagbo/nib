@@ -23,3 +23,17 @@ export function optionalId(body: unknown): string | undefined {
   if (id === undefined || isId(id)) return id;
   throw new HttpError(400, 'The id must be a UUID.');
 }
+
+/** A calendar day such as 2027-03-01, or null. The database has no year 0. */
+export function dateOrNull(value: unknown, message: string): string | null {
+  if (value === null) return null;
+  const parts = typeof value === 'string' ? /^(\d{4})-(\d{2})-(\d{2})$/.exec(value) : null;
+  if (parts) {
+    const [, year, month, day] = parts.map(Number) as [number, number, number, number];
+    // A day that the month does not have rolls over into another month.
+    const date = new Date(0);
+    date.setUTCFullYear(year, month - 1, day);
+    if (year > 0 && date.getUTCMonth() === month - 1 && date.getUTCDate() === day) return parts[0];
+  }
+  throw new HttpError(400, message);
+}
