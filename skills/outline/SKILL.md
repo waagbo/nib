@@ -42,10 +42,7 @@ Mark a slice `(parallel)` when it builds on none of the slices beside it and sha
 
 The outline is a draft: `/nib:implement` rewrites the remaining slices after each one lands. Give the first slices exact acceptance criteria; a later slice needs only enough to show where the path goes. End a criterion that only a person can check with `(by hand)`.
 
-Exact criteria also cover what goes wrong, for the two kinds of work where it is easily forgotten:
-
-- **A connection**: anything the code reaches outside its own process, such as a network request, a database, a queue, a device or another service. Say what happens when the other side is down at the start, drops out halfway, is slow or never answers, or answers with an error. In every case the system keeps running, loses and half-writes nothing, tells whoever is waiting, and works again by itself once the other side is back.
-- **A screen**: say what it shows while it loads, when there is nothing to show, and when a request fails. Text the user has not saved survives a failure, and the screen asks before something that cannot be undone. A deletion waits for the changes that are still being saved, so it takes nothing along that the screen shows as safe.
+Exact criteria also say what can go wrong, because the build writes its tests from them. Call the Skill tool with "nib:tdd" and go through the three groups of its **test list** once, for the feature as a whole. What holds everywhere, such as the answer when the database is down, is a criterion of the first slice that needs it. A later slice names only what is new in it.
 
 A **wide refactor** (one mechanical change, such as renaming a column, whose blast radius fans across the whole codebase) cannot land green as a vertical slice. Sequence it as expand–contract: a slice that adds the new form beside the old, slices that migrate the call sites in batches sized by blast radius, then a slice that deletes the old form.
 

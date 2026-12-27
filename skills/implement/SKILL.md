@@ -45,9 +45,9 @@ State the title of each slice picked, and note the current `HEAD` commit before 
 
 Call the Skill tool with "nib:tdd" where possible, at the seams the outline agreed.
 
-Run typechecking regularly, single test files regularly, and the full test suite once at the end. `docs/testing.md` has the commands, when the repository has it.
+Run typechecking regularly, single test files regularly, and the full test suite once at the end. `docs/testing.md` has the commands, when the repository has it. Keep each command under five minutes, and split a longer run into several: an agent that waits longer pays for its whole context again.
 
-A new test that drives a browser or depends on time can pass by luck. Run it ten times in a row on its own before you commit it. One failure means a cause to find, in the test or in the code: a longer wait or a second try only hides it.
+A new browser test can pass by luck. Once the slice is built, run its new browser tests ten times in a row, picked by name so that nothing else runs along. One failure means a cause to find, in the test or in the code: a longer wait or a second try only hides it. After the fix, repeat only the test that failed.
 
 When the build contradicts one of the outline's decisions, stop and put the contradiction to the user before building around it.
 
@@ -74,7 +74,7 @@ An outline is a draft that each slice corrects. Edit it on the issue tracker:
 
 - Tick each slice proven.
 - Move each open question the build answered into Decisions, with its answer.
-- Rewrite the remaining slices to fit what the build taught (reorder, split, merge, drop, add, re-mark as parallel), and give the next slice or batch exact acceptance criteria.
+- Rewrite the remaining slices to fit what the build taught (reorder, split, merge, drop, add, re-mark as parallel), and give the next slice or batch exact acceptance criteria. Take what can go wrong from the test list in "nib:tdd", and leave out what an earlier slice has proven.
 
 Then bring the documents up to date, and commit them:
 
