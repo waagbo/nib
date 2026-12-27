@@ -32,6 +32,8 @@ Structure and security: `docs/architecture.md`. Terms: `GLOSSARY.md`. Stack: ADR
 - The web app names its user in an `x-user-id` header. If the cookie belongs to another user (a second tab), the request answers 401, and logout leaves that other session alone.
 - A save answered 401 says it was not saved, and keeps the text. Logout asks first when something is unsaved. Another user who logs in on the same tab starts empty.
 - A login has one 5 s database budget for all of its steps.
+- Invite answers 404 "No user with that email.", or 409 for a current member. Removing the owner answers 409. The owner is marked "(owner)".
+- A removal waits for the changes this screen had not yet saved at the click, not for later ones. A board is read in one snapshot. Typed text of a board that is gone for this user no longer triggers leave warnings.
 
 **Data**
 - Deletion is permanent. Removing a member unassigns their cards on that board.
@@ -83,7 +85,7 @@ Labels, comments, attachments, notifications, search, live updates, password res
   - With `TRUST_PROXY` on, the address and HTTPS come from the proxy headers, and the cookie is Secure. With it off, the headers are ignored.
   - When a session ends while a screen is open, the screen asks for login and keeps unsaved text. After the same user logs in, the text is there. Another user does not see it.
   - The login screen has a loading and a failed state, and typed text stays.
-- [ ] **3. Members**: the owner invites a user by email and removes them again.
+- [x] **3. Members**: the owner invites a user by email and removes them again.
   - The board shows its members by name. Only the owner sees how to invite and remove.
   - Inviting by email, ignoring case, answers 201 with the user. The invited user sees the board on My boards. An unknown email answers "no user with that email", and the typed email stays.
   - Inviting a current member (also the owner) answers 409, says so and adds nothing, also when two invites arrive together.
@@ -92,11 +94,14 @@ Labels, comments, attachments, notifications, search, live updates, password res
   - Removal asks for confirmation. The owner cannot be removed. Removing a user who is not a member answers 404.
   - A retried invite or removal after a lost answer does no harm, and the screen shows what the server holds.
 - [ ] **4. Card window**: a user opens a card on top of the board, edits every field and deletes it.
-  - Title, description, due date and assignee save, and show on the board where the design says.
-  - An overdue card is clearly marked.
-  - A non-member cannot be assigned. Removing a member unassigns their cards.
-  - A failed save keeps the text. Closing with unsaved text asks first.
-  - Delete asks first and waits for saves still in progress.
+  - A card opens on top of the board and shows title, description, due date and assignee. It closes without losing what is saved.
+  - Each field saves through `PATCH /api/cards/:id`, which changes only the fields sent. The board shows title, due date and assignee name. All of it is there after a reload.
+  - A title is trimmed and not empty. A due date is a real date or empty. A description may be empty. `POST` of a card accepts the same optional fields.
+  - A card due yesterday, in the viewer's time, is clearly marked. A card due today is not.
+  - A non-member cannot be assigned, also when their removal happens at the same time. Removing a member unassigns their cards.
+  - A non-member gets 404 on read, change and delete of a card. No session gets 401.
+  - A failed or unanswered save keeps the text and says so. Closing, leaving or logging out with unsaved text asks first. A card deleted or moved elsewhere in the meantime is handled with a message.
+  - Delete asks first, waits for saves and moves not yet done, and leaves positions without gaps. A repeated delete does no harm.
 - [ ] **5. Manage boards and lists**: rename and delete boards; rename, reorder and delete lists.
   - Only the owner can delete a board (403 for other members).
   - Deleting a board or list asks first, waits for saves in progress, and removes what is on it.
