@@ -23,6 +23,12 @@ export async function createTestDatabase() {
     url: url.toString(),
     /** Only for arranging faults (triggers, locks), never for checking results. */
     sql: (statement: string) => run(url.toString(), statement),
+    /** A connection that stays open, to hold a lock while requests queue behind it. */
+    async session() {
+      const client = new pg.Client({ connectionString: url.toString() });
+      await client.connect();
+      return client;
+    },
     drop: () => run(adminUrl, `DROP DATABASE ${name} WITH (FORCE)`),
   };
 }

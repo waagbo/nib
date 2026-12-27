@@ -9,7 +9,7 @@ import { countAttempt, forgetAttempt, markFailed } from './loginLimit.js';
 
 const COOKIE = 'session';
 /** The longest address that mail can be sent to. */
-const MAX_EMAIL = 254;
+export const MAX_EMAIL = 254;
 const SESSION_SECONDS = 30 * 24 * 60 * 60;
 const SCRYPT = { N: 2 ** 14, r: 8, p: 1 };
 
@@ -81,6 +81,11 @@ export async function findUsers(tx: Transaction, ids: string[]): Promise<User[]>
     [ids],
   );
   return rows;
+}
+
+export async function findUserByEmail(tx: Transaction, email: string): Promise<User | undefined> {
+  const { rows } = await tx.query<User>('SELECT id, name, email FROM users WHERE lower(email) = lower($1)', [email]);
+  return rows[0];
 }
 
 export function accountRoutes(app: FastifyInstance, db: Database, loginFailureLimit: number) {

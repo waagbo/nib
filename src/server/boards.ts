@@ -6,7 +6,7 @@
  */
 import type { FastifyInstance } from 'fastify';
 import type { Board, BoardContents, Card, List } from '../shared/api.js';
-import { findUsers, requireUser } from './accounts.js';
+import { MAX_EMAIL, findUserByEmail, findUsers, requireUser } from './accounts.js';
 import type { Database, Transaction } from './db.js';
 import { HttpError, IdTaken } from './errors.js';
 import { field, isId, optionalId, requiredText } from './input.js';
@@ -20,6 +20,9 @@ const noBoard = () => new HttpError(404, 'Board not found.');
 const noList = () => new HttpError(404, 'List not found.');
 const noCard = () => new HttpError(404, 'Card not found.');
 
+const isMember = async (tx: Transaction, userId: string, boardId: string) =>
+  !!(await tx.query('SELECT 1 FROM board_members WHERE board_id = $1 AND user_id = $2', [boardId, userId])).rowCount;
+
 /**
  * The board, if the user is a member of it. With `toChange`, the board stays locked until the
  * transaction ends, so changes to its positions happen one after another.
@@ -32,9 +35,18 @@ async function openBoard(tx: Transaction, userId: string, boardId: unknown, toCh
         WHERE boards.id = $1 ${toChange ? 'FOR NO KEY UPDATE OF boards' : ''}`,
       [boardId, userId],
     );
-    if (rows[0]) return rows[0];
+    // While we waited for the lock, the user may have been removed. The query above does not see
+    // that, but a new one does.
+    if (rows[0] && (!toChange || (await isMember(tx, userId, boardId)))) return rows[0];
   }
   throw noBoard();
+}
+
+/** The board, locked, for what only its owner may do. */
+async function openBoardAsOwner(tx: Transaction, userId: string, boardId: unknown): Promise<Board> {
+  const board = await openBoard(tx, userId, boardId, true);
+  if (board.ownerId !== userId) throw new HttpError(403, 'Only the owner of the board can do that.');
+  return board;
 }
 
 /** A member of the board that holds the list, or 404 as if there were no such list. */
@@ -167,6 +179,44 @@ export function boardRoutes(app: FastifyInstance, db: Database) {
       return boardContents(tx, await openBoard(tx, user.id, request.params.id));
     }),
   );
+
+  app.post<ById>('/api/boards/:id/members', async (request, reply) => {
+    const member = await db.transaction(async (tx) => {
+      const user = await requireUser(tx, request);
+      const board = await openBoardAsOwner(tx, user.id, request.params.id);
+      const email = requiredText(request.body, 'email', 'Enter an email address.');
+      if ([...email].length > MAX_EMAIL) throw new HttpError(400, 'That email is too long.');
+      const invited = await findUserByEmail(tx, email);
+      if (!invited) throw new HttpError(404, 'No user with that email.');
+      const added = await tx.query(
+        'INSERT INTO board_members (board_id, user_id) VALUES ($1, $2) ON CONFLICT DO NOTHING',
+        [board.id, invited.id],
+      );
+      if (!added.rowCount) throw new HttpError(409, 'That user is already a member.');
+      return invited;
+    });
+    return reply.code(201).send(member);
+  });
+
+  app.delete<ById & { Params: { userId: string } }>('/api/boards/:id/members/:userId', async (request, reply) => {
+    await db.transaction(async (tx) => {
+      const user = await requireUser(tx, request);
+      const board = await openBoardAsOwner(tx, user.id, request.params.id);
+      const { userId } = request.params;
+      // The database reads an id in capitals as the same id.
+      if (userId.toLowerCase() === board.ownerId) throw new HttpError(409, 'The owner cannot be removed.');
+      const removed =
+        isId(userId) &&
+        (await tx.query('DELETE FROM board_members WHERE board_id = $1 AND user_id = $2', [board.id, userId])).rowCount;
+      if (!removed) throw new HttpError(404, 'That user is not a member of this board.');
+      await tx.query(
+        `UPDATE cards SET assignee_id = NULL FROM lists
+          WHERE lists.id = cards.list_id AND lists.board_id = $1 AND cards.assignee_id = $2`,
+        [board.id, userId],
+      );
+    });
+    return reply.code(204).send();
+  });
 
   app.post<ById>('/api/boards/:id/lists', async (request, reply) => {
     const list = await db.transaction(async (tx) => {
