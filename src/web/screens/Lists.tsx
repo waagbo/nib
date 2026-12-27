@@ -24,6 +24,8 @@ import { CSS } from "@dnd-kit/utilities";
 import { useState } from "react";
 import type { Card, List, ListWithCards } from "../../shared/types.js";
 import { AddForm } from "../AddForm.js";
+import { openCard } from "../cardDrafts.js";
+import { showDate, useToday } from "../dates.js";
 import { RenamableTitle } from "../RenamableTitle.js";
 import { moveInLists, type Change } from "./changes.js";
 
@@ -78,6 +80,7 @@ export function Lists(props: Props) {
   // While a list is dragged, cards are no places to drop it, so they step aside.
   const [draggingList, setDraggingList] = useState(false);
   const shown = preview ?? lists;
+  const today = useToday();
   const sensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 4 } }),
     // Press and hold, so that a swipe still scrolls.
@@ -163,6 +166,7 @@ export function Lists(props: Props) {
             // A list's place cannot be told while another is about to go.
             fixed={pending.some((change) => change.kind === "deleteList")}
             draggingList={draggingList}
+            today={today}
           />
         ))}
       </SortableContext>
@@ -176,9 +180,10 @@ type PanelProps = Pick<Props, "boardId" | "onDelete" | "onRenamed" | "onCardAdde
   /** Cannot be dragged. */
   fixed: boolean;
   draggingList: boolean;
+  today: string;
 };
 
-function ListPanel({ boardId, list, deleting, fixed, draggingList, onDelete, onRenamed, onCardAdded, onUnsure }: PanelProps) {
+function ListPanel({ boardId, list, deleting, fixed, draggingList, today, onDelete, onRenamed, onCardAdded, onUnsure }: PanelProps) {
   const { setNodeRef, setActivatorNodeRef, attributes, listeners, transform, transition, isDragging } = useSortable({
     id: listKey(list.id),
     disabled: { draggable: fixed, droppable: deleting },
@@ -218,7 +223,14 @@ function ListPanel({ boardId, list, deleting, fixed, draggingList, onDelete, onR
       <SortableContext id={listKey(list.id)} items={list.cards.map((card) => cardKey(card.id))} strategy={verticalListSortingStrategy}>
         <ul>
           {list.cards.map((card) => (
-            <CardItem key={card.id} card={card} deleting={deleting} draggingList={draggingList} />
+            <CardItem
+              key={card.id}
+              card={card}
+              today={today}
+              onOpen={() => openCard(boardId, card)}
+              deleting={deleting}
+              draggingList={draggingList}
+            />
           ))}
         </ul>
       </SortableContext>
@@ -236,16 +248,41 @@ function ListPanel({ boardId, list, deleting, fixed, draggingList, onDelete, onR
   );
 }
 
-function CardItem({ card, deleting, draggingList }: { card: Card; deleting: boolean; draggingList: boolean }) {
+interface CardProps {
+  card: Card;
+  today: string;
+  onOpen: () => void;
+  deleting: boolean;
+  draggingList: boolean;
+}
+
+function CardItem({ card, today, onOpen, deleting, draggingList }: CardProps) {
   const { setNodeRef, setActivatorNodeRef, attributes, listeners, transform, transition, isDragging } = useSortable({
     id: cardKey(card.id),
     disabled: { draggable: deleting, droppable: deleting || draggingList },
   });
+  // From the day after the due date.
+  const overdue = card.dueDate !== null && card.dueDate < today;
   return (
     <li ref={setNodeRef} style={{ transform: CSS.Translate.toString(transform), transition }}>
-      <div ref={setActivatorNodeRef} className={isDragging ? "card dragging" : "card"} {...attributes} {...listeners}>
+      {/* A click that ends a drag does not get here. */}
+      <div
+        ref={setActivatorNodeRef}
+        className={isDragging ? "card dragging" : "card"}
+        {...attributes}
+        {...listeners}
+        onClick={onOpen}
+      >
         {card.title}
+        {card.dueDate && (
+          <span className={overdue ? "due overdue" : "due"}>
+            Due {showDate(card.dueDate)}
+            {overdue && <strong> · Overdue</strong>}
+          </span>
+        )}
       </div>
+      {/* Enter on the card picks it up, so opening has a button of its own. */}
+      <button className="open-card" aria-label={`Open card ${card.title}`} data-open-card={card.id} onClick={onOpen} />
     </li>
   );
 }

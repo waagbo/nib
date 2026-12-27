@@ -125,6 +125,8 @@ test("on a phone, press and hold drags a card", async ({ page, isMobile }) => {
 
   await page.reload();
   await expect(cards(page, "To do")).toHaveText(["two", "one"]);
+  // The press that drags is not also a tap that opens.
+  await expect(page.getByRole("dialog")).toHaveCount(0);
 });
 
 test("a card dropped in the gap between two cards lands there, not at the end", async ({ page }) => {

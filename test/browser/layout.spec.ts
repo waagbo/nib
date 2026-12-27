@@ -38,3 +38,46 @@ test("long words do not make a page wider than the window", async ({ page }) => 
   await expect(page.getByRole("alert").filter({ hasText: "not saved" })).toBeVisible();
   await fits();
 });
+
+test("a card with long words and a long description fits 375px, open and closed", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 700 });
+  const post = async (path: string, data: object) => (await page.request.post(path, { data })).json();
+  await page.goto("/");
+  await post("/api/signup", { name: long, email: newEmail(), password: "correct horse" });
+  const board = await post("/api/boards", { name: "Project" });
+  const list = await post(`/api/boards/${board.id}/lists`, { name: long });
+  await post(`/api/lists/${list.id}/cards`, {
+    title: long,
+    description: `${long}${long}\n${"many words ".repeat(500)}`,
+    dueDate: "2000-01-01",
+  });
+  const fits = async () => {
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+  };
+
+  await page.goto(`/boards/${board.id}`);
+  await expect(page.getByText("Overdue")).toBeVisible();
+  await fits();
+  await page.getByRole("button", { name: `Open card ${long}` }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toBeVisible();
+  await fits();
+  // Nothing inside the window is wider than it either.
+  expect(await dialog.evaluate((element) => element.scrollWidth - element.clientWidth)).toBe(0);
+
+  // Messages that name the card or quote what was typed.
+  await dialog.getByLabel("Description", { exact: true }).fill(long + long);
+  page.on("dialog", (asked) => void asked.accept());
+  await page.route("**/api/cards/*", (route) => route.fulfill(unavailable));
+  await dialog.getByRole("button", { name: "Delete card" }).click();
+  await expect(page.getByRole("alert")).toContainText("Could not delete");
+  await fits();
+  await page.unroute("**/api/cards/*");
+  await page.request.delete(`/api/boards/${board.id}`);
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText("Board not found.")).toBeVisible();
+  await fits();
+  await page.getByRole("link", { name: "Back to my boards" }).click();
+  await expect(page.getByRole("alert")).toContainText("not saved");
+  await fits();
+});

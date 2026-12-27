@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useSyncExternalStore } from "react";
 import type { Board, BoardDetails, Card, List } from "../../shared/types.js";
+import * as cardDrafts from "../cardDrafts.js";
 import { loseGone } from "../drafts.js";
 import { dismissLost, lostOf, subscribe as subscribeLost } from "../lost.js";
 import { navigate } from "../router.js";
@@ -22,6 +23,27 @@ export function useBoard(id: number) {
     [id, change, reload],
   );
 
+  const editing = useSyncExternalStore(cardDrafts.subscribe, () => cardDrafts.editingOf(id));
+  useEffect(
+    () =>
+      cardDrafts.watchCard(id, (saved) => {
+        if (saved) {
+          change((board) => ({
+            ...board,
+            lists: board.lists.map((list) => ({
+              ...list,
+              cards: list.cards.map((card) =>
+                card.id === saved.id ? { ...saved, listId: card.listId, position: card.position } : card,
+              ),
+            })),
+          }));
+        }
+        void reload();
+      }),
+    [id, change, reload],
+  );
+  useEffect(() => () => cardDrafts.closeIfClean(id), [id]);
+
   // Something turned out to be gone: show what there is now.
   const seen = useRef(lost.count);
   useEffect(() => {
@@ -37,6 +59,14 @@ export function useBoard(id: number) {
     const lists = new Set(data.lists.map((list) => list.id));
     loseGone((scope) => scope.boardId === id && scope.listId !== undefined && !lists.has(scope.listId));
   }, [id, data, gone]);
+
+  // The open card follows the board, which may no longer have it.
+  const openId = editing.card?.id;
+  useEffect(() => {
+    if (openId === undefined) return;
+    if (gone) return cardDrafts.follow(id, openId, undefined);
+    if (data) cardDrafts.follow(id, openId, data.lists.flatMap((list) => list.cards).find((card) => card.id === openId));
+  }, [id, data, gone, openId]);
 
   const send = useCallback((next: Change) => sendChange(id, next), [id]);
 
@@ -97,5 +127,6 @@ export function useBoard(id: number) {
     addList,
     renameList,
     addCard,
+    openId,
   };
 }

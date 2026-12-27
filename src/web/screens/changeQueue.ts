@@ -1,4 +1,5 @@
 import { api, type ApiError } from "../api.js";
+import { askWhetherBeingDeleted, cardSettled, closeCard, editingOf } from "../cardDrafts.js";
 import { discard, onSaveFailed, settled, type Scope } from "../drafts.js";
 import { createKeyedStore } from "../keyedStore.js";
 import { reportGone } from "../lost.js";
@@ -62,7 +63,8 @@ export const boardsBeingDeleted = () =>
     .filter((id) => changesOf(id).pending.some((change) => change.kind === "deleteBoard"))
     .join();
 
-const isDelete = (change: Change) => change.kind === "deleteList" || change.kind === "deleteBoard";
+const isDelete = (change: Change) =>
+  change.kind === "deleteCard" || change.kind === "deleteList" || change.kind === "deleteBoard";
 
 /**
  * Sends nothing more, because the session these changes were made in is over.
@@ -99,7 +101,21 @@ export function sendChange(boardId: number, change: Change) {
 
 /** The text that a deletion takes with it. */
 export const scopeOf = (boardId: number, change: Change) => (scope: Scope) =>
-  scope.boardId === boardId && (change.kind !== "deleteList" || scope.listId === change.listId);
+  scope.boardId === boardId &&
+  (change.kind !== "deleteList" || scope.listId === change.listId) &&
+  (change.kind !== "deleteCard" || scope.cardId === change.cardId);
+
+askWhetherBeingDeleted((boardId, cardId) =>
+  changesOf(boardId).pending.some((change) => change.kind === "deleteCard" && change.cardId === cardId),
+);
+
+/** Closes the card window if a deletion took its card. */
+function closeDeleted(boardId: number, change: Change) {
+  const { card } = editingOf(boardId);
+  if (!card) return;
+  const scope = { boardId, listId: card.listId, cardId: card.id, what: "" };
+  if (isDelete(change) && scopeOf(boardId, change)(scope)) closeCard(boardId);
+}
 
 function request(boardId: number, change: Change) {
   switch (change.kind) {
@@ -109,6 +125,8 @@ function request(boardId: number, change: Change) {
     }
     case "list":
       return api("PATCH", `/api/lists/${change.listId}`, { position: change.position });
+    case "deleteCard":
+      return api("DELETE", `/api/cards/${change.cardId}`);
     case "deleteList":
       return api("DELETE", `/api/lists/${change.listId}`);
     case "deleteBoard":
@@ -125,6 +143,7 @@ async function send(boardId: number) {
       if (isDelete(change)) {
         // Cards and lists still being added are deleted too, not left to fail.
         await settled(scopeOf(boardId, change));
+        await cardSettled(scopeOf(boardId, change));
         if (changesOf(boardId).pending[0] !== change) continue;
         const why = blocked.get(change);
         if (why) {
@@ -138,6 +157,7 @@ async function send(boardId: number) {
       // Dropped meanwhile, by a logout: there is nothing left to report to.
       if (changesOf(boardId).pending[0] !== change) continue;
       if (isDelete(change)) discard(scopeOf(boardId, change));
+      closeDeleted(boardId, change);
       // In one go, so that the screen never shows the old state.
       screens.get(boardId)?.(change);
       boards.update(boardId, { pending: changesOf(boardId).pending.slice(1) });
@@ -148,7 +168,11 @@ async function send(boardId: number) {
       // Nothing depends on a deletion.
       const dropped = isDelete(change) ? [] : changesOf(boardId).pending.slice(1);
       fail(boardId, change, describe(failure as ApiError, change, dropped), dropped.length);
-      if (status === 404) reportGone(boardId);
+      if (status === 404) {
+        // It was to go anyway.
+        if (change.kind === "deleteCard") closeDeleted(boardId, change);
+        reportGone(boardId);
+      }
     }
   }
   sending.delete(boardId);
@@ -171,6 +195,8 @@ function subject(change: Change) {
   switch (change.kind) {
     case "card":
       return `"${change.title}"`;
+    case "deleteCard":
+      return `the card "${change.title}"`;
     case "deleteBoard":
       return `the board "${change.name}"`;
     default:

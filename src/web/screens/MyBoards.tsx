@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from "react";
 import type { Board } from "../../shared/types.js";
 import { AddForm } from "../AddForm.js";
+import { loseCardsOfGoneBoards } from "../cardDrafts.js";
 import { loseGone } from "../drafts.js";
 import { subscribe as subscribeLost, timesGone, useLostElsewhere } from "../lost.js";
 import { Link, navigate } from "../router.js";
@@ -33,7 +34,9 @@ export function MyBoards() {
   // Text for a board that is no longer here is not unsaved work.
   const here = useMemo(() => boards && new Set(boards.map((board) => board.id)), [boards]);
   useEffect(() => {
-    if (here) loseGone((scope) => !here.has(scope.boardId));
+    if (!here) return;
+    loseGone((scope) => !here.has(scope.boardId));
+    loseCardsOfGoneBoards((boardId) => !here.has(boardId));
   }, [here]);
   const lost = useLostElsewhere(here);
   const errors = JSON.parse(

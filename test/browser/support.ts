@@ -50,7 +50,7 @@ export const cards = (page: Page, name: string) => list(page, name).getByRole("l
 export const card = (page: Page, title: string) => page.getByRole("listitem").filter({ hasText: title });
 
 /** The part of a card that is dragged and focused. */
-export const handle = (page: Page, title: string) => card(page, title).getByRole("button");
+export const handle = (page: Page, title: string) => card(page, title).locator("[aria-roledescription=sortable]");
 
 export const moveAnswered = (page: Page) => page.waitForResponse((r) => r.url().endsWith("/move"));
 

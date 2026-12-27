@@ -8,6 +8,8 @@ import { holdUnsaved } from "./unsaved.js";
 export interface Scope {
   boardId: number;
   listId?: number;
+  /** Set for the text of the card window. */
+  cardId?: number;
   /** Such as `The list "Done"`, to name it once it is gone. */
   what: string;
 }
@@ -46,6 +48,8 @@ holdUnsaved({
 /** Told of each save that fails, with whether it may have been made all the same. */
 const failureListeners: ((scope: Scope, unknown: boolean) => void)[] = [];
 export const onSaveFailed = (listener: (typeof failureListeners)[number]) => void failureListeners.push(listener);
+export const saveFailed = (scope: Scope, unknown: boolean) =>
+  failureListeners.forEach((listener) => listener(scope, unknown));
 
 type Filter = (scope: Scope) => boolean;
 const within = (filter: Filter) => drafts.keys().filter((key) => {
@@ -122,7 +126,7 @@ export function useDraft(key: string, save: (value: string) => Promise<unknown>,
       if (drafts.get(key).request !== request) return;
       const { status, message, maybeSaved } = failure as ApiError;
       // Before the state changes, which may let a waiting deletion go ahead.
-      if (scope) failureListeners.forEach((listener) => listener(scope, maybeSaved));
+      if (scope) saveFailed(scope, maybeSaved);
       if (scope && (status === 404 || drafts.get(key).gone)) return lose(key);
       drafts.update(key, {
         saving: false,

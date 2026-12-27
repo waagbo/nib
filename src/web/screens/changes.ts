@@ -8,6 +8,7 @@ export type Change =
   | ({ kind: "card"; title: string } & Move)
   | { kind: "list"; listId: number; position: number; name: string }
   | { kind: "deleteList"; listId: number; name: string }
+  | { kind: "deleteCard"; cardId: number; listId: number; title: string }
   | { kind: "deleteBoard"; name: string };
 
 /** The board as it is shown before the server has answered. A deletion waits for the answer. */
@@ -19,6 +20,13 @@ export function applyPending(board: BoardDetails, change: Change): BoardDetails 
 
 /** The board as the server has it after the change. */
 export function applySaved(board: BoardDetails, change: Change): BoardDetails {
+  if (change.kind === "deleteCard") {
+    const lists = board.lists.map((list) => ({
+      ...list,
+      cards: numbered(list.cards.filter((card) => card.id !== change.cardId)),
+    }));
+    return { ...board, lists };
+  }
   if (change.kind !== "deleteList") return applyPending(board, change);
   return { ...board, lists: numbered(board.lists.filter((list) => list.id !== change.listId)) };
 }

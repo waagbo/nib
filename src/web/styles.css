@@ -153,3 +153,87 @@ button {
 .empty {
   color: #5b6475;
 }
+.error p {
+  white-space: pre-wrap;
+}
+.card {
+  padding-right: 2.75rem;
+}
+.due {
+  display: block;
+  font-size: 0.875rem;
+  color: #5b6475;
+}
+.due.overdue {
+  color: #a4161a;
+}
+.open-card {
+  position: absolute;
+  top: 0.25rem;
+  right: 0.25rem;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+.open-card::before {
+  content: "✎";
+}
+/* The board and the card window share one cell, which grows with the taller. */
+.board-area {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+.board-area > * {
+  grid-area: 1 / 1;
+  min-width: 0;
+}
+.card-overlay {
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding: 0.5rem 0;
+  z-index: 2;
+}
+.board-area > .card-overlay {
+  background: rgb(29 36 48 / 0.45);
+}
+.card-window {
+  width: min(32rem, 100%);
+  min-width: 0;
+  padding: 1rem;
+  background: #fff;
+  border-radius: 0.5rem;
+  box-shadow: 0 6px 24px rgb(0 0 0 / 0.25);
+}
+.card-window h2 {
+  margin-top: 0;
+}
+.card-window form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.5rem;
+}
+.card-window input,
+.card-window textarea {
+  width: 100%;
+  min-width: 0;
+  font: inherit;
+}
+.card-window textarea {
+  padding: 0.4rem 0.6rem;
+  resize: vertical;
+}
+.card-window form p {
+  margin: 0;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.actions .delete {
+  margin-left: auto;
+}
