@@ -8,7 +8,7 @@ test.use({ viewport: { width: WIDTH, height: 700 }, hasTouch: true, isMobile: tr
 async function finger(page: Page) {
   const cdp = await page.context().newCDPSession(page);
   let at = { x: 0, y: 0 };
-  const send = (type: 'touchStart' | 'touchMove' | 'touchEnd', touchPoints = [at]) =>
+  const send = (type: 'touchStart' | 'touchMove' | 'touchEnd' | 'touchCancel', touchPoints = [at]) =>
     cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
   return {
     async down(target: Locator) {
@@ -24,6 +24,8 @@ async function finger(page: Page) {
       }
     },
     up: () => send('touchEnd', []),
+    /** What a phone does when a call or a system gesture takes over. */
+    cancel: () => send('touchCancel', []),
     /** Holds a card until it is picked up. */
     async hold(target: Locator) {
       await this.down(target);
@@ -79,6 +81,21 @@ test.describe('the board on a phone', () => {
     await expect.poll(order).toBe('members');
     await expect(page.getByLabel('Email of a user')).toHaveValue('someone@example.com');
   });
+
+  test('600 px is still a phone, 601 px is not', async ({ page }) => {
+    await boardOnPhone(page);
+    const layout = () =>
+      page.evaluate(() => {
+        const lists = document.querySelector('.lists')!;
+        const members = document.querySelector('.members')!;
+        const first = lists.compareDocumentPosition(members) & Node.DOCUMENT_POSITION_FOLLOWING ? 'lists' : 'members';
+        return [first, getComputedStyle(lists).scrollSnapType];
+      });
+    await page.setViewportSize({ width: 600, height: 700 });
+    await expect.poll(layout).toEqual(['lists', 'x mandatory']);
+    await page.setViewportSize({ width: 601, height: 700 });
+    await expect.poll(layout).toEqual(['members', 'none']);
+  });
 });
 
 test.describe('a finger on a card', () => {
@@ -86,6 +103,76 @@ test.describe('a finger on a card', () => {
     await boardOnPhone(page);
     await card(page, 'A').tap();
     await expect(page.getByRole('dialog', { name: 'Card' })).toBeVisible();
+  });
+
+  /** A board on which time stands still until the test moves it. */
+  async function stoppedClock(page: Page) {
+    await page.clock.install();
+    await boardOnPhone(page);
+    await page.clock.pauseAt(Date.now() + 60_000);
+    return finger(page);
+  }
+
+  test('it is picked up after 250 ms, not before', async ({ page }) => {
+    const touch = await stoppedClock(page);
+    await touch.down(card(page, 'A'));
+    await page.clock.runFor(249);
+    await expect(card(page, 'A')).not.toHaveClass(/dragging/);
+    await page.clock.runFor(1);
+    await expect(card(page, 'A').first()).toHaveClass(/dragging/);
+  });
+
+  for (const [distance, picked] of [[5, true], [6, false]] as const) {
+    test(`a finger that moves ${distance} px while holding ${picked ? 'still picks' : 'does not pick'} it up`, async ({
+      page,
+    }) => {
+      await stoppedClock(page);
+      // Made in the page: Chromium holds back so small a movement of a real finger.
+      await card(page, 'A').evaluate((target, by) => {
+        const send = (type: string, clientX: number) => {
+          const touches = [new Touch({ identifier: 1, target, clientX, clientY: 100 })];
+          target.dispatchEvent(new TouchEvent(type, { touches, bubbles: true, cancelable: true }));
+        };
+        send('touchstart', 100);
+        send('touchmove', 100 + by);
+      }, distance);
+      await page.clock.runFor(250);
+      await expect(page.locator('li.card.dragging')).toHaveCount(picked ? 1 : 0);
+    });
+  }
+
+  test('holding and letting go neither opens nor moves it', async ({ page }) => {
+    await boardOnPhone(page);
+    const moves: string[] = [];
+    page.on('request', (request) => request.url().endsWith('/move') && moves.push(request.url()));
+    const touch = await finger(page);
+    await touch.hold(card(page, 'A'));
+    await touch.up();
+    await expect(page.locator('li.card.dragging')).toHaveCount(0);
+    await expectCards(page, 'To do', ['A', 'B']);
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    expect(moves).toEqual([]);
+  });
+
+  test('a drag that the phone interrupts puts it back', async ({ page }) => {
+    await boardOnPhone(page);
+    const touch = await finger(page);
+    await touch.hold(card(page, 'A').first());
+    const b = (await card(page, 'B').boundingBox())!;
+    await touch.move(b.x + b.width / 2, b.y + b.height * 0.75);
+    await touch.cancel();
+    await expect(page.locator('li.card.dragging')).toHaveCount(0);
+    await expectCards(page, 'To do', ['A', 'B']);
+  });
+
+  test('while it is dragged, the lists scroll freely and do not snap', async ({ page }) => {
+    await boardOnPhone(page);
+    const touch = await finger(page);
+    await touch.hold(card(page, 'A').first());
+    await lists(page).evaluate((element) => element.scrollTo({ left: 100 }));
+    await expect.poll(() => scrolled(page)).toBe(100);
+    await touch.cancel();
+    await expect.poll(() => scrolled(page)).not.toBe(100);
   });
 
   test('press-and-hold drags it within its list', async ({ page }) => {
@@ -120,12 +207,23 @@ test.describe('a finger on a card', () => {
     await expectCards(page, 'Done', ['A']);
   });
 
+  test('a swipe up scrolls the page and moves nothing', async ({ page }) => {
+    const touch = await stoppedClock(page);
+    await page.setViewportSize({ width: WIDTH, height: 400 });
+    await card(page, 'B').evaluate((element) => element.scrollIntoView({ block: 'center' }));
+    const before = await page.evaluate(() => window.scrollY);
+    await touch.down(card(page, 'B'));
+    const box = (await card(page, 'B').boundingBox())!;
+    await touch.move(box.x + box.width / 2, 20, 8);
+    await touch.up();
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(before + 50);
+    await expectCards(page, 'To do', ['A', 'B']);
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+  });
+
   test('a swipe scrolls the lists and moves nothing', async ({ page }) => {
-    await page.clock.install();
-    await boardOnPhone(page);
     // Time stands still, so however slow the machine, the swipe is never a press-and-hold.
-    await page.clock.pauseAt(Date.now() + 60_000);
-    const touch = await finger(page);
+    const touch = await stoppedClock(page);
     await touch.down(card(page, 'A'));
     const y = (await card(page, 'A').boundingBox())!.y + 10;
     await touch.move(20, y, 8);
@@ -185,18 +283,18 @@ test('every action works by tapping', async ({ page }) => {
   await list(page, 'First').getByLabel('Card title').fill('Call');
   await inList('First', 'Add card').tap();
   await card(page, 'Call').tap();
-  const window_ = page.getByRole('dialog', { name: 'Card' });
-  await window_.getByLabel('Title').fill('Call back');
-  await window_.getByLabel('Description').fill('Soon');
-  await window_.getByLabel('Due date').fill('2030-01-02');
-  await window_.getByLabel('Assignee').selectOption({ index: 1 });
-  await window_.getByRole('button', { name: 'Save' }).tap();
-  await expect(window_.getByRole('status')).toHaveText('Saved.');
+  const cardWindow = page.getByRole('dialog', { name: 'Card' });
+  await cardWindow.getByLabel('Title').fill('Call back');
+  await cardWindow.getByLabel('Description').fill('Soon');
+  await cardWindow.getByLabel('Due date').fill('2030-01-02');
+  await cardWindow.getByLabel('Assignee').selectOption({ index: 1 });
+  await cardWindow.getByRole('button', { name: 'Save' }).tap();
+  await expect(cardWindow.getByRole('status')).toHaveText('Saved.');
   await ok();
-  await window_.getByRole('button', { name: 'Close' }).tap();
+  await cardWindow.getByRole('button', { name: 'Close' }).tap();
   await expect(card(page, 'Call back')).toContainText('Ada');
   await card(page, 'Call back').tap();
-  await window_.getByRole('button', { name: 'Delete card' }).tap();
+  await cardWindow.getByRole('button', { name: 'Delete card' }).tap();
   await expect(card(page, 'Call')).toHaveCount(0);
 
   await inList('Two', 'Delete list').tap();
@@ -220,9 +318,20 @@ test('a long word never widens a screen, on a phone or a computer', async ({ pag
   await page.getByLabel('Name').fill(word);
   await page.getByLabel('Email').fill(`${word}@example.com`);
   await check();
+  await page.getByRole('button', { name: 'Log in instead' }).click();
+  await page.getByLabel('Email').fill(`${word}@example.com`);
+  await page.getByLabel('Password').fill(word);
+  await page.getByRole('button', { name: 'Log in' }).click();
+  await expect(page.getByRole('alert')).toBeVisible();
+  await check();
   await page.goto('/');
   await signUp(page, word);
-  await createBoard(page, word);
+  await page.getByLabel('Board name').fill(word);
+  await page.getByRole('button', { name: 'Create board' }).click();
+  await expect(page.getByRole('link', { name: word })).toBeVisible();
+  await check();
+  await page.getByRole('link', { name: word }).click();
+  await expect(page.getByRole('heading', { name: word })).toBeVisible();
   await addList(page, word);
   await addCard(page, word, word);
   await page.getByLabel('Email of a user').fill(`${word}@example.com`);
@@ -234,10 +343,10 @@ test('a long word never widens a screen, on a phone or a computer', async ({ pag
   await check();
 
   await card(page, word).click();
-  const window_ = page.getByRole('dialog', { name: 'Card' });
-  await window_.getByLabel('Description').fill(word);
+  const cardWindow = page.getByRole('dialog', { name: 'Card' });
+  await cardWindow.getByLabel('Description').fill(word);
   await check();
   await expect
-    .poll(() => window_.evaluate((element) => element.scrollWidth - element.clientWidth))
+    .poll(() => cardWindow.evaluate((element) => element.scrollWidth - element.clientWidth))
     .toBeLessThanOrEqual(0);
 });

@@ -1,6 +1,6 @@
 import type { Page, Route } from '@playwright/test';
 import { createTestDatabase } from '../database.js';
-import {
+import { afterDrop,
   addCard,
   addList,
   boardWithCards,
@@ -168,6 +168,7 @@ test.describe('a failed move', () => {
     const db = await createTestDatabase();
     const server = await runServer(db.url);
     try {
+      await page.clock.install();
       await signUp(page, 'Ada', server.url);
       await createBoard(page);
       await addList(page, 'To do');
@@ -180,6 +181,7 @@ test.describe('a failed move', () => {
       await expectCards(page, 'To do', ['A']);
       await expectCards(page, 'Done', []);
 
+      await afterDrop(page);
       await list(page, 'Done').getByLabel('Card title').fill('Kept');
       await list(page, 'Done').getByRole('button', { name: 'Add card' }).click();
       await expect(list(page, 'Done').getByRole('alert')).toHaveText('Could not reach the server.');

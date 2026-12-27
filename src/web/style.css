@@ -1,4 +1,4 @@
-/* A calm light look. Below 600 px is a phone: see also `phone.ts`. */
+/* A calm light look. At 600 px and below it is a phone: see also `phone.ts`. */
 :root {
   color-scheme: light;
   --ink: #1d2430;
@@ -31,10 +31,6 @@ header {
   padding: 0.5rem 1rem;
   border-bottom: 1px solid var(--line);
 }
-header a {
-  margin-right: auto;
-  font-weight: 700;
-}
 header span {
   min-width: 0;
   color: var(--muted);
@@ -60,7 +56,9 @@ a {
   color: var(--accent);
 }
 header a {
+  margin-right: auto;
   color: inherit;
+  font-weight: 700;
   text-decoration: none;
 }
 input,
