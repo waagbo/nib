@@ -1,0 +1,10 @@
+# Only what the build needs goes in, so that a local secret cannot.
+*
+!package.json
+!package-lock.json
+!tsconfig.base.json
+!tsconfig.server.json
+!vite.config.ts
+!scripts
+!src
+**/.env*

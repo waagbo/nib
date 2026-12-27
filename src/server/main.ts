@@ -1,4 +1,10 @@
-import { createApp } from "./app.js";
+// Stop on a signal from the first moment: in a container this process is number 1,
+// which a signal without a handler does not end. So the app is loaded below, not
+// imported above, and there is nothing to close until it listens.
+let close = async (): Promise<unknown> => undefined;
+for (const signal of ["SIGINT", "SIGTERM"]) {
+  process.once(signal, () => void close().then(() => process.exit(0)));
+}
 
 const databaseUrl = process.env.DATABASE_URL;
 if (!databaseUrl) {
@@ -19,6 +25,7 @@ if (attempts !== undefined && !/^[1-9]\d*$/.test(attempts)) refuse("Set LOGIN_AT
 const proxy = process.env.TRUST_PROXY || undefined;
 if (proxy !== undefined && !["true", "false", "1", "0"].includes(proxy)) refuse("Set TRUST_PROXY to true or false");
 
+const { createApp } = await import("./app.js");
 const app = await createApp({
   databaseUrl,
   loginAttempts: attempts === undefined ? undefined : Number(attempts),
@@ -26,7 +33,4 @@ const app = await createApp({
   log: true,
 });
 await app.listen({ port: Number(process.env.PORT || 3000), host: "0.0.0.0" });
-
-for (const signal of ["SIGINT", "SIGTERM"]) {
-  process.once(signal, () => void app.close().then(() => process.exit(0)));
-}
+close = () => app.close();

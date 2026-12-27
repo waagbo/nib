@@ -20,9 +20,9 @@ beforeAll(async () => {
 afterEach(() => void child?.kill("SIGKILL"));
 afterAll(() => database.drop());
 
-function start(env: Record<string, string>) {
+function start(env: Record<string, string>, nodeOptions: string[] = []) {
   const { PORT: _port, DATABASE_URL: _url, LOGIN_ATTEMPTS: _attempts, TRUST_PROXY: _proxy, ...rest } = process.env;
-  child = spawn(process.execPath, [`${out}/server/main.js`], { env: { ...rest, ...env } });
+  child = spawn(process.execPath, [...nodeOptions, `${out}/server/main.js`], { env: { ...rest, ...env } });
   let output = "";
   child.stdout!.on("data", (data) => (output += data));
   child.stderr!.on("data", (data) => (output += data));
@@ -42,6 +42,22 @@ test("without PORT it listens on 3000, and SIGTERM ends it cleanly", async () =>
     timeout: 10_000,
   });
   child!.kill("SIGTERM");
+
+  expect(await server.exit).toEqual({ code: 0, signal: null });
+});
+
+// In a container the server is process 1, which a signal without a handler does
+// not end: `docker stop` then waits 10 seconds and kills it.
+test.each(["SIGTERM", "SIGINT"])("%s while it still loads ends it cleanly", async (signal) => {
+  // Sends the signal at the moment the server asks for its app, before it can listen.
+  const hook = `import { registerHooks } from "node:module";
+    registerHooks({
+      resolve(specifier, context, next) {
+        if (specifier === "./app.js") process.kill(process.pid, "${signal}");
+        return next(specifier, context);
+      },
+    });`;
+  const server = start({ DATABASE_URL: database.url }, ["--import", `data:text/javascript,${encodeURIComponent(hook)}`]);
 
   expect(await server.exit).toEqual({ code: 0, signal: null });
 });
