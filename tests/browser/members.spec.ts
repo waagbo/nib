@@ -1,4 +1,4 @@
-import type { Browser, Page } from '@playwright/test';
+import type { Browser, Dialog, Page } from '@playwright/test';
 import { createTestDatabase } from '../database.js';
 import { addCard, addList, afterDrop, card, createBoard, drag, expect, list, runServer, signUp, test } from './fixtures.js';
 
@@ -347,4 +347,159 @@ test('a removal that waits for a card move goes after it', async ({ page, browse
   await held.answer!();
   await expect(members(page).getByRole('listitem')).toHaveText(['Ada (owner)']);
   expect(held.sent).toEqual([expect.stringMatching(/\/move$/), expect.stringMatching(/\/members\//)]);
+});
+
+test('a removed member who drags a card is told the board is not found', async ({ page, browser }) => {
+  const bob = await sharedBoard(page, browser);
+  await addList(bob.page, 'Done');
+  await addCard(bob.page, 'To do', 'A');
+  page.once('dialog', (dialog) => void dialog.accept());
+  await removeButton(page, 'Bob').click();
+  await expect(removeButton(page, 'Bob')).toHaveCount(0);
+
+  await drag(bob.page, card(bob.page, 'A'), list(bob.page, 'Done').locator('ul'));
+  await expect(bob.page.getByRole('alert')).toHaveText('Board not found.');
+  await expect(list(bob.page, 'To do')).toHaveCount(0);
+});
+
+test('an invited user is shown where their name sorts', async ({ page, browser }) => {
+  const adam = await another(browser, 'adam');
+  await signUp(page, 'Zoe');
+  await createBoard(page);
+  await invite(page, adam.email);
+  await expect(members(page).getByRole('listitem')).toHaveText(['adamRemove', 'Zoe (owner)']);
+});
+
+test('after a refusal the screen shows what the server holds', async ({ page }) => {
+  await signUp(page, 'Ada');
+  await createBoard(page);
+  await page.route('**/api/boards/*/members', (route) =>
+    route.fulfill({ status: 403, json: { error: 'Only the owner of the board can do that.' } }),
+  );
+  // A change the screen has not seen.
+  const boardId = new URL(page.url()).pathname.split('/').at(-1);
+  expect((await page.request.post(`/api/boards/${boardId}/lists`, { data: { name: 'Elsewhere' } })).status()).toBe(201);
+
+  await invite(page, 'typed@example.com');
+  await expect(members(page).getByRole('alert')).toHaveText('Only the owner of the board can do that.');
+  await expect(list(page, 'Elsewhere')).toBeVisible();
+  await expect(emailField(page)).toHaveValue('typed@example.com');
+});
+
+test.describe('a removal does not wait for changes made after the click', () => {
+  test('cards added', async ({ page, browser }) => {
+    await sharedBoard(page, browser);
+    await addList(page, 'Done');
+    const held: (() => Promise<void>)[] = [];
+    await page.route('**/api/lists/*/cards', (route) => void held.push(() => route.fallback()));
+    const add = async (listName: string) => {
+      await list(page, listName).getByLabel('Card title').fill('Slow');
+      await list(page, listName).getByRole('button', { name: 'Add card' }).click();
+    };
+    await add('To do');
+    await expect.poll(() => held.length).toBe(1);
+    page.once('dialog', (dialog) => void dialog.accept());
+    await removeButton(page, 'Bob').click();
+    await add('Done');
+    await expect.poll(() => held.length).toBe(2);
+
+    await held[0]!();
+    await expect(members(page).getByRole('listitem')).toHaveText(['Ada (owner)']);
+    await expect(list(page, 'Done').getByRole('button', { name: 'Adding…' })).toBeVisible();
+  });
+
+  test('cards moved', async ({ page, browser }) => {
+    await page.clock.install();
+    await sharedBoard(page, browser);
+    await addList(page, 'Done');
+    await addCard(page, 'To do', 'A');
+    await addCard(page, 'To do', 'B');
+    const held: (() => Promise<void>)[] = [];
+    await page.route('**/api/cards/*/move', (route) => void held.push(() => route.fallback()));
+    await drag(page, card(page, 'A'), list(page, 'Done').locator('ul'));
+    await expect.poll(() => held.length).toBe(1);
+    await afterDrop(page);
+    page.once('dialog', (dialog) => void dialog.accept());
+    await removeButton(page, 'Bob').click();
+    await expect(removeButton(page, 'Bob')).toHaveText('Removing…');
+    await drag(page, card(page, 'B'), card(page, 'A'));
+
+    await held[0]!();
+    await expect.poll(() => held.length).toBe(2);
+    await expect(members(page).getByRole('listitem')).toHaveText(['Ada (owner)']);
+  });
+});
+
+test.describe('text typed on a board', () => {
+  /** Clicks "Log out", says no to the question if one is asked, and tells what it was. */
+  async function logOutAsks(page: Page) {
+    const asked: string[] = [];
+    const answer = (dialog: Dialog) => {
+      asked.push(dialog.message());
+      void dialog.dismiss();
+    };
+    page.on('dialog', answer);
+    await page.getByRole('button', { name: 'Log out' }).click();
+    page.off('dialog', answer);
+    return asked;
+  }
+  const question = 'You have unsaved changes. Log out and lose them?';
+
+  test('that is gone for the user is not warned about, and is there again when the board is', async ({
+    page,
+    browser,
+  }) => {
+    const bob = await sharedBoard(page, browser);
+    await bob.page.getByLabel('List name').fill('My list');
+    await list(bob.page, 'To do').getByLabel('Card title').fill('My card');
+    page.once('dialog', (dialog) => void dialog.accept());
+    await removeButton(page, 'Bob').click();
+    await expect(removeButton(page, 'Bob')).toHaveCount(0);
+    await list(bob.page, 'To do').getByRole('button', { name: 'Add card' }).click();
+    await expect(bob.page.getByRole('alert')).toHaveText('Board not found.');
+
+    // The browser's own warning before the page is left.
+    const warns = () =>
+      bob.page.evaluate(() => {
+        const event = new Event('beforeunload', { cancelable: true });
+        window.dispatchEvent(event);
+        return event.defaultPrevented;
+      });
+    expect(await warns()).toBe(false);
+
+    await invite(page, bob.email);
+    await expect(removeButton(page, 'Bob')).toBeVisible();
+    await bob.page.getByRole('link', { name: 'My boards', exact: true }).click();
+    await bob.page.getByRole('link', { name: 'Work' }).click();
+    await expect(bob.page.getByLabel('List name')).toHaveValue('My list');
+    await expect(list(bob.page, 'To do').getByLabel('Card title')).toHaveValue('My card');
+    expect(await warns()).toBe(true);
+    expect(await logOutAsks(bob.page)).toEqual([question]);
+  });
+
+  test('that is gone does not make logout ask', async ({ page, browser }) => {
+    const bob = await sharedBoard(page, browser);
+    await bob.page.getByLabel('List name').fill('My list');
+    page.once('dialog', (dialog) => void dialog.accept());
+    await removeButton(page, 'Bob').click();
+    await expect(removeButton(page, 'Bob')).toHaveCount(0);
+    await bob.page.getByRole('button', { name: 'Add list' }).click();
+    await expect(bob.page.getByRole('alert')).toHaveText('Board not found.');
+
+    expect(await logOutAsks(bob.page)).toEqual([]);
+    await expect(bob.page.getByRole('heading', { name: 'Log in' })).toBeVisible();
+  });
+
+  test('is still warned about when the board only failed to load', async ({ page }) => {
+    await signUp(page);
+    await createBoard(page);
+    await page.getByLabel('List name').fill('My list');
+    await page.route('**/api/boards/*', (route) =>
+      route.fulfill({ status: 503, json: { error: 'The database is not available.' } }),
+    );
+    await page.getByRole('link', { name: 'My boards' }).click();
+    await page.getByRole('link', { name: 'Work' }).click();
+    await expect(page.getByRole('alert')).toContainText('The database is not available.');
+    expect(await logOutAsks(page)).toEqual([question]);
+  });
 });

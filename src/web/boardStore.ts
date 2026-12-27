@@ -48,46 +48,51 @@ export class BoardStore {
     });
   }
 
-  /** Removes the member, once everything this screen is still saving has been answered. */
+  /** Removes the member, once what this screen is saving at the time of asking has been answered. */
   async removeMember(member: User) {
     const { pending, errors } = this.removals.get();
     if (pending.includes(member.id)) return;
     const { [member.id]: _earlier, ...others } = errors;
     this.removals.set({ pending: [...pending, member.id], errors: others });
-    await this.saved();
+    await this.pendingSaves();
     // Logged out while waiting: the removal is not for whoever comes next.
     if (this.forgotten) return;
     let failure: RequestFailed | undefined;
     try {
-      await request('DELETE', `${this.path}/members/${member.id}`);
+      await this.contents.change('DELETE', `${this.path}/members/${member.id}`, undefined, (board) => ({
+        ...board,
+        members: board.members.filter((each) => each.id !== member.id),
+      }));
     } catch (error) {
       failure = error as RequestFailed;
     }
     if (this.forgotten) return;
     this.removals.set({ pending: this.removals.get().pending.filter((id) => id !== member.id) });
-    if (!failure) {
-      this.contents.update((board) => ({ ...board, members: board.members.filter((each) => each.id !== member.id) }));
-      return;
-    }
+    if (!failure) return;
     const message = failure.needsLogin
       ? `${member.name} was not removed, because you were not logged in. Try again.`
       : `Could not remove ${member.name}. ${failure.message}`;
     this.removals.set({ errors: { ...this.removals.get().errors, [member.id]: message } });
-    // An unanswered removal may have happened, so ask what is true.
-    if (!failure.needsLogin) void this.contents.load();
   }
 
-  /** Resolves when no move and nothing new is on its way to the server. */
-  private async saved() {
-    while (this.moves.get().unsaved.length > 0) {
-      await new Promise<void>((resolve) => {
-        const stop = this.moves.subscribe(() => {
-          stop();
-          resolve();
+  /**
+   * Resolves when the moves and other changes under way now have been answered. Those made later are
+   * not waited for.
+   */
+  private pendingSaves() {
+    // Moves are sent in order, so the last one is answered after the others.
+    const last = this.moves.get().unsaved.at(-1);
+    const moved = async () => {
+      while (last && this.moves.get().unsaved.includes(last)) {
+        await new Promise<void>((resolve) => {
+          const stop = this.moves.subscribe(() => {
+            stop();
+            resolve();
+          });
         });
-      });
-    }
-    await this.contents.settled();
+      }
+    };
+    return Promise.all([moved(), this.contents.pending()]);
   }
 
   move(move: Move) {

@@ -10,7 +10,12 @@ interface FormState {
   attempt?: { id: string; values: Record<string, string> };
 }
 
-export const forms = storesByKey(() => new Store<FormState>({ values: {}, saving: false, error: '' }));
+class Form extends Store<FormState> {
+  /** The user can no longer get to this form, to read its text or clear it. */
+  outOfReach = () => false;
+}
+
+export const forms = storesByKey(() => new Form({ values: {}, saving: false, error: '' }));
 
 /** A random UUID. `crypto.randomUUID` exists only on HTTPS and localhost. */
 function newId() {
@@ -24,15 +29,26 @@ function newId() {
 const sameValues = (a: Record<string, string>, b: Record<string, string>) =>
   Object.keys({ ...a, ...b }).every((name) => a[name] === b[name]);
 
+/** Text the user would miss. What is out of reach is kept, but nobody is asked about it. */
 export const hasUnsavedText = () =>
-  forms.all().some((form) => form.get().saving || Object.values(form.get().values).some((value) => value !== ''));
+  forms
+    .all()
+    .some(
+      (form) =>
+        !form.outOfReach() && (form.get().saving || Object.values(form.get().values).some((value) => value !== '')),
+    );
 
 /**
  * A form whose text is kept until it is saved: through failures, through typing during a save,
  * and through leaving the screen.
  */
-export function useForm(key: string, save: (values: Record<string, string>, id: string) => Promise<unknown>) {
+export function useForm(
+  key: string,
+  save: (values: Record<string, string>, id: string) => Promise<unknown>,
+  outOfReach = () => false,
+) {
   const form = forms.get(key);
+  form.outOfReach = outOfReach;
   const state = useStore(form);
 
   async function submit(event: FormEvent) {

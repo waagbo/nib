@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { RequestFailed, request } from './api.js';
+import { RequestFailed, request, type Method } from './api.js';
 import { useForm } from './forms.js';
 import { Store, storesByKey, useStore } from './store.js';
 
@@ -7,6 +7,8 @@ interface Loaded<T> {
   data?: T;
   loading: boolean;
   failure?: RequestFailed;
+  /** The server said it is not there for this user, and has not given it since. */
+  gone?: boolean;
 }
 
 /** Something read from the server, kept up to date with what the user saves. */
@@ -28,12 +30,12 @@ export class Resource<T> extends Store<Loaded<T>> {
       if (load !== this.latestLoad) return;
       // Something was saved while this was on its way, so it may be out of date.
       if (revision !== this.revision) return this.load();
-      this.set({ data, loading: false });
+      this.set({ data, loading: false, gone: false });
     } catch (error) {
       if (load !== this.latestLoad) return;
       const failure = error as RequestFailed;
       // What was here is no longer the user's to see.
-      this.set({ loading: false, failure, ...(failure.status === 404 && { data: undefined }) });
+      this.set({ loading: false, failure, ...(failure.status === 404 && { data: undefined, gone: true }) });
     }
   };
 
@@ -45,14 +47,15 @@ export class Resource<T> extends Store<Loaded<T>> {
   }
 
   /**
-   * Saves something new. A failed save may still have happened, and a refusal may mean that what is
+   * Sends a change: an addition, an edit or a removal. Every change goes through here, so that
+   * `pending` knows of it. A failed one may still have happened, and a refusal may mean that what is
    * shown is out of date (403, 404, 409), so then this reads again.
    */
-  save<R>(path: string, body: unknown, apply: (data: T, saved: R) => T) {
-    const saving = (async () => {
+  change<R>(method: Method, path: string, body: unknown, apply: (data: T, answer: R) => T) {
+    const sending = (async () => {
       try {
-        const saved = await request<R>('POST', path, body);
-        this.update((data) => apply(data, saved));
+        const answer = await request<R>(method, path, body);
+        this.update((data) => apply(data, answer));
       } catch (error) {
         const { status } = error as RequestFailed;
         const refused = status >= 400 && status < 500;
@@ -60,15 +63,15 @@ export class Resource<T> extends Store<Loaded<T>> {
         throw error;
       }
     })();
-    this.saving.add(saving);
-    const done = () => void this.saving.delete(saving);
-    saving.then(done, done);
-    return saving;
+    this.saving.add(sending);
+    const done = () => void this.saving.delete(sending);
+    sending.then(done, done);
+    return sending;
   }
 
-  /** Resolves when nothing is being saved, however the saves ended. */
-  async settled() {
-    while (this.saving.size) await Promise.allSettled(this.saving);
+  /** Resolves when the changes under way now have been answered, however they ended. */
+  async pending() {
+    await Promise.allSettled(this.saving);
   }
 }
 
@@ -82,7 +85,11 @@ export const withAdded = <T extends { id: string }>(all: T[], added: T) =>
 
 /** A form that adds something to what the resource holds. */
 export function useAddForm<T, R>(key: string, resource: Resource<T>, path: string, add: (data: T, added: R) => T) {
-  return useForm(key, (values, id) => resource.save<R>(path, { ...values, id }, add));
+  return useForm(
+    key,
+    (values, id) => resource.change<R>('POST', path, { ...values, id }, add),
+    () => !!resource.get().gone,
+  );
 }
 
 export function useResource<T>(resource: Resource<T>) {

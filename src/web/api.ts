@@ -10,6 +10,9 @@ export class RequestFailed extends Error {
   }
 }
 
+/** The requests that change something. */
+export type Method = 'POST' | 'PATCH' | 'DELETE';
+
 /** Longer than the server allows itself, so its own error arrives first. */
 const TIMEOUT_MS = 10_000;
 
@@ -28,7 +31,7 @@ export const requestsFor = (id: string | undefined) => void (userId = id);
 /** A new login: what was asked before it says nothing about it. */
 export const startNewLogin = () => void loginNumber++;
 
-export async function request<T>(method: 'GET' | 'POST' | 'DELETE', path: string, body?: unknown): Promise<T> {
+export async function request<T>(method: Method | 'GET', path: string, body?: unknown): Promise<T> {
   const abort = new AbortController();
   const timer = setTimeout(() => abort.abort(), TIMEOUT_MS);
   const askedInLogin = loginNumber;
