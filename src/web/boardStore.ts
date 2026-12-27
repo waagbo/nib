@@ -23,6 +23,13 @@ export function applyMove<B extends Pick<BoardContents, 'lists'>>(board: B, { ca
   };
 }
 
+/** Drops the errors about what is no longer there. */
+function prune(store: Store<{ errors: Record<string, string> }>, there: { id: string }[]) {
+  const { errors } = store.get();
+  const kept = Object.entries(errors).filter(([id]) => there.some((each) => each.id === id));
+  if (kept.length < Object.keys(errors).length) store.set({ errors: Object.fromEntries(kept) });
+}
+
 /**
  * Moves show at once and are sent one at a time, in the order made. When one fails, it and those
  * made after it are undone.
@@ -32,20 +39,55 @@ export class BoardStore {
   readonly moves = new Store<{ unsaved: Move[]; error: string }>({ unsaved: [], error: '' });
   /** Removals of members: those under way, and why one did not succeed. */
   readonly removals = new Store<{ pending: string[]; errors: Record<string, string> }>({ pending: [], errors: {} });
+  /** The card window: which card is open, and on which list it was when opened. */
+  readonly window = new Store<{ cardId?: string; listId?: string }>({});
+  /** Deletions of cards: those under way, and why one did not succeed. */
+  readonly deletions = new Store<{ pending: string[]; errors: Record<string, string> }>({ pending: [], errors: {} });
   private readonly path: string;
   private forgotten = false;
 
-  constructor(id: string) {
+  constructor(readonly id: string) {
     this.path = `/api/boards/${encodeURIComponent(id)}`;
     this.contents = new Resource<BoardContents>(this.path);
-    // An error about someone who turns out to be gone has nothing left to say.
+    // An error about someone or something that turns out to be gone has nothing left to say.
     this.contents.subscribe(() => {
-      const members = this.contents.get().data?.members;
-      if (!members) return;
-      const { errors } = this.removals.get();
-      const kept = Object.entries(errors).filter(([userId]) => members.some((member) => member.id === userId));
-      if (kept.length < Object.keys(errors).length) this.removals.set({ errors: Object.fromEntries(kept) });
+      const { data } = this.contents.get();
+      if (!data) return;
+      prune(this.removals, data.members);
+      prune(this.deletions, data.lists.flatMap((list) => list.cards));
     });
+  }
+
+  /** Deletes the card, once what this screen is saving at the time of asking has been answered. */
+  async deleteCard(cardId: string, title: string): Promise<boolean> {
+    const { pending, errors } = this.deletions.get();
+    if (pending.includes(cardId)) return false;
+    const { [cardId]: _earlier, ...others } = errors;
+    this.deletions.set({ pending: [...pending, cardId], errors: others });
+    await this.pendingSaves();
+    // Logged out while waiting: the deletion is not for whoever comes next.
+    if (this.forgotten) return false;
+    let failure: RequestFailed | undefined;
+    try {
+      await this.contents.change('DELETE', `/api/cards/${cardId}`, undefined, (board) => ({
+        ...board,
+        lists: board.lists.map((list) => ({
+          ...list,
+          cards: list.cards.filter((card) => card.id !== cardId).map((card, position) => ({ ...card, position })),
+        })),
+      }));
+    } catch (error) {
+      failure = error as RequestFailed;
+    }
+    if (this.forgotten) return false;
+    this.deletions.set({ pending: this.deletions.get().pending.filter((id) => id !== cardId) });
+    // Not found: someone has deleted it already, this user's earlier try perhaps.
+    if (!failure || failure.status === 404) return true;
+    const message = failure.needsLogin
+      ? `“${title}” was not deleted, because you were not logged in. Try again.`
+      : `Could not delete “${title}”. ${failure.message}`;
+    this.deletions.set({ errors: { ...this.deletions.get().errors, [cardId]: message } });
+    return false;
   }
 
   /** Removes the member, once what this screen is saving at the time of asking has been answered. */
@@ -132,6 +174,13 @@ export const boardStores = storesByKey(
   (board) => board.forget(),
 );
 
-/** Whether a move or a removal is still on its way. */
+/** Whether a move, a removal or a deletion is still on its way. */
 export const hasUnsavedChanges = () =>
-  boardStores.all().some((board) => board.moves.get().unsaved.length > 0 || board.removals.get().pending.length > 0);
+  boardStores
+    .all()
+    .some(
+      (board) =>
+        board.moves.get().unsaved.length > 0 ||
+        board.removals.get().pending.length > 0 ||
+        board.deletions.get().pending.length > 0,
+    );

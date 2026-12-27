@@ -4,12 +4,15 @@ import { useAddForm, useResource, withAdded } from '../resource.js';
 import { Link } from '../router.js';
 import { Failed, FormError, Loading } from '../states.js';
 import { useStore } from '../store.js';
+import { CardWindow } from './CardWindow.js';
 import { Lists } from './Lists.js';
 import { Members } from './Members.js';
 
 export function BoardScreen({ board }: { board: BoardStore }) {
   const { data, failure } = useResource(board.contents);
   const { unsaved, error } = useStore(board.moves);
+  const { cardId: openCard } = useStore(board.window);
+  const { errors: deletionErrors } = useStore(board.deletions);
 
   if (failure?.status === 404) {
     return (
@@ -29,10 +32,15 @@ export function BoardScreen({ board }: { board: BoardStore }) {
         <>
           <h1>{shown.name}</h1>
           {error && <p role="alert">{error}</p>}
+          {Object.entries(deletionErrors).map(
+            // The open window says its own.
+            ([cardId, message]) => cardId !== openCard && <FormError key={cardId} message={message} />,
+          )}
           <Members board={board} contents={shown} />
           {shown.lists.length === 0 && <p>No lists yet.</p>}
-          <Lists board={board} lists={shown.lists} />
+          <Lists board={board} lists={shown.lists} members={shown.members} />
           <NewList board={board} boardId={shown.id} />
+          {openCard && <CardWindow key={openCard} board={board} contents={shown} cardId={openCard} />}
         </>
       )}
     </>

@@ -44,3 +44,29 @@ button {
 .card.dragging {
   opacity: 0.4;
 }
+.card.overdue {
+  border: 2px solid #a00;
+}
+.overdue .due {
+  color: #a00;
+  font-weight: bold;
+}
+.unsaved {
+  color: #a00;
+}
+dialog {
+  box-sizing: border-box;
+  width: 32rem;
+  max-width: calc(100% - 1rem);
+}
+dialog label {
+  display: block;
+  margin-top: 0.5rem;
+}
+dialog :is(input, textarea, select) {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  margin-bottom: 0.5rem;
+  font: inherit;
+}

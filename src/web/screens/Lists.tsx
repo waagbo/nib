@@ -17,10 +17,13 @@ import {
 import { arrayMove, SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { useState } from 'react';
-import type { BoardContents, Card } from '../../shared/api.js';
+import type { BoardContents, Card, User } from '../../shared/api.js';
 import { applyMove, type BoardStore } from '../boardStore.js';
+import { cardDrafts, isChanged } from '../cardDrafts.js';
+import { showDate, useToday } from '../dates.js';
 import { useAddForm, withAdded } from '../resource.js';
 import { FormError } from '../states.js';
+import { useStore } from '../store.js';
 
 type ListsData = BoardContents['lists'];
 
@@ -40,13 +43,16 @@ const collisions: CollisionDetection = (args) => {
   return inList.length ? closestCenter({ ...args, droppableContainers: inList }) : under;
 };
 
-export function Lists({ board, lists }: { board: BoardStore; lists: ListsData }) {
+/** Space picks a card up. Enter opens it, and also drops one that is being moved. */
+const KEYS = { start: ['Space'], cancel: ['Escape'], end: ['Space', 'Enter'] };
+
+export function Lists({ board, lists, members }: { board: BoardStore; lists: ListsData; members: User[] }) {
   /** While dragging: the lists as they would be if the card were dropped now. */
   const [drag, setDrag] = useState<{ cardId: string; lists: ListsData }>();
   const sensors = useSensors(
     // A few pixels of travel first, so that a click stays a click.
     useSensor(MouseSensor, { activationConstraint: { distance: 5 } }),
-    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates, keyboardCodes: KEYS }),
   );
   const shown = drag?.lists ?? lists;
   const cards = shown.flatMap((list) => list.cards);
@@ -91,6 +97,10 @@ export function Lists({ board, lists }: { board: BoardStore; lists: ListsData })
       onDragEnd={dragEnd}
       onDragCancel={() => setDrag(undefined)}
       accessibility={{
+        screenReaderInstructions: {
+          draggable:
+            'Press Enter to open the card. To move it, press Space, use the arrow keys, and press Space again. Escape cancels.',
+        },
         announcements: {
           onDragStart: ({ active }) => `Picked up ${title(active.id)}.`,
           onDragOver: ({ active, over }) => (over ? `${title(active.id)} is over ${where(over.id)}.` : undefined),
@@ -101,7 +111,7 @@ export function Lists({ board, lists }: { board: BoardStore; lists: ListsData })
     >
       <div className="lists">
         {shown.map((list) => (
-          <BoardList key={list.id} board={board} list={list} />
+          <BoardList key={list.id} board={board} list={list} members={members} />
         ))}
       </div>
       <DragOverlay>{drag && <div className="card">{title(drag.cardId)}</div>}</DragOverlay>
@@ -109,7 +119,7 @@ export function Lists({ board, lists }: { board: BoardStore; lists: ListsData })
   );
 }
 
-function BoardList({ board, list }: { board: BoardStore; list: ListsData[number] }) {
+function BoardList({ board, list, members }: { board: BoardStore; list: ListsData[number]; members: User[] }) {
   const { setNodeRef } = useDroppable({
     id: list.id,
     data: { isList: true, cardIds: list.cards.map((card) => card.id) },
@@ -120,7 +130,12 @@ function BoardList({ board, list }: { board: BoardStore; list: ListsData[number]
       <SortableContext items={list.cards.map((card) => card.id)} strategy={verticalListSortingStrategy}>
         <ul className="cards">
           {list.cards.map((card) => (
-            <ListCard key={card.id} card={card} />
+            <ListCard
+              key={card.id}
+              card={card}
+              assignee={members.find((member) => member.id === card.assigneeId)?.name}
+              open={() => board.window.set({ cardId: card.id, listId: list.id })}
+            />
           ))}
         </ul>
       </SortableContext>
@@ -130,17 +145,35 @@ function BoardList({ board, list }: { board: BoardStore; list: ListsData[number]
   );
 }
 
-function ListCard({ card }: { card: Card }) {
+function ListCard({ card, assignee, open }: { card: Card; assignee?: string; open: () => void }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: card.id });
+  const today = useToday();
+  const draft = useStore(cardDrafts.get(card.id));
+  const overdue = card.dueDate !== null && card.dueDate < today;
   return (
     <li
       ref={setNodeRef}
-      className={isDragging ? 'card dragging' : 'card'}
+      className={['card', isDragging && 'dragging', overdue && 'overdue'].filter(Boolean).join(' ')}
       style={{ transform: CSS.Translate.toString(transform), transition }}
       {...attributes}
       {...listeners}
+      onClick={open}
+      onKeyDown={(event) => {
+        if (event.key !== 'Enter' || isDragging) return listeners?.onKeyDown?.(event);
+        // Or else the same key press reaches what gets the focus in the window.
+        event.preventDefault();
+        open();
+      }}
     >
       {card.title}
+      {card.dueDate && (
+        <div className="due">
+          {overdue ? 'Overdue: ' : 'Due '}
+          {showDate(card.dueDate)}
+        </div>
+      )}
+      {assignee && <div>{assignee}</div>}
+      {!draft.saving && isChanged(draft) && <div className="unsaved">Changes not saved</div>}
     </li>
   );
 }
