@@ -16,7 +16,7 @@ export function MyBoards() {
       {data && (
         <>
           {data.length === 0 && <p>You have no boards yet.</p>}
-          <ul>
+          <ul className="boards">
             {data.map((board) => (
               <li key={board.id}>
                 <Link to={`/boards/${board.id}`}>{board.name}</Link>

@@ -1,73 +1,236 @@
-/* Deliberately plain: the look and the phone layout are settled in slice 6. */
+/* A calm light look. Below 600 px is a phone: see also `phone.ts`. */
+:root {
+  color-scheme: light;
+  --ink: #1d2430;
+  --muted: #5b6472;
+  --surface: #fff;
+  --shade: #f1f3f6;
+  --line: #d5dae1;
+  --accent: #2457d6;
+  --danger: #b42318;
+  --radius: 0.5rem;
+}
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
 body {
   margin: 0;
-  padding: 1rem;
+  color: var(--ink);
+  background: var(--surface);
   font-family: system-ui, sans-serif;
+  line-height: 1.4;
   overflow-wrap: anywhere;
 }
+header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.5rem 1rem;
+  border-bottom: 1px solid var(--line);
+}
+header a {
+  margin-right: auto;
+  font-weight: 700;
+}
+header span {
+  min-width: 0;
+  color: var(--muted);
+}
+main {
+  padding: 0 1rem 1rem;
+}
+/* Log in and sign up: one narrow column in the middle. */
+main.entry {
+  max-width: 24rem;
+  margin: 0 auto;
+  padding-top: 2rem;
+}
+h1 {
+  margin: 1rem 0 0.5rem;
+  font-size: 1.5rem;
+}
+h2 {
+  margin: 0.25rem 0 0.5rem;
+  font-size: 1rem;
+}
+a {
+  color: var(--accent);
+}
+header a {
+  color: inherit;
+  text-decoration: none;
+}
 input,
+textarea,
+select,
 button {
-  font: inherit;
   max-width: 100%;
+  min-height: 2.5rem;
+  padding: 0.35rem 0.6rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  color: var(--ink);
+  background: var(--surface);
+  /* 16 px in a field, so that a phone does not zoom in on it. */
+  font: inherit;
 }
-[role='alert'] {
-  color: #a00;
+button {
+  padding-inline: 0.75rem;
+  font-size: 0.875rem;
+  cursor: pointer;
 }
-/* Room for a long word to break in, so that it does not widen the page. */
+button:disabled,
+button[aria-disabled='true'] {
+  opacity: 0.5;
+  cursor: default;
+}
+/* The button that saves what is in a form. */
+form button:not([type='button']) {
+  border-color: var(--accent);
+  color: #fff;
+  background: var(--accent);
+}
+form {
+  max-width: 24rem;
+}
+label input,
+dialog :is(input, textarea, select) {
+  display: block;
+  width: 100%;
+  margin: 0.25rem 0 0.5rem;
+}
+[role='alert'],
+.unsaved {
+  color: var(--danger);
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 0.5rem;
+}
+.boards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(16rem, 100%), 1fr));
+  gap: 0.75rem;
+  padding: 0;
+  list-style: none;
+}
+.boards a {
+  display: block;
+  padding: 1rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--shade);
+  font-weight: 600;
+  text-decoration: none;
+}
 .members {
   max-width: 100%;
+  margin: 1rem 0;
+}
+.members ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.25rem;
+  padding: 0;
+  list-style: none;
+}
+.members li {
+  min-width: 0;
+}
+.members li button {
+  margin-left: 0.5rem;
 }
 .lists {
   display: flex;
   align-items: flex-start;
-  gap: 1rem;
+  gap: 0.75rem;
+  margin: 1rem 0;
+  padding-bottom: 0.5rem;
   overflow-x: auto;
 }
 .list {
-  flex: 0 0 16rem;
+  flex: 0 0 18rem;
   min-width: 0;
-  padding: 0.5rem;
-  background: #eee;
+  padding: 0.75rem;
+  border-radius: 0.75rem;
+  background: var(--shade);
+}
+.list-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  margin-bottom: 0.75rem;
 }
 .cards {
-  list-style: none;
+  min-height: 2.5rem;
   margin: 0;
   padding: 0;
-  min-height: 2.5rem;
+  list-style: none;
 }
 .card {
   margin-bottom: 0.5rem;
-  padding: 0.5rem;
-  background: #fff;
-  border: 1px solid #bbb;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: 0 1px 2px #0002;
   cursor: grab;
+  /* A swipe scrolls; press-and-hold drags, without selecting text or opening a menu. */
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
 }
 .card.dragging {
   opacity: 0.4;
 }
 .card.overdue {
-  border: 2px solid #a00;
+  border-color: var(--danger);
+  border-left-width: 5px;
+}
+.due {
+  margin-top: 0.25rem;
+  color: var(--muted);
+  font-size: 0.8rem;
 }
 .overdue .due {
-  color: #a00;
+  color: var(--danger);
   font-weight: bold;
 }
-.unsaved {
-  color: #a00;
-}
 dialog {
-  box-sizing: border-box;
   width: 32rem;
   max-width: calc(100% - 1rem);
+  max-height: calc(100% - 1rem);
+  padding: 1rem;
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
+  color: var(--ink);
+}
+dialog::backdrop {
+  background: #1d243066;
+}
+dialog form {
+  max-width: none;
 }
 dialog label {
   display: block;
   margin-top: 0.5rem;
 }
-dialog :is(input, textarea, select) {
-  display: block;
-  box-sizing: border-box;
-  width: 100%;
-  margin-bottom: 0.5rem;
-  font: inherit;
+@media (max-width: 600px) {
+  .lists {
+    scroll-snap-type: x mandatory;
+  }
+  /* Most of the width, so that the edge of the next list shows. */
+  .list {
+    flex-basis: 85%;
+    scroll-snap-align: start;
+  }
+  .lists.dragging {
+    scroll-snap-type: none;
+  }
 }

@@ -9,7 +9,7 @@ export function SignUp() {
     startUserSession(await request<User>('POST', '/api/signup', { name, email, password }));
   });
   return (
-    <main>
+    <main className="entry">
       <h1>Sign up</h1>
       <form onSubmit={form.submit} noValidate>
         <p>

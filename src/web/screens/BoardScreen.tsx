@@ -1,3 +1,4 @@
+import { Fragment, type ReactNode } from 'react';
 import type { BoardContents, List } from '../../shared/api.js';
 import { applyListMove, applyMove, type BoardStore } from '../boardStore.js';
 import { draftsOfDeletedCards, isChanged, type cardDrafts } from '../cardDrafts.js';
@@ -5,6 +6,7 @@ import { formKeys, forms } from '../forms.js';
 import { giveUpRename, lostName, renames } from '../renames.js';
 import { useAddForm, useResource, withAdded } from '../resource.js';
 import { Link } from '../router.js';
+import { useOnPhone } from '../phone.js';
 import { Failed, FormError, Loading } from '../states.js';
 import { me } from '../session.js';
 import { useStore } from '../store.js';
@@ -25,6 +27,7 @@ export function BoardScreen({ board }: { board: BoardStore }) {
   const { pending: reordering, error: reorderError } = useStore(board.reorder);
   const userId = useStore(me).data?.id;
   const deleting = deletingBoard.length > 0;
+  const onPhone = useOnPhone();
   const deleteError = boardErrors[board.id] ?? '';
 
   if (failure?.status === 404) {
@@ -54,12 +57,14 @@ export function BoardScreen({ board }: { board: BoardStore }) {
       {shown && (
         <>
           <h1>{shown.name}</h1>
-          <Rename board={board} name={shown.name} disabled={deleting} />
-          {shown.ownerId === userId && (
-            <button type="button" disabled={deleting} onClick={() => deleteBoard(shown.name)}>
-              {deleting ? 'Deleting…' : 'Delete board'}
-            </button>
-          )}
+          <div className="actions">
+            <Rename board={board} name={shown.name} disabled={deleting} />
+            {shown.ownerId === userId && (
+              <button type="button" disabled={deleting} onClick={() => deleteBoard(shown.name)}>
+                {deleting ? 'Deleting…' : 'Delete board'}
+              </button>
+            )}
+          </div>
           <FormError message={deleteError} />
           {/* What is done to a board on its way out would be lost with it. */}
           <div inert={deleting}>
@@ -78,10 +83,15 @@ export function BoardScreen({ board }: { board: BoardStore }) {
                 <DeletedListNotice key={listId} board={board} listId={listId} name={name} />
               ))}
             <UnconfirmedRemovals store={board.listDeletions} there={shown.lists} />
-            <Members board={board} contents={shown} />
-            {shown.lists.length === 0 && <p>No lists yet.</p>}
-            <Lists board={board} lists={shown.lists} members={shown.members} />
-            <NewList board={board} boardId={shown.id} />
+            {inOrder(
+              onPhone,
+              <Members key="members" board={board} contents={shown} />,
+              <Fragment key="lists">
+                {shown.lists.length === 0 && <p>No lists yet.</p>}
+                <Lists board={board} lists={shown.lists} members={shown.members} />
+                <NewList board={board} boardId={shown.id} />
+              </Fragment>,
+            )}
           </div>
           {openCardId && <CardWindow key={openCardId} board={board} contents={shown} cardId={openCardId} />}
         </>
@@ -89,6 +99,13 @@ export function BoardScreen({ board }: { board: BoardStore }) {
     </>
   );
 }
+
+/**
+ * A phone shows the work first. The order changes on the page itself, not only in the look, so that
+ * reading and tabbing follow it. The keys let each part keep its state when the window is turned.
+ */
+const inOrder = (onPhone: boolean, members: ReactNode, lists: ReactNode) =>
+  onPhone ? [lists, members] : [members, lists];
 
 /** What was typed for a list that has been deleted, so that it is not lost without a word. */
 function DeletedListNotice({ board, listId, name }: { board: BoardStore; listId: string; name: string }) {

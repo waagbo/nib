@@ -9,7 +9,7 @@ export function Login({ ended }: { ended: boolean }) {
     startUserSession(await request<User>('POST', '/api/login', { email, password }));
   });
   return (
-    <main>
+    <main className="entry">
       <h1>Log in</h1>
       {ended && <p>Your session has ended. Log in again.</p>}
       <form onSubmit={form.submit} noValidate>

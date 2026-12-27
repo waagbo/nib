@@ -6,6 +6,7 @@ import {
   KeyboardSensor,
   MouseSensor,
   pointerWithin,
+  TouchSensor,
   useDroppable,
   useSensor,
   useSensors,
@@ -56,6 +57,8 @@ export function Lists({ board, lists, members }: { board: BoardStore; lists: Lis
   const sensors = useSensors(
     // A few pixels of travel first, so that a click stays a click.
     useSensor(MouseSensor, { activationConstraint: { distance: 5 } }),
+    // Press-and-hold, so that a swipe still scrolls and a tap still opens the card.
+    useSensor(TouchSensor, { activationConstraint: { delay: 250, tolerance: 5 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates, keyboardCodes: KEYS }),
   );
   const { pending: deleting } = useStore(board.listDeletions);
@@ -118,7 +121,8 @@ export function Lists({ board, lists, members }: { board: BoardStore; lists: Lis
         },
       }}
     >
-      <div className="lists">
+      {/* Snapping would pull back the scrolling that a drag to the edge does. */}
+      <div className={drag ? 'lists dragging' : 'lists'}>
         {shown.map((list, index) => (
           <BoardList
             key={list.id}
@@ -218,7 +222,7 @@ function ListControls({ board, list, index, last, deleting, cannotMove }: Omit<L
   }
 
   return (
-    <div>
+    <div className="list-controls">
       {mover('Move list left', '←', index - 1, index === 0)}
       {mover('Move list right', '→', index + 1, last)}
       <Rename board={board} listId={list.id} name={list.name} disabled={deleting} />
