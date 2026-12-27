@@ -1,7 +1,7 @@
 import pg from "pg";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { createClient, logIn, signUp, startApp, waitUntilReady, type Client } from "../support/app.js";
-import { createBoard, readLayout } from "../support/board.js";
+import { createBoard, invite, readLayout } from "../support/board.js";
 import { createDatabase } from "../support/database.js";
 import type { BoardDetails } from "../../src/shared/types.js";
 import { startProxy } from "../support/proxy.js";
@@ -476,5 +476,81 @@ describe.each([
     expect(response).toMatchObject({ status: 503, body: { maybeSaved: true } });
     await works(client);
     expect(await now(client, board)).toBe(after);
+  });
+});
+
+/** Membership changes that lose the database, before and after they save. */
+describe.each([
+  {
+    what: "an invite",
+    statement: "insert into board_members",
+    before: "Ada",
+    after: "Ada,Grace",
+    invited: false,
+    request: (boardId: number, _userId: number) => ["POST", `/api/boards/${boardId}/members`, { email: "grace@example.com" }],
+  },
+  {
+    what: "a removal",
+    // After the member is gone and before their cards are unassigned.
+    statement: "update cards set assignee_id",
+    before: "Ada,Grace",
+    after: "Ada",
+    invited: true,
+    request: (boardId: number, userId: number) => ["DELETE", `/api/boards/${boardId}/members/${userId}`, undefined],
+  },
+])("$what that loses the database", ({ statement, before, after, invited, request }) => {
+  async function arrange() {
+    const { client, board } = await setUp();
+    const grace = await server.client().post("/api/signup", { name: "Grace", email: "grace@example.com", password: "correct horse" });
+    if (invited) {
+      await invite(client, board.id, "grace@example.com");
+      await client.request("PATCH", `/api/cards/${board.cardIds.a}`, { assigneeId: grace.body.id });
+    }
+    const [method, path, body] = request(board.id, grace.body.id) as [string, string, unknown];
+    const send = () => client.request(method, path, body);
+    /** The members, with card a's assignee, so that half a removal would show. */
+    const now = async () => {
+      const details = (await client.get(`/api/boards/${board.id}`)).body as BoardDetails;
+      const assignee = details.lists[0]!.cards[0]!.assigneeId;
+      expect(assignee).toBe(invited && details.members.length === 2 ? grace.body.id : null);
+      return details.members.map((m) => m.name).join();
+    };
+    return { client, send, now };
+  }
+
+  test.each(["cut", "stall"] as const)("by %s: 503, nothing changed, and it works again", async (fault) => {
+    const { client, send, now } = await arrange();
+    proxy.on(statement, fault);
+
+    const response = await send();
+
+    expect(response).toMatchObject(unavailable);
+    expect(response.body).not.toHaveProperty("maybeSaved");
+    expect(proxy.sprung()).toBe(true);
+    await works(client);
+    expect(await now()).toBe(before);
+    await vi.waitFor(async () => expect((await send()).status).toBeLessThan(300), { timeout: 5000, interval: 200 });
+    expect(await now()).toBe(after);
+  });
+
+  test("down: 503, and nothing changed once it is back", async () => {
+    const { client, send, now } = await arrange();
+    await proxy.down();
+
+    expect(await send()).toMatchObject(unavailable);
+
+    await proxy.up();
+    await works(client);
+    expect(await now()).toBe(before);
+  });
+
+  test("with the reply to its commit lost: 503 that says it may have been saved", async () => {
+    const { client, send, now } = await arrange();
+    proxy.on("commit", "lose-reply", { after: statement });
+
+    expect(await send()).toMatchObject({ status: 503, body: { maybeSaved: true } });
+
+    await works(client);
+    expect(await now()).toBe(after);
   });
 });

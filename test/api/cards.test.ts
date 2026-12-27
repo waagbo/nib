@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { signUp, startApp, waitUntilReady, type Client } from "../support/app.js";
-import { addMember, createBoard, readLayout } from "../support/board.js";
+import { createBoard, invite, readLayout } from "../support/board.js";
 import { createDatabase } from "../support/database.js";
 
 let database: Awaited<ReturnType<typeof createDatabase>>;
@@ -8,6 +8,7 @@ let server: Awaited<ReturnType<typeof startApp>>;
 let owner: Client;
 let member: Client;
 let memberId: number;
+let memberEmail: string;
 let stranger: Client;
 let strangerId: number;
 
@@ -18,7 +19,7 @@ beforeAll(async () => {
   owner = server.client();
   await signUp(owner);
   member = server.client();
-  memberId = (await signUp(member, "Grace")).id;
+  ({ id: memberId, email: memberEmail } = await signUp(member, "Grace"));
   stranger = server.client();
   strangerId = (await signUp(stranger, "Eve")).id;
 });
@@ -30,7 +31,7 @@ afterAll(async () => {
 
 async function shared(lists: Record<string, string[]> = { "To do": ["a", "b", "c"], Done: ["d"] }) {
   const board = await createBoard(owner, lists);
-  await addMember(database.url, board.id, memberId);
+  await invite(owner, board.id, memberEmail);
   return board;
 }
 

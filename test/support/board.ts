@@ -1,4 +1,3 @@
-import pg from "pg";
 import { expect } from "vitest";
 import type { BoardDetails, Card } from "../../src/shared/types.js";
 import type { Client } from "./app.js";
@@ -29,10 +28,6 @@ export async function readLayout(client: Client, boardId: number) {
   return Object.fromEntries(board.lists.map((list) => [list.name, list.cards.map((card: Card) => card.title)]));
 }
 
-/** Makes a user a member. There is no request for this until invitations exist. */
-export async function addMember(databaseUrl: string, boardId: number, userId: number) {
-  const client = new pg.Client({ connectionString: databaseUrl });
-  await client.connect();
-  await client.query("INSERT INTO board_members (board_id, user_id) VALUES ($1, $2)", [boardId, userId]);
-  await client.end();
+export async function invite(owner: Client, boardId: number, email: string) {
+  expect((await owner.post(`/api/boards/${boardId}/members`, { email })).status).toBe(201);
 }

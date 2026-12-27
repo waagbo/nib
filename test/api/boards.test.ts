@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { signUp, startApp, waitUntilReady, type Client } from "../support/app.js";
-import { addMember, createBoard, readLayout } from "../support/board.js";
+import { createBoard, invite, readLayout } from "../support/board.js";
 import { createDatabase } from "../support/database.js";
 
 let database: Awaited<ReturnType<typeof createDatabase>>;
@@ -235,8 +235,8 @@ describe("moving a card", () => {
   test("shows the same order to every member", async () => {
     const board = await createBoard(ada, { "To do": ["a", "b"], Done: [] });
     const grace = server.client();
-    const { id } = await signUp(grace, "Grace");
-    await addMember(database.url, board.id, id);
+    const { email } = await signUp(grace, "Grace");
+    await invite(ada, board.id, email);
 
     await grace.post(`/api/cards/${board.cardIds.b}/move`, { listId: board.listIds["To do"], position: 0 });
     await ada.post(`/api/cards/${board.cardIds.a}/move`, { listId: board.listIds.Done, position: 0 });

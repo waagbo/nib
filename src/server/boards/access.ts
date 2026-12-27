@@ -13,6 +13,13 @@ const boardOf: Record<Item, string> = {
 const notFound = (item: Item) =>
   new HttpError(404, `${item[0]!.toUpperCase()}${item.slice(1)} not found`);
 
+/** The id that a part of a path stands for, or `undefined` when none can have it. */
+export function parseId(param: string): number | undefined {
+  const id = /^[1-9]\d{0,9}$/.test(param) ? Number(param) : undefined;
+  // The largest id that an integer column holds.
+  return id !== undefined && id <= 2_147_483_647 ? id : undefined;
+}
+
 /**
  * The one place that decides who reaches a board. It gives the id of the board
  * that holds the item, and answers 404 alike for "no such thing" and "not yours".
@@ -28,9 +35,8 @@ export async function requireMember(
   param: string,
   { lock = false, owner = false } = {},
 ): Promise<number> {
-  const id = /^[1-9]\d{0,9}$/.test(param) ? Number(param) : undefined;
-  // The largest id that an integer column holds.
-  if (id === undefined || id > 2_147_483_647) throw notFound(item);
+  const id = parseId(param);
+  if (id === undefined) throw notFound(item);
   const find = () =>
     db.query<{ id: number; ownerId: number }>(
       `SELECT b.id, b.owner_id AS "ownerId" FROM boards b

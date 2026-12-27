@@ -30,7 +30,7 @@ interface Account {
 type LoginPause = ReturnType<typeof createLoginPause>;
 
 // The longest possible address, which the unique index can also hold.
-const email = { ...text, maxLength: 320 };
+export const email = { ...text, maxLength: 320 };
 
 export function accountRoutes(app: FastifyInstance, database: Database, pause: LoginPause): void {
   app.post<{ Body: SignUp }>(

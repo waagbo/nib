@@ -11,6 +11,7 @@ import { renewSessionCookie } from "./accounts/sessions.js";
 import { boardRoutes } from "./boards/boards.js";
 import { cardRoutes } from "./boards/cards.js";
 import { listRoutes } from "./boards/lists.js";
+import { memberRoutes } from "./boards/members.js";
 import { createDatabase } from "./db.js";
 import { DatabaseUnavailable, HttpError } from "./errors.js";
 import { migrate } from "./migrate.js";
@@ -122,6 +123,7 @@ export async function createApp({
   boardRoutes(app, database);
   listRoutes(app, database);
   cardRoutes(app, database);
+  memberRoutes(app, database);
 
   const hasWeb = existsSync(webRoot);
   if (hasWeb) await app.register(staticFiles, { root: webRoot });
