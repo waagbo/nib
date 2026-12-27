@@ -1,4 +1,5 @@
 import type { FastifyInstance } from "fastify";
+import { assigneeNotMember } from "../../shared/errors.js";
 import type { Card, MoveCardBody } from "../../shared/types.js";
 import { requireSession } from "../accounts/sessions.js";
 import { cardColumns } from "../columns.js";
@@ -115,7 +116,7 @@ async function requireAssignee(db: Queryable, boardId: number, userId: number): 
     "SELECT 1 FROM board_members WHERE board_id = $1 AND user_id = $2",
     [boardId, userId],
   );
-  if (!member.rowCount) throw new HttpError(400, "assigneeId is not a member of this board");
+  if (!member.rowCount) throw new HttpError(400, assigneeNotMember);
 }
 
 /** Call with the board locked. */

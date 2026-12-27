@@ -11,7 +11,7 @@ export function useSavedOutcome<Result>(
   useEffect(() => {
     if (!outcome || outcome.number <= seen.current) return;
     seen.current = outcome.number;
-    if (outcome.maybeSaved) onUnsure();
+    if (outcome.reload) onUnsure();
     else onSaved(outcome.result as Result);
   }, [outcome, onSaved, onUnsure]);
 }

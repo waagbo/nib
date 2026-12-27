@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import { AddForm } from "../AddForm.js";
 import { hasTyped } from "../drafts.js";
 import { RenamableTitle } from "../RenamableTitle.js";
+import { memberLabel } from "../memberLabel.js";
 import { Link } from "../router.js";
 import { Failed, Loading, Notice } from "../status.js";
 import { CardWindow } from "./CardWindow.js";
@@ -103,9 +104,10 @@ export function BoardScreen({ id, userId }: { id: number; userId: number }) {
                 owned={board.ownerId === userId}
                 removing={pending.flatMap((change) => (change.kind === "removeMember" ? [change.userId] : []))}
                 onInvited={state.addMember}
-                onRemove={({ id: userId, name, email }) => {
+                onRemove={(member) => {
+                  const { id: memberId, name, email } = member;
                   if (confirm(`Remove ${name} (${email}) from this board? Their cards on it become unassigned.`)) {
-                    send({ kind: "removeMember", userId, name });
+                    send({ kind: "removeMember", userId: memberId, name: memberLabel(member, board.members) });
                   }
                 }}
                 onUnsure={reload}

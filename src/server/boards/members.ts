@@ -1,4 +1,5 @@
 import type { FastifyInstance } from "fastify";
+import { memberNotFound } from "../../shared/errors.js";
 import type { User } from "../../shared/types.js";
 import { email } from "../accounts/routes.js";
 import { requireSession } from "../accounts/sessions.js";
@@ -44,12 +45,12 @@ export function memberRoutes(app: FastifyInstance, database: Database): void {
         const userId = parseId(request.params.userId);
         // The one who asks is the owner.
         if (userId === request.user.id) throw new HttpError(400, "The owner cannot be removed");
-        if (userId === undefined) throw new HttpError(404, "Member not found");
+        if (userId === undefined) throw new HttpError(404, memberNotFound);
         const removed = await db.query("DELETE FROM board_members WHERE board_id = $1 AND user_id = $2", [
           boardId,
           userId,
         ]);
-        if (!removed.rowCount) throw new HttpError(404, "Member not found");
+        if (!removed.rowCount) throw new HttpError(404, memberNotFound);
         await db.query(
           `UPDATE cards SET assignee_id = NULL
            WHERE assignee_id = $2 AND list_id IN (SELECT id FROM lists WHERE board_id = $1)`,

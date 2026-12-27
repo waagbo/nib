@@ -130,7 +130,7 @@ export function CardWindow({ boardId, members, shut, deleting, onDelete }: Props
             disabled={locked}
             onChange={(event) => {
               const member = members.find((m) => String(m.id) === event.target.value);
-              edit(boardId, "assigneeId", event.target.value, member?.name);
+              edit(boardId, "assigneeId", event.target.value, member && memberLabel(member, members));
             }}
           >
             <option value="">No one</option>
@@ -142,7 +142,7 @@ export function CardWindow({ boardId, members, shut, deleting, onDelete }: Props
             {/* Removed since they were picked: shown, so that the window says what Save would send. */}
             {values.assigneeId && !members.some((member) => String(member.id) === values.assigneeId) && (
               <option value={values.assigneeId} disabled>
-                {editing.chosen} (no longer a member)
+                {editing.chosenName} (no longer a member)
               </option>
             )}
           </select>

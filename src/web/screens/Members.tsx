@@ -1,5 +1,6 @@
 import type { User } from "../../shared/types.js";
 import { AddForm } from "../AddForm.js";
+import { memberLabel } from "../memberLabel.js";
 
 interface Props {
   boardId: number;
@@ -28,7 +29,7 @@ export function Members({ boardId, members, ownerId, owned, removing, onInvited,
             {removing.includes(member.id) && <span role="status">Removing…</span>}
             {owned && member.id !== ownerId && (
               <button
-                aria-label={`Remove ${member.name}`}
+                aria-label={`Remove ${memberLabel(member, members)}`}
                 disabled={removing.includes(member.id)}
                 onClick={() => onRemove(member)}
               >

@@ -1,3 +1,4 @@
+import { assigneeNotMember } from "../shared/errors.js";
 import type { Card } from "../shared/types.js";
 import { api, type ApiError } from "./api.js";
 import { saveFailed, type Scope } from "./drafts.js";
@@ -26,9 +27,9 @@ export interface Editing {
   /** The fields typed in. The others follow the card. */
   edits: Partial<Fields>;
   /** The name of the member picked as assignee, who may be removed before the save. */
-  chosen?: string;
+  chosenName?: string;
   /** The member whom the save under way gives the card to. */
-  assigns?: number;
+  assigningId?: number;
   saving: boolean;
   error: string;
   /** The card turned out to be deleted. */
@@ -106,13 +107,13 @@ export function noteDate(boardId: number, partly: boolean, changedValue: boolean
   if (next !== partDate) boards.update(boardId, { partDate: next });
 }
 
-export function edit(boardId: number, field: keyof Fields, value: string, chosen?: string) {
+export function edit(boardId: number, field: keyof Fields, value: string, chosenName?: string) {
   const { card, edits, saving } = editingOf(boardId);
   const next = { ...edits, [field]: value };
   // Typed back to what it was: it follows the card again. Not during a save,
   // which is about to change what "what it was" means.
   if (!saving && value === fieldsOf(card!)[field]) delete next[field];
-  boards.update(boardId, { edits: next, ...(field === "assigneeId" && { chosen }) });
+  boards.update(boardId, { edits: next, ...(field === "assigneeId" && { chosenName }) });
 }
 
 export const refuse = (boardId: number, error: string) => boards.update(boardId, { error });
@@ -132,7 +133,7 @@ function lose(boardId: number) {
   const editing = editingOf(boardId);
   const { assigneeId, ...texts } = changed(editing);
   const typed = Object.values(texts).filter((value) => value.trim() !== "");
-  if (assigneeId !== undefined) typed.push(`assigned to ${assigneeId ? editing.chosen : "no one"}`);
+  if (assigneeId !== undefined) typed.push(`assigned to ${assigneeId ? editing.chosenName : "no one"}`);
   if (editing.partDate) typed.push("part of a due date");
   closeCard(boardId);
   if (typed.length > 0) reportGone(boardId, noLongerExists(`The card "${editing.card!.title}"`, typed));
@@ -145,8 +146,8 @@ export function loseCardsOfDeletedBoards(isDeleted: (boardId: number) => boolean
   }
 }
 
-export const scopeOfCard = (boardId: number, { id, listId, title }: Card, assigns?: number): Scope => ({
-  assigns,
+export const scopeOfCard = (boardId: number, { id, listId, title }: Card, assigningId?: number): Scope => ({
+  assigningId,
   boardId,
   listId,
   cardId: id,
@@ -157,8 +158,8 @@ export const scopeOfCard = (boardId: number, { id, listId, title }: Card, assign
 export const cardSettled = (filter: (scope: Scope) => boolean) =>
   boards.until(() =>
     boards.keys().every((id) => {
-      const { card, saving, assigns } = editingOf(id);
-      return !saving || !filter(scopeOfCard(id, card!, assigns));
+      const { card, saving, assigningId } = editingOf(id);
+      return !saving || !filter(scopeOfCard(id, card!, assigningId));
     }),
   );
 
@@ -198,11 +199,11 @@ export async function saveCard(boardId: number) {
     ...(dueDate !== undefined && { dueDate: dueDate || null }),
     ...(assigneeId !== undefined && { assigneeId: assigneeId ? Number(assigneeId) : null }),
   };
-  const assigns = body.assigneeId ?? undefined;
+  const assigningId = body.assigneeId ?? undefined;
   // A part that was lost has been said, and Save goes on without it.
   if (Object.keys(body).length === 0) return closeCard(boardId);
   const request = {};
-  boards.update(boardId, { saving: true, error: "", request, assigns, partDate: undefined, failedElsewhere: false });
+  boards.update(boardId, { saving: true, error: "", request, assigningId, partDate: undefined, failedElsewhere: false });
   try {
     const saved = await api<Card>("PATCH", `/api/cards/${card.id}`, body);
     if (editingOf(boardId).request !== request) return;
@@ -226,12 +227,12 @@ export async function saveCard(boardId: number) {
       reportGone(boardId);
     } else {
       // Before the state changes, which may let a waiting deletion go ahead.
-      saveFailed(scopeOfCard(boardId, card, assigns), maybeSaved);
+      saveFailed(scopeOfCard(boardId, card, assigningId), maybeSaved);
       // The one refusal that the user can bring about: the assignee was removed meanwhile.
-      const removed = status === 400 && assigns !== undefined && message === "assigneeId is not a member of this board";
+      const removed = status === 400 && assigningId !== undefined && message === assigneeNotMember;
       boards.update(boardId, {
         saving: false,
-        error: saveFailure(removed ? `${editing.chosen} is no longer a member of this board.` : message, maybeSaved),
+        error: saveFailure(removed ? `${editing.chosenName} is no longer a member of this board.` : message, maybeSaved),
         failedElsewhere,
       });
       // To show what there is now.

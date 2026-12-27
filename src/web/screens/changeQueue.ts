@@ -4,7 +4,8 @@ import { discard, onSaveFailed, settled, type Scope } from "../drafts.js";
 import { createKeyedStore } from "../keyedStore.js";
 import { reportGone } from "../lost.js";
 import { holdUnsaved } from "../unsaved.js";
-import type { MoveCardBody } from "../../shared/types.js";
+import { memberNotFound } from "../../shared/errors.js";
+import type { BoardDetails, MoveCardBody } from "../../shared/types.js";
 import type { Change } from "./changes.js";
 
 /**
@@ -106,7 +107,7 @@ export function sendChange(boardId: number, change: Change) {
 /** The saves and the text that a removal would undo or take with it. */
 export const scopeOf = (boardId: number, change: Change) => (scope: Scope) =>
   scope.boardId === boardId &&
-  (change.kind !== "removeMember" || scope.assigns === change.userId) &&
+  (change.kind !== "removeMember" || scope.assigningId === change.userId) &&
   (change.kind !== "deleteList" || scope.listId === change.listId) &&
   (change.kind !== "deleteCard" || scope.cardId === change.cardId);
 
@@ -152,9 +153,25 @@ async function send(boardId: number) {
         await cardSettled(scopeOf(boardId, change));
         if (changesOf(boardId).pending[0] !== change) continue;
         const why = blocked.get(change);
+        if (why && change.kind === "removeMember") {
+          // They may have been removed elsewhere, which may be why the save failed.
+          const still = await isMember(boardId, change.userId);
+          if (changesOf(boardId).pending[0] !== change) continue;
+          if (still !== true) {
+            const state = why === "failed" ? "was not saved" : "may have been saved";
+            fail(
+              boardId,
+              change,
+              still === false
+                ? wasAlready(change)
+                : `Did not send the removal of ${subject(change)}, because a change there ${state}.`,
+            );
+            continue;
+          }
+        }
         if (why) {
           const state = why === "failed" ? "was not saved" : "may have been saved";
-          fail(boardId, change, `Did not ${verb(change)} ${subject(change)}, because a change there ${state}.`);
+          fail(boardId, change, `Did not ${words(change).verb} ${subject(change)}, because a change there ${state}.`);
           continue;
         }
         sent.add(change);
@@ -172,12 +189,11 @@ async function send(boardId: number) {
       const { status } = failure as ApiError;
       // Removed from the board, or it was deleted: the server says the same.
       const board = status === 404 ? await statusOfBoard(boardId) : undefined;
-      const shut = board === 404;
       if (changesOf(boardId).pending[0] !== change) continue;
       // The later moves were placed as if this one had worked, so they go too.
       // Nothing depends on a deletion.
       const dropped = isRemoval(change) ? [] : changesOf(boardId).pending.slice(1);
-      fail(boardId, change, describe(failure as ApiError, change, dropped, shut), dropped.length);
+      fail(boardId, change, describe(failure as ApiError, change, dropped, board), dropped.length);
       if (status === 404) {
         // It was to go anyway. Not on a board that is shut to the user, who may want the text.
         if (change.kind === "deleteCard" && board === 200) closeDeleted(boardId, change);
@@ -195,8 +211,19 @@ const statusOfBoard = (boardId: number) =>
     (failure: ApiError) => failure.status,
   );
 
-const verb = (change: Change) =>
-  change.kind === "removeMember" ? "remove" : isRemoval(change) ? "delete" : "move";
+/** Whether they are still on the board, or `undefined` when it cannot be told. */
+const isMember = (boardId: number, userId: number) =>
+  api<BoardDetails>("GET", `/api/boards/${boardId}`).then(
+    (board) => board.members.some((member) => member.id === userId),
+    () => undefined,
+  );
+
+/** How a message says what a change does. */
+function words({ kind }: Change) {
+  if (kind === "card" || kind === "list") return { verb: "move", past: "moved", gerund: "moving" };
+  if (kind === "removeMember") return { verb: "remove", past: "removed", gerund: "removing" };
+  return { verb: "delete", past: "deleted", gerund: "deleting" };
+}
 
 /** Takes the first change, and as many after it as depended on it, off the queue. */
 function fail(boardId: number, change: Change, message: string, dependents = 0) {
@@ -209,6 +236,11 @@ function fail(boardId: number, change: Change, message: string, dependents = 0) 
       forMyBoards || pending.slice(0, 1 + dependents).some(toldOnMyBoards),
   });
 }
+
+const wasAlready = (change: Change) => {
+  const what = subject(change);
+  return `${what[0]!.toUpperCase()}${what.slice(1)} was already ${words(change).past}.`;
+};
 
 /** The thing that a change is about, as a message names it. */
 function subject(change: Change) {
@@ -230,24 +262,29 @@ function describe(
   { status, message, maybeSaved }: Pick<ApiError, "status" | "message" | "maybeSaved">,
   failed: Change,
   dropped: Change[],
-  shut = false,
+  /** What asking for the board gave after a 404. */
+  board?: number,
 ) {
   const what = subject(failed);
   const sentence = what[0]!.toUpperCase() + what.slice(1);
   let first: string;
-  if (shut) first = `Could not ${verb(failed)} ${what}, because you can no longer see its board.`;
+  const { verb, past } = words(failed);
+  // The server checks who asks first, so this answer is only given about a member.
+  const gone = status === 404 && message === memberNotFound;
+  if (board === 404) first = `Could not ${verb} ${what}, because you can no longer see its board.`;
+  // Without the board, a 404 does not tell what is missing, or why.
+  else if (status === 404 && board !== 200 && !gone) first = `Could not ${verb} ${what}. ${message}.`;
   else if (isRemoval(failed)) {
-    const done = `${verb(failed)}d`;
-    if (maybeSaved) first = `${sentence} may or may not have been ${done}. ${message}`;
-    // Of a member, the server may also say that the board is not there.
-    else if (status === 404) first = `${sentence} was already ${done}.`;
-    else first = `Could not ${verb(failed)} ${what}. ${message}`;
+    if (maybeSaved) first = `${sentence} may or may not have been ${past}. ${message}`;
+    // Of a member, the answer may also be that the board is not there.
+    else if (status === 404 && (failed.kind !== "removeMember" || gone)) first = wasAlready(failed);
+    else first = `Could not ${verb} ${what}. ${message}`;
   } else if (maybeSaved) first = `The move of ${what} may or may not have been saved. ${message}`;
   else if (status === 404 || status === 400) first = `Could not move ${what}, because something there was deleted.`;
   else first = `Could not move ${what}, so it is back where it was. ${message}`;
   if (dropped.length === 0) return first;
   const names = dropped.map((change) =>
-    isRemoval(change) ? `${verb(change).slice(0, -1)}ing ${subject(change)}` : subject(change),
+    isRemoval(change) ? `${words(change).gerund} ${subject(change)}` : subject(change),
   );
   const moves = dropped.filter((change) => !isRemoval(change));
   // After an unknown outcome, only the reload tells where things are.

@@ -12,7 +12,7 @@ export interface Scope {
   /** Set for the text of the card window. */
   cardId?: number;
   /** The member whom the save under way gives the card to. */
-  assigns?: number;
+  assigningId?: number;
   /** Such as `The list "Done"`, to name it once it is gone. */
   what: string;
 }
@@ -34,9 +34,9 @@ export interface Draft {
   request?: object;
   /**
    * The last save that the screen has to act on, numbered so that it sees each
-   * once: what was saved, or that nothing says whether it was.
+   * once: what was saved, or that what it shows may be out of date.
    */
-  outcome?: { number: number; maybeSaved: boolean; result?: unknown };
+  outcome?: { number: number; reload: boolean; result?: unknown };
 }
 
 const drafts = createKeyedStore<string, Draft>({ value: "", saving: false, error: "" });
@@ -112,7 +112,7 @@ export function useDraft(key: string, save: (value: string) => Promise<unknown>,
         value: unchanged ? "" : current,
         // A rename is over, unless more was typed.
         original: original === undefined || unchanged ? undefined : value.trim(),
-        outcome: { number, maybeSaved: false, result },
+        outcome: { number, reload: false, result },
       });
       if (drafts.get(key).gone) lose(key);
     } catch (failure) {
@@ -124,7 +124,8 @@ export function useDraft(key: string, save: (value: string) => Promise<unknown>,
       drafts.update(key, {
         saving: false,
         error: saveFailure(message, maybeSaved),
-        ...(maybeSaved && { outcome: { number, maybeSaved } }),
+        // Nothing says whether it was saved, or it is there already, which the screen does not show yet.
+        ...((maybeSaved || status === 409) && { outcome: { number, reload: true } }),
       });
     }
   }

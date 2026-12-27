@@ -125,6 +125,40 @@ test.describe("the members of a board", () => {
     await grace.close();
   });
 
+  test("an invite of one who is a member already shows them", async ({ page, browser }) => {
+    const id = await openBoard(page, start);
+    const grace = await otherUser(browser);
+    // Behind the page's back, as from another tab.
+    await invite(page, id, grace.email);
+    await expect(memberRows(page)).toHaveCount(1);
+
+    await inviteInput(page).fill(grace.email);
+    await inviteButton(page).click();
+
+    await expect(members(page).getByRole("alert")).toContainText("already a member");
+    await expect(memberRows(page)).toHaveCount(2);
+    await grace.close();
+  });
+
+  test("a board deletion that waits for an invite is not carried out when the invite fails", async ({ page }) => {
+    await openBoard(page, start);
+    const invites = await hold(page, "**/members", "POST");
+    const deletes = sent(page, "DELETE");
+    await inviteInput(page).fill("nobody@example.com");
+    await inviteButton(page).click();
+    const post = await invites.next();
+    dialogs(page);
+    await page.getByRole("button", { name: "Delete board" }).click();
+
+    await post.continue();
+
+    await expect(page.getByRole("alert").filter({ hasText: "Did not delete" })).toContainText(
+      'Did not delete the board "Project", because a change there was not saved.',
+    );
+    await expect(inviteInput(page)).toHaveValue("nobody@example.com");
+    expect(deletes).toEqual([]);
+  });
+
   test("an invite under way cannot be sent twice, and its text counts as unsaved", async ({ page, browser }) => {
     const id = await openBoard(page, start);
     const grace = await otherUser(browser);
@@ -235,6 +269,23 @@ test.describe("assigning a card", () => {
 });
 
 test.describe("removing a member", () => {
+  test("who shares a name is told apart by email, on the button and in messages", async ({ page, browser }) => {
+    const { id, grace } = await shared(page, browser);
+    const namesake = await otherUser(browser);
+    await invite(page, id, namesake.email);
+    await returnToTab(page);
+    await expect(memberRows(page)).toHaveCount(3);
+    await page.route("**/members/*", (route) => route.fulfill(unavailable));
+    dialogs(page);
+
+    await remove(page, `Grace (${namesake.email})`).click();
+
+    await expect(page.getByRole("alert")).toContainText(`Could not remove the member "Grace (${namesake.email})".`);
+    await expect(remove(page, `Grace (${grace.email})`)).toBeVisible();
+    await grace.close();
+    await namesake.close();
+  });
+
   test("asks first, then removes them and unassigns their cards", async ({ page, browser }) => {
     const { grace } = await shared(page, browser);
     await page.request.patch(`/api/cards/${(await onServer(page, "one")).id}`, { data: { assigneeId: grace.id } });
@@ -382,6 +433,107 @@ test.describe("removing a member", () => {
     await grace.close();
   });
 
+  /** From now on, asking for the board fails. */
+  const boardCannotBeRead = (page: Page, id: number) =>
+    page.route(`**/api/boards/${id}`, (route) =>
+      route.request().method() === "GET" ? route.fulfill(unavailable) : route.fallback(),
+    );
+  const said = (page: Page, text: string) => page.getByRole("alert").filter({ hasText: text });
+
+  test("of one already removed is known as such, also when the board cannot be read", async ({ page, browser }) => {
+    const { id, grace } = await shared(page, browser);
+    await page.request.delete(`/api/boards/${id}/members/${grace.id}`);
+    await boardCannotBeRead(page, id);
+    dialogs(page);
+
+    await remove(page, "Grace").click();
+
+    await expect(said(page, "Grace")).toContainText('The member "Grace" was already removed.');
+    await grace.close();
+  });
+
+  test("answered 404 for a board that then cannot be read, says only that", async ({ page, browser }) => {
+    const { id, grace } = await shared(page, browser);
+    await page.request.delete(`/api/boards/${id}`);
+    await boardCannotBeRead(page, id);
+    dialogs(page);
+
+    await remove(page, "Grace").click();
+
+    await expect(said(page, "Could not remove")).toContainText('Could not remove the member "Grace". Board not found.');
+    await expect(page.getByRole("main")).not.toContainText("already removed");
+    await grace.close();
+  });
+
+  test("a move answered 404, on a board that then cannot be read, claims no deletion", async ({ page, browser }) => {
+    const { id, grace } = await shared(page, browser);
+    await page.request.delete(`/api/cards/${(await onServer(page, "two")).id}`);
+    await boardCannotBeRead(page, id);
+
+    await drag(page, handle(page, "two"), list(page, "Doing"));
+
+    await expect(said(page, "Could not move")).toContainText('Could not move "two". Card not found.');
+    await expect(page.getByRole("main")).not.toContainText("was deleted");
+    await grace.close();
+  });
+
+  for (const [how, readable, told] of [
+    ["is said to be removed already", true, 'The member "Grace" was already removed.'],
+    ["is only said not to be sent, when the board cannot be read", false, 'Did not send the removal of the member "Grace", because a change there was not saved.'],
+  ] as const) {
+    test(`of one removed elsewhere, stopped by the save that assigns them, ${how}`, async ({ page, browser }) => {
+      const { id, grace, move, save, deletes } = await busy(page, browser);
+      await page.request.delete(`/api/boards/${id}/members/${grace.id}`);
+      // Refused by the server: they are no longer a member.
+      await save.continue();
+      await expect(dialog(page).getByRole("alert")).toContainText("no longer a member");
+      if (!readable) await boardCannotBeRead(page, id);
+
+      await move.continue();
+
+      await expect(said(page, "Grace").filter({ hasText: "removal" }).or(said(page, "already removed"))).toContainText(told);
+      await expect(page.getByRole("main")).not.toContainText("Did not remove");
+      expect(deletes).toEqual([]);
+      await grace.close();
+    });
+  }
+
+  // Only a save that gives the member a card stands in the way of their removal.
+  for (const [what, change] of [
+    ["of a title", (page: Page) => dialog(page).getByLabel("Title", { exact: true }).fill("renamed")],
+    ["that assigns another", (page: Page) => assignee(page).selectOption({ label: "Ada" })],
+  ] as const) {
+    for (const how of ["is under way", "fails"] as const) {
+      test(`is carried out while a save ${what} ${how}`, async ({ page, browser }) => {
+        const { grace } = await shared(page, browser);
+        await page.clock.install();
+        const moves = await hold(page, "**/move", "POST");
+        const patches = await hold(page, "**/api/cards/*", "PATCH");
+        const deletes = sent(page, "DELETE");
+        await drag(page, handle(page, "two"), list(page, "Doing"));
+        const move = await moves.next();
+        await afterDrag(page);
+        dialogs(page);
+        await remove(page, "Grace").click();
+        await open(page, "one");
+        await change(page);
+        await button(page, "Save").click();
+        const save = await patches.next();
+        if (how === "fails") {
+          await save.fulfill(unavailable);
+          await expect(dialog(page).getByRole("alert")).toBeVisible();
+        }
+
+        await move.continue();
+
+        await expect(memberRows(page)).toHaveCount(1);
+        expect(deletes).toHaveLength(1);
+        await expect(page.getByRole("main")).not.toContainText("Did not");
+        await grace.close();
+      });
+    }
+  }
+
   test("that waits asks before logout, and is then not sent", async ({ page, browser }) => {
     const { grace } = await shared(page, browser);
     await page.clock.install();
@@ -510,6 +662,21 @@ test.describe("a removed user's open screen", () => {
     await expect(other.getByRole("alert")).toContainText('"long thought", "assigned to Ada"');
     await grace.close();
   });
+});
+
+test("a removal of the assignee that was typed for a board now gone is quoted", async ({ page, browser }) => {
+  const { id, grace } = await shared(page, browser);
+  await page.request.patch(`/api/cards/${(await onServer(page, "one")).id}`, { data: { assigneeId: grace.id } });
+  await page.reload();
+  await open(page, "one");
+  await assignee(page).selectOption({ label: "No one" });
+  await toMyBoards(page);
+  await page.request.delete(`/api/boards/${id}`);
+
+  await returnToTab(page);
+
+  await expect(page.getByRole("alert")).toContainText('"assigned to no one"');
+  await grace.close();
 });
 
 test("long names and emails do not widen the board, the card or a message at 375px", async ({ page, browser }) => {
