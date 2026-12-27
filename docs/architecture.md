@@ -6,15 +6,15 @@ Taskboard lets a team keep its work on shared boards. A browser app calls one No
 
 ## Parts
 
-- **Browser app** (`src/web`): shows the screens and does drag and drop. The server delivers it.
+- **Browser app** (`src/web`): shows the screens and does drag and drop. It keeps the tabs of one browser in step on login and logout. The server delivers it.
 - **Server** (`src/server`): one Node.js process that holds Accounts and Boards.
-- **Accounts** (`src/server/accounts`): does sign-up and sessions. Login and logout are planned.
+- **Accounts** (`src/server/accounts`): does sign-up, login, logout and sessions.
 - **Boards** (`src/server/boards`): does boards, members, lists and cards. Today it creates them and moves cards, and the creator is the only member it adds. It alone decides who can see or change a board.
 - **PostgreSQL**: the only data store.
 
 ## Main flow
 
-1. The user signs up, or logs in (planned), and Accounts starts a session.
+1. The user signs up or logs in, and Accounts starts a session.
 2. The browser app asks Boards for a board.
 3. Boards makes sure that the user is a member.
 4. The user moves a card, and Boards saves the new order for all members.
@@ -29,6 +29,7 @@ Taskboard lets a team keep its work on shared boards. A browser app calls one No
 ![Security](architecture/security.drawio.svg)
 
 - **Access**: anyone can sign up. Members can see a board, add lists and cards, and move cards. Other changes to lists and cards are planned. Only the owner can rename or delete a board, and invite or remove members (planned).
-- **Identity**: a user signs up with an email and a password, then a session cookie identifies the user. Accounts checks the cookie. Login with the password, logout, the end of an unused session and the pause after repeated wrong passwords are planned.
-- **Sensitive data**: emails, password hashes (`scrypt`), hashes of session tokens and board data, all in PostgreSQL. The members of a board can see the emails of its members.
+- **Identity**: a user gives an email and a password, then a session cookie identifies the user. Accounts checks both. A session ends on logout, or after 30 days without use.
+- **Login pause**: after 10 wrong passwords (`LOGIN_ATTEMPTS`) for one email from one network address within 15 minutes, login for that pair pauses. With `TRUST_PROXY`, the address is the one that the one proxy in front of the server reports.
+- **Sensitive data**: emails, password hashes (`scrypt`), hashes of session tokens and board data, all in PostgreSQL. The members of a board can see the emails of its members. The server memory holds the emails and addresses of the login pause. The browser app drops unsaved text and moves on logout, or when another user logs in on the tab.
 - **Secrets**: the database password is in `DATABASE_URL`, which the server reads from the environment.
