@@ -91,7 +91,7 @@ Labels, comments, attachments, notifications, search, live updates, leaving a bo
   - Text typed for a list or board that is gone does not block logout or closing the page.
   - A board or list deleted by someone else gives a message on the next action, not a broken screen.
   - A failed rename keeps the typed text; a failed reorder restores the old order and says so; an unconfirmed one says it may have been saved.
-- [ ] **4. Cards**: a user opens a card on top of the board, edits every field except the assignee, and deletes it.
+- [x] **4. Cards**: a user opens a card on top of the board, edits every field except the assignee, and deletes it.
   - A click or tap opens a card without breaking dragging. By keyboard, Enter picks up a card today, so opening needs its own key or control.
   - The card window has a Save button, and sends only the fields the user changed. Closing it with unsaved changes asks first, as do logout and closing the page. A failed save keeps the text; an unconfirmed one says it may have been saved.
   - `PATCH /api/cards/:id` refuses an empty title and a `dueDate` that is not a real date. Access is checked before the body, as for the other routes.
@@ -99,9 +99,12 @@ Labels, comments, attachments, notifications, search, live updates, leaving a bo
   - Deleting a card asks first, waits for saves and moves of that card still in progress, is not carried out when one of them fails, and leaves positions without a gap.
   - A card or its list deleted by someone else gives a message, not a broken window, and the typed text can still be copied.
 - [ ] **5. Members**: the owner invites and removes members, and cards can be assigned.
-  - Invite and removal follow the Access decisions, including 403 for members and "no account" for an unknown email.
-  - Removal asks first and unassigns that member's cards. The removed user can no longer see the board.
-  - A card shows who has it.
+  - The board shows its members to every member. Only the owner is offered invite and remove.
+  - `POST` and `DELETE` for members follow the Access decisions: 403 for a member, 404 for a non-member, "no account" for an unknown email (compared without regard to case), and the owner cannot be removed. Inviting someone who is already a member changes nothing and says so. Access is checked before the body.
+  - Removal asks first, waits for saves still in progress that assign that member, is not carried out when one of them fails, and unassigns that member's cards on this board only.
+  - The removed user can no longer see the board: an open screen of theirs says so on the next action or reload, and what they typed can still be copied.
+  - A card is assigned in the card window, with the Save button like every other field. `assigneeId` must be a member, also when the removal happens at the same time.
+  - A card shows who has it. A member removed while a card window is open is no longer offered, and a save that names them says why it failed.
 - [ ] **6. Phone and look**: the app looks tidy and works on a phone.
   - On a phone-sized screen, lists swipe sideways, and press-and-hold drags a card without blocking scrolling.
   - Every screen and action works at that size.
