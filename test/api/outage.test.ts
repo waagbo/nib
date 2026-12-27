@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { createClient, logIn, signUp, startApp, waitUntilReady, type Client } from "../support/app.js";
 import { createBoard, readLayout } from "../support/board.js";
 import { createDatabase } from "../support/database.js";
+import type { BoardDetails } from "../../src/shared/types.js";
 import { startProxy } from "../support/proxy.js";
 
 const timeoutMs = 500;
@@ -38,6 +39,7 @@ async function setUp() {
 }
 
 const layout = { "To do": ["a", "b"], Done: ["c"] };
+type Board = Awaited<ReturnType<typeof createBoard>>;
 
 /** The first request after a failure may still meet a dead connection. */
 async function works(client: Client) {
@@ -375,4 +377,104 @@ test("a list reorder or delete that loses the database is not half done, and a l
   });
   await works(client);
   expect((await client.get(`/api/boards/${board.id}`)).status).toBe(404);
+});
+
+/** Changes of one thing that lose the database, before and after it saves. */
+describe.each([
+  {
+    what: "a board rename",
+    method: "PATCH",
+    path: (board: Board) => `/api/boards/${board.id}`,
+    body: { name: "Renamed" },
+    statement: "update boards",
+    read: (body: BoardDetails) => body.name,
+    before: "Project",
+    after: "Renamed",
+  },
+  {
+    what: "a list rename",
+    method: "PATCH",
+    path: (board: Board) => `/api/lists/${board.listIds["To do"]}`,
+    body: { name: "Renamed" },
+    statement: "update lists",
+    read: (body: BoardDetails) => body.lists[0]!.name,
+    before: "To do",
+    after: "Renamed",
+  },
+  {
+    what: "a board delete",
+    method: "DELETE",
+    path: (board: Board) => `/api/boards/${board.id}`,
+    body: undefined,
+    statement: "delete from boards",
+    read: (body: BoardDetails) => body.name,
+    before: "Project",
+    after: undefined,
+  },
+  {
+    what: "a card edit",
+    method: "PATCH",
+    path: (board: Board) => `/api/cards/${board.cardIds.a}`,
+    body: { title: "Renamed", description: "new" },
+    statement: "update cards",
+    read: (body: BoardDetails) => body.lists[0]!.cards.map((card) => card.title).join(),
+    before: "a,b",
+    after: "Renamed,b",
+  },
+  {
+    what: "a card delete",
+    method: "DELETE",
+    path: (board: Board) => `/api/cards/${board.cardIds.a}`,
+    body: undefined,
+    // After the card is gone and before the others close the gap.
+    statement: "update cards set position",
+    read: (body: BoardDetails) => body.lists[0]!.cards.map((card) => `${card.title}${card.position}`).join(),
+    before: "a0,b1",
+    after: "b0",
+  },
+])("$what that loses the database", ({ method, path, body, statement, read, before, after }) => {
+  const now = async (client: Client, board: Board) => {
+    const response = await client.get(`/api/boards/${board.id}`);
+    return response.status === 404 ? undefined : read(response.body);
+  };
+
+  test.each(["cut", "stall"] as const)("by %s: 503, nothing changed, and it works again", async (fault) => {
+    const { client, board } = await setUp();
+    proxy.on(statement, fault);
+
+    const response = await client.request(method, path(board), body);
+
+    expect(response).toMatchObject(unavailable);
+    expect(response.body).not.toHaveProperty("maybeSaved");
+    expect(proxy.sprung()).toBe(true);
+    await works(client);
+    expect(await now(client, board)).toBe(before);
+    await vi.waitFor(async () => expect((await client.request(method, path(board), body)).status).toBeLessThan(300), {
+      timeout: 5000,
+      interval: 200,
+    });
+    expect(await now(client, board)).toBe(after);
+  });
+
+  test("down: 503, and nothing changed once it is back", async () => {
+    const { client, board } = await setUp();
+    await proxy.down();
+
+    expect(await client.request(method, path(board), body)).toMatchObject(unavailable);
+
+    await proxy.up();
+    await works(client);
+    expect(await now(client, board)).toBe(before);
+  });
+
+  test("with the reply to its commit lost: 503 that says it may have been saved", async () => {
+    const { client, board } = await setUp();
+    proxy.on("commit", "lose-reply", { after: statement });
+
+    const response = await client.request(method, path(board), body);
+
+    expect(response).toMatchObject({ status: 503, body: { maybeSaved: true } });
+    await works(client);
+    expect(await now(client, board)).toBe(after);
+  });
 });
