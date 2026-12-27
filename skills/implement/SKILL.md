@@ -80,7 +80,7 @@ Then bring the documents up to date, and commit them:
 
 - **Testing**, after every run: call the Skill tool with "nib:testing" for the tests and manual checks this run added or changed, and the gaps it leaves. When `docs/testing.md` is missing, write it. After a small run, correct the lines of an existing file yourself, without the skill.
 - **Architecture**, when the repository has an architecture or security diagram and the run built something marked planned there, or changed the structure or its security in any other way: call the Skill tool with "nib:architecture".
-- **User stories**, when the repository has `docs/user-stories.md` and the run built, changed or tested something a story describes: call the Skill tool with "nib:stories".
+- **User stories**, when the repository keeps them (`Story:` issues on a tracker outside the repository, or `docs/user-stories.md`) and the run built, changed or tested something a story describes: call the Skill tool with "nib:stories".
 
 Commit the revision of a local outline, which is a file in the worktree. An issue that was itself the slice has no outline to revise: tick the acceptance criteria in its body instead.
 
@@ -90,7 +90,7 @@ When every slice the run took is built, report what was built, the branch it is 
 
 ## 6. Land the branch
 
-When no slice remains, say the outline is complete and ask how to land the branch. The issue closes when its work lands: close a local one in a commit on this branch, any other as below.
+When no slice remains, say the outline is complete and ask how to land the branch. The issue closes when its work lands, and so does each user story issue that is now built in full: close a local one in a commit on this branch, any other as below.
 
 - **Pull request**, written with the Skill tool's "nib:pr". Keep the worktree, because review fixes happen there. The first `/nib:implement` or `/nib:vibe` after the merge removes it, and closes the issue if it is still open and no slice remains.
 - **Merge** into the branch it was cut from. Then close the issue, switch the session back to the main checkout and remove the worktree.

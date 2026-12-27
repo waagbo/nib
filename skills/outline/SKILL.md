@@ -27,7 +27,7 @@ Give each seam its **test type**, from `docs/testing.md` when the repository has
 ### 3. Add the plan to the documents
 
 - **Architecture**, when the feature adds, removes or reconnects a module or an outside system, or changes who may do what, how they prove who they are, or where sensitive data or secrets are kept: call the Skill tool with "nib:architecture" and add the change as **planned**. A feature that fits the structure and its security as they stand changes none of its files.
-- **User stories**, when the repository has `docs/user-stories.md` and the feature changes what a user can do: call the Skill tool with "nib:stories" and add the stories it delivers, or change the ones it touches. Their new criteria are not built yet.
+- **User stories**, when the repository keeps them (`Story:` issues on a tracker outside the repository, or `docs/user-stories.md`) and the feature changes what a user can do: call the Skill tool with "nib:stories" and add the stories it delivers, or change the ones it touches. Their new criteria are not built yet. Stories that are issues stay drafts until step 6.
 
 ### 4. Cut the slices
 
@@ -67,6 +67,8 @@ Iterate until the user approves.
 
 ### 6. Publish
 
+Post the approved user stories first when they are issues, so that the outline can name their numbers.
+
 Write the outline from the template below and publish it to the issue tracker as one issue titled `Feature: <feature>`. Apply the `ready-for-agent` triage label.
 
 Then commit the documents this session wrote (glossary, ADRs, the architecture and security diagrams and their summary, user stories, a local outline) and nothing else, on the feature's own branch, where `/nib:implement` continues:
@@ -88,7 +90,7 @@ The problem the user is facing, from the user's perspective.
 
 ## Solution
 
-The solution to the problem, from the user's perspective. Name the user stories it delivers, such as US-3, when the repository keeps them.
+The solution to the problem, from the user's perspective. Name the user stories it delivers, such as #41 or US-3, when the repository keeps them.
 
 ## Decisions
 
