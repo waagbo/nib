@@ -8,6 +8,7 @@ body {
 input,
 button {
   font: inherit;
+  max-width: 100%;
 }
 [role='alert'] {
   color: #a00;

@@ -1,13 +1,17 @@
 import type { BoardContents, List } from '../../shared/api.js';
-import { applyMove, type BoardStore } from '../boardStore.js';
-import { draftsOfDeletedCards, isChanged, type cardDrafts } from '../cardDrafts.js';
+import { applyListMove, applyMove, type BoardStore } from '../boardStore.js';
+import { cardDrafts, draftsOfDeletedCards, isChanged } from '../cardDrafts.js';
+import { forms } from '../forms.js';
+import { giveUpRename, isRenamed, renames } from '../renames.js';
 import { useAddForm, useResource, withAdded } from '../resource.js';
 import { Link } from '../router.js';
 import { Failed, FormError, Loading } from '../states.js';
+import { me } from '../session.js';
 import { useStore } from '../store.js';
 import { CardWindow } from './CardWindow.js';
 import { Lists } from './Lists.js';
 import { Members } from './Members.js';
+import { Rename } from './Rename.js';
 
 export function BoardScreen({ board }: { board: BoardStore }) {
   const { data, failure } = useResource(board.contents);
@@ -15,15 +19,31 @@ export function BoardScreen({ board }: { board: BoardStore }) {
   const { cardId: openCardId } = useStore(board.openCard);
   const { errors: deletionErrors } = useStore(board.deletions);
 
+  const { pending: deletingBoard, errors: boardErrors } = useStore(board.boardDeletion);
+  const { pending: reordering, error: reorderError } = useStore(board.reorder);
+  const userId = useStore(me).data?.id;
+  const deleting = deletingBoard.length > 0;
+  const deleteError = boardErrors[board.id] ?? '';
+
   if (failure?.status === 404) {
     return (
       <>
+        <FormError message={deleteError} />
         <p role="alert">{failure.message}</p>
         <Link to="/">Back to My boards</Link>
       </>
     );
   }
-  const shown = data && unsaved.reduce(applyMove, data);
+  const moved = data && unsaved.reduce(applyMove, data);
+  const shown = moved && reordering ? applyListMove(moved, reordering.listId, reordering.position) : moved;
+
+  function deleteBoard(name: string) {
+    const andChanges = hasTextOn(board) ? ' Your unsaved changes on it will be lost.' : '';
+    if (!window.confirm(`Delete the board “${name}” with all its lists and cards? This cannot be undone.${andChanges}`)) {
+      return;
+    }
+    void board.deleteBoard(name);
+  }
 
   return (
     <>
@@ -32,22 +52,76 @@ export function BoardScreen({ board }: { board: BoardStore }) {
       {shown && (
         <>
           <h1>{shown.name}</h1>
-          {error && <p role="alert">{error}</p>}
-          {Object.entries(deletionErrors).map(
-            // The open window says its own.
-            ([cardId, message]) => cardId !== openCardId && <FormError key={cardId} message={message} />,
+          <Rename board={board} name={shown.name} disabled={deleting} />
+          {shown.ownerId === userId && (
+            <button type="button" disabled={deleting} onClick={() => deleteBoard(shown.name)}>
+              {deleting ? 'Deleting…' : 'Delete board'}
+            </button>
           )}
-          {draftsOfDeletedCards(shown).map((draft) => (
-            <DeletedCardNotice key={draft.get().cardId} board={board} draft={draft} />
-          ))}
-          <Members board={board} contents={shown} />
-          {shown.lists.length === 0 && <p>No lists yet.</p>}
-          <Lists board={board} lists={shown.lists} members={shown.members} />
-          <NewList board={board} boardId={shown.id} />
+          <FormError message={deleteError} />
+          {/* What is done to a board on its way out would be lost with it. */}
+          <div inert={deleting}>
+            {error && <p role="alert">{error}</p>}
+            <FormError message={reorderError} />
+            {Object.entries(deletionErrors).map(
+              // The open window says its own.
+              ([cardId, message]) => cardId !== openCardId && <FormError key={cardId} message={message} />,
+            )}
+            {draftsOfDeletedCards(shown).map((draft) => (
+              <DeletedCardNotice key={draft.get().cardId} board={board} draft={draft} />
+            ))}
+            {[...board.knownLists]
+              .filter(([listId]) => !shown.lists.some((list) => list.id === listId))
+              .map(([listId, name]) => (
+                <DeletedListNotice key={listId} board={board} listId={listId} name={name} />
+              ))}
+            <Members board={board} contents={shown} />
+            {shown.lists.length === 0 && <p>No lists yet.</p>}
+            <Lists board={board} lists={shown.lists} members={shown.members} />
+            <NewList board={board} boardId={shown.id} />
+          </div>
           {openCardId && <CardWindow key={openCardId} board={board} contents={shown} cardId={openCardId} />}
         </>
       )}
     </>
+  );
+}
+
+/** Whether something is typed on the board and not saved. */
+function hasTextOn(board: BoardStore) {
+  const contents = board.contents.get().data;
+  const keys = [`new-list:${board.id}`, `invite:${board.id}`, ...[...board.knownLists.keys()].map((id) => `new-card:${id}`)];
+  return (
+    keys.some((key) => Object.values(forms.get(key).get().values).some((value) => value !== '')) ||
+    [board.id, ...board.knownLists.keys()].some((id) => isRenamed(contents, renames.get(id).get())) ||
+    cardDrafts.all().some((draft) => draft.get().boardId === board.id && isChanged(draft.get()))
+  );
+}
+
+/** What was typed for a list that has been deleted, so that it is not lost without a word. */
+function DeletedListNotice({ board, listId, name }: { board: BoardStore; listId: string; name: string }) {
+  const form = forms.get(`new-card:${listId}`);
+  const { values, saving } = useStore(form);
+  const rename = useStore(renames.get(listId));
+  const { pending } = useStore(board.listDeletions);
+  const title = values.title ?? '';
+  const newName = rename.typed !== undefined && rename.typed.trim() !== rename.name ? rename.typed : '';
+  if (saving || rename.saving || pending.includes(listId) || (!title && !newName)) return null;
+  return (
+    <div role="alert">
+      <p>The list “{name}” has been deleted, so what you typed for it was not saved.</p>
+      {title && <p>New card: {title}</p>}
+      {newName && <p>New name: {newName}</p>}
+      <button
+        type="button"
+        onClick={() => {
+          form.set({ values: {}, error: '', attempt: undefined });
+          giveUpRename(listId);
+        }}
+      >
+        Discard this text
+      </button>
+    </div>
   );
 }
 

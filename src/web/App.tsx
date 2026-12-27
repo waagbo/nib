@@ -4,6 +4,7 @@ import { boardStores, hasUnsavedChanges } from './boardStore.js';
 import { hasUnsavedCardText } from './cardDrafts.js';
 import { hasUnsavedText } from './forms.js';
 import { useResource } from './resource.js';
+import { hasUnsavedNames } from './renames.js';
 import { usePath, Link } from './router.js';
 import { BoardScreen } from './screens/BoardScreen.js';
 import { Login } from './screens/Login.js';
@@ -13,7 +14,7 @@ import { logOut, me, session } from './session.js';
 import { Failed, FormError, Loading } from './states.js';
 import { useStore } from './store.js';
 
-const hasUnsaved = () => hasUnsavedText() || hasUnsavedCardText() || hasUnsavedChanges();
+const hasUnsaved = () => hasUnsavedText() || hasUnsavedNames() || hasUnsavedCardText() || hasUnsavedChanges();
 
 function logOutAsking() {
   if (hasUnsaved() && !window.confirm('You have unsaved changes. Log out and lose them?')) return;

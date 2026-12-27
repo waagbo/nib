@@ -39,6 +39,13 @@ export class Resource<T> extends Store<Loaded<T>> {
     }
   };
 
+  /** For what the user has just deleted: it is gone, whatever an answer still on its way says. */
+  drop(failure: RequestFailed) {
+    this.latestLoad++;
+    this.revision++;
+    this.set({ data: undefined, loading: false, failure, gone: true });
+  }
+
   /** Applies a change that the server has confirmed. */
   update(change: (data: T) => T) {
     this.revision++;

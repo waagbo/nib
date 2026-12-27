@@ -197,11 +197,11 @@ test.describe('when a request about members fails', () => {
     );
     page.on('dialog', (dialog) => void dialog.accept());
     await removeButton(page, 'Bob').click();
-    await expect(members(page).getByRole('alert')).toHaveText('Could not remove Bob. The database is not available.');
+    await expect(members(page).getByRole('alert')).toHaveText('Could not confirm that Bob was removed. The database is not available.');
     await expect(removeButton(page, 'Bob')).toBeEnabled();
     await invite(page, 'typed@example.com');
     await expect(members(page).getByRole('alert')).toHaveText([
-      'Could not remove Bob. The database is not available.',
+      'Could not confirm that Bob was removed. The database is not available.',
       'The database is not available.',
     ]);
     await expect(emailField(page)).toHaveValue('typed@example.com');
@@ -232,7 +232,7 @@ test.describe('when a request about members fails', () => {
     await page.getByRole('button', { name: 'Log out' }).click();
     expect(dialogs.at(-1)).toBe('You have unsaved changes. Log out and lose them?');
     await page.clock.fastForward(10_000);
-    await expect(members(page).getByRole('alert')).toHaveText('Could not remove Bob. The server did not answer in time.');
+    await expect(members(page).getByRole('alert')).toHaveText('Could not confirm that Bob was removed. The server did not answer in time.');
     await expect(removeButton(page, 'Bob')).toBeEnabled();
 
     await emailField(page).fill('slow@example.com');
@@ -259,7 +259,7 @@ test.describe('when a request about members fails', () => {
 
       page.once('dialog', (dialog) => void dialog.accept());
       await removeButton(page, 'Bob').click();
-      await expect(members(page).getByRole('alert')).toHaveText('Could not remove Bob. Could not reach the server.');
+      await expect(members(page).getByRole('alert')).toHaveText('Could not confirm that Bob was removed. Could not reach the server.');
       await invite(page, 'typed@example.com');
       await expect(members(page).getByRole('alert').last()).toHaveText('Could not reach the server.');
       await expect(emailField(page)).toHaveValue('typed@example.com');

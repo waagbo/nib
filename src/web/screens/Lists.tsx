@@ -16,14 +16,17 @@ import {
 } from '@dnd-kit/core';
 import { arrayMove, SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import type { BoardContents, Card, User } from '../../shared/api.js';
-import { applyMove, type BoardStore } from '../boardStore.js';
-import { cardDrafts, isChanged } from '../cardDrafts.js';
+import { applyMove, listOf, type BoardStore } from '../boardStore.js';
+import { cardDrafts, discardDraft, isChanged } from '../cardDrafts.js';
 import { showDate, useToday } from '../dates.js';
+import { forms } from '../forms.js';
+import { giveUpRename, isRenamed, renames } from '../renames.js';
 import { useAddForm, withAdded } from '../resource.js';
 import { FormError } from '../states.js';
 import { useStore } from '../store.js';
+import { Rename } from './Rename.js';
 
 type ListsData = BoardContents['lists'];
 
@@ -54,6 +57,8 @@ export function Lists({ board, lists, members }: { board: BoardStore; lists: Lis
     useSensor(MouseSensor, { activationConstraint: { distance: 5 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates, keyboardCodes: KEYS }),
   );
+  const { pending: deleting } = useStore(board.listDeletions);
+  const reordering = !!useStore(board.reorder).pending;
   const shown = drag?.lists ?? lists;
   const cards = shown.flatMap((list) => list.cards);
   /** The list with this id, or holding the card with it. */
@@ -66,7 +71,7 @@ export function Lists({ board, lists, members }: { board: BoardStore; lists: Lis
     if (!drag || !over) return;
     const from = listAt(drag.lists, active.id);
     const to = listAt(drag.lists, over.id);
-    if (!from || !to || from.id === to.id) return;
+    if (!from || !to || from.id === to.id || deleting.includes(to.id)) return;
     const overIndex = to.cards.findIndex((card) => card.id === over.id);
     const rect = active.rect.current.translated;
     const below = rect && rect.top > over.rect.top + over.rect.height / 2;
@@ -79,7 +84,9 @@ export function Lists({ board, lists, members }: { board: BoardStore; lists: Lis
     setDrag(undefined);
     if (!drag || !over) return;
     const to = listAt(drag.lists, active.id);
-    if (!to) return;
+    // Nothing goes onto a list that is being deleted.
+    const onto = listAt(drag.lists, over.id);
+    if (!to || !onto || deleting.includes(onto.id)) return;
     const ids = to.cards.map((card) => card.id);
     const at = ids.indexOf(drag.cardId);
     const overAt = ids.indexOf(String(over.id));
@@ -111,8 +118,18 @@ export function Lists({ board, lists, members }: { board: BoardStore; lists: Lis
       }}
     >
       <div className="lists">
-        {shown.map((list) => (
-          <BoardList key={list.id} board={board} list={list} members={members} />
+        {shown.map((list, index) => (
+          <BoardList
+            key={list.id}
+            board={board}
+            list={list}
+            members={members}
+            index={index}
+            last={index === shown.length - 1}
+            deleting={deleting.includes(list.id)}
+            // While one reorder or a deletion is under way, the places are not settled.
+            cannotMove={reordering || deleting.length > 0}
+          />
         ))}
       </div>
       <DragOverlay>{drag && <div className="card">{title(drag.cardId)}</div>}</DragOverlay>
@@ -120,7 +137,17 @@ export function Lists({ board, lists, members }: { board: BoardStore; lists: Lis
   );
 }
 
-function BoardList({ board, list, members }: { board: BoardStore; list: ListsData[number]; members: User[] }) {
+interface ListProps {
+  board: BoardStore;
+  list: ListsData[number];
+  members: User[];
+  index: number;
+  last: boolean;
+  deleting: boolean;
+  cannotMove: boolean;
+}
+
+function BoardList({ board, list, members, deleting, ...place }: ListProps) {
   const { setNodeRef } = useDroppable({
     id: list.id,
     data: { isList: true, cardIds: list.cards.map((card) => card.id) },
@@ -128,26 +155,97 @@ function BoardList({ board, list, members }: { board: BoardStore; list: ListsDat
   return (
     <section className="list" ref={setNodeRef} aria-label={list.name}>
       <h2>{list.name}</h2>
-      <SortableContext items={list.cards.map((card) => card.id)} strategy={verticalListSortingStrategy}>
-        <ul className="cards">
-          {list.cards.map((card) => (
-            <ListCard
-              key={card.id}
-              card={card}
-              assignee={members.find((member) => member.id === card.assigneeId)?.name}
-              open={() => board.openCard.set({ cardId: card.id, openedOnListId: list.id })}
-            />
-          ))}
-        </ul>
-      </SortableContext>
-      {list.cards.length === 0 && <p>No cards yet.</p>}
-      <NewCard board={board} listId={list.id} />
+      <ListControls board={board} list={list} deleting={deleting} {...place} />
+      {/* What is done to a list on its way out would be lost with it. */}
+      <div inert={deleting}>
+        <SortableContext items={list.cards.map((card) => card.id)} strategy={verticalListSortingStrategy}>
+          <ul className="cards">
+            {list.cards.map((card) => (
+              <ListCard
+                key={card.id}
+                card={card}
+                assignee={members.find((member) => member.id === card.assigneeId)?.name}
+                disabled={deleting}
+                open={() => board.openCard.set({ cardId: card.id, openedOnListId: list.id })}
+              />
+            ))}
+          </ul>
+        </SortableContext>
+        {list.cards.length === 0 && <p>No cards yet.</p>}
+        <NewCard board={board} listId={list.id} />
+      </div>
     </section>
   );
 }
 
-function ListCard({ card, assignee, open }: { card: Card; assignee?: string; open: () => void }) {
-  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: card.id });
+function ListControls({ board, list, index, last, deleting, cannotMove }: Omit<ListProps, 'members'>) {
+  const error = useStore(board.listDeletions).errors[list.id] ?? '';
+  /** The button last used to move the list, which loses the focus when the list is moved. */
+  const used = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
+    if (document.activeElement === document.body) used.current?.focus();
+  }, [index]);
+
+  const mover = (label: string, sign: string, to: number, atEnd: boolean) => (
+    <button
+      type="button"
+      aria-label={label}
+      // Not `disabled`, which would take the focus away from whoever uses the keyboard.
+      aria-disabled={atEnd || cannotMove}
+      onClick={(event) => {
+        if (atEnd || cannotMove) return;
+        used.current = event.currentTarget;
+        void board.moveList(list.id, list.name, to);
+      }}
+      onBlur={(event) => {
+        // Gone elsewhere by choice, not because the list moved.
+        if (event.relatedTarget) used.current = null;
+      }}
+    >
+      {sign}
+    </button>
+  );
+
+  async function remove() {
+    const count = list.cards.length;
+    const cards = count === 0 ? '' : count === 1 ? ' and its card' : ` and its ${count} cards`;
+    const contents = board.contents.get().data;
+    const unsavedCards = list.cards.filter((card) => {
+      const draft = cardDrafts.get(card.id).get();
+      return draft.saving || isChanged(draft);
+    });
+    const unsaved =
+      unsavedCards.length > 0 ||
+      !!forms.get(`new-card:${list.id}`).get().values.title ||
+      isRenamed(contents, renames.get(list.id).get());
+    const andChanges = unsaved ? ' Your unsaved changes on this list will be lost.' : '';
+    if (!window.confirm(`Delete the list “${list.name}”${cards}? This cannot be undone.${andChanges}`)) return;
+    if (!(await board.deleteList(list.id, list.name))) return;
+    // Not for a card that turns out to be elsewhere.
+    const after = board.contents.get().data;
+    for (const card of unsavedCards) if (after && !listOf(after, card.id)) discardDraft(card.id);
+    forms.delete(`new-card:${list.id}`);
+    giveUpRename(list.id);
+  }
+
+  return (
+    <div>
+      {mover('Move list left', '←', index - 1, index === 0)}
+      {mover('Move list right', '→', index + 1, last)}
+      <Rename board={board} listId={list.id} name={list.name} disabled={deleting} />
+      <button type="button" disabled={deleting} onClick={() => void remove()}>
+        {deleting ? 'Deleting…' : 'Delete list'}
+      </button>
+      <FormError message={error} />
+    </div>
+  );
+}
+
+function ListCard({ card, assignee, disabled, open }: { card: Card; assignee?: string; disabled: boolean; open: () => void }) {
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
+    id: card.id,
+    disabled: { draggable: disabled },
+  });
   const today = useToday();
   const draft = useStore(cardDrafts.get(card.id));
   const overdue = card.dueDate !== null && card.dueDate < today;
