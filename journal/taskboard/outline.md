@@ -48,6 +48,9 @@ The tech stack is in ADR 0001. The planned structure and security are in `docs/a
 - The look is the plain light style, tidied: no component library.
 - The member panel folds behind a "Members" button in a window up to 640px wide, or up to 480px high on a touch screen. It opens when an invite email waits in it or an invite fails.
 - A card shows a long assignee cut short with "…". The card window shows it in full.
+- The user accepts the look, the 250 ms press, the list width, the ⠿ bar and the ✎ button, after a check on an emulated phone (390px, touch). No real phone was tried, because that was not possible.
+- A drag held at the screen edge scrolls at about 400px in a second at most, so that it can be stopped at the next list.
+- The grey text in an empty field is short enough to show whole: "New card" and "New list". Screen readers still get the full label.
 
 ### Seams and test types
 
@@ -62,8 +65,7 @@ Labels, comments, attachments, notifications, search, live updates, leaving a bo
 
 ## Open questions
 
-- Does the tidied look suit the user? Slice 6, on a real phone.
-- Does press-and-hold dragging with sideways swiping feel right on a phone? Slice 6.
+None.
 
 ## Slices
 
@@ -108,11 +110,10 @@ Labels, comments, attachments, notifications, search, live updates, leaving a bo
   - The removed user can no longer see the board: an open screen of theirs says so on the next action or reload, and what they typed can still be copied.
   - A card is assigned in the card window, with the Save button like every other field. `assigneeId` must be a member, also when the removal happens at the same time.
   - A card shows who has it. A member removed while a card window is open is no longer offered, and a save that names them says why it failed.
-- [ ] **6. Phone and look**: the app looks tidy and works on a phone.
-  - Built and proven by tests, except the last criterion.
+- [x] **6. Phone and look**: the app looks tidy and works on a phone.
   - On a phone-sized screen, lists swipe sideways, and press-and-hold drags a card or a list without blocking scrolling.
   - Every screen and action works at that size, and no page or card window is wider than the window.
   - The member panel leaves the lists in view on a phone. Today it pushes them far down, and long names and emails make it and the cards very tall.
-  - The user tries it on a real phone and settles the visual style and the drag feel (by hand). To settle: the 250 ms press, the list width, the ⠿ bar that drags a list, the ✎ button that opens a card, and the plain buttons.
+  - The user settles the visual style and the drag feel (by hand). Accepted on an emulated phone, with the two faults found there fixed. No real phone was tried.
 - [x] **7. Container image**: the app runs as one container.
   - The image starts with `DATABASE_URL` and `PORT`, and takes the optional `LOGIN_ATTEMPTS` and `TRUST_PROXY`. The README says how to build and run it.

@@ -15,6 +15,7 @@ import {
   logIn,
   newEmail,
   openBoard,
+  scrollSpeed,
   pointIn,
   test,
   touchSender,
@@ -805,3 +806,19 @@ test("after a list was dragged, cards still drag", async ({ page }) => {
   expect((await moved).status()).toBe(200);
   await expect(cards(page, "Doing")).toHaveText(["one"]);
 });
+
+test("a card held by the mouse at the right edge scrolls the lists no faster", async ({ page, isMobile }) => {
+  test.skip(isMobile, "a phone has no mouse");
+  await openBoard(page, { "To do": ["one"], Two: [], Three: [], Four: [], Five: [], Six: [], Seven: [], Eight: [] });
+  const from = (await card(page, "one").boundingBox())!;
+
+  await page.mouse.move(from.x + 20, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(page.viewportSize()!.width - 8, from.y + from.height / 2, { steps: 10 });
+  const speed = await scrollSpeed(page.locator(".lists"));
+  await page.mouse.up();
+
+  expect(speed).toBeLessThan(500);
+  expect(speed).toBeGreaterThan(150);
+});
+

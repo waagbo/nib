@@ -16,6 +16,7 @@ import {
   newEmail,
   openBoard,
   otherUser,
+  scrollSpeed,
   test,
   touchSender,
   unavailable,
@@ -471,16 +472,25 @@ test.describe("touch on a phone", () => {
     await touch.down(from);
     await expect(handle(page, "card 01")).toHaveClass(/dragging/);
     await touch.move({ x: page.viewportSize()!.width - 8, y: from.y });
-    // Pixels in a second, measured in the page, over one second.
-    const speed = await page.locator(".lists").evaluate(async (lists) => {
-      const left = lists.scrollLeft;
-      const start = performance.now();
-      await new Promise((resolve) => setTimeout(resolve, 1000));
-      return ((lists.scrollLeft - left) * 1000) / (performance.now() - start);
-    });
+    const speed = await scrollSpeed(page.locator(".lists"));
     await touch.up();
 
     // A list and its gap are 250px here: at most two go by in a second.
+    expect(speed).toBeLessThan(500);
+    expect(speed).toBeGreaterThan(150);
+  });
+
+  test("a finger held at the bottom edge scrolls down no faster", async ({ page }) => {
+    await openBoard(page, { "To do": Array.from({ length: 40 }, (_, i) => `card ${String(i + 1).padStart(2, "0")}`) });
+    const from = await centre(card(page, "card 02"));
+    const touch = await finger(page);
+
+    await touch.down(from);
+    await expect(handle(page, "card 02")).toHaveClass(/dragging/);
+    await touch.move({ x: from.x, y: page.viewportSize()!.height - 8 });
+    const speed = await scrollSpeed(page.locator("html"), "scrollTop");
+    await touch.up();
+
     expect(speed).toBeLessThan(500);
     expect(speed).toBeGreaterThan(150);
   });

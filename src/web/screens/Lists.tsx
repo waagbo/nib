@@ -137,8 +137,8 @@ export function Lists(props: Props) {
   return (
     <DndContext
       sensors={sensors}
-      // At most 400px in a second at the very edge. The default, five times that,
-      // runs past the next list before a finger can leave the edge.
+      // About 400px in a second at the very edge, sideways and up or down. The
+      // default, five times that, runs past the next list before a finger can leave the edge.
       autoScroll={{ acceleration: 2 }}
       collisionDetection={collisions}
       onDragStart={({ active }) => setDraggingList(isListKey(active.id))}

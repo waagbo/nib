@@ -143,3 +143,14 @@ export async function showMembers(page: Page) {
 
 export const lists = (page: Page) => page.locator(".lists section");
 export const listNames = (page: Page) => lists(page).getByRole("heading", { level: 2 });
+
+/** How many pixels in a second `target` scrolls, measured in the page over one second. */
+export function scrollSpeed(target: Locator, side: "scrollLeft" | "scrollTop" = "scrollLeft") {
+  return target.evaluate(async (element, side) => {
+    const from = element[side];
+    const start = performance.now();
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+    return ((element[side] - from) * 1000) / (performance.now() - start);
+  }, side);
+}
+
