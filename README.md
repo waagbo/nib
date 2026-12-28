@@ -28,7 +28,7 @@ Claude Code:
 
 Run [`/nib:setup`](skills/setup/SKILL.md) once per repository. It configures the repository for the other skills: issue tracker, triage labels, domain doc layout, related repositories. It writes down how the repository is tested. It shows one proposal, and a single yes accepts it. It also offers to grill you on the tech stack and record it as an ADR.
 
-Then pick a flow for what you are building:
+Then pick a flow for what you are building. Each step ends by naming the next one, and says whether to run it in the same session or a new one.
 
 | Flow | Use it for | How it works |
 | ---- | ---------- | ------------ |
@@ -74,7 +74,7 @@ The steps keep these documents in your repository true as you build. For code th
 
 | Document | What it tells you |
 | -------- | ----------------- |
-| `docs/architecture.md` | The parts of the system and how they fit together. A second diagram shows the security: who gets in, how they log in, and where sensitive data and secrets are kept. Planned parts are dashed until they are built. |
+| `docs/architecture.md` | The parts of the system and how they fit together. A second diagram shows the security: who gets in, how they log in, and where sensitive data and secrets are kept. The security section also says which actions are recorded, where that audit log is kept, and how to trace a change back to who made it. Planned parts are dashed until they are built. |
 | `docs/testing.md` | The test types and how to run them, what each part's tests cover, what is checked by hand, and what is not covered. A diagram shows what starts each type, which tool runs it, and what it runs against. |
 | User stories | What users can do, whether it is implemented, and which tests cover it. With GitHub as the issue tracker, each story is an issue. With local issues, they are in `docs/user-stories.md`. |
 

@@ -11,7 +11,7 @@ Two-axis review of the diff between `HEAD` and a fixed point the user supplies:
 
 Both axes run as **parallel sub-agents** so they don't pollute each other's context, then this skill aggregates their findings. Start every sub-agent with a fresh context window.
 
-The issue tracker should have been provided to you. If not, tell the user to run `/nib:setup`.
+The issue tracker should have been provided to you. If not, tell the user to run `/nib:setup` in the same session.
 
 ## Process
 
@@ -74,7 +74,7 @@ When the caller says the change is **small**, start one sub-agent in place of th
 
 - The diff command and commit list.
 - The path or fetched contents of the spec and, for an outline, the slices under review.
-- The brief: "Report: (a) requirements the spec asked for that are missing or partial; (b) behaviour in the diff that wasn't asked for (scope creep); (c) requirements that look implemented but where the implementation looks wrong; (d) behaviour in the diff that no test exercises, unless `docs/testing.md` lists it as checked by hand or not covered; (e) the **connections** and (f) the **screens** the diff adds or uses that fail the checks below, whether or not the spec mentions them. Check the edges of every rule the diff adds or applies: the last value it allows and the first it refuses each need a test. Quote the spec line for each finding that has one. Under 600 words."
+- The brief: "Report: (a) requirements the spec asked for that are missing or partial; (b) behaviour in the diff that wasn't asked for (scope creep); (c) requirements that look implemented but where the implementation looks wrong; (d) behaviour in the diff that no test exercises and whose failure **reaches a user**: a wrong result, lost data, or access for the wrong person, unless `docs/testing.md` lists it as checked by hand or not covered; (e) the **connections** and (f) the **screens** the diff adds or uses that fail the checks below, whether or not the spec mentions them. Check the edges of every rule a user could name, such as the shortest password or the day a card is overdue: the last value it allows and the first it refuses each need a test. A threshold inside the technique, such as the pixels before a drag starts or the largest id, needs none. Quote the spec line for each finding that has one. Under 600 words."
 - When the diff adds or uses a connection or a screen, the matching check, pasted in full:
 
   > **Connections.** List every place the diff reaches outside its own process: a network request, a database, a queue, a file share, a device, another service. Walk each one through five moments, in the code that runs, not in what the library promises:
@@ -87,7 +87,7 @@ When the caller says the change is **small**, start one sub-agent in place of th
   >
   > At each moment: the process keeps running, nothing is lost or half-written, work that is tried again is not done twice, every wait has a limit, whoever is waiting is told, and the system recovers without a restart. Follow the errors that arrive outside the call that caused them, such as an error event on a connection that is idle or in use: one without a handler can stop the whole process.
 
-  > **Screens.** Each screen shows something sensible while it loads, when there is nothing to show, and when a request fails. Text the user has not saved survives a failed request and a refresh of the data. The screen asks before something that cannot be undone. Follow every deletion while an earlier change is still being saved: it takes nothing along that the screen already shows somewhere else. A delete button that is off until the save is done is enough.
+  > **Screens.** Each screen shows something sensible while it loads, when there is nothing to show, and when a request fails. Text the user has not saved survives a failed request and a refresh of the data. The screen asks before something that cannot be undone. Follow every deletion while an earlier change is still being saved: it takes nothing along that the screen already shows somewhere else. A form that is locked while it saves, or a delete button that is off until then, is enough. Take one fault at a time: mark a finding **rare** when it needs two at once, such as a lost reply and a deletion before the data is loaded again.
 
 If the spec is missing, give the Spec sub-agent only (d), (e) and (f), and note the missing spec in the final report.
 

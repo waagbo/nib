@@ -144,3 +144,10 @@ Done when the user confirms the choices and one ADR in the root `docs/adr/` reco
 Commit the files this run wrote and nothing else, on the current branch: `/nib:implement` and `/nib:vibe` build in a worktree, which holds only what is committed. Tell the user to push that commit.
 
 Then tell the user the setup is complete and which engineering skills will now read from these files. When exploration found no test command, or no CI job that runs it, say so and recommend adding it first: `/nib:implement` relies on it. Mention they can edit `docs/agents/*.md` directly later; re-running this skill is only necessary if they want to switch issue trackers or restart from scratch.
+
+End with these lines. The session is a new one because an agent reads the instruction file when it starts:
+
+> Next step: Run `/nib:sketch` in a new fresh session.
+> For a prototype or a tool of your own, run `/nib:user-story` there instead.
+
+When another command of this session sent the user here, the next step is that command, in the same session.

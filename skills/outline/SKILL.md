@@ -8,7 +8,7 @@ disable-model-invocation: true
 
 Synthesize the conversation and your understanding of the codebase into one **outline**: a short specification plus the **slices** that build it, published as a single issue. This is synthesis: write from what the conversation already settled, and list whatever it left unsettled under Open questions.
 
-The issue tracker and triage label vocabulary should have been provided to you. If not, tell the user to run `/nib:setup`.
+The issue tracker and triage label vocabulary should have been provided to you. If not, tell the user to run `/nib:setup` in the same session.
 
 ## Process
 
@@ -26,7 +26,7 @@ Give each seam its **test type**, from `docs/testing.md` when the repository has
 
 ### 3. Add the plan to the documents
 
-- **Architecture**, when the feature adds, removes or reconnects a module or an outside system, or changes who may do what, how they prove who they are, or where sensitive data or secrets are kept: call the Skill tool with "nib:architecture" and add the change as **planned**. A feature that fits the structure and its security as they stand changes none of its files.
+- **Architecture**, when the feature adds, removes or reconnects a module or an outside system, or changes who may do what, how they prove who they are, where sensitive data or secrets are kept, or which actions are recorded for an audit: call the Skill tool with "nib:architecture" and add the change as **planned**. A feature that fits the structure and its security as they stand changes none of its files.
 - **User stories**, when the repository keeps them (`Story:` issues on a tracker outside the repository, or `docs/user-stories.md`) and the feature changes what a user can do: call the Skill tool with "nib:stories" and add the stories it delivers, or change the ones it touches. Their new criteria are not built yet. Stories that are issues stay drafts until step 6.
 
 ### 4. Cut the slices
@@ -80,7 +80,9 @@ Then commit the documents this session wrote (glossary, ADRs, the architecture a
 
 A session that wrote no documents makes no branch.
 
-Tell the user which branch holds the documents, and that they reach the main branch together with the feature. `/nib:implement <reference>` builds the first slice: it finds that branch by itself, so the user stays on their own.
+Tell the user which branch holds the documents, and that they reach the main branch together with the feature. The next step finds that branch by itself, so the user stays on their own. End with this line:
+
+> Next step: Run `/nib:implement <reference>` in a new fresh session.
 
 <outline-template>
 
