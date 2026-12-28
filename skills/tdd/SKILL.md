@@ -24,6 +24,14 @@ A **seam** is the public boundary you test at: the interface where you observe b
 
 Ask: "What's the public interface, and which seams should we test?" Give each proposed seam a one-line note on what it catches and what it misses.
 
+## Screens that save
+
+Build every screen that saves something by one design, **lock while saving**, unless the project already has its own:
+
+- A form holds its own input. From the press on Save until the answer it is locked: it stays open, takes no input, and its buttons are off. So nothing can be typed, closed, moved or deleted in between, and one test that the form is locked covers all of that.
+- Every change goes through one function. It sends the change and loads the screen's data again, also after a failure. Then the form unlocks, with its input still there when the save failed.
+- Only a drag shows its result before the answer. Delete buttons are off until it is saved.
+
 ## The test list
 
 "Only enough code to pass it" also leaves out whatever nobody thought to test. So write a **test list** before the first test: one line for each behavior you will prove.
@@ -34,9 +42,7 @@ For any other task, start with what it names. Then go through three groups and a
 
 - **Security**: who may not do this, and what every answer of a web server carries to protect its reader, such as security headers.
 - **Data layer**: the database, or any other service the code calls, is down at the start, drops in the middle of a change, never answers, or answers with an error. Each time the system keeps running, half-writes nothing, tells whoever is waiting, and works again by itself. Two people changing the same thing at once belongs here too.
-- **Usability**: each screen says when it is loading, empty or failed, and works with the keyboard and on a phone. User input, like typed text or form selections, is never lost without asking: not when a save is slow or fails, not when the user types on or moves away during it, and not when someone else has deleted the thing. The screen asks before something that cannot be undone, and its delete button is off while a change is still being saved, so that a deletion takes nothing along that the screen shows as safe.
-
-One simple design covers the usability group. A form holds its own input, and stays open until the server has answered. Every change goes through one function: it sends the change, then loads the screen's data again, also after a failure. Only a drag shows its result before the answer.
+- **Usability**: each screen says when it is loading, empty or failed, and works with the keyboard and on a phone. User input, like typed text or form selections, is never lost without asking: not when a save is slow or fails, not when the user leaves, and not when someone else has deleted the thing. The screen asks before something that cannot be undone.
 
 Each line has **one fault at a time**. Two at once, such as a lost reply and a deletion before the data is loaded again, are a gap to name to the user.
 
