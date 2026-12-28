@@ -40,7 +40,7 @@ For a PR, the same states read against the attached code: `ready-for-agent` mean
 
 Every triaged issue should carry exactly one category role and one state role. If state roles conflict, flag it and ask the maintainer before doing anything else.
 
-These are canonical role names. The actual label strings used in the issue tracker may differ. The mapping should have been provided to you. If not, tell the user to run `/nib:setup`.
+These are canonical role names. The actual label strings used in the issue tracker may differ. The mapping should have been provided to you. If not, tell the user to run `/nib:setup` in the same session.
 
 State transitions: an unlabeled issue normally goes to `needs-triage` first; from there it moves to `needs-info`, `ready-for-agent`, `ready-for-human`, or `wontfix`. `needs-info` returns to `needs-triage` once the reporter replies. The maintainer can override at any time; flag transitions that look unusual and ask before proceeding.
 
@@ -86,6 +86,10 @@ Show counts and a one-line summary per item. Let the maintainer pick.
    - `needs-triage`: apply the role. Optional comment if there's partial progress.
 
 6. **Commit the documents** this session wrote (glossary, ADRs, `.out-of-scope/`, a local issue) and nothing else, on the current branch: `/nib:implement` builds in a worktree, which holds only what is committed. Tell the maintainer to push that commit.
+
+7. **Name the next step.** For an issue that is now `ready-for-agent`, also after a quick override, end with this line:
+
+   > Next step: Run `/nib:implement <reference>` in a new fresh session.
 
 ## Quick state override
 

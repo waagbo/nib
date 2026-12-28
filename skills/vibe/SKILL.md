@@ -8,11 +8,13 @@ disable-model-invocation: true
 
 Build one **user story** in two **passes**, each by a fresh agent: a developer builds it, then a QA developer goes over it a second time. You prepare the ground, start the passes and check their work. The user is asked nothing until both passes are done.
 
-The issue tracker should have been provided to you. If not, tell the user to run `/nib:setup`.
+The issue tracker should have been provided to you. If not, tell the user to run `/nib:setup` in the same session.
 
 ## 1. Prepare
 
-Fetch the story the user references from the issue tracker. An issue without Functional Requirements and Technical Requirements leaves too much to guess: point the user to `/nib:user-story`, and stop.
+Fetch the story the user references from the issue tracker. An issue without Functional Requirements and Technical Requirements leaves too much to guess: name what is missing, and stop with this line:
+
+> Next step: Run `/nib:user-story` in the same session.
 
 Read `../implement/SKILL.md` from this skill's folder. You need three parts of it, and the passes replace the rest: its step 1, the **Push** paragraph of its step 5, and its step 6.
 

@@ -8,7 +8,7 @@ disable-model-invocation: true
 
 Turn what the user saw into an issue that names the **cause**, so whoever fixes it starts from the answer. Every bug gets its issue, also one that is fixed right away.
 
-The issue tracker and triage label vocabulary should have been provided to you. If not, tell the user to run `/nib:setup`.
+The issue tracker and triage label vocabulary should have been provided to you. If not, tell the user to run `/nib:setup` in the same session.
 
 ## 1. Understand the report
 
@@ -17,7 +17,7 @@ You need four things: what the user did, what happened, what they expected, and 
 Then settle two questions before you go looking:
 
 - **Is it known?** Search the open and closed issues. When an open one covers it, show it and offer to add what is new there, in place of a second issue. A closed one means the bug came back: name it in the new issue.
-- **Is it a bug?** Find what the system promises: the user stories (`Story:` issues on a tracker outside the repository, or `docs/user-stories.md`), `GLOSSARY.md`, the ADRs, the tests. When it does what was decided, show the user where, and point to `/nib:sketch` if they want it to work differently. When nothing says what is right, the user decides.
+- **Is it a bug?** Find what the system promises: the user stories (`Story:` issues on a tracker outside the repository, or `docs/user-stories.md`), `GLOSSARY.md`, the ADRs, the tests. When it does what was decided, show the user where, and point to `/nib:sketch` in a new fresh session if they want it to work differently. When nothing says what is right, the user decides.
 
 Two unrelated causes are two bugs: file each on its own.
 
@@ -80,6 +80,8 @@ Commit a local issue and nothing else, on the current branch: `/nib:implement` b
 A bug is **small** when all of this holds: the cause is proven, the fix stays inside one module, it changes no interface, no stored data and no earlier decision, and the reproduction can become a test.
 
 - **Small**: tell the user the cause and the fix in a sentence each, and ask whether to fix it now, through the harness's question dialog when it has one (`AskUserQuestion` in Claude Code). On a yes, read `../implement/SKILL.md` from this skill's folder and follow it from step 1, with this issue as the reference. Its first test is the reproduction.
-- **Anything else**: say what makes it bigger, and that `/nib:implement <reference>` builds the fix in a fresh session. For an issue that is not `ready-for-agent`, say what it is waiting for.
+- **Anything else**: say what makes it bigger.
 
-Done when the user has the issue's reference and knows what happens next.
+Give the user the issue's reference. When it is not `ready-for-agent`, say what it is waiting for. When it is, and its fix was not built here, end with this line:
+
+> Next step: Run `/nib:implement <reference>` in a new fresh session.

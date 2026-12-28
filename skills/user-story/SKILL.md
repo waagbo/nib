@@ -8,7 +8,7 @@ disable-model-invocation: true
 
 Write one **user story** with the user, and publish it as the issue that `/nib:vibe` builds. The builder asks nothing, so the story is all it gets: a rule the story states gets built, and what it leaves out is forgotten.
 
-The issue tracker and triage label vocabulary should have been provided to you. If not, tell the user to run `/nib:setup`.
+The issue tracker and triage label vocabulary should have been provided to you. If not, tell the user to run `/nib:setup` in the same session.
 
 ## 1. Read
 
@@ -36,7 +36,9 @@ Publish it to the issue tracker, titled `Story: <feature>`, with the labels `enh
 
 Commit a local issue and nothing else, on the current branch: `/nib:vibe` builds in a worktree, which holds only what is committed.
 
-Done when the user has the issue's reference, and knows that `/nib:vibe <reference>` builds it in a fresh session.
+Give the user the issue's reference, and end with this line:
+
+> Next step: Run `/nib:vibe <reference>` in a new fresh session.
 
 <story-template>
 

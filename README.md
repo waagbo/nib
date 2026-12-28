@@ -28,7 +28,7 @@ Claude Code:
 
 Run [`/nib:setup`](skills/setup/SKILL.md) once per repository. It configures the repository for the other skills: issue tracker, triage labels, domain doc layout, related repositories. It writes down how the repository is tested. It shows one proposal, and a single yes accepts it. It also offers to grill you on the tech stack and record it as an ADR.
 
-Then pick a flow for what you are building:
+Then pick a flow for what you are building. Each step ends by naming the next one, and says whether to run it in the same session or a new one.
 
 | Flow | Use it for | How it works |
 | ---- | ---------- | ------------ |

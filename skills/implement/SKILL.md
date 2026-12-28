@@ -6,7 +6,7 @@ disable-model-invocation: true
 
 Build one **slice** per run, or a **batch** of slices when the user agrees to it, in the issue's own **worktree**.
 
-The issue tracker should have been provided to you. If not, tell the user to run `/nib:setup`.
+The issue tracker should have been provided to you. If not, tell the user to run `/nib:setup` in the same session.
 
 ## 1. Enter the worktree
 
@@ -94,7 +94,9 @@ Commit the revision of a local outline, which is a file in the worktree. An issu
 
 **Push** the branch with `git push -u origin <branch>` when the repository has a remote, also when a run stops early: the next session may be on another machine, and finds only what was pushed. Name the branch on a `Branch:` line at the top of the issue, unless the issue is a file on that branch. When the push is refused, tell the user that the work exists only here.
 
-When every slice the run took is built, report what was built, the branch it is on, the choices made where the outline was silent, every change made to the outline, and the next slice or batch, which the user starts with `/nib:implement` in a fresh session.
+When every slice the run took is built, report what was built, the branch it is on, the choices made where the outline was silent, and every change made to the outline. While a slice remains, name the next slice or batch and end with this line:
+
+> Next step: Run `/nib:implement <reference>` in a new fresh session.
 
 ## 6. Land the branch
 

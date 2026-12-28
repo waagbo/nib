@@ -8,7 +8,7 @@ disable-model-invocation: true
 
 Synthesize the conversation and your understanding of the codebase into one **outline**: a short specification plus the **slices** that build it, published as a single issue. This is synthesis: write from what the conversation already settled, and list whatever it left unsettled under Open questions.
 
-The issue tracker and triage label vocabulary should have been provided to you. If not, tell the user to run `/nib:setup`.
+The issue tracker and triage label vocabulary should have been provided to you. If not, tell the user to run `/nib:setup` in the same session.
 
 ## Process
 
@@ -80,7 +80,9 @@ Then commit the documents this session wrote (glossary, ADRs, the architecture a
 
 A session that wrote no documents makes no branch.
 
-Tell the user which branch holds the documents, and that they reach the main branch together with the feature. `/nib:implement <reference>` builds the first slice: it finds that branch by itself, so the user stays on their own.
+Tell the user which branch holds the documents, and that they reach the main branch together with the feature. The next step finds that branch by itself, so the user stays on their own. End with this line:
+
+> Next step: Run `/nib:implement <reference>` in a new fresh session.
 
 <outline-template>
 
