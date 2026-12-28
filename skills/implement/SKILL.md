@@ -65,7 +65,7 @@ Judge the size of the run by its diff since the commit noted last. It is **small
 Call the Skill tool with "nib:code-review", giving it the commit noted last as the fixed point and the slice, or every slice just merged, as the specification. Say so when the run is small: one reviewer then covers both axes. Then work through its findings in this order:
 
 1. **Structure**: split a file with several jobs (Divergent Change), and simplify a thing described by several flags, in this run. The next slice builds on that file, and most faults are easier to fix after it.
-2. **Faults**: choose the simpler design that rules a fault out over a flag that handles it.
+2. **Faults**: choose the simpler design that rules a fault out over a flag that handles it. One test proves the fix.
 3. **Untested behaviour**: write the test for every behaviour reported as untested, by the rules of step 3.
 
 A finding marked **rare** goes into `docs/testing.md` as not covered and into your report, and the code stays as it is.
@@ -82,7 +82,7 @@ An outline is a draft that each slice corrects. Edit it on the issue tracker:
 
 - Tick each slice proven.
 - Move each open question the build answered into Decisions, with its answer.
-- Rewrite the remaining slices to fit what the build taught (reorder, split, merge, drop, add, re-mark as parallel), and give the next slice or batch exact acceptance criteria. Take what can go wrong from the test list in "nib:tdd", and leave out what an earlier slice has proven.
+- Rewrite the remaining slices to fit what the build taught (reorder, split, merge, drop, add, re-mark as parallel), and give the next slice or batch exact acceptance criteria: what the user gets, and who may not do it. `/nib:outline` went through the test list of "nib:tdd" for the whole feature, so add what can go wrong only where the slice brings something new, such as the first connection to another system.
 
 Then bring the documents up to date, and commit them:
 

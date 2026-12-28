@@ -60,4 +60,5 @@ A feature or a limit that the task does not name stays off the list. Mention it 
 
 - **Red before green.** Write the failing test first, then only enough code to pass it. Don't anticipate future tests or add speculative features.
 - **One slice at a time.** One seam, one test, one minimal implementation per cycle.
+- **Prove shared code once.** When every form saves through the same component, the tests of one form show the lock, the failed save and the lost answer for all of them. The next form gets tests for what only it does.
 - **Refactoring is not part of the loop.** It belongs to the review stage (see the `code-review` skill), not the red → green implementation cycle.
