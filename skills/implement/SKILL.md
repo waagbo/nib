@@ -45,9 +45,9 @@ State the title of each slice picked, and note the current `HEAD` commit before 
 
 Call the Skill tool with "nib:tdd" where possible, at the seams the outline agreed.
 
-Run typechecking regularly, single test files regularly, and the full test suite once at the end. `docs/testing.md` has the commands, when the repository has it.
+Run typechecking regularly, single test files regularly, and the full test suite once at the end. `docs/testing.md` has the commands, when the repository has it. Keep each command under five minutes, and split a longer run into several: an agent that waits longer pays for its whole context again.
 
-A new test that drives a browser or depends on time can pass by luck. Run it ten times in a row on its own before you commit it. One failure means a cause to find, in the test or in the code: a longer wait or a second try only hides it.
+A new browser test can pass by luck. Once the slice is built, run its new browser tests ten times in a row, picked by name so that nothing else runs along. One failure means a cause to find, in the test or in the code: a longer wait or a second try only hides it. After the fix, repeat only the test that failed.
 
 When the build contradicts one of the outline's decisions, stop and put the contradiction to the user before building around it.
 
@@ -74,13 +74,13 @@ An outline is a draft that each slice corrects. Edit it on the issue tracker:
 
 - Tick each slice proven.
 - Move each open question the build answered into Decisions, with its answer.
-- Rewrite the remaining slices to fit what the build taught (reorder, split, merge, drop, add, re-mark as parallel), and give the next slice or batch exact acceptance criteria.
+- Rewrite the remaining slices to fit what the build taught (reorder, split, merge, drop, add, re-mark as parallel), and give the next slice or batch exact acceptance criteria. Take what can go wrong from the test list in "nib:tdd", and leave out what an earlier slice has proven.
 
 Then bring the documents up to date, and commit them:
 
 - **Testing**, after every run: call the Skill tool with "nib:testing" for the tests and manual checks this run added or changed, and the gaps it leaves. When `docs/testing.md` is missing, write it. After a small run, correct the lines of an existing file yourself, without the skill.
 - **Architecture**, when the repository has an architecture or security diagram and the run built something marked planned there, or changed the structure or its security in any other way: call the Skill tool with "nib:architecture".
-- **User stories**, when the repository has `docs/user-stories.md` and the run built, changed or tested something a story describes: call the Skill tool with "nib:stories".
+- **User stories**, when the repository keeps them (`Story:` issues on a tracker outside the repository, or `docs/user-stories.md`) and the run built, changed or tested something a story describes: call the Skill tool with "nib:stories".
 
 Commit the revision of a local outline, which is a file in the worktree. An issue that was itself the slice has no outline to revise: tick the acceptance criteria in its body instead.
 
@@ -90,7 +90,7 @@ When every slice the run took is built, report what was built, the branch it is 
 
 ## 6. Land the branch
 
-When no slice remains, say the outline is complete and ask how to land the branch. The issue closes when its work lands: close a local one in a commit on this branch, any other as below.
+When no slice remains, say the outline is complete and ask how to land the branch. The issue closes when its work lands, and so does each user story issue that is now built in full: close a local one in a commit on this branch, any other as below.
 
 - **Pull request**, written with the Skill tool's "nib:pr". Keep the worktree, because review fixes happen there. The first `/nib:implement` or `/nib:vibe` after the merge removes it, and closes the issue if it is still open and no slice remains.
 - **Merge** into the branch it was cut from. Then close the issue, switch the session back to the main checkout and remove the worktree.

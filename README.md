@@ -63,7 +63,7 @@ A permission prompt stops a pass until you answer it. Start `vibe` in a mode tha
 | Command | What it does |
 | ------- | ------------ |
 | [`/nib:experiment`](skills/experiment/SKILL.md) | Builds a throwaway prototype that answers one design question, such as whether a state model holds or what a page should look like. Run it in its own session and bring the verdict back to `sketch`. |
-| [`/nib:documentation`](skills/documentation/SKILL.md) | Writes the architecture, testing and user story documents from the code, or brings them up to date. It works on any repository, also without the rest of the flow. |
+| [`/nib:documentation`](skills/documentation/SKILL.md) | Writes the architecture document, the testing document and the user stories from the code, or brings them up to date. It works on any repository, also without the rest of the flow. |
 | [`/nib:report-bug`](skills/report-bug/SKILL.md) | Asks what is missing from your report, finds the cause, and files the bug as an issue. It offers to fix a small bug right away. A bigger one is left ready for `/nib:implement`. |
 | [`/nib:triage`](skills/triage/SKILL.md) | Moves incoming issues and external PRs through triage roles until they are ready for `/nib:implement`. |
 | [`/nib:retro`](skills/retro/SKILL.md) | Looks back over a session and suggests improvements to the agent's environment: checks, standards, steering files. |
@@ -76,7 +76,7 @@ The steps keep these documents in your repository true as you build. For code th
 | -------- | ----------------- |
 | `docs/architecture.md` | The parts of the system and how they fit together. A second diagram shows the security: who gets in, how they log in, and where sensitive data and secrets are kept. Planned parts are dashed until they are built. |
 | `docs/testing.md` | The test types and how to run them, what each part's tests cover, what is checked by hand, and what is not covered. A diagram shows what starts each type, which tool runs it, and what it runs against. |
-| `docs/user-stories.md` | What users can do, whether it is implemented, and which tests cover it. `/nib:documentation` creates it. From then on, `outline`, `implement` and `vibe` keep it true. |
+| User stories | What users can do, whether it is implemented, and which tests cover it. With GitHub as the issue tracker, each story is an issue. With local issues, they are in `docs/user-stories.md`. |
 
 The architecture and testing documents are in Simplified Technical English: short sentences, simple verbs, and one word for one thing.
 

@@ -26,11 +26,15 @@ Ask: "What's the public interface, and which seams should we test?" Give each pr
 
 ## The test list
 
-"Only enough code to pass it" also leaves out whatever nobody thought to test. So write a **test list** before the first test: one line for each behavior you will prove. Start with what the task names, or with the acceptance criteria when there is an outline. Then go through three groups and add what a careful developer builds without being told:
+"Only enough code to pass it" also leaves out whatever nobody thought to test. So write a **test list** before the first test: one line for each behavior you will prove.
+
+When you build a slice of an outline, its acceptance criteria are the list: the plan has been through the groups below already. Prove those criteria, and go on to the loop.
+
+For any other task, start with what it names. Then go through three groups and add what a careful developer builds without being told:
 
 - **Security**: who may not do this, and what every answer of a web server carries to protect its reader, such as security headers.
-- **Data layer**: the database, or any other service the code calls, is down at the start, drops in the middle of a change, or never answers. Each time the system keeps running, half-writes nothing, tells whoever is waiting, and works again by itself. Two people changing the same thing at once belongs here too.
-- **Usability**: each screen says when it is loading, empty or failed, and works with the keyboard and on a phone. User input, like typed text or form selections, is never lost without asking: not when a save is slow or fails, not when the user types on or moves away during it, and not when someone else has deleted the thing.
+- **Data layer**: the database, or any other service the code calls, is down at the start, drops in the middle of a change, never answers, or answers with an error. Each time the system keeps running, half-writes nothing, tells whoever is waiting, and works again by itself. Two people changing the same thing at once belongs here too.
+- **Usability**: each screen says when it is loading, empty or failed, and works with the keyboard and on a phone. User input, like typed text or form selections, is never lost without asking: not when a save is slow or fails, not when the user types on or moves away during it, and not when someone else has deleted the thing. The screen asks before something that cannot be undone, and its delete button is off while a change is still being saved, so that a deletion takes nothing along that the screen shows as safe.
 
 Show the list, then start without waiting for an answer, unless a seam still has to be agreed. A group that the task does not touch gets one line that says why.
 

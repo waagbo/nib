@@ -28,7 +28,7 @@ Call the Skill tool with "nib:grilling", and grill out the rules of the feature.
 
 Write it from the template below, in the glossary's words. One rule per line, stated so that a test can prove it: "Card titles have up to 200 characters".
 
-Show the whole story, and ask one question: publish it, or what should change? Iterate until the user approves.
+Show the whole story, and ask one question: post it as an issue, or what should change? Name the place in the question, such as "GitHub Issues of `<owner>/<repository>`" or the path of the file, because the user may not know where stories go. Iterate until the user approves.
 
 ## 4. Publish
 

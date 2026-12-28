@@ -42,7 +42,7 @@ After each pass, check it yourself: everything is committed, and the type check,
 
 Hold the story's requirements against the tests, and note each requirement that no test proves.
 
-When the repository has `docs/user-stories.md`, call the Skill tool with "nib:stories" for what the passes built, and commit the change.
+When the story is an issue on a tracker outside the repository, or the repository has `docs/user-stories.md`, call the Skill tool with "nib:stories" for what the passes built. Commit a changed file.
 
 Push the branch and name it on the issue, the way the **Push** paragraph says. Then report, in this order:
 

@@ -17,7 +17,7 @@ You need four things: what the user did, what happened, what they expected, and 
 Then settle two questions before you go looking:
 
 - **Is it known?** Search the open and closed issues. When an open one covers it, show it and offer to add what is new there, in place of a second issue. A closed one means the bug came back: name it in the new issue.
-- **Is it a bug?** Find what the system promises: `docs/user-stories.md`, `GLOSSARY.md`, the ADRs, the tests. When it does what was decided, show the user where, and point to `/nib:sketch` if they want it to work differently. When nothing says what is right, the user decides.
+- **Is it a bug?** Find what the system promises: the user stories (`Story:` issues on a tracker outside the repository, or `docs/user-stories.md`), `GLOSSARY.md`, the ADRs, the tests. When it does what was decided, show the user where, and point to `/nib:sketch` if they want it to work differently. When nothing says what is right, the user decides.
 
 Two unrelated causes are two bugs: file each on its own.
 
@@ -48,7 +48,7 @@ What the user did and what they got, with the error text. The version or environ
 
 ## What should happen
 
-The right behaviour, and what says so: a user story (US-3), an ADR, or the user's decision.
+The right behaviour, and what says so: a user story (#41 or US-3), an ADR, or the user's decision.
 
 ## Reproduction
 

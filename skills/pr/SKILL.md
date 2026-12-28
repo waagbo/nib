@@ -18,7 +18,7 @@ A repo's own PR rules outrank this skill. Find them before writing:
 
 A repo template sets the body's structure: put Summary, Evidence, and Merge Danger into its matching sections, and add the ones with no match underneath. Fill in everything else the template asks for.
 
-Reference the issue the work came from: `Closes #<issue>` when this PR finishes it, `Part of #<issue>` while slices of its outline remain.
+Reference the issue the work came from: `Closes #<issue>` when this PR finishes it, `Part of #<issue>` while slices of its outline remain. Do the same for each user story issue it delivers.
 
 Without a repo template, use this one for the PR body:
 
