@@ -36,6 +36,10 @@ For any other task, start with what it names. Then go through three groups and a
 - **Data layer**: the database, or any other service the code calls, is down at the start, drops in the middle of a change, never answers, or answers with an error. Each time the system keeps running, half-writes nothing, tells whoever is waiting, and works again by itself. Two people changing the same thing at once belongs here too.
 - **Usability**: each screen says when it is loading, empty or failed, and works with the keyboard and on a phone. User input, like typed text or form selections, is never lost without asking: not when a save is slow or fails, not when the user types on or moves away during it, and not when someone else has deleted the thing. The screen asks before something that cannot be undone, and its delete button is off while a change is still being saved, so that a deletion takes nothing along that the screen shows as safe.
 
+One simple design covers the usability group. A form holds its own input, and stays open until the server has answered. Every change goes through one function: it sends the change, then loads the screen's data again, also after a failure. Only a drag shows its result before the answer.
+
+Each line has **one fault at a time**. Two at once, such as a lost reply and a deletion before the data is loaded again, are a gap to name to the user.
+
 Show the list, then start without waiting for an answer, unless a seam still has to be agreed. A group that the task does not touch gets one line that says why.
 
 A feature or a limit that the task does not name stays off the list. Mention it to the user instead.

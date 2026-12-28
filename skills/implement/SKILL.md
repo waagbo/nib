@@ -62,7 +62,15 @@ A **batch** builds in subagents, one per slice, while you orchestrate. Start eac
 
 Judge the size of the run by its diff since the commit noted last. It is **small** when it changes fewer than 100 lines outside tests and documents, and touches no access check, no secret and no data migration.
 
-Call the Skill tool with "nib:code-review", giving it the commit noted last as the fixed point and the slice, or every slice just merged, as the specification. Say so when the run is small: one reviewer then covers both axes. Fix what it finds, and write the test for every behaviour it reports as untested, by the rules of step 3. When that changed the code or a test, run typechecking and the full test suite again, and commit once both pass.
+Call the Skill tool with "nib:code-review", giving it the commit noted last as the fixed point and the slice, or every slice just merged, as the specification. Say so when the run is small: one reviewer then covers both axes. Then work through its findings in this order:
+
+1. **Structure**: split a file with several jobs (Divergent Change), and simplify a thing described by several flags, in this run. The next slice builds on that file, and most faults are easier to fix after it.
+2. **Faults**: choose the simpler design that rules a fault out over a flag that handles it.
+3. **Untested behaviour**: write the test for every behaviour reported as untested, by the rules of step 3.
+
+A finding marked **rare** goes into `docs/testing.md` as not covered and into your report, and the code stays as it is.
+
+When this changed the code or a test, run typechecking and the full test suite again, and commit once both pass.
 
 ## 5. Revise the outline
 
