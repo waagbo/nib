@@ -8,7 +8,9 @@ Call the Skill tool twice, for "nib:grilling" and "nib:domain-modeling".
 
 **Sketch** the work: grill out what is being built, why, and every decision that is costly to reverse.
 
-**Security** is always a branch of the design tree: who may do what, how they prove who they are, and which data is sensitive. When the work changes none of it, close the branch without a question.
+**Security** is always a branch of the design tree: who may do what, how they prove who they are, which data is sensitive, and what must be recorded for an **audit**. When the work changes none of it, close the branch without a question.
+
+The audit is one question, never an assumption, because only the user knows what they must be able to prove later: which actions are recorded, who can read the record, and how long it is kept. Recommend none when nobody has to answer for what happened.
 
 A decision that building will answer faster than talking (cheap to reverse, or resting on something nobody can know until code exists) gets **parked**: list it among the assumptions as parked, and it becomes an open question. A parked question is a visited branch of the design tree.
 

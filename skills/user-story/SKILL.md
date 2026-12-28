@@ -19,6 +19,7 @@ Find what is settled already, in `GLOSSARY.md`, `docs/architecture.md`, `docs/te
 Call the Skill tool with "nib:grilling", and grill out the rules of the feature. These branches are the ones a builder forgets when the story is silent, so visit each one the feature touches:
 
 - **Access**: who may do what, what everyone else sees, and how people prove who they are.
+- **Audit**: which actions are recorded, who can read the record, and how long it is kept. This is one question, never an assumption, because only the user knows what they must be able to prove later. Recommend none when nobody has to answer for what happened.
 - **Limits**: how long a text can be, how many tries a login gets. Every limit has its number.
 - **Changes that meet**: two people change the same thing, or one deletes what the other has open.
 - **Connections**: the database or another service is down at the start, drops out halfway, or never answers.
